@@ -15,6 +15,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -47,6 +48,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,15 +59,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CloseFullscreen
@@ -121,12 +128,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -152,95 +157,77 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import java.net.URI
 import kotlin.math.roundToInt
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import org.jetbrains.skia.Image as SkiaImage
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
 @Composable
 fun AnimatedGradientBackground(color: Color) {
-    val url = AppState.currentTrack?.thumbnail ?: ""
-
-    // Load album art — state resets to null automatically when url key changes
-    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(url) {
-        if (url.isBlank()) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = URI(url).toURL().openConnection()
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                bitmap = SkiaImage.makeFromEncoded(conn.getInputStream().readAllBytes()).toComposeImageBitmap()
-            }
-        }
+    val thumbnailUrl = AppState.currentTrack?.thumbnail ?: ""
+    
+    // Smooth gradient using extracted colors - much more performant
+    val hsv = remember(color) { color.toHsv() }
+    val baseColor = remember(color) { 
+        Color.hsv(hsv[0], (hsv[1] * 0.8f).coerceIn(0.4f, 1f), 0.6f) 
     }
-
-    // Three independent rotations: two full sweeps (opp. directions) + one slow oscillation.
-    // Animate blur radius and layer alpha for a more dynamic effect.
-    val infiniteTransition = rememberInfiniteTransition(label = "gradient")
-    val rot1 by infiniteTransition.animateFloat(0f, 360f,
-        infiniteRepeatable(tween(90000, easing = LinearEasing), AnimationRepeatMode.Restart), label = "rot1")
-    val rot2 by infiniteTransition.animateFloat(0f, -360f,
-        infiniteRepeatable(tween(75000, easing = LinearEasing), AnimationRepeatMode.Restart), label = "rot2")
-    val rot3 by infiniteTransition.animateFloat(-18f, 18f,
-        infiniteRepeatable(tween(55000, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), AnimationRepeatMode.Reverse), label = "rot3")
-
-    // Animate blur radius between 80dp and 120dp
-    val blurRadius by infiniteTransition.animateFloat(80f, 120f,
-        infiniteRepeatable(tween(6000, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), AnimationRepeatMode.Reverse), label = "blurRadius")
-
-    // Animate layer alpha for depth
-    val layerAlpha1 by infiniteTransition.animateFloat(0.85f, 1f,
-        infiniteRepeatable(tween(7000, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), AnimationRepeatMode.Reverse), label = "layerAlpha1")
-    val layerAlpha2 by infiniteTransition.animateFloat(0.65f, 0.85f,
-        infiniteRepeatable(tween(9000, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), AnimationRepeatMode.Reverse), label = "layerAlpha2")
-    val layerAlpha3 by infiniteTransition.animateFloat(0.45f, 0.65f,
-        infiniteRepeatable(tween(11000, easing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)), AnimationRepeatMode.Reverse), label = "layerAlpha3")
-
-    // Fade art in once loaded; fall back to near-black tinted base while loading
-    val artAlpha by animateFloatAsState(if (bitmap != null) 1f else 0f, tween(700), label = "artAlpha")
-    val baseColor = remember(color) {
-        val hsv = color.toHsv()
-        Color.hsv(hsv[0], (hsv[1] * 0.10f).coerceIn(0f, 0.20f), 0.05f)
+    val highlightColor = remember(color) { 
+        Color.hsv((hsv[0] + 15f) % 360f, (hsv[1] * 0.9f).coerceIn(0.5f, 1f), 0.75f) 
     }
+    val darkColor = remember(color) { 
+        Color.hsv((hsv[0] - 20f + 360f) % 360f, (hsv[1] * 1.0f).coerceIn(0.6f, 1f), 0.35f) 
+    }
+    
+    // Single smooth animation
+    val transition = rememberInfiniteTransition(label = "gradient")
+    val phase by transition.animateFloat(
+        0f, 1f,
+        infiniteRepeatable(
+            tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
+            AnimationRepeatMode.Reverse
+        ),
+        label = "phase"
+    )
 
-    Box(Modifier.fillMaxSize().clip(RectangleShape).background(baseColor)) {
-        // Art layer — 3 scaled + rotated copies of the album art, blurred together.
-        val art = bitmap
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .blur(blurRadius.dp, BlurredEdgeTreatment.Unbounded)
-                .alpha(artAlpha)
-        ) {
-            if (art != null) {
-                // Layer 1 — slow clockwise, large scale
-                Image(art, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 3.0f; scaleY = 3.0f; rotationZ = rot1; alpha = layerAlpha1 })
-                // Layer 2 — counter-clockwise, slightly different scale + lower opacity
-                Image(art, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 2.5f; scaleY = 2.5f; rotationZ = rot2; alpha = layerAlpha2 })
-                // Layer 3 — slow oscillation, creates color interference with the other two
-                Image(art, null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 2.8f; scaleY = 2.8f; rotationZ = rot3; alpha = layerAlpha3 })
-            }
-        }
-
-        // Radial vignette — dark edges, lit center
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // Smooth gradient background
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.radialGradient(
-                colorStops = arrayOf(0f to Color.Transparent, 0.40f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.82f)),
-                center = center, radius = size.maxDimension * 0.65f
-            ))
+            val w = size.width
+            val h = size.height
+            
+            // Main gradient - uses phase to move the gradient center smoothly
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        darkColor,
+                        baseColor.copy(alpha = 0.8f),
+                        highlightColor.copy(alpha = 0.6f),
+                        baseColor.copy(alpha = 0.4f),
+                        darkColor
+                    ),
+                    start = Offset(w * (0.2f + 0.1f * phase), h * (0.1f + 0.05f * phase)),
+                    end = Offset(w * (0.8f - 0.1f * phase), h * (0.9f - 0.05f * phase))
+                )
+            )
         }
-        // Bottom-to-dark gradient for player UI legibility
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color.Transparent, 0.60f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)
-        )))
-        // Uniform dark scrim for text contrast
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f)))
+        
+        // Soft vignette
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(
+                Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.Transparent,
+                        0.5f to Color.Transparent,
+                        1f to Color.Black.copy(0.5f)
+                    ),
+                    center = center,
+                    radius = size.maxDimension * 0.7f
+                )
+            )
+        }
     }
 }
 
@@ -259,7 +246,7 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
         val width = maxWidth
         val playerWidth = if (width < 600.dp) width - 32.dp else 520.dp
         
-        val frosted = AppState.fullGradientBackground
+        val frosted = AppState.useFrostedGlassChrome
         val playerBgColor = if (frosted) Color.White.copy(alpha = 0.10f) else colorScheme.surfaceContainer.copy(alpha = 0.98f)
         Surface(
             modifier = Modifier
@@ -351,63 +338,178 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
 fun ExpandedPlayerView() {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val width = maxWidth
+        val height = maxHeight
         val isNarrow = width < 850.dp
         
-        // Always use animated gradient as default
-        Box(modifier = Modifier.fillMaxSize()) {
-            AnimatedGradientBackground(AppState.seedColor)
-            // Apply frosted blur in front of gradient only in expanded mode
-            if (AppState.fullGradientBackground) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .blur(32.dp, BlurredEdgeTreatment.Unbounded)
-                        .background(Color.White.copy(alpha = 0.10f))
-                ) {}
-            }
-        }
+        // Black background as base
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
         
         if (isNarrow) {
+            // Narrow: Stack art and lyrics vertically
             Column(modifier = Modifier.fillMaxSize().padding(top = 48.dp)) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val artSize = (width * 0.7f).coerceIn(200.dp, 400.dp)
-                    AsyncImage(
-                        url = AppState.currentTrack?.thumbnail ?: "",
-                        modifier = Modifier.size(artSize).shadow(24.dp, RoundedCornerShape(ExpandedThumbnailCornerRadius)),
-                        shape = RoundedCornerShape(ExpandedThumbnailCornerRadius),
-                        extractColor = true
+                // Album art with gradient fade
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    // Album art on left
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(width * 0.6f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val artSize = (width * 0.5f).coerceIn(180.dp, 320.dp)
+                        AsyncImage(
+                            url = AppState.currentTrack?.thumbnail ?: "",
+                            modifier = Modifier
+                                .size(artSize)
+                                .shadow(32.dp, RoundedCornerShape(ExpandedThumbnailCornerRadius)),
+                            shape = RoundedCornerShape(ExpandedThumbnailCornerRadius),
+                            extractColor = false
+                        )
+                    }
+                    
+                    // Gradient fade from art to transparent on right
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.5f),
+                                        Color.Black
+                                    ),
+                                    startX = width.value * 0.4f,
+                                    endX = width.value
+                                )
+                            )
                     )
+                    
+                    // Song info overlay at bottom left
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(24.dp)
+                            .fillMaxWidth(0.5f)
+                    ) {
+                        Text(
+                            AppState.currentTrack?.title ?: "Not Playing",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            AppState.currentTrack?.artists?.joinToString { it.name } ?: "",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 
+                // Lyrics area below
                 Surface(
-                    modifier = Modifier.fillMaxWidth().weight(1.2f),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     color = Color.Transparent
                 ) {
-                    ExpandedTabsContent()
+                    DesktopLyricsView()
                 }
             }
         } else {
-            val panelSide = AppState.playerPanelSide
+            // Wide: Cider-style layout with art left, lyrics right
             Row(modifier = Modifier.fillMaxSize().padding(top = 48.dp)) {
-                val sidePanelBg = if (AppState.fullGradientBackground) Color.Black.copy(alpha = 0.25f) else Color.Transparent
-                if (panelSide == "left") {
-                    Surface(modifier = Modifier.width(450.dp).fillMaxHeight(), color = sidePanelBg) {
-                        ExpandedTabsContent()
+                // Left side: Album art with gradient and song info
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(1f)
+                ) {
+                    // Album art centered in left portion
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.8f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val artSize = (width * 0.28f).coerceIn(280.dp, 450.dp)
+                        AsyncImage(
+                            url = AppState.currentTrack?.thumbnail ?: "",
+                            modifier = Modifier
+                                .size(artSize)
+                                .shadow(48.dp, RoundedCornerShape(ExpandedThumbnailCornerRadius)),
+                            shape = RoundedCornerShape(ExpandedThumbnailCornerRadius),
+                            extractColor = false
+                        )
                     }
-                }
-                Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    val artSize = (width * 0.35f).coerceIn(300.dp, 480.dp)
-                    AsyncImage(
-                        url = AppState.currentTrack?.thumbnail ?: "",
-                        modifier = Modifier.size(artSize).shadow(32.dp, RoundedCornerShape(ExpandedThumbnailCornerRadius)),
-                        shape = RoundedCornerShape(ExpandedThumbnailCornerRadius),
-                        extractColor = true
+                    
+                    // Gradient fade from left art to right
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.3f),
+                                        Color.Black.copy(alpha = 0.8f),
+                                        Color.Black
+                                    ),
+                                    startX = 0f,
+                                    endX = width.value * 0.9f
+                                )
+                            )
                     )
-                }
-                if (panelSide != "left") {
-                    Surface(modifier = Modifier.width(450.dp).fillMaxHeight(), color = sidePanelBg) {
-                        ExpandedTabsContent()
+                    
+                    // Song info overlay at bottom left
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(32.dp)
+                            .fillMaxWidth(0.6f)
+                    ) {
+                        Text(
+                            AppState.currentTrack?.title ?: "Not Playing",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            AppState.currentTrack?.artists?.joinToString { it.name } ?: "",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val album = AppState.currentTrack?.album
+                        if (album != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                album.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White.copy(alpha = 0.6f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                }
+                
+                // Right side: Lyrics panel
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(400.dp)
+                        .background(Color.Black)
+                ) {
+                    DesktopLyricsView()
                 }
             }
         }
@@ -416,7 +518,7 @@ fun ExpandedPlayerView() {
 
 @Composable
 private fun ExpandedTabsContent() {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(1) } // Default to Lyrics tab
     val tabs = listOf(
         Pair("Up Next", Icons.AutoMirrored.Outlined.QueueMusic),
         Pair("Lyrics",  Icons.Outlined.Lyrics),
@@ -508,6 +610,479 @@ private fun ExpandedTabsContent() {
 
     if (showSleepDialog) {
         SleepTimerDialog(onDismiss = { showSleepDialog = false })
+    }
+}
+
+@Composable
+fun PersistentPlayerDrawer(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier
+) {
+    val drawerWidth = 380.dp
+    val drawerOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
+    
+    AnimatedVisibility(
+        visible = drawerOpen,
+        modifier = modifier.width(drawerWidth).fillMaxHeight(),
+        enter = slideInHorizontally(
+            initialOffsetX = { it },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        ) + fadeIn(animationSpec = tween(300)),
+        exit = slideOutHorizontally(
+            targetOffsetX = { it },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        ) + fadeOut(animationSpec = tween(300))
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RectangleShape,
+            color = colorScheme.surfaceContainer,
+            tonalElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Player",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(
+                        onClick = { AppState.showPersistentPlayerDrawer = false },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close",
+                            modifier = Modifier.size(20.dp),
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                Spacer(Modifier.height(12.dp))
+                
+                PersistentDrawerTabs(colorScheme)
+            }
+        }
+    }
+}
+
+@Composable
+fun LyricsDrawer(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier
+) {
+    val drawerWidth = 420.dp
+    val drawerOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
+    
+    AnimatedVisibility(
+        visible = drawerOpen,
+        modifier = modifier.width(drawerWidth).fillMaxHeight(),
+        enter = slideInHorizontally(
+            initialOffsetX = { it },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        ) + fadeIn(animationSpec = tween(300)),
+        exit = slideOutHorizontally(
+            targetOffsetX = { it },
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        ) + fadeOut(animationSpec = tween(300))
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = RectangleShape,
+            color = colorScheme.surfaceContainer,
+            tonalElevation = 2.dp
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Lyrics",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(
+                        onClick = { AppState.showLyricsDrawer = false },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = "Close",
+                            modifier = Modifier.size(20.dp),
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                    DesktopLyricsView()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LyricsDrawerToggle(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+    val isOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
+    
+    IconButton(
+        onClick = { 
+            if (AppState.showLyricsDrawer) {
+                AppState.showLyricsDrawer = false
+            } else {
+                AppState.showPersistentPlayerDrawer = false
+                AppState.showLyricsDrawer = true
+            }
+        },
+        modifier = modifier.size(28.dp)
+    ) {
+        Icon(
+            Icons.Outlined.Lyrics,
+            contentDescription = if (isOpen) "Close lyrics drawer" else "Open lyrics drawer",
+            tint = if (isOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+fun PersistentPlayerToggle(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+    val isOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
+    
+    IconButton(
+        onClick = { 
+            if (AppState.showPersistentPlayerDrawer) {
+                AppState.showPersistentPlayerDrawer = false
+            } else {
+                AppState.showLyricsDrawer = false
+                AppState.showPersistentPlayerDrawer = true
+            }
+        },
+        modifier = modifier.size(28.dp)
+    ) {
+        Icon(
+            Icons.AutoMirrored.Outlined.QueueMusic,
+            contentDescription = if (isOpen) "Close player drawer" else "Open player drawer",
+            tint = if (isOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun PersistentDrawerTabs(colorScheme: ColorScheme) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf(
+        Pair("Now Playing", Icons.Default.PlayArrow),
+        Pair("Up Next", Icons.AutoMirrored.Outlined.QueueMusic)
+    )
+    
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Current track info at top
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    url = AppState.currentTrack?.thumbnail ?: "",
+                    modifier = Modifier
+                        .size(120.dp)
+                        .shadow(8.dp, RoundedCornerShape(8.dp)),
+                    shape = RoundedCornerShape(8.dp),
+                    extractColor = true
+                )
+            }
+            
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    AppState.currentTrack?.title ?: "",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    AppState.currentTrack?.artists?.joinToString { it.name } ?: "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        
+        Spacer(Modifier.height(8.dp))
+        
+        // Bottom tabs for Now Playing and Up Next
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = colorScheme.surfaceContainerLow
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, (title, icon) ->
+                    val isSelected = selectedTab == index
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { selectedTab = index },
+                        color = if (isSelected) colorScheme.primaryContainer else Color.Transparent
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                icon,
+                                contentDescription = title,
+                                tint = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        
+        Spacer(Modifier.height(8.dp))
+        
+        Box(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            when (selectedTab) {
+                0 -> PersistentNowPlayingContent(colorScheme)
+                1 -> PersistentUpNextContent(colorScheme)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersistentNowPlayingContent(colorScheme: ColorScheme) {
+    val currentTrack = AppState.currentTrack
+    
+    if (currentTrack == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No track playing", style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Album art
+        AsyncImage(
+            url = currentTrack.thumbnail ?: "",
+            modifier = Modifier
+                .size(200.dp)
+                .shadow(16.dp, RoundedCornerShape(16.dp)),
+            shape = RoundedCornerShape(16.dp)
+        )
+        
+        // Track info
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                currentTrack.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                currentTrack.artists.joinToString { it.name },
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val album = currentTrack.album
+            if (album != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    album.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        
+        // Player controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { AppState.skipPrevious() },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    contentDescription = "Previous",
+                    modifier = Modifier.size(32.dp),
+                    tint = colorScheme.onSurface
+                )
+            }
+            
+            IconButton(
+                // onClick = { if (AppState.isPlaying) AppState.player.pause() else AppState.player.play() },
+                onClick = { AppState.togglePlay() },
+                modifier = Modifier.size(64.dp)
+            ) {
+                Icon(
+                    if (AppState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (AppState.isPlaying) "Pause" else "Play",
+                    modifier = Modifier.size(40.dp),
+                    tint = colorScheme.primary
+                )
+            }
+            
+            IconButton(
+                onClick = { AppState.skipNext() },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    contentDescription = "Next",
+                    modifier = Modifier.size(32.dp),
+                    tint = colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersistentUpNextContent(colorScheme: ColorScheme) {
+    val queueItems by AppState.queue.items.collectAsState()
+    val currentIndex by AppState.queue.currentIndex.collectAsState()
+    val upNext = if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else queueItems
+    
+    if (upNext.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("No songs in queue", style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items(upNext) { song ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { AppState.playTrack(song, queueItems) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    url = song.thumbnail ?: "",
+                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp))
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(song.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun PersistentRelatedContent(colorScheme: ColorScheme) {
+    val videoId = AppState.currentTrack?.id
+    LaunchedEffect(videoId) {
+        if (videoId != null) AppState.fetchRelated(videoId)
+    }
+    
+    when {
+        AppState.isRelatedLoading -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = colorScheme.primary, modifier = Modifier.size(24.dp))
+            }
+        }
+        AppState.relatedSongs.isEmpty() -> {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No related songs", style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant)
+            }
+        }
+        else -> {
+            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                items(AppState.relatedSongs) { song ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { AppState.playTrack(song, AppState.relatedSongs) }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            url = song.thumbnail ?: "",
+                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(song.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(song.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -897,7 +1472,7 @@ fun PlayerSlider(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight().graphicsLayer { clip = false }) {
+                Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                     val fraction = value.coerceIn(0f, 1f)
                     val trackStroke = 5.dp.toPx()
                     val cy = size.height / 2f  // Track centered vertically
@@ -986,14 +1561,23 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
     val displayProgress = if (isDragging) dragValue else extrapolatedProgress
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().background(colorScheme.surfaceContainer)) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(0.dp))
+            .background(colorScheme.surfaceContainer)
+    ) {
         val width = maxWidth
         val isWide = width > 900.dp
         val isNarrow = width < 650.dp
 
         Column(modifier = Modifier.fillMaxWidth()) {
             val sliderBoxHeight = 4.dp
-            Box(modifier = Modifier.fillMaxWidth().height(sliderBoxHeight)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(sliderBoxHeight)
+            ) {
                 PlayerSlider(
                     value = displayProgress,
                     onValueChange = { 

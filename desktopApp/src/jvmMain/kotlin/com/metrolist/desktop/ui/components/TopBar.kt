@@ -36,11 +36,20 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.HorizontalRule
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuOpen
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upgrade
@@ -97,7 +106,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 fun WindowScope.CustomTitleBar(
     title: String,
     colorScheme: ColorScheme,
-    backgroundAlpha: Float = 1f,
     searchText: String,
     onSearchChange: (String) -> Unit,
     onSearchFocusChange: (Boolean) -> Unit,
@@ -107,9 +115,12 @@ fun WindowScope.CustomTitleBar(
     isSidebarExpanded: Boolean = true,
     onToggleSidebar: () -> Unit = {},
     isEditingSidebar: Boolean = false,
-    onToggleEdit: () -> Unit = {}
+    onToggleEdit: () -> Unit = {},
+    selectedNavIndex: Int = 0,
+    onNavSelect: (Int) -> Unit = {}
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
+    var showAccountPanel by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     val searchWidth by animateDpAsState(
@@ -118,32 +129,169 @@ fun WindowScope.CustomTitleBar(
     )
 
     WindowDraggableArea {
-        val frosted = AppState.fullGradientBackground
-        val bgColor = if (frosted) Color.White.copy(alpha = 0.10f) else colorScheme.surfaceContainer.copy(alpha = backgroundAlpha)
+        val frosted = AppState.useFrostedGlassChrome
+        val bgColor = when {
+            AppState.isExpanded -> Color.Transparent
+            frosted -> Color.White.copy(alpha = 0.10f)
+            else -> colorScheme.surfaceContainer
+        }
         Surface(
             color = bgColor,
             modifier = Modifier.fillMaxWidth().height(48.dp)
-                .then(if (frosted) Modifier.blur(32.dp) else Modifier)
+                .then(if (frosted && !AppState.isExpanded) Modifier.blur(32.dp) else Modifier)
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), 
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left side: Menu button + Edit button (only when sidebar expanded)
+                // Left side: Back/Forward + Menu button + Edit button (only when sidebar expanded)
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Three-dot menu button (opens account menu)
+                    Box {
+                        IconButton(
+                            onClick = { showAccountPanel = !showAccountPanel },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.MoreHoriz,
+                                contentDescription = "Menu",
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        
+                        if (showAccountPanel) {
+                            var showAuthDialog by remember { mutableStateOf(false) }
+                            AccountMenuPanel(
+                                colorScheme = colorScheme,
+                                onDismiss = { showAccountPanel = false },
+                                onShowAuthDialog = { showAccountPanel = false; showAuthDialog = true }
+                            )
+                            if (showAuthDialog) {
+                                var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
+                                var visitorDataText by remember { mutableStateOf(AppState.prefs.get("VISITOR_DATA", "")) }
+                                var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
+                                var errorText by remember { mutableStateOf("") }
+                                AlertDialog(
+                                    onDismissRequest = { showAuthDialog = false },
+                                    title = { Text("Edit Authentication Data") },
+                                    text = {
+                                        Column {
+                                            OutlinedTextField(
+                                                value = cookieText,
+                                                onValueChange = { cookieText = it },
+                                                label = { Text("Cookie (must contain SAPISID)") },
+                                                singleLine = false,
+                                                modifier = Modifier.fillMaxWidth().height(80.dp)
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            OutlinedTextField(
+                                                value = visitorDataText,
+                                                onValueChange = { visitorDataText = it },
+                                                label = { Text("Visitor Data") },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+                                            OutlinedTextField(
+                                                value = dataSyncIdText,
+                                                onValueChange = { dataSyncIdText = it },
+                                                label = { Text("DataSync ID") },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                            if (errorText.isNotEmpty()) {
+                                                Spacer(Modifier.height(8.dp))
+                                                Text(errorText, color = MaterialTheme.colorScheme.error)
+                                            }
+                                        }
+                                    },
+confirmButton = {
+                                        Button(onClick = {
+                                            if (!cookieText.contains("SAPISID")) {
+                                                errorText = "Cookie must contain SAPISID."
+                                                return@Button
+                                            }
+                                            AppState.updateAuth(cookieText, visitorDataText, dataSyncIdText)
+                                            showAuthDialog = false
+                                        }) { Text("Save") }
+                                    },
+                                    dismissButton = {
+                                        OutlinedButton(onClick = { showAuthDialog = false }) { Text("Cancel") }
+                                    }
+                                )
+                            }
+                        }
+                    } // End Box for menu button
+
+                    // Back/Forward navigation buttons (always visible)
+                    IconButton(
+                        onClick = {
+                            AppState.goBack()?.let { entry ->
+                                // Clear UI overlays first
+                                AppState.isExpanded = false
+                                AppState.showSignIn = false
+                                AppState.showSettings = false
+                                AppState.showIntegrations = false
+
+                                // Apply navigation entry
+                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                AppState.selectedArtistId = entry.artistId
+                                AppState.selectedPlaylistId = entry.playlistId
+                                AppState.selectedAlbumId = entry.albumId
+                            }
+                        },
+                        enabled = AppState.canGoBack,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Go back",
+                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            AppState.goForward()?.let { entry ->
+                                // Clear UI overlays first
+                                AppState.isExpanded = false
+                                AppState.showSignIn = false
+                                AppState.showSettings = false
+                                AppState.showIntegrations = false
+
+                                // Apply navigation entry
+                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                AppState.selectedArtistId = entry.artistId
+                                AppState.selectedPlaylistId = entry.playlistId
+                                AppState.selectedAlbumId = entry.albumId
+                            }
+                        },
+                        enabled = AppState.canGoForward,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Go forward",
+                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    
                     // Toggle sidebar menu button
                     IconButton(
                         onClick = onToggleSidebar,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            Icons.Default.Menu,
+                            if (isSidebarExpanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
                             contentDescription = "Toggle Sidebar",
-                            tint = colorScheme.onSurfaceVariant,
+                            tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -245,101 +393,41 @@ fun WindowScope.CustomTitleBar(
                     }
                 }
 
-                // Right side: Profile & Window Controls
+                // Right side: Window Controls only
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        var showAccountPanel by remember { mutableStateOf(false) }
-                        var showAuthDialog by remember { mutableStateOf(false) }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Spacer(Modifier.width(12.dp))
 
-                        Box {
-                            if (AppState.isSignedIn) {
-                                AsyncImage(
-                                    url = AppState.profilePicUrl ?: "",
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .clickable { showAccountPanel = !showAccountPanel },
-                                    shape = CircleShape
-                                )
-                            } else {
-                                IconButton(
-                                    onClick = { showAccountPanel = !showAccountPanel },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.AccountCircle,
-                                        null,
-                                        tint = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-
-                            if (showAccountPanel) {
-                                AccountMenuPanel(
-                                    colorScheme = colorScheme,
-                                    onDismiss = { showAccountPanel = false },
-                                    onShowAuthDialog = { showAccountPanel = false; showAuthDialog = true }
-                                )
-                            }
-                        }
-
-                        if (showAuthDialog) {
-                            var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
-                            var visitorDataText by remember { mutableStateOf(AppState.prefs.get("VISITOR_DATA", "")) }
-                            var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
-                            var errorText by remember { mutableStateOf("") }
-                            AlertDialog(
-                                onDismissRequest = { showAuthDialog = false },
-                                title = { Text("Edit Authentication Data") },
-                                text = {
-                                    Column {
-                                        OutlinedTextField(
-                                            value = cookieText,
-                                            onValueChange = { cookieText = it },
-                                            label = { Text("Cookie (must contain SAPISID)") },
-                                            singleLine = false,
-                                            modifier = Modifier.fillMaxWidth().height(80.dp)
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(
-                                            value = visitorDataText,
-                                            onValueChange = { visitorDataText = it },
-                                            label = { Text("Visitor Data") },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        OutlinedTextField(
-                                            value = dataSyncIdText,
-                                            onValueChange = { dataSyncIdText = it },
-                                            label = { Text("DataSync ID") },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                        if (errorText.isNotEmpty()) {
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(errorText, color = MaterialTheme.colorScheme.error)
-                                        }
-                                    }
-                                },
-                                confirmButton = {
-                                    Button(onClick = {
-                                        if (!cookieText.contains("SAPISID")) {
-                                            errorText = "Cookie must contain SAPISID."
-                                            return@Button
-                                        }
-                                        AppState.updateAuth(cookieText, visitorDataText, dataSyncIdText)
-                                        showAuthDialog = false
-                                    }) { Text("Save") }
-                                },
-                                dismissButton = {
-                                    OutlinedButton(onClick = { showAuthDialog = false }) { Text("Cancel") }
-                                }
+                        // Expand mode toggle
+                        IconButton(
+                            onClick = { AppState.isExpanded = !AppState.isExpanded },
+                            enabled = AppState.currentTrack != null,
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                if (AppState.isExpanded) Icons.Default.Compress else Icons.Default.OpenInFull,
+                                contentDescription = if (AppState.isExpanded) "Exit expanded mode" else "Enter expanded mode",
+                                tint = if (AppState.isExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Spacer(Modifier.width(12.dp))
+                        // Miniplayer toggle
+                        IconButton(
+                            onClick = { AppState.showMiniplayer = !AppState.showMiniplayer },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.PictureInPictureAlt,
+                                contentDescription = "Toggle miniplayer",
+                                tint = if (AppState.showMiniplayer) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        PersistentPlayerToggle(colorScheme = colorScheme)
+                        LyricsDrawerToggle(colorScheme = colorScheme)
+                        Spacer(Modifier.width(8.dp))
 
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                         WindowControlButton(if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)

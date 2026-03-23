@@ -57,6 +57,19 @@ enum class AppLayout {
     DYNAMIC       // Player in top bar, search in top left corner
 }
 
+/**
+ * Window / shell visual treatment. Default is stock Material 3 Expressive (solid surfaces, dynamic seed color).
+ * Optional styles add system backdrops (Windows) and/or animated gradient + glass chrome.
+ */
+enum class BackgroundVisualStyle {
+    /** Solid M3 surfaces; dynamic theme from artwork; no animated gradient; no system backdrop effects. */
+    MATERIAL_EXPRESSIVE,
+    /** Album-driven animated gradient + frosted chrome + Windows acrylic-style backdrop when available. */
+    GRADIENT_ACRYLIC,
+    /** Windows 11 Mica behind the window; subtle shell translucency; no animated gradient layer. */
+    NATIVE_MICA
+}
+
 data class NavItem(val id: String, val label: String, val visible: Boolean = true)
 
 // Language and country mappings
@@ -259,11 +272,52 @@ private var libraryViewTypeInternal by mutableStateOf(
  val libraryViewType: LibraryViewType
  get() = libraryViewTypeInternal
  
- fun setLibraryViewType(type: LibraryViewType) {
- libraryViewTypeInternal = type
- prefs.put("LIBRARY_VIEW_TYPE", type.name)
- try { prefs.flush() } catch (_: Exception) {}
- }
+  fun setLibraryViewType(type: LibraryViewType) {
+  libraryViewTypeInternal = type
+  prefs.put("LIBRARY_VIEW_TYPE", type.name)
+  try { prefs.flush() } catch (_: Exception) {}
+  }
+  
+  // Navigation history for back/forward buttons
+  private val navigationHistory = mutableListOf<NavEntry>()
+  private var historyIndex = -1
+  
+  data class NavEntry(
+      val localPlaylist: String? = null,
+      val artistId: String? = null,
+      val playlistId: String? = null,
+      val albumId: String? = null,
+      val mainTabIndex: Int? = null  // Track main sidebar tab selection
+  )
+  
+  val canGoBack: Boolean get() = historyIndex > 0
+  val canGoForward: Boolean get() = historyIndex < navigationHistory.size - 1
+  
+  fun navigateTo(localPlaylist: String? = null, artistId: String? = null, playlistId: String? = null, albumId: String? = null, mainTabIndex: Int? = null) {
+      // Remove any forward history when navigating to new page
+      while (navigationHistory.size > historyIndex + 1) {
+          navigationHistory.removeAt(navigationHistory.size - 1)
+      }
+      navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, mainTabIndex))
+      historyIndex = navigationHistory.size - 1
+  }
+  
+  fun goBack(): NavEntry? {
+      if (canGoBack) {
+          historyIndex--
+          return navigationHistory[historyIndex]
+      }
+      return null
+  }
+  
+  fun goForward(): NavEntry? {
+      if (canGoForward) {
+          historyIndex++
+          return navigationHistory[historyIndex]
+      }
+      return null
+  }
+  
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     // SoundCloud artist image fetching with enhanced fallback strategy
@@ -388,6 +442,8 @@ private var libraryViewTypeInternal by mutableStateOf(
     var showSliderStyleDialog by mutableStateOf(false)
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
+    var showPersistentPlayerDrawer by mutableStateOf(false)
+    var showLyricsDrawer by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showAiSettings by mutableStateOf(false)
     var showPrivacySettings by mutableStateOf(false)
@@ -467,12 +523,51 @@ private var libraryViewTypeInternal by mutableStateOf(
         try { prefs.flush() } catch (_: Exception) {}
     }
 
-    // Full gradient background toggle
-    var fullGradientBackground by mutableStateOf(prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false))
-    fun toggleFullGradientBackground(enabled: Boolean) {
-        fullGradientBackground = enabled
-        prefs.putBoolean("FULL_GRADIENT_BACKGROUND", enabled)
+    private fun loadBackgroundVisualStyle(): BackgroundVisualStyle {
+        val saved = prefs.get("BACKGROUND_VISUAL_STYLE", null)
+        if (saved != null) {
+            return runCatching { BackgroundVisualStyle.valueOf(saved) }
+                .getOrDefault(BackgroundVisualStyle.MATERIAL_EXPRESSIVE)
+        }
+        // Migrate legacy boolean
+        val legacyGradient = prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false)
+        return if (legacyGradient) BackgroundVisualStyle.GRADIENT_ACRYLIC
+        else BackgroundVisualStyle.MATERIAL_EXPRESSIVE
+    }
+
+    var backgroundVisualStyle by mutableStateOf(loadBackgroundVisualStyle())
+
+    fun updateBackgroundVisualStyle(style: BackgroundVisualStyle) {
+        backgroundVisualStyle = style
+        prefs.put("BACKGROUND_VISUAL_STYLE", style.name)
+        prefs.putBoolean("FULL_GRADIENT_BACKGROUND", style == BackgroundVisualStyle.GRADIENT_ACRYLIC)
         try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    /** Animated album-color gradient layer (Compose) — GRADIENT_ACRYLIC only. */
+    val useAnimatedAlbumGradient: Boolean
+        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+
+    /** Frosted / translucent chrome on sidebars & panels — GRADIENT_ACRYLIC only. */
+    val useFrostedGlassChrome: Boolean
+        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+
+    /** Root shell [Surface] alpha over optional gradient / system backdrop. */
+    fun mainShellContentAlpha(): Float = when (backgroundVisualStyle) {
+        BackgroundVisualStyle.MATERIAL_EXPRESSIVE -> 1f
+        BackgroundVisualStyle.GRADIENT_ACRYLIC -> 0.62f
+        BackgroundVisualStyle.NATIVE_MICA -> 0.88f
+    }
+
+    @Deprecated("Use backgroundVisualStyle / useAnimatedAlbumGradient", ReplaceWith("AppState.useAnimatedAlbumGradient"))
+    val fullGradientBackground: Boolean
+        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+
+    @Deprecated("Use updateBackgroundVisualStyle", ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE)"))
+    fun toggleFullGradientBackground(enabled: Boolean) {
+        updateBackgroundVisualStyle(
+            if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE
+        )
     }
 
     // Persistent side drawer toggle
@@ -2056,6 +2151,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun fetchArtistData(id: String) {
+        navigateTo(artistId = id)
         isExpanded = false
         selectedArtistId = id
         selectedPlaylistId = null
@@ -2344,6 +2440,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun fetchPlaylistData(id: String, thumbnailHint: String? = null) {
+        navigateTo(playlistId = id)
         isExpanded = false
         selectedPlaylistId = id
         selectedArtistId = null
@@ -2361,6 +2458,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun fetchAlbumData(id: String) {
+        navigateTo(albumId = id)
         isExpanded = false
         selectedAlbumId = id
         selectedArtistId = null

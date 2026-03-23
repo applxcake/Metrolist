@@ -319,6 +319,7 @@ private fun LibraryMixContent(
                         playlist = playlist,
                         colorScheme = colorScheme
                     ) {
+                        AppState.navigateTo(localPlaylist = playlist.type)
                         AppState.selectedLocalPlaylist = playlist.type
                     }
                 }
@@ -355,6 +356,7 @@ private fun LibraryMixContent(
                         playlist = playlist,
                         colorScheme = colorScheme
                     ) {
+                        AppState.navigateTo(localPlaylist = playlist.type)
                         AppState.selectedLocalPlaylist = playlist.type
                     }
                 }
@@ -404,6 +406,7 @@ private fun LibraryPlaylistsContent(
             // Auto playlists first
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistListItem(playlist, colorScheme) {
+                    AppState.navigateTo(localPlaylist = playlist.type)
                     AppState.selectedLocalPlaylist = playlist.type
                 }
             }
@@ -500,7 +503,6 @@ private fun LibraryArtistsContent(
         ) {
             items(filteredArtists) { artist ->
                 YTListItem(artist, colorScheme) {
-                    AppState.selectedArtistId = artist.id
                     AppState.fetchArtistData(artist.id)
                 }
             }
@@ -515,7 +517,6 @@ private fun LibraryArtistsContent(
         ) {
             items(filteredArtists) { artist ->
                 YTGridItem(artist, colorScheme) {
-                    AppState.selectedArtistId = artist.id
                     AppState.fetchArtistData(artist.id)
                 }
             }

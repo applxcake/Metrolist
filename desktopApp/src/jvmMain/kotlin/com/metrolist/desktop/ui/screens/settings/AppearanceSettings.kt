@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewCompact
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -72,12 +73,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.DefaultThemeColor
 import com.metrolist.desktop.state.AppLayout
+import com.metrolist.desktop.state.BackgroundVisualStyle
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ThemeMode
 import com.metrolist.desktop.ui.components.EnumDialog
 
 @Composable
-fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
+fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> Unit = {}) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState())
     ) {
@@ -120,12 +122,67 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme) {
  colorScheme = colorScheme
  )
 
- SettingsNavigationWithIcon(
- title = "Theme",
+  SettingsNavigationWithIcon(
+  title = "Theme",
                 subtitle = "Color palette and theme customization",
                 icon = Icons.Outlined.Palette,
                 colorScheme = colorScheme,
-                onClick = { AppState.showThemeSettings = true }
+                onClick = onNavigateToTheme
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        var showBackgroundStyleDialog by remember { mutableStateOf(false) }
+        SettingsGroup(
+            title = "Window & background",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("mica", "acrylic", "gradient", "glass", "backdrop", "material", "expressive")
+        ) {
+            SettingsNavigationWithIcon(
+                title = "Background & effects",
+                subtitle = when (AppState.backgroundVisualStyle) {
+                    BackgroundVisualStyle.MATERIAL_EXPRESSIVE ->
+                        "Material 3 Expressive — stock dynamic colors"
+                    BackgroundVisualStyle.GRADIENT_ACRYLIC ->
+                        "Animated album gradient + glass + system acrylic (where supported)"
+                    BackgroundVisualStyle.NATIVE_MICA ->
+                        "Windows Mica backdrop — subtle, no animated gradient"
+                },
+                icon = Icons.Outlined.Wallpaper,
+                colorScheme = colorScheme,
+                onClick = { showBackgroundStyleDialog = true }
+            )
+        }
+
+        if (showBackgroundStyleDialog) {
+            EnumDialog(
+                onDismiss = { showBackgroundStyleDialog = false },
+                onSelect = {
+                    AppState.updateBackgroundVisualStyle(it)
+                    showBackgroundStyleDialog = false
+                },
+                title = "Background & window effects",
+                current = AppState.backgroundVisualStyle,
+                values = BackgroundVisualStyle.entries.toList(),
+                valueText = { style ->
+                    when (style) {
+                        BackgroundVisualStyle.MATERIAL_EXPRESSIVE -> "Material 3 Expressive (default)"
+                        BackgroundVisualStyle.GRADIENT_ACRYLIC -> "Gradient & acrylic glass"
+                        BackgroundVisualStyle.NATIVE_MICA -> "Native Mica (Windows)"
+                    }
+                },
+                valueDescription = { style ->
+                    when (style) {
+                        BackgroundVisualStyle.MATERIAL_EXPRESSIVE ->
+                            "Solid surfaces and standard Material dynamic coloring from artwork. No animated gradient or system backdrop blur."
+                        BackgroundVisualStyle.GRADIENT_ACRYLIC ->
+                            "Cider / Apple Music–style flowing colors, frosted panels, and acrylic-style window backdrop on Windows 11."
+                        BackgroundVisualStyle.NATIVE_MICA ->
+                            "Uses Windows 11 Mica behind the window. Subtle translucency; no animated gradient layer."
+                    }
+                },
+                colorScheme = colorScheme
             )
         }
 
@@ -284,12 +341,21 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState())
     ) {
-        Text(
-            "Theme & Colors",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
+        // Back button and title row
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { AppState.showThemeSettings = false }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text(
+                "Theme & Colors",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
 
         // Theme preview mockup (like Android app)
         SettingsGroup(title = "Preview", colorScheme = colorScheme, searchKeywords = listOf("preview", "theme")) {

@@ -56,6 +56,7 @@ import javafx.application.Platform
 import com.metrolist.shared.model.*
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.AppLayout
 import com.metrolist.desktop.state.NavItem
 import com.metrolist.desktop.constants.*
 import com.metrolist.desktop.ui.theme.*
@@ -63,6 +64,10 @@ import com.metrolist.desktop.ui.components.*
 import com.metrolist.desktop.ui.screens.*
 import com.metrolist.desktop.ui.screens.settings.*
 import com.metrolist.desktop.ui.layouts.AppLayoutManager
+import com.metrolist.desktop.ui.layouts.ExpressLayout
+import com.metrolist.desktop.ui.layouts.ComfortableLayout
+import com.metrolist.desktop.ui.layouts.FocusedLayout
+import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.utils.TrayManager
 import com.metrolist.desktop.utils.WindowsMediaTransportControls
 import sh.calvin.reorderable.ReorderableItem
@@ -74,7 +79,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 @Composable
 fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
     val animatedPrimary by animateColorAsState(targetValue = AppState.seedColor, animationSpec = tween(1000))
-    val focusManager = LocalFocusManager.current
     
     MetrolistTheme(seedColor = animatedPrimary) {
         val colorScheme = MaterialTheme.colorScheme
@@ -91,46 +95,11 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
         val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
         val outlineColor = if (AppState.isWindowFocused && !AppState.isMaximized) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
         
-        var searchText by remember { mutableStateOf("") }
-        var isSearchFocused by remember { mutableStateOf(false) }
-        var selectedNavIndex by remember { mutableIntStateOf(
-            AppState.sidebarNavItems.filter { it.visible }
-                .indexOfFirst { it.id == AppState.defaultOpenTab }
-                .coerceAtLeast(0)
-        ) }
-        var isSidebarExpanded by remember { mutableStateOf(false) }
-
-        val visibleItems = if (AppState.isEditingSidebar) AppState.sidebarNavItems else AppState.sidebarNavItems.filter { it.visible }
-        val currentTitle = when (AppState.selectedLocalPlaylist) {
-            "top50" -> "My Top 50"
-            "downloaded" -> "Downloaded"
-            "cached" -> "Cached"
-            "uploaded" -> "Uploaded"
-            else -> if (AppState.showIntegrations) "Integrations" else visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
-        }
-
-        val pageKey = when {
-            AppState.showSignIn -> "signIn"
-            AppState.showIntegrations -> "integrations"
-            AppState.selectedLocalPlaylist != null -> "localPlaylist"
-            AppState.selectedArtistId != null -> "artist"
-            AppState.selectedPlaylistId != null -> "playlist"
-            AppState.selectedAlbumId != null -> "album"
-            searchText.isNotEmpty() || AppState.searchSummaryPage != null || AppState.searchResultPage != null -> "search"
-            else -> visibleItems.getOrNull(selectedNavIndex)?.id ?: "home"
-        }
-
-        val topBarAlpha by animateFloatAsState(
-            targetValue = if (AppState.isExpanded) 1f else (AppState.topBarScrollOffset / 300f).coerceIn(0f, 1f),
-            animationSpec = tween(200, easing = LinearEasing),
-            label = "topBarAlpha"
-        )
-
         // Use Surface with proper background color and ensure perfect clipping
         Surface(
             modifier = Modifier.fillMaxSize()
-                .clip(RoundedCornerShape(windowCornerRadius)), // Clip the entire surface first
-            color = colorScheme.background // Use proper background color for theme context
+                .clip(RoundedCornerShape(windowCornerRadius)),
+            color = colorScheme.background
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
@@ -140,428 +109,17 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
                         RoundedCornerShape(windowCornerRadius)
                     )
             ) {
-            Column(Modifier.fillMaxSize()) {
-                // Top bar - full width, at the top
-                CustomTitleBar(
-                    title = currentTitle,
-                    colorScheme = colorScheme,
-                    backgroundAlpha = topBarAlpha,
-                    searchText = searchText,
-                    onSearchChange = { searchText = it },
-                    onSearchFocusChange = { isSearchFocused = it },
-                    onClose = onClose,
-                    onMinimize = onMinimize,
-                    onMaximize = onMaximize,
-                    isSidebarExpanded = isSidebarExpanded,
-                    onToggleSidebar = {
-                        isSidebarExpanded = !isSidebarExpanded
-                        if (!isSidebarExpanded) AppState.isEditingSidebar = false
-                        focusManager.clearFocus()
-                    },
-                    isEditingSidebar = AppState.isEditingSidebar,
-                    onToggleEdit = {
-                        AppState.isEditingSidebar = !AppState.isEditingSidebar
-                        focusManager.clearFocus()
-                    }
-                )
-
-                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    val expansionProgress by animateFloatAsState(
-                        targetValue = if (isSidebarExpanded) 1f else 0f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
-                    )
-                    
-                    val sidebarWidth = lerp(SideRailCollapsedWidth, SideRailWidth, expansionProgress)
-                    
-                    Surface(
-                        modifier = Modifier.fillMaxHeight().width(sidebarWidth),
-                        color = colorScheme.surfaceContainer
-                    ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            // Sidebar Navigation Items
-                            val iconMap = mapOf(
-                                "home" to (Icons.Outlined.Home to Icons.Default.Home),
-                                "library" to (Icons.Outlined.LibraryMusic to Icons.Default.LibraryMusic),
-                                "history" to (Icons.Outlined.History to Icons.Default.History),
-                                "stats" to (MetrolistStatsIcon to MetrolistStatsIcon),
-                                "together" to (MetrolistTogetherIcon to MetrolistTogetherIcon)
-                            )
-                            
-                            if (AppState.isEditingSidebar) {
-                                val lazyListState = rememberLazyListState()
-                                val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-                                    val newList = AppState.sidebarNavItems.toMutableList()
-                                    val item = newList.removeAt(from.index)
-                                    newList.add(to.index, item)
-                                    AppState.saveSidebarNavItems(newList)
-                                }
-
-                                LazyColumn(
-                                    state = lazyListState,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    items(AppState.sidebarNavItems, key = { it.id }) { navItem ->
-                                        ReorderableItem(reorderableState, key = navItem.id) {
-                                            val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
-                                            EditingSidebarNavItem(
-                                                navItem = navItem,
-                                                icon = icons.first,
-                                                onToggleVisibility = { 
-                                                    val newList = AppState.sidebarNavItems.map { 
-                                                        if (it.id == navItem.id) it.copy(visible = !it.visible) else it 
-                                                    }
-                                                    AppState.saveSidebarNavItems(newList)
-                                                },
-                                                colorScheme = colorScheme,
-                                                modifier = Modifier.draggableHandle()
-                                            )
-                                        }
-                                    }
-                                }
-
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                                Text(
-                                    "Your Library",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
-                                )
-
-                                val editPlaylists = AppState.librarySections["Library"]
-                                    ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-                                if (editPlaylists.isNotEmpty()) {
-                                    val playlistListState = rememberLazyListState()
-                                    val playlistReorderState = rememberReorderableLazyListState(playlistListState) { from, to ->
-                                        val current = AppState.librarySections["Library"]
-                                            ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-                                        val ids = AppState.getOrderedPlaylists(current).map { it.id }.toMutableList()
-                                        val moved = ids.removeAt(from.index)
-                                        ids.add(to.index, moved)
-                                        AppState.savePlaylistOrder(ids)
-                                    }
-                                    LazyColumn(
-                                        state = playlistListState,
-                                        modifier = Modifier.weight(1f).fillMaxWidth()
-                                    ) {
-                                        items(AppState.getOrderedPlaylists(editPlaylists), key = { it.id }) { playlist ->
-                                            ReorderableItem(playlistReorderState, key = playlist.id) {
-                                                EditingPlaylistItem(
-                                                    playlist = playlist,
-                                                    isVisible = playlist.id !in AppState.hiddenPlaylistIds,
-                                                    onToggleVisibility = { AppState.togglePlaylistVisibility(playlist.id) },
-                                                    colorScheme = colorScheme,
-                                                    modifier = Modifier.draggableHandle()
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    Spacer(Modifier.weight(1f))
-                                }
-                            } else {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    visibleItems.forEachIndexed { idx, navItem ->
-                                        val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
-                                        val selected = selectedNavIndex == idx && !AppState.showSignIn && !AppState.showSettings && !AppState.showIntegrations && AppState.selectedArtistId == null && AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
-                                        val onClick = {
-                                            AppState.isExpanded = false
-                                            selectedNavIndex = idx
-                                            AppState.showSignIn = false
-                                            AppState.showSettings = false
-                                            AppState.showIntegrations = false
-                                            AppState.selectedLocalPlaylist = null
-                                            AppState.selectedArtistId = null
-                                            AppState.selectedPlaylistId = null
-                                            AppState.selectedAlbumId = null
-                                            searchText = ""
-                                            AppState.searchSummaryPage = null
-                                            AppState.searchResultPage = null
-                                            focusManager.clearFocus()
-                                        }
-                                        if (isSidebarExpanded) {
-                                            NavigationDrawerItem(
-                                                selected = selected,
-                                                onClick = onClick,
-                                                icon = { Icon(if (selected) icons.second else icons.first, navItem.label) },
-                                                label = { Text(navItem.label) },
-                                                colors = NavigationDrawerItemDefaults.colors(
-                                                    unselectedContainerColor = Color.Transparent
-                                                ),
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(56.dp)
-                                                    .clickable(
-                                                        interactionSource = remember { MutableInteractionSource() },
-                                                        indication = null,
-                                                        onClick = onClick
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(52.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (selected) colorScheme.secondaryContainer else Color.Transparent),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        if (selected) icons.second else icons.first,
-                                                        navItem.label,
-                                                        tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            if (isSidebarExpanded && !AppState.isEditingSidebar) {
-                                Spacer(Modifier.height(8.dp))
-
-                                // Library display state
-                                var librarySortMode by remember { mutableStateOf("Recents") }
-                                var libraryViewMode by remember { mutableStateOf("List") }
-                                var showSortMenu by remember { mutableStateOf(false) }
-
-                                val rawPlaylists = AppState.librarySections["Library"]
-                                    ?.filterIsInstance<PlaylistItem>()
-                                    ?.filter { it.id !in AppState.hiddenPlaylistIds }
-                                    ?: emptyList()
-                                val sortedPlaylists = when (librarySortMode) {
-                                    "Alphabetical" -> rawPlaylists.sortedBy { it.title }
-                                    "Creator"      -> rawPlaylists.sortedBy { it.author ?: "" }
-                                    "Recently Added" -> rawPlaylists.reversed()
-                                    else           -> AppState.getOrderedPlaylists(rawPlaylists)
-                                }
-
-                                // Header: "Your Library" + sort chip + view toggle
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                                        .alpha(expansionProgress),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        "Your Library",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    // Sort chip
-                                    Box {
-                                        TextButton(
-                                            onClick = { showSortMenu = true },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                            modifier = Modifier.height(28.dp)
-                                        ) {
-                                            Text(
-                                                librarySortMode,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colorScheme.onSurfaceVariant
-                                            )
-                                            Icon(
-                                                Icons.Outlined.KeyboardArrowDown, null,
-                                                modifier = Modifier.size(14.dp),
-                                                tint = colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = showSortMenu,
-                                            onDismissRequest = { showSortMenu = false }
-                                        ) {
-                                            listOf("Recents", "Recently Added", "Alphabetical", "Creator").forEach { mode ->
-                                                DropdownMenuItem(
-                                                    text = { Text(mode, style = MaterialTheme.typography.bodySmall) },
-                                                    onClick = { librarySortMode = mode; showSortMenu = false },
-                                                    leadingIcon = if (librarySortMode == mode) {
-                                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
-                                                    } else null
-                                                )
-                                            }
-                                        }
-                                    }
-                                    // View mode toggle
-                                    IconButton(
-                                        onClick = { libraryViewMode = if (libraryViewMode == "List") "Grid" else "List" },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
-                                        Icon(
-                                            if (libraryViewMode == "Grid") Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.GridView,
-                                            null,
-                                            modifier = Modifier.size(17.dp),
-                                            tint = colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                // Playlist content
-                                if (libraryViewMode == "Grid") {
-                                    LazyVerticalGrid(
-                                        columns = GridCells.Fixed(2),
-                                        modifier = Modifier.weight(1f).alpha(expansionProgress).padding(horizontal = 6.dp),
-                                        contentPadding = PaddingValues(bottom = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        gridItems(sortedPlaylists) { playlist ->
-                                            SidebarPlaylistGridEntry(playlist, colorScheme) { focusManager.clearFocus() }
-                                        }
-                                    }
-                                } else {
-                                    LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
-                                        items(sortedPlaylists) { playlist ->
-                                            SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() })
-                                        }
-                                    }
-                                }
-                            } else if (!AppState.isEditingSidebar) {
-                                // Collapsed sidebar: show playlist thumbnails in a vertical stack
-                                val rawPlaylists = AppState.getOrderedPlaylists(
-                                    AppState.librarySections["Library"]
-                                        ?.filterIsInstance<PlaylistItem>()
-                                        ?.filter { it.id !in AppState.hiddenPlaylistIds }
-                                        ?: emptyList()
-                                )
-                                LazyColumn(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    contentPadding = PaddingValues(vertical = 4.dp)
-                                ) {
-                                    items(rawPlaylists) { playlist ->
-                                        CollapsedPlaylistThumb(playlist, colorScheme) {
-                                            focusManager.clearFocus()
-                                        }
-                                    }
-                                }
-                            }
-                            
-                            Spacer(Modifier.height(12.dp))
-                        }
-                    }
-
-                    // Main Content
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight().clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        // Only clear focus if search is not currently focused to avoid interrupting typing
-                        if (!isSearchFocused) {
-                            focusManager.clearFocus()
-                        }
-                    }) {
-                        LaunchedEffect(pageKey) {
-                            AppState.topBarScrollOffset = if (pageKey in setOf("home", "artist")) 0 else Int.MAX_VALUE
-                        }
-
-                        // Top bar is now structural, no need for top padding
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            com.metrolist.desktop.ui.components.PageTransition(
-                                pageKey = pageKey
-                            ) { key ->
-                                when (key) {
-                                    "signIn" -> EmbeddedSignInView(
-                                        onAuthDataExtracted = { cookie, visitorData, dataSyncId -> AppState.updateAuth(cookie, visitorData, dataSyncId) },
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                    "integrations" -> IntegrationsScreen(colorScheme)
-                                    "artist" -> {
-                                        val artistId = AppState.selectedArtistId
-                                        if (artistId != null) {
-                                            ArtistScreen(colorScheme)
-                                        } else {
-                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text("No artist selected")
-                                            }
-                                        }
-                                    }
-                                    "playlist" -> {
-                                        val playlistId = AppState.selectedPlaylistId
-                                        if (playlistId != null) {
-                                            PlaylistScreen(colorScheme)
-                                        } else {
-                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text("No playlist selected")
-                                            }
-                                        }
-                                    }
-                                    "album" -> {
-                                        val albumId = AppState.selectedAlbumId
-                                        if (albumId != null) {
-                                            AlbumScreen(albumId, colorScheme)
-                                        } else {
-                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                Text("No album selected")
-                                            }
-                                        }
-                                    }
-                                    "search" -> SearchResultsList(colorScheme)
-                                    "localPlaylist" -> LocalPlaylistScreen(AppState.selectedLocalPlaylist ?: "top50", colorScheme)
-                                    "home" -> HomeScreen(colorScheme)
-                                    "library" -> LibraryScreen(AppState.librarySections, colorScheme)
-                                    "history" -> HistoryScreen(colorScheme)
-                                    "stats" -> StatsScreen(colorScheme)
-                                    "together" -> TogetherScreen(colorScheme)
-                                    else -> HomeScreen(colorScheme)
-                                }
-                            }
-                        }
-
-                        // Always keep ExpandedPlayerView composed so the animated gradient
-                        // and image loading are pre-initialized, eliminating first-open stutter.
-                        // Use graphicsLayer to slide/fade it in/out instead of AnimatedVisibility.
-                        if (AppState.currentTrack != null) {
-                            val expandTransition = updateTransition(targetState = AppState.isExpanded, label = "expandedPlayer")
-                            val expandOffset by expandTransition.animateFloat(
-                                transitionSpec = {
-                                    if (targetState) tween(400, easing = EaseOutCubic)
-                                    else tween(300, easing = EaseInCubic)
-                                },
-                                label = "expandOffset"
-                            ) { expanded -> if (expanded) 1f else 0f }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        translationY = size.height * (1f - expandOffset)
-                                        alpha = expandOffset.coerceIn(0f, 1f)
-                                    }
-                                    .padding(top = if (expandOffset > 0.5f) 48.dp else 0.dp) // Ensure it doesn't go behind titlebar
-                                    .background(colorScheme.background.copy(alpha = expandOffset))
-                            ) {
-                                ExpandedPlayerView()
-                            }
-                        }
-                    }
-                }
-                
-                AnimatedVisibility(
-                    visible = AppState.currentTrack != null,
-                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                ) {
-                    StandardBottomPlayer(colorScheme)
-                }
-
-                AddToPlaylistDialog()
-                
-                // Settings overlay - floating window
-                if (AppState.showSettings) {
-                    SettingsOverlay(colorScheme)
+                // Route to appropriate layout based on AppState.appLayout
+                when (AppState.appLayout) {
+                    AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
+                    AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
+                    AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
+                    else -> ExpressLayout(onClose, onMinimize, onMaximize)
                 }
             }
         }
-        }
     }
 }
-
 // Settings categories for sidebar navigation
 private enum class SettingsSection(
     val title: String,
@@ -745,27 +303,39 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 ) {
                     // Animated content transition when switching categories
                     Box(modifier = Modifier.fillMaxSize()) {
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = selectedSection,
-                            transitionSpec = {
-                                val isForward = targetState.ordinal > initialState.ordinal
-                                (slideInVertically(
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    initialOffsetY = { if (isForward) it else -it }
-                                ) + fadeIn(
-                                    animationSpec = tween(300)
-                                )) togetherWith (slideOutVertically(
-                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                    targetOffsetY = { if (isForward) -it else it }
-                                ) + fadeOut(
-                                    animationSpec = tween(200)
-                                ))
-                            },
-                            label = "settingsContent"
-                        ) { section ->
-                            section.screen(colorScheme)
+                        // Check if we should show theme settings subpage
+                        if (AppState.showThemeSettings) {
+                            ThemeSettingsScreen(colorScheme)
+                        } else {
+                            androidx.compose.animation.AnimatedContent(
+                                targetState = selectedSection,
+                                transitionSpec = {
+                                    val isForward = targetState.ordinal > initialState.ordinal
+                                    (slideInVertically(
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                        initialOffsetY = { if (isForward) it else -it }
+                                    ) + fadeIn(
+                                        animationSpec = tween(300)
+                                    )) togetherWith (slideOutVertically(
+                                        animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                        targetOffsetY = { if (isForward) -it else it }
+                                    ) + fadeOut(
+                                        animationSpec = tween(200)
+                                    ))
+                                },
+                                label = "settingsContent"
+                            ) { section ->
+                                // Pass navigation callback for Appearance section
+                                when (section) {
+                                    SettingsSection.APPEARANCE -> AppearanceSettingsScreen(
+                                        colorScheme = colorScheme,
+                                        onNavigateToTheme = { AppState.showThemeSettings = true }
+                                    )
+                                    else -> section.screen(colorScheme)
+                                }
+                            }
                         }
-                        
+
                         // Search query chip at bottom when searching
                         if (searchQuery.isNotEmpty()) {
                             Surface(
@@ -1214,6 +784,69 @@ private fun saveWindowState(state: WindowState) {
     AppState.prefs.putInt("WINDOW_WIDTH", state.size.width.value.toInt())
     AppState.prefs.putInt("WINDOW_HEIGHT", state.size.height.value.toInt())
     AppState.prefs.flush()
+}
+
+// Required exports for AppLayouts.kt
+@Composable
+fun MainContentArea(
+    pageKey: String,
+    searchText: String,
+    isSearchFocused: Boolean,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    showFloatingControls: Boolean = false,
+    windowControls: Triple<() -> Unit, () -> Unit, () -> Unit>? = null
+) {
+    // Simple content area for AppLayouts - renders page content
+    val focusManager = LocalFocusManager.current
+    
+    Box(modifier = modifier.background(colorScheme.surface, RoundedCornerShape(10.dp))) {
+        com.metrolist.desktop.ui.components.PageTransition(
+            pageKey = pageKey
+        ) { key ->
+            when (key) {
+                "signIn" -> EmbeddedSignInView(
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId -> AppState.updateAuth(cookie, visitorData, dataSyncId) },
+                    modifier = Modifier.fillMaxSize()
+                )
+                "integrations" -> IntegrationsScreen(colorScheme)
+                "artist" -> {
+                    val artistId = AppState.selectedArtistId
+                    if (artistId != null) ArtistScreen(colorScheme)
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No artist selected") }
+                }
+                "playlist" -> {
+                    val playlistId = AppState.selectedPlaylistId
+                    if (playlistId != null) PlaylistScreen(colorScheme)
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No playlist selected") }
+                }
+                "album" -> {
+                    val albumId = AppState.selectedAlbumId
+                    if (albumId != null) AlbumScreen(albumId, colorScheme)
+                    else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No album selected") }
+                }
+                "search" -> SearchResultsList(colorScheme)
+                "localPlaylist" -> LocalPlaylistScreen(AppState.selectedLocalPlaylist ?: "top50", colorScheme)
+                "home" -> HomeScreen(colorScheme)
+                "library" -> LibraryScreen(AppState.librarySections, colorScheme)
+                "history" -> HistoryScreen(colorScheme)
+                "stats" -> StatsScreen(colorScheme)
+                "together" -> TogetherScreen(colorScheme)
+                else -> HomeScreen(colorScheme)
+            }
+        }
+    }
+}
+
+@Composable
+fun MainContentAreaWithFloatingControls(
+    pageKey: String,
+    searchText: String,
+    isSearchFocused: Boolean,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier
+) {
+    MainContentArea(pageKey, searchText, isSearchFocused, colorScheme, modifier, showFloatingControls = true)
 }
 
 fun main() {

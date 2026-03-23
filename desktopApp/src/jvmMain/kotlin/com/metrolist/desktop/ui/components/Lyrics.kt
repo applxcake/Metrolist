@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +18,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,6 +33,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.font.FontWeight
@@ -158,50 +163,72 @@ fun parseLrc(lyrics: String): List<LyricsEntry> {
     return result.sortedBy { it.time }
 }
 
+/**
+ * Lyrics as shown in the player: LRC (tagged), or plain text lines (one [LyricsEntry] per line).
+ * Matches provider output from [AppState] (LRCLib, BetterLyrics, SimpMusic, LyricsPlus, YouTube).
+ */
+fun parseLyricsForDisplay(raw: String?): List<LyricsEntry> {
+    if (raw.isNullOrBlank()) return emptyList()
+    val t = raw.trim()
+    if (t.equals("Lyrics not found", ignoreCase = true)) return emptyList()
+    if (t.startsWith("[")) return parseLrc(raw)
+    return t.lines().mapIndexedNotNull { idx, line ->
+        val text = line.trim()
+        if (text.isEmpty()) null else LyricsEntry(time = idx * 100L, text = text)
+    }
+}
+
 // ── Main composable ────────────────────────────────────────────────────────
 
 @Composable
 fun DesktopLyricsView() {
-    val lyricsRaw    = AppState.currentLyrics
-    val loading      = AppState.isLyricsLoading
-    val provider     = AppState.currentLyricsProvider
-    val lyrics       = remember(lyricsRaw) { lyricsRaw?.let { parseLrc(it) } ?: emptyList() }
-    val playerPos    by AppState.player.currentPosition.collectAsState(0L)
-    val lazyListState = rememberLazyListState()
-    val colorScheme  = MaterialTheme.colorScheme
+    val lyricsRaw = AppState.currentLyrics
+    val loading = AppState.isLyricsLoading
+    val provider = AppState.currentLyricsProvider
+    val lyrics = remember(lyricsRaw) { parseLyricsForDisplay(lyricsRaw) }
+    val isLrcSynced = remember(lyricsRaw, lyrics) {
+        lyricsRaw?.trimStart()?.startsWith("[") == true && lyrics.isNotEmpty()
+    }
+    val isNotFound = remember(lyricsRaw) {
+        lyricsRaw?.trim().equals("Lyrics not found", ignoreCase = true) == true
+    }
 
-    // High-frequency (8 ms) extrapolated position — necessary for per-word transitions.
-    // Android Lyrics.kt uses exactly the same 8 ms poll interval.
+    val playerPos by AppState.player.currentPosition.collectAsState(0L)
+    val lazyListState = rememberLazyListState()
+    val colorScheme = MaterialTheme.colorScheme
+
     var effectivePosition by remember { mutableLongStateOf(0L) }
     LaunchedEffect(playerPos, AppState.isPlaying) {
-        val basePos   = playerPos
-        val baseTime  = System.currentTimeMillis()
+        val basePos = playerPos
+        val baseTime = System.currentTimeMillis()
         while (isActive) {
-            effectivePosition = if (AppState.isPlaying) basePos + (System.currentTimeMillis() - baseTime)
-                                else basePos
+            effectivePosition = if (AppState.isPlaying) basePos + (System.currentTimeMillis() - baseTime) else basePos
             delay(8L)
         }
     }
 
-    val currentLineIndex = remember(effectivePosition, lyrics) {
-        lyrics.indexOfLast { it.time <= effectivePosition }
+    val currentLineIndex = remember(effectivePosition, lyrics, isLrcSynced) {
+        if (!isLrcSynced || lyrics.isEmpty()) -1
+        else lyrics.indexOfLast { it.time <= effectivePosition }.coerceAtLeast(0)
     }
 
     var isAutoScrollEnabled by remember { mutableStateOf(true) }
-    var isAutoScrolling     by remember { mutableStateOf(false) }
+    var isAutoScrolling by remember { mutableStateOf(false) }
     val resyncTrigger = remember { mutableStateOf(0) }
 
     LaunchedEffect(lazyListState.isScrollInProgress) {
-        if (lazyListState.isScrollInProgress && !isAutoScrolling) isAutoScrollEnabled = false
+        if (lazyListState.isScrollInProgress && !isAutoScrolling && isLrcSynced) isAutoScrollEnabled = false
     }
-    LaunchedEffect(currentLineIndex) {
+    LaunchedEffect(currentLineIndex, isLrcSynced) {
+        if (!isLrcSynced) return@LaunchedEffect
         if (currentLineIndex >= 0 && isAutoScrollEnabled) {
             isAutoScrolling = true
             lazyListState.animateScrollToItem(maxOf(0, currentLineIndex - 2))
             isAutoScrolling = false
         }
     }
-    LaunchedEffect(resyncTrigger.value) {
+    LaunchedEffect(resyncTrigger.value, isLrcSynced) {
+        if (!isLrcSynced) return@LaunchedEffect
         if (resyncTrigger.value > 0 && currentLineIndex >= 0) {
             isAutoScrolling = true
             lazyListState.animateScrollToItem(maxOf(0, currentLineIndex - 2))
@@ -212,51 +239,111 @@ fun DesktopLyricsView() {
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            loading       -> CircularProgressIndicator()
+            loading -> CircularProgressIndicator(color = colorScheme.primary)
+            isNotFound -> Text(
+                "Lyrics not found",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                fontWeight = FontWeight.Medium
+            )
             lyrics.isEmpty() -> Text(
-                "No lyrics found",
-                color = colorScheme.onSurface.copy(alpha = 0.7f),
-                fontSize = 18.sp
+                "No lyrics for this track",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
             else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    state = lazyListState,
-                    contentPadding = PaddingValues(vertical = 64.dp)
-                ) {
-                    if (provider != null) {
-                        item {
-                            Text(
-                                text = "Lyrics from $provider",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        tonalElevation = 1.dp,
+                        color = colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                state = lazyListState,
+                                contentPadding = PaddingValues(top = 72.dp, bottom = 96.dp)
+                            ) {
+                                if (provider != null) {
+                                    item {
+                                        Text(
+                                            text = "Source · $provider",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colorScheme.primary.copy(alpha = 0.85f),
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(bottom = 16.dp)
+                                        )
+                                    }
+                                }
+                                itemsIndexed(lyrics, key = { idx, e -> "${idx}_${e.time}_${e.text.take(32)}" }) { idx, entry ->
+                                    val active = if (!isLrcSynced) true else idx == currentLineIndex
+                                    val past = if (!isLrcSynced) false else idx < currentLineIndex
+                                    LyricsLine(
+                                        entry = entry,
+                                        isActive = active,
+                                        isPast = past,
+                                        effectivePosition = effectivePosition,
+                                        activeColor = colorScheme.primary,
+                                        onSeek = {
+                                            if (isLrcSynced) AppState.player.seekTo(entry.time)
+                                        }
+                                    )
+                                }
+                            }
+                            // Top / bottom expressive fades (Material 3 depth)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .align(Alignment.TopCenter)
+                            ) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to colorScheme.surfaceContainerLow,
+                                            1f to Color.Transparent
+                                        )
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .align(Alignment.BottomCenter)
+                            ) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.Transparent,
+                                            1f to colorScheme.surfaceContainerLow
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
-                    itemsIndexed(lyrics) { idx, entry ->
-                        LyricsLine(
-                            entry            = entry,
-                            isActive         = idx == currentLineIndex,
-                            isPast           = idx < currentLineIndex,
-                            effectivePosition = effectivePosition,
-                            activeColor      = colorScheme.primary,
-                            onSeek           = { AppState.player.seekTo(entry.time) }
-                        )
-                    }
-                }
 
-                AnimatedVisibility(
-                    visible  = !isAutoScrollEnabled,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-                    enter    = fadeIn(tween(200)),
-                    exit     = fadeOut(tween(200))
-                ) {
-                    FilledTonalButton(onClick = { isAutoScrollEnabled = true; resyncTrigger.value++ }) {
-                        Icon(Icons.Rounded.Sync, contentDescription = "Resync", modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Resync", style = MaterialTheme.typography.labelLarge)
+                    AnimatedVisibility(
+                        visible = !isAutoScrollEnabled && isLrcSynced,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+                        enter = fadeIn(tween(220)),
+                        exit = fadeOut(tween(180))
+                    ) {
+                        FilledTonalButton(
+                            onClick = { isAutoScrollEnabled = true; resyncTrigger.value++ },
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Follow playback", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }
@@ -342,7 +429,7 @@ private fun LyricsLine(
                     animationSpec = spring(stiffness = Spring.StiffnessMedium),
                     label         = "wordGlow"
                 )
-                val weight = when {
+                val fontWeight = when {
                     hasWordPassed -> FontWeight.Bold
                     isWordActive  -> FontWeight.ExtraBold
                     else          -> FontWeight.Medium
@@ -351,7 +438,7 @@ private fun LyricsLine(
                 Text(
                     text       = if (idx < words.lastIndex) "${word.text} " else word.text,
                     color      = activeColor.copy(alpha = alpha),
-                    fontWeight = weight,
+                    fontWeight = fontWeight,
                     fontSize   = if (isActive) activeFontSp else idleFontSp,
                     lineHeight = if (isActive) activeLineHSp else idleLineHSp,
                     style      = if (glowIntensity > 0.02f) LocalTextStyle.current.copy(

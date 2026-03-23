@@ -10,7 +10,8 @@ val ExpandedThumbnailCornerRadius = 8.dp
 val DefaultThemeColor = Color(0xFFED5564)
 
 val SideRailWidth = 240.dp
-val SideRailCollapsedWidth = 80.dp
+val SideRailCollapsedWidth = 56.dp
+val SideRailExpandThreshold = 180.dp  // New threshold for expansion
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
 
