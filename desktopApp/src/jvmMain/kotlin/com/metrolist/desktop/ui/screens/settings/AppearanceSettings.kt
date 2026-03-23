@@ -137,17 +137,19 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
         SettingsGroup(
             title = "Window & background",
             colorScheme = colorScheme,
-            searchKeywords = listOf("mica", "acrylic", "gradient", "glass", "backdrop", "material", "expressive")
+            searchKeywords = listOf("mica", "acrylic", "gradient", "glass", "backdrop", "material", "expressive", "tabbed")
         ) {
             SettingsNavigationWithIcon(
-                title = "Background & effects",
+                title = "Window backdrop",
                 subtitle = when (AppState.backgroundVisualStyle) {
-                    BackgroundVisualStyle.MATERIAL_EXPRESSIVE ->
-                        "Material 3 Expressive — stock dynamic colors"
-                    BackgroundVisualStyle.GRADIENT_ACRYLIC ->
-                        "Animated album gradient + glass + system acrylic (where supported)"
-                    BackgroundVisualStyle.NATIVE_MICA ->
-                        "Windows Mica backdrop — subtle, no animated gradient"
+                    BackgroundVisualStyle.NONE ->
+                        "No backdrop"
+                    BackgroundVisualStyle.MICA ->
+                        "Windows Mica backdrop"
+                    BackgroundVisualStyle.TABBED ->
+                        "Windows Tabbed backdrop"
+                    BackgroundVisualStyle.ACRYLIC ->
+                        "Acrylic backdrop"
                 },
                 icon = Icons.Outlined.Wallpaper,
                 colorScheme = colorScheme,
@@ -162,24 +164,27 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                     AppState.updateBackgroundVisualStyle(it)
                     showBackgroundStyleDialog = false
                 },
-                title = "Background & window effects",
+                title = "Window backdrop",
                 current = AppState.backgroundVisualStyle,
                 values = BackgroundVisualStyle.entries.toList(),
                 valueText = { style ->
                     when (style) {
-                        BackgroundVisualStyle.MATERIAL_EXPRESSIVE -> "Material 3 Expressive (default)"
-                        BackgroundVisualStyle.GRADIENT_ACRYLIC -> "Gradient & acrylic glass"
-                        BackgroundVisualStyle.NATIVE_MICA -> "Native Mica (Windows)"
+                        BackgroundVisualStyle.NONE -> "None"
+                        BackgroundVisualStyle.MICA -> "Mica"
+                        BackgroundVisualStyle.TABBED -> "Tabbed"
+                        BackgroundVisualStyle.ACRYLIC -> "Acrylic"
                     }
                 },
                 valueDescription = { style ->
                     when (style) {
-                        BackgroundVisualStyle.MATERIAL_EXPRESSIVE ->
-                            "Solid surfaces and standard Material dynamic coloring from artwork. No animated gradient or system backdrop blur."
-                        BackgroundVisualStyle.GRADIENT_ACRYLIC ->
-                            "Cider / Apple Music–style flowing colors, frosted panels, and acrylic-style window backdrop on Windows 11."
-                        BackgroundVisualStyle.NATIVE_MICA ->
-                            "Uses Windows 11 Mica behind the window. Subtle translucency; no animated gradient layer."
+                        BackgroundVisualStyle.NONE ->
+                            "No window backdrop effect"
+                        BackgroundVisualStyle.MICA ->
+                            "Mica backdrop"
+                        BackgroundVisualStyle.TABBED ->
+                            "Tabbed backdrop"
+                        BackgroundVisualStyle.ACRYLIC ->
+                            "Acrylic backdrop"
                     }
                 },
                 colorScheme = colorScheme
@@ -188,8 +193,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
 
         Spacer(Modifier.height(16.dp))
 
-        // --- Cider-inspired UI customizations ---
-        SettingsGroup(title = "Cider-Inspired UI", colorScheme = colorScheme, searchKeywords = listOf("layout", "drawer", "sidebar", "gradient", "persistent", "cider")) {
+        SettingsGroup(title = "Layouts", colorScheme = colorScheme, searchKeywords = listOf("layout", "drawer", "sidebar", "gradient", "persistent", "cider")) {
             // App layout selector
             SettingsNavigationWithIcon(
                 title = "App Layout",
@@ -204,28 +208,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 onClick = { AppState.showLayoutDialog = true }
             )
 
-            // ...removed full gradient background toggle...
-
-            // Persistent side drawer toggle
-            SettingsToggleWithIcon(
-                title = "Persistent Side Drawer",
-                subtitle = "Keep lyrics/album art/queue visible while browsing",
-                icon = Icons.Outlined.TableRows,
-                checked = AppState.persistentSideDrawer,
-                onCheckedChange = { AppState.togglePersistentSideDrawer(it) },
-                colorScheme = colorScheme
-            )
-        }
-
-        SettingsGroup(title = "Mini-player", colorScheme = colorScheme, searchKeywords = listOf("mini", "player", "miniplayer")) {
-            SettingsToggleWithIcon(
-                title = "New mini player design",
-                subtitle = "Enhanced mini-player with improved layout",
-                icon = Icons.Outlined.ViewCompact,
-                checked = AppState.newMiniPlayerDesign,
-                onCheckedChange = { AppState.toggleNewMiniPlayerDesign(it) },
-                colorScheme = colorScheme
-            )
 
             SettingsToggleWithIcon(
                 title = "Pure black mini-player",
@@ -240,15 +222,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Player", colorScheme = colorScheme, searchKeywords = listOf("player", "panel", "card", "artist", "art")) {
-            SettingsToggleWithIcon(
-                title = "New player design",
-                subtitle = "Enhanced player interface with modern styling",
-                icon = Icons.Outlined.Palette,
-                checked = AppState.newPlayerDesign,
-                onCheckedChange = { AppState.toggleNewPlayerDesign(it) },
-                colorScheme = colorScheme
-            )
-
             SettingsToggleWithIcon(
                 title = "Hide player thumbnail",
                 subtitle = "Hide album artwork in the player interface",

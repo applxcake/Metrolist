@@ -57,6 +57,7 @@ import com.metrolist.shared.model.*
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.AppLayout
+import com.metrolist.desktop.state.BackgroundVisualStyle
 import com.metrolist.desktop.state.NavItem
 import com.metrolist.desktop.constants.*
 import com.metrolist.desktop.ui.theme.*
@@ -95,26 +96,48 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
         val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
         val outlineColor = if (AppState.isWindowFocused && !AppState.isMaximized) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
         
+        // Calculate background alpha based on backdrop style
+        val bgAlpha = when (AppState.backgroundVisualStyle) {
+            BackgroundVisualStyle.NONE -> 1f
+            BackgroundVisualStyle.MICA -> 0.85f
+            BackgroundVisualStyle.TABBED -> 0.85f
+            BackgroundVisualStyle.ACRYLIC -> 0.6f
+        }
+        
         // Use Surface with proper background color and ensure perfect clipping
         Surface(
-            modifier = Modifier.fillMaxSize()
-                .clip(RoundedCornerShape(windowCornerRadius)),
-            color = colorScheme.background
+            modifier = Modifier.fillMaxSize(),
+            color = colorScheme.background.copy(alpha = bgAlpha)
         ) {
             Box(
                 modifier = Modifier.fillMaxSize()
-                    .border(
-                        if (AppState.isMaximized) 0.dp else 1.dp,
-                        outlineColor,
-                        RoundedCornerShape(windowCornerRadius)
-                    )
             ) {
                 // Route to appropriate layout based on AppState.appLayout
-                when (AppState.appLayout) {
-                    AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
-                    AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
-                    AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
-                    else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                val contentPadding = if (AppState.isMaximized) 0.dp else 1.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                        .clip(RoundedCornerShape(windowCornerRadius))
+                        .border(
+                            if (AppState.isMaximized) 0.dp else 1.dp,
+                            outlineColor,
+                            RoundedCornerShape(windowCornerRadius)
+                        )
+                ) {
+                    when (AppState.appLayout) {
+                        AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
+                        AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
+                        AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
+                        else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                    }
+                }
+
+                // Expanded player - render at highest level to cover everything
+                if (AppState.currentTrack != null && AppState.isExpanded) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        ExpandedPlayerView()
+                    }
                 }
             }
         }
@@ -986,6 +1009,13 @@ fun main() {
             LaunchedEffect(window) {
                 TrayManager.initialize(window)
                 WindowsMediaTransportControls.initialize(window)
+                // Apply window backdrop effect
+                com.metrolist.desktop.utils.WindowsBackdrop.applyForStyle(window, AppState.backgroundVisualStyle)
+            }
+
+            // Re-apply backdrop when visual style changes
+            LaunchedEffect(window, AppState.backgroundVisualStyle) {
+                com.metrolist.desktop.utils.WindowsBackdrop.applyForStyle(window, AppState.backgroundVisualStyle)
             }
 
             // Update tray icon when playback state changes

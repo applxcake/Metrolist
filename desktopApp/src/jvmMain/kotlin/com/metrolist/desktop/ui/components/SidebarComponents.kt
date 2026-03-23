@@ -2,6 +2,7 @@
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
@@ -10,6 +11,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import java.awt.Cursor
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.model.*
@@ -113,7 +116,7 @@ fun SidebarContent(
             )
         }
 
-        // Library section (only when expanded and not editing)
+        // Library section
         if (isSidebarExpanded && !AppState.isEditingSidebar) {
             SidebarLibrarySection(
                 expansionProgress = expansionProgress,
@@ -124,14 +127,6 @@ fun SidebarContent(
         } else if (isSidebarExpanded && !AppState.isEditingSidebar) {
             Spacer(Modifier.weight(1f))
         }
-
-        // Account section at bottom
-        BottomAccountSection(
-            isSidebarExpanded = isSidebarExpanded,
-            expansionProgress = expansionProgress,
-            colorScheme = colorScheme,
-            onShowAccountPanel = onShowAccountPanel
-        )
 
         Spacer(Modifier.height(12.dp))
     }
@@ -208,7 +203,6 @@ private fun SidebarSearchField(
             }
         }
 
-        // Search history dropdown
         DropdownMenu(
             expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
             onDismissRequest = { onSearchFocusChange(false) },
@@ -285,7 +279,6 @@ private fun ColumnScope.EditableSidebarNavigation(
         modifier = Modifier.padding(start = 12.dp, bottom = 4.dp)
     )
 
-    // Editable playlists section
     EditablePlaylistsSection(colorScheme = colorScheme)
 }
 
@@ -351,9 +344,6 @@ private fun StandardSidebarNavigation(
     }
 }
 
-/**
- * Library section for expanded sidebar
- */
 @Composable
 private fun ColumnScope.SidebarLibrarySection(
     expansionProgress: Float,
@@ -363,6 +353,7 @@ private fun ColumnScope.SidebarLibrarySection(
 
     Spacer(Modifier.height(8.dp))
 
+    var isLibraryExpanded by remember { mutableStateOf(true) }
     var librarySortMode by remember { mutableStateOf("Recents") }
     var libraryViewMode by remember { mutableStateOf("List") }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -379,93 +370,96 @@ private fun ColumnScope.SidebarLibrarySection(
         else -> AppState.getOrderedPlaylists(rawPlaylists)
     }
 
-    // Library header with sort controls
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-            .alpha(expansionProgress),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "Your Library",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
+    // Library header with expand/collapse
+    SidebarSectionHeader(
+        title = "Library",
+        isExpanded = isLibraryExpanded,
+        onToggle = { isLibraryExpanded = !isLibraryExpanded },
+        colorScheme = colorScheme,
+        trailingContent = {
+            if (isLibraryExpanded) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Sort dropdown
+                    Box {
+                        TextButton(
+                            onClick = { showSortMenu = true },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Text(
+                                librarySortMode,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                Icons.Outlined.KeyboardArrowDown, null,
+                                modifier = Modifier.size(14.dp),
+                                tint = colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            listOf("Recents", "Recently Added", "Alphabetical", "Creator").forEach { mode ->
+                                DropdownMenuItem(
+                                    text = { Text(mode, style = MaterialTheme.typography.bodySmall) },
+                                    onClick = { librarySortMode = mode; showSortMenu = false },
+                                    leadingIcon = if (librarySortMode == mode) {
+                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
+                                    } else null
+                                )
+                            }
+                        }
+                    }
 
-        // Sort dropdown
-        Box {
-            TextButton(
-                onClick = { showSortMenu = true },
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.height(28.dp)
-            ) {
-                Text(
-                    librarySortMode,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorScheme.onSurfaceVariant
-                )
-                Icon(
-                    Icons.Outlined.KeyboardArrowDown, null,
-                    modifier = Modifier.size(14.dp),
-                    tint = colorScheme.onSurfaceVariant
-                )
-            }
-            DropdownMenu(
-                expanded = showSortMenu,
-                onDismissRequest = { showSortMenu = false }
-            ) {
-                listOf("Recents", "Recently Added", "Alphabetical", "Creator").forEach { mode ->
-                    DropdownMenuItem(
-                        text = { Text(mode, style = MaterialTheme.typography.bodySmall) },
-                        onClick = { librarySortMode = mode; showSortMenu = false },
-                        leadingIcon = if (librarySortMode == mode) {
-                            { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
-                        } else null
-                    )
+                    // View mode toggle
+                    IconButton(
+                        onClick = { libraryViewMode = if (libraryViewMode == "List") "Grid" else "List" },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            if (libraryViewMode == "Grid") Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.GridView,
+                            null,
+                            modifier = Modifier.size(17.dp),
+                            tint = colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
+    )
 
-        // View mode toggle
-        IconButton(
-            onClick = { libraryViewMode = if (libraryViewMode == "List") "Grid" else "List" },
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                if (libraryViewMode == "Grid") Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.GridView,
-                null,
-                modifier = Modifier.size(17.dp),
-                tint = colorScheme.onSurfaceVariant
-            )
-        }
-    }
-
-    // Playlist display (grid or list)
-    if (libraryViewMode == "Grid") {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.weight(1f).alpha(expansionProgress).padding(horizontal = 6.dp),
-            contentPadding = PaddingValues(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            gridItems(sortedPlaylists) { playlist ->
-                SidebarPlaylistGridEntry(
-                    playlist = playlist,
-                    colorScheme = colorScheme,
-                    onClick = { focusManager.clearFocus() }
-                )
+    // Playlist display (grid or list) - only show if expanded
+    if (isLibraryExpanded) {
+        if (libraryViewMode == "Grid") {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.weight(1f).alpha(expansionProgress).padding(horizontal = 6.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                gridItems(sortedPlaylists) { playlist ->
+                    SidebarPlaylistGridEntry(
+                        playlist = playlist,
+                        colorScheme = colorScheme,
+                        onClick = { focusManager.clearFocus() }
+                    )
+                }
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
+                items(sortedPlaylists) { playlist ->
+                    SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() })
+                }
             }
         }
     } else {
-        LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
-            items(sortedPlaylists) { playlist ->
-                SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() })
-            }
-        }
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -537,116 +531,6 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
 }
 
 /**
- * Bottom account section for sidebar
- */
-@Composable
-fun BottomAccountSection(
-    isSidebarExpanded: Boolean,
-    expansionProgress: Float,
-    colorScheme: ColorScheme,
-    onShowAccountPanel: () -> Unit
-) {
-    if (isSidebarExpanded) {
-        // Expanded mode - show card with username + profile picture
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .alpha(expansionProgress),
-            shape = RoundedCornerShape(12.dp),
-            color = colorScheme.surfaceContainerHigh,
-            onClick = onShowAccountPanel
-        ) {
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Profile picture
-                if (AppState.isSignedIn && AppState.profilePicUrl != null) {
-                    AsyncImage(
-                        url = AppState.profilePicUrl ?: "",
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                        shape = CircleShape
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.size(40.dp).background(colorScheme.surfaceVariant, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Outlined.AccountCircle,
-                            null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-
-                // Username and email column
-                Column(modifier = Modifier.weight(1f)) {
-                    if (AppState.isSignedIn) {
-                        Text(
-                            text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = colorScheme.onSurface
-                        )
-                        val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
-                        if (email != null) {
-                            Text(
-                                text = email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else {
-                        Text(
-                            "Not signed in",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-    } else {
-        // Compact mode - show profile picture only
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp)
-                .clickable { onShowAccountPanel() },
-            contentAlignment = Alignment.Center
-        ) {
-            if (AppState.isSignedIn && AppState.profilePicUrl != null) {
-                AsyncImage(
-                    url = AppState.profilePicUrl ?: "",
-                    modifier = Modifier.size(36.dp).clip(CircleShape),
-                    shape = CircleShape
-                )
-            } else {
-                Box(
-                    modifier = Modifier.size(36.dp).background(colorScheme.surfaceVariant, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.AccountCircle,
-                        null,
-                        tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
  * Sidebar with player and search (used in certain layouts)
  */
 @Composable
@@ -657,9 +541,8 @@ fun SidebarWithPlayerAndSearch(
     onShowAccountPanel: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Removed MiniPlayerInSidebar - player should not be in top left
 
-        // Search in sidebar (moved to top)
+        // Search at top
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -754,6 +637,72 @@ fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
  */
 private val MyStatsIcon = Icons.Outlined.BarChart
 private val MyTogetherIcon = Icons.Outlined.Group
+
+/**
+ * Collapsible section header for sidebar sections - Cider-style
+ */
+@Composable
+fun SidebarSectionHeader(
+    title: String,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    colorScheme: ColorScheme,
+    trailingContent: @Composable () -> Unit = {}
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (isExpanded) 0f else -90f,
+        animationSpec = tween(200),
+        label = "chevronRotation"
+    )
+
+    // Cider-style: pill-shaped header with rounded corners
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (isExpanded) colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                else Color.Transparent
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onToggle() }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                Icons.Outlined.KeyboardArrowDown,
+                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                modifier = Modifier.size(18.dp).rotate(rotation),
+                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+            )
+            Text(
+                title.uppercase(),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp,
+                color = colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+            )
+        }
+        trailingContent()
+    }
+
+    // Divider line after header (Cider style)
+    if (isExpanded) {
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            thickness = 0.5.dp,
+            color = colorScheme.outlineVariant.copy(alpha = 0.3f)
+        )
+    }
+}
 
 /**
  * Draggable handle for sidebar resizing

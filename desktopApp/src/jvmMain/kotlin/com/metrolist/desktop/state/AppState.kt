@@ -63,11 +63,19 @@ enum class AppLayout {
  */
 enum class BackgroundVisualStyle {
     /** Solid M3 surfaces; dynamic theme from artwork; no animated gradient; no system backdrop effects. */
-    MATERIAL_EXPRESSIVE,
-    /** Album-driven animated gradient + frosted chrome + Windows acrylic-style backdrop when available. */
-    GRADIENT_ACRYLIC,
+    NONE,
     /** Windows 11 Mica behind the window; subtle shell translucency; no animated gradient layer. */
-    NATIVE_MICA
+    MICA,
+    /** Windows 11 Tabbed backdrop (for tabbed apps). */
+    TABBED,
+    /** Album-driven animated gradient + frosted chrome + Windows acrylic-style backdrop when available. */
+    ACRYLIC;
+    // Legacy aliases for migration
+    companion object {
+        val MATERIAL_EXPRESSIVE = NONE
+        val NATIVE_MICA = MICA
+        val GRADIENT_ACRYLIC = ACRYLIC
+    }
 }
 
 data class NavItem(val id: String, val label: String, val visible: Boolean = true)
@@ -527,12 +535,12 @@ private var libraryViewTypeInternal by mutableStateOf(
         val saved = prefs.get("BACKGROUND_VISUAL_STYLE", null)
         if (saved != null) {
             return runCatching { BackgroundVisualStyle.valueOf(saved) }
-                .getOrDefault(BackgroundVisualStyle.MATERIAL_EXPRESSIVE)
+                .getOrDefault(BackgroundVisualStyle.NONE)
         }
         // Migrate legacy boolean
         val legacyGradient = prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false)
-        return if (legacyGradient) BackgroundVisualStyle.GRADIENT_ACRYLIC
-        else BackgroundVisualStyle.MATERIAL_EXPRESSIVE
+        return if (legacyGradient) BackgroundVisualStyle.ACRYLIC
+        else BackgroundVisualStyle.NONE
     }
 
     var backgroundVisualStyle by mutableStateOf(loadBackgroundVisualStyle())
@@ -540,30 +548,31 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateBackgroundVisualStyle(style: BackgroundVisualStyle) {
         backgroundVisualStyle = style
         prefs.put("BACKGROUND_VISUAL_STYLE", style.name)
-        prefs.putBoolean("FULL_GRADIENT_BACKGROUND", style == BackgroundVisualStyle.GRADIENT_ACRYLIC)
+        prefs.putBoolean("FULL_GRADIENT_BACKGROUND", style == BackgroundVisualStyle.ACRYLIC)
         try { prefs.flush() } catch (_: Exception) {}
     }
 
-    /** Animated album-color gradient layer (Compose) — GRADIENT_ACRYLIC only. */
+    /** Animated album-color gradient layer (Compose) — ACRYLIC only. */
     val useAnimatedAlbumGradient: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
 
-    /** Frosted / translucent chrome on sidebars & panels — GRADIENT_ACRYLIC only. */
+    /** Frosted / translucent chrome on sidebars & panels — ACRYLIC only. */
     val useFrostedGlassChrome: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
 
     /** Root shell [Surface] alpha over optional gradient / system backdrop. */
     fun mainShellContentAlpha(): Float = when (backgroundVisualStyle) {
-        BackgroundVisualStyle.MATERIAL_EXPRESSIVE -> 1f
-        BackgroundVisualStyle.GRADIENT_ACRYLIC -> 0.62f
-        BackgroundVisualStyle.NATIVE_MICA -> 0.88f
+        BackgroundVisualStyle.NONE -> 1f
+        BackgroundVisualStyle.ACRYLIC -> 0.62f
+        BackgroundVisualStyle.MICA -> 0.88f
+        BackgroundVisualStyle.TABBED -> 0.88f
     }
 
     @Deprecated("Use backgroundVisualStyle / useAnimatedAlbumGradient", ReplaceWith("AppState.useAnimatedAlbumGradient"))
     val fullGradientBackground: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.GRADIENT_ACRYLIC
+        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
 
-    @Deprecated("Use updateBackgroundVisualStyle", ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE)"))
+    @Deprecated("Use updateBackgroundVisualStyle", ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.ACRYLIC else BackgroundVisualStyle.NONE)"))
     fun toggleFullGradientBackground(enabled: Boolean) {
         updateBackgroundVisualStyle(
             if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE

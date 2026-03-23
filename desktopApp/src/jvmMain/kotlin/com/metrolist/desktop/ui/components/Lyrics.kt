@@ -181,7 +181,9 @@ fun parseLyricsForDisplay(raw: String?): List<LyricsEntry> {
 // ── Main composable ────────────────────────────────────────────────────────
 
 @Composable
-fun DesktopLyricsView() {
+fun DesktopLyricsView(
+    transparentBackground: Boolean = false
+) {
     val lyricsRaw = AppState.currentLyrics
     val loading = AppState.isLyricsLoading
     val provider = AppState.currentLyricsProvider
@@ -252,14 +254,21 @@ fun DesktopLyricsView() {
                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
             else -> {
+                val surfaceColor = if (transparentBackground) {
+                    Color.Transparent
+                } else {
+                    colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+                }
+                val surfaceTonal = if (transparentBackground) 0.dp else 1.dp
+                
                 Box(modifier = Modifier.fillMaxSize()) {
                     Surface(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                         shape = RoundedCornerShape(20.dp),
-                        tonalElevation = 1.dp,
-                        color = colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+                        tonalElevation = surfaceTonal,
+                        color = surfaceColor
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             LazyColumn(

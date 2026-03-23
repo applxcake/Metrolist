@@ -14,12 +14,13 @@ import java.awt.Cursor
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment as ComposeAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
@@ -30,6 +31,7 @@ import com.metrolist.desktop.ui.screens.*
 import com.metrolist.desktop.MainContentArea
 import com.metrolist.desktop.MainContentAreaWithFloatingControls
 import com.metrolist.desktop.SettingsOverlay
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.ui.platform.LocalFocusManager
 
 /**
@@ -72,7 +74,7 @@ fun WindowScope.ExpressLayout(
     var selectedNavIndex by remember { mutableIntStateOf(
         LayoutUtils.getDefaultNavIndex()
     ) }
-    var isSidebarVisible by remember { mutableStateOf(false) }
+    var isSidebarVisible by remember { mutableStateOf(true) }
     var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
     var showAccountPanel by remember { mutableStateOf(false) }
 
@@ -118,7 +120,8 @@ fun WindowScope.ExpressLayout(
             focusManager.clearFocus()
         },
         expansionProgress = expansionProgress,
-        hasTopBar = true
+        hasTopBar = true,
+        showPlayer = AppState.currentTrack != null && !AppState.isExpanded
     )
 }
 
@@ -193,7 +196,7 @@ fun WindowScope.FocusedLayout(
         onSidebarWidthChange = { sidebarWidth = it }
     )
 
-    TopBarPlayerLayout(
+    TopBarPlayerContent(
         layoutState = layoutState,
         colorScheme = colorScheme,
         onClose = onClose,
@@ -214,7 +217,7 @@ fun WindowScope.DynamicLayout(
 ) {
     val layoutState = rememberLayoutState()
 
-    TopBarPlayerLayout(
+    TopBarPlayerContent(
         layoutState = layoutState,
         colorScheme = MaterialTheme.colorScheme,
         onClose = onClose,
@@ -278,7 +281,8 @@ private fun WindowScope.StandardLayoutWithSidebar(
     isSidebarVisible: Boolean,
     onToggleSidebar: () -> Unit,
     expansionProgress: Float,
-    hasTopBar: Boolean
+    hasTopBar: Boolean,
+    showPlayer: Boolean = false
 ) {
     Column(Modifier.fillMaxSize()) {
         // Top bar (if enabled)
@@ -314,10 +318,17 @@ private fun WindowScope.StandardLayoutWithSidebar(
             pageKey = pageKey,
             isSidebarVisible = isSidebarVisible,
             expansionProgress = expansionProgress,
-            showDragHandle = true
+            showDragHandle = true,
+            showPlayer = showPlayer
         )
 
-        // Settings overlay
+        // Bottom player at Column level so it overlays everything
+        if (showPlayer) {
+            StandardBottomPlayer(colorScheme)
+        }
+
+        AddToPlaylistDialog()
+
         if (AppState.showSettings) {
             SettingsOverlay(colorScheme)
         }
@@ -340,6 +351,8 @@ private fun FloatingContentLayout(
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
 
     val frosted = AppState.useFrostedGlassChrome
+    val showPlayer = AppState.currentTrack != null && !AppState.isExpanded
+    
     Column(Modifier.fillMaxSize()) {
         if (layoutState.showAccountPanel) {
             FloatingAccountPanel(
@@ -364,13 +377,15 @@ private fun FloatingContentLayout(
                         onClose = onClose,
                         onMinimize = onMinimize,
                         onMaximize = onMaximize,
-                        colorScheme = colorScheme
+                        colorScheme = colorScheme,
+                        onShowAccountPanel = layoutState.onShowAccountPanel
                     )
 
                     ContentAreaWithFloatingControls(
                         pageKey = pageKey,
                         layoutState = layoutState,
-                        colorScheme = colorScheme
+                        colorScheme = colorScheme,
+                        bottomPadding = 0.dp
                     )
                 }
 
@@ -387,6 +402,11 @@ private fun FloatingContentLayout(
                 )
             }
         }
+        
+// Bottom player - placed at Column level so it overlays everything properly
+        if (showPlayer) {
+            StandardBottomPlayer(colorScheme)
+        }
 
         AddToPlaylistDialog()
 
@@ -400,7 +420,7 @@ private fun FloatingContentLayout(
  * Top bar with player layout (used by Focused and Dynamic)
  */
 @Composable
-private fun TopBarPlayerLayout(
+private fun TopBarPlayerContent(
     layoutState: LayoutState,
     colorScheme: ColorScheme,
     onClose: () -> Unit,
@@ -413,7 +433,8 @@ private fun TopBarPlayerLayout(
     val expansionProgress by LayoutUtils.rememberExpansionProgress(layoutState.sidebarWidth)
 
     Column(Modifier.fillMaxSize()) {
-        TopBarWithPlayer(
+        // This calls the actual TopBarWithPlayer from PlayerComponents
+        com.metrolist.desktop.ui.components.TopBarWithPlayer(
             colorScheme = colorScheme,
             searchText = layoutState.searchText,
             onSearchChange = layoutState.onSearchChange,
@@ -421,15 +442,11 @@ private fun TopBarPlayerLayout(
             onClose = onClose,
             onMinimize = onMinimize,
             onMaximize = onMaximize,
-            showSearchInTopBar = showSearchInTopBar
+            showSearchInTopBar = showSearchInTopBar,
+            showAccountPanel = layoutState.showAccountPanel,
+            onShowAccountPanel = layoutState.onShowAccountPanel,
+            onDismissAccountPanel = layoutState.onDismissAccountPanel
         )
-
-        if (layoutState.showAccountPanel) {
-            FloatingAccountPanel(
-                colorScheme = colorScheme,
-                onDismiss = layoutState.onDismissAccountPanel
-            )
-        }
 
         MainLayoutContent(
             layoutState = layoutState,
@@ -437,13 +454,19 @@ private fun TopBarPlayerLayout(
             pageKey = pageKey,
             isSidebarVisible = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
             expansionProgress = expansionProgress,
-            showDragHandle = true
+            showDragHandle = true,
+            showPlayer = AppState.currentTrack != null && !AppState.isExpanded
         )
 
         AddToPlaylistDialog()
 
         if (AppState.showSettings) {
             SettingsOverlay(colorScheme)
+        }
+
+        // Bottom player at Column level
+        if (AppState.currentTrack != null && !AppState.isExpanded) {
+            StandardBottomPlayer(colorScheme)
         }
     }
 }
@@ -458,66 +481,72 @@ private fun ColumnScope.MainLayoutContent(
     pageKey: String,
     isSidebarVisible: Boolean,
     expansionProgress: Float,
-    showDragHandle: Boolean
+    showDragHandle: Boolean,
+    showPlayer: Boolean = false
 ) {
     val frosted = AppState.useFrostedGlassChrome
-    Row(modifier = Modifier.weight(1f).fillMaxWidth().background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))) {
-        // Sidebar with animation
-        AnimatedVisibility(
-            visible = isSidebarVisible,
-            enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-            exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut()
-        ) {
-            Row {
-                Surface(
-                    modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                    color = colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.75f else 1f)
-                ) {
-                    SidebarContent(
-                        selectedNavIndex = layoutState.selectedNavIndex,
-                        isSidebarExpanded = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
-                        expansionProgress = expansionProgress,
-                        colorScheme = colorScheme,
-                        onNavSelect = layoutState.onNavSelect,
-                        onShowAccountPanel = layoutState.onShowAccountPanel
-                    )
+    
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // Main content area with bottom padding for player
+        Row(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))) {
+            // Sidebar with animation
+            AnimatedVisibility(
+                visible = isSidebarVisible,
+                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
+                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut()
+            ) {
+                Row {
+                    Surface(
+                        modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
+                        color = colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.75f else 1f)
+                    ) {
+                        SidebarContent(
+                            selectedNavIndex = layoutState.selectedNavIndex,
+                            isSidebarExpanded = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
+                            expansionProgress = expansionProgress,
+                            colorScheme = colorScheme,
+                            onNavSelect = layoutState.onNavSelect,
+                            onShowAccountPanel = layoutState.onShowAccountPanel
+                        )
+                    }
                 }
             }
-        }
 
-        // Drag handle (if enabled)
-        if (showDragHandle && isSidebarVisible) {
-            SidebarDragHandle(
-                sidebarWidth = layoutState.sidebarWidth,
-                onWidthChange = layoutState.onSidebarWidthChange,
-                colorScheme = colorScheme
+            // Drag handle (if enabled)
+            if (showDragHandle && isSidebarVisible) {
+                SidebarDragHandle(
+                    sidebarWidth = layoutState.sidebarWidth,
+                    onWidthChange = layoutState.onSidebarWidthChange,
+                    colorScheme = colorScheme
+                )
+            }
+
+            // Main content surface with bottom padding when player is showing
+            StandardContentSurface(
+                pageKey = pageKey,
+                layoutState = layoutState,
+                colorScheme = colorScheme,
+                isSidebarVisible = isSidebarVisible,
+                bottomPadding = 0.dp
             )
-        }
 
-        // Main content surface
-        StandardContentSurface(
-            pageKey = pageKey,
-            layoutState = layoutState,
-            colorScheme = colorScheme,
-            isSidebarVisible = isSidebarVisible
-        )
+            // Persistent player drawer
+            Surface(
+                modifier = Modifier.fillMaxHeight(),
+                color = colorScheme.surface
+            ) {
+                PersistentPlayerDrawer(
+                    colorScheme = colorScheme,
+                    modifier = Modifier.fillMaxHeight()
+                )
+            }
 
-        // Persistent player drawer
-        Surface(
-            modifier = Modifier.fillMaxHeight(),
-            color = colorScheme.surface
-        ) {
-            PersistentPlayerDrawer(
+            // Lyrics drawer
+            LyricsDrawer(
                 colorScheme = colorScheme,
                 modifier = Modifier.fillMaxHeight()
             )
         }
-
-        // Lyrics drawer
-        LyricsDrawer(
-            colorScheme = colorScheme,
-            modifier = Modifier.fillMaxHeight()
-        )
     }
 }
 
@@ -529,7 +558,8 @@ private fun RowScope.StandardContentSurface(
     pageKey: String,
     layoutState: LayoutState,
     colorScheme: ColorScheme,
-    isSidebarVisible: Boolean
+    isSidebarVisible: Boolean,
+    bottomPadding: Dp = 0.dp
 ) {
     Surface(
         modifier = Modifier.weight(1f).fillMaxHeight().padding(
@@ -539,21 +569,15 @@ private fun RowScope.StandardContentSurface(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                MainContentArea(
-                    pageKey = pageKey,
-                    searchText = layoutState.searchText,
-                    isSearchFocused = layoutState.isSearchFocused,
-                    colorScheme = colorScheme,
-                    modifier = Modifier.fillMaxSize(),
-                    showFloatingControls = true
-                )
-            }
-
-            if (AppState.currentTrack != null) {
-                StandardBottomPlayer(colorScheme)
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
+            MainContentArea(
+                pageKey = pageKey,
+                searchText = layoutState.searchText,
+                isSearchFocused = layoutState.isSearchFocused,
+                colorScheme = colorScheme,
+                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
+                showFloatingControls = true
+            )
         }
     }
 }
@@ -566,9 +590,10 @@ private fun FloatingControlsRow(
     onClose: () -> Unit,
     onMinimize: () -> Unit,
     onMaximize: () -> Unit,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    onShowAccountPanel: () -> Unit = {}
 ) {
-    Row(verticalAlignment = ComposeAlignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         FloatingSidebarControls(
             onToggleSidebar = { /* Handle sidebar toggle */ },
             colorScheme = colorScheme,
@@ -576,6 +601,17 @@ private fun FloatingControlsRow(
             isSidebarExpanded = true
         )
         Spacer(Modifier.weight(1f))
+        IconButton(
+            onClick = onShowAccountPanel,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Outlined.MoreVert,
+                contentDescription = "Account menu",
+                tint = colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
         WindowControls(
             onClose = onClose,
             onMinimize = onMinimize,
@@ -592,7 +628,8 @@ private fun FloatingControlsRow(
 private fun ColumnScope.ContentAreaWithFloatingControls(
     pageKey: String,
     layoutState: LayoutState,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    bottomPadding: Dp = 0.dp
 ) {
     Surface(
         modifier = Modifier.weight(1f).fillMaxSize().padding(
@@ -602,20 +639,14 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                MainContentAreaWithFloatingControls(
-                    pageKey = pageKey,
-                    searchText = layoutState.searchText,
-                    isSearchFocused = layoutState.isSearchFocused,
-                    colorScheme = colorScheme,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
-            if (AppState.currentTrack != null) {
-                StandardBottomPlayer(colorScheme)
-            }
+        Box(modifier = Modifier.fillMaxSize()) {
+            MainContentAreaWithFloatingControls(
+                pageKey = pageKey,
+                searchText = layoutState.searchText,
+                isSearchFocused = layoutState.isSearchFocused,
+                colorScheme = colorScheme,
+                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp)
+            )
         }
     }
 }

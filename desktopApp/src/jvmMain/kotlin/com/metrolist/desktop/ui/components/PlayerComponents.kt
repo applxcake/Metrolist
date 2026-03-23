@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.ui.components.WindowControls
+import com.metrolist.desktop.ui.components.FloatingAccountPanel
 
 /**
  * Top bar with integrated player and search functionality
@@ -36,6 +38,9 @@ fun TopBarWithPlayer(
     onMinimize: () -> Unit,
     onMaximize: () -> Unit,
     showSearchInTopBar: Boolean = false,
+    showAccountPanel: Boolean = false,
+    onShowAccountPanel: () -> Unit = {},
+    onDismissAccountPanel: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -58,6 +63,18 @@ fun TopBarWithPlayer(
                     Spacer(Modifier.weight(1f))
                 }
 
+                IconButton(
+                    onClick = onShowAccountPanel,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.MoreVert,
+                        contentDescription = "Account menu",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
                 Spacer(Modifier.weight(1f))
                 WindowControls(
                     onClose = onClose,
@@ -68,6 +85,13 @@ fun TopBarWithPlayer(
             }
             StandardBottomPlayer(colorScheme)
         }
+    }
+
+    if (showAccountPanel) {
+        FloatingAccountPanel(
+            colorScheme = colorScheme,
+            onDismiss = onDismissAccountPanel
+        )
     }
 }
 

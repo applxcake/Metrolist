@@ -132,13 +132,12 @@ fun WindowScope.CustomTitleBar(
         val frosted = AppState.useFrostedGlassChrome
         val bgColor = when {
             AppState.isExpanded -> Color.Transparent
-            frosted -> Color.White.copy(alpha = 0.10f)
+            frosted -> colorScheme.surfaceContainer.copy(alpha = 0.6f)
             else -> colorScheme.surfaceContainer
         }
         Surface(
             color = bgColor,
             modifier = Modifier.fillMaxWidth().height(48.dp)
-                .then(if (frosted && !AppState.isExpanded) Modifier.blur(32.dp) else Modifier)
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), 
