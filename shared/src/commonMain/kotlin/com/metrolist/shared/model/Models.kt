@@ -192,7 +192,7 @@ fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
         }
     }
 
-enum class LyricsProvider { AUTO, BETTERLYRICS, SIMPMUSIC, LRCLIB, LYRICSPLUS, YOUTUBE }
+enum class LyricsProvider { AUTO, BETTERLYRICS, SIMPMUSIC, LRCLIB, KUGOU, YOUTUBESUBTITLE, LYRICSPLUS, YOUTUBE }
 
 enum class ArtistSource { YOUTUBE, ITUNES, LASTFM, SOUNDCLOUD, CUSTOM }
 

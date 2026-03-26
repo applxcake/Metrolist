@@ -84,9 +84,9 @@ private fun parseBetterLyricsWords(data: String): List<WordTimestamp>? {
         val tokens = segment.split(":")
         if (tokens.size == 3) {
             val text    = decodeHtmlEntities(tokens[0].trim())
-            val startMs = (tokens[1].toDoubleOrNull() ?: return@mapNotNull null) * 1000.0
-            val endMs   = (tokens[2].toDoubleOrNull() ?: return@mapNotNull null) * 1000.0
-            if (text.isNotBlank()) WordTimestamp(text, startMs.toLong(), endMs.toLong()) else null
+            val startSecs = tokens[1].toDoubleOrNull() ?: return@mapNotNull null
+            val endSecs   = tokens[2].toDoubleOrNull() ?: return@mapNotNull null
+            if (text.isNotBlank()) WordTimestamp(text, startSecs, endSecs) else null
         } else null
     }
     return words.ifEmpty { null }
@@ -130,13 +130,14 @@ fun parseLrc(lyrics: String): List<LyricsEntry> {
                     val wordText = decodeHtmlEntities(wm.groupValues[4].trim())
                     if (wordText.isBlank()) null
                     else {
-                        val wordStart = parseTimeMs(
+                        val wordStartMs = parseTimeMs(
                             wm.groupValues[1].toLong(), wm.groupValues[2].toLong(), wm.groupValues[3]
                         )
-                        val wordEnd = wordMatches.getOrNull(idx + 1)?.let {
+                        val wordEndMs = wordMatches.getOrNull(idx + 1)?.let {
                             parseTimeMs(it.groupValues[1].toLong(), it.groupValues[2].toLong(), it.groupValues[3])
-                        } ?: (wordStart + 500L)
-                        WordTimestamp(wordText, wordStart, wordEnd)
+                        } ?: (wordStartMs + 500L)
+                        // Convert to seconds for WordTimestamp
+                        WordTimestamp(wordText, wordStartMs / 1000.0, wordEndMs / 1000.0)
                     }
                 }
                 val plainText = rawText.replace(Regex("""<\d{1,2}:\d{2}\.\d{2,3}>\s*"""), "").trim()
@@ -209,9 +210,19 @@ fun DesktopLyricsView(
         }
     }
 
-    val currentLineIndex = remember(effectivePosition, lyrics, isLrcSynced) {
-        if (!isLrcSynced || lyrics.isEmpty()) -1
-        else lyrics.indexOfLast { it.time <= effectivePosition }.coerceAtLeast(0)
+    // Use active line indices set for overlapping line support (duets, background vocals)
+    val activeLineIndices = remember(effectivePosition, lyrics, isLrcSynced) {
+        if (!isLrcSynced || lyrics.isEmpty()) emptySet()
+        else com.metrolist.shared.api.lyrics.LyricsUtils.findActiveLineIndices(lyrics, effectivePosition)
+    }
+    
+    val currentLineIndex = remember(activeLineIndices) {
+        if (activeLineIndices.isEmpty()) -1
+        else activeLineIndices
+            .filter { lyrics.getOrNull(it)?.isBackground == false }
+            .maxOrNull()
+            ?: activeLineIndices.maxOrNull()
+            ?: -1
     }
 
     var isAutoScrollEnabled by remember { mutableStateOf(true) }
@@ -291,11 +302,13 @@ fun DesktopLyricsView(
                                     }
                                 }
                                 itemsIndexed(lyrics, key = { idx, e -> "${idx}_${e.time}_${e.text.take(32)}" }) { idx, entry ->
-                                    val active = if (!isLrcSynced) true else idx == currentLineIndex
+                                    val active = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                     val past = if (!isLrcSynced) false else idx < currentLineIndex
+                                    val bgVisible = entry.isBackground && (activeLineIndices.contains(idx) || 
+                                        activeLineIndices.contains(idx - 1))
                                     LyricsLine(
                                         entry = entry,
-                                        isActive = active,
+                                        isActive = active || bgVisible,
                                         isPast = past,
                                         effectivePosition = effectivePosition,
                                         activeColor = colorScheme.primary,
@@ -398,10 +411,11 @@ private fun LyricsLine(
 
     // Background vocals are rendered slightly smaller and more transparent
     val bgScale     = if (isBackground) 0.85f else 1f
-    val activeFontSp = if (isBackground) 18.sp else 22.sp
-    val idleFontSp   = if (isBackground) 15.sp else 18.sp
-    val activeLineHSp = if (isBackground) 25.sp else 30.sp
-    val idleLineHSp   = if (isBackground) 22.sp else 26.sp
+    val isFullscreen = AppState.isExpanded
+    val activeFontSp = if (isBackground) (if (isFullscreen) 28.sp else 18.sp) else (if (isFullscreen) 35.sp else 22.sp)
+    val idleFontSp   = if (isBackground) (if (isFullscreen) 22.sp else 15.sp) else (if (isFullscreen) 28.sp else 18.sp)
+    val activeLineHSp = if (isBackground) (if (isFullscreen) 38.sp else 25.sp) else (if (isFullscreen) 48.sp else 30.sp)
+    val idleLineHSp   = if (isBackground) (if (isFullscreen) 32.sp else 22.sp) else (if (isFullscreen) 40.sp else 26.sp)
     val bgAlphaMul   = if (isBackground) 0.8f else 1f
 
     val textAlign   = agentTextAlign(agent, isBackground)

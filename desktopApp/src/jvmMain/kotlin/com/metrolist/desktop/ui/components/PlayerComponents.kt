@@ -23,6 +23,10 @@ import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.WindowControls
 import com.metrolist.desktop.ui.components.FloatingAccountPanel
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 
 /**
  * Top bar with integrated player and search functionality
@@ -238,7 +242,7 @@ fun MiniPlayerInSidebar(
             }
             IconButton(onClick = { AppState.togglePlay() }) {
                 Icon(
-                    if (AppState.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (AppState.isPlaying) "Pause" else "Play",
                     tint = colorScheme.onSurface
                 )
@@ -264,20 +268,20 @@ private fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Outlined.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
         }
         IconButton(
             onClick = onPlayPause,
             modifier = Modifier.size(36.dp)
         ) {
             Icon(
-                if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                 if (isPlaying) "Pause" else "Play",
                 modifier = Modifier.size(22.dp)
             )
         }
         IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Outlined.SkipNext, "Next", modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
         }
     }
 }

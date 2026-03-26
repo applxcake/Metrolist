@@ -30,9 +30,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -58,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.ui.theme.MetrolistPauseIcon
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 
 @Composable
@@ -308,7 +308,7 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
                             horizontalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             IconButton(onClick = { AppState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Outlined.SkipPrevious, null, modifier = Modifier.size(28.dp), tint = Color.White)
+                                Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(28.dp), tint = Color.White)
                             }
 
                             Surface(
@@ -319,7 +319,7 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        if (AppState.isPlaying) MetrolistPauseIcon else Icons.Outlined.PlayArrow,
+                                        if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                         null,
                                         modifier = Modifier.size(32.dp),
                                         tint = Color.White
@@ -328,7 +328,7 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
                             }
 
                             IconButton(onClick = { AppState.skipNext() }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Outlined.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
+                                Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
                             }
                         }
                     }
@@ -381,7 +381,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             interactionSource = backInteractionSource,
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = colorScheme.surfaceContainerHighest.copy(alpha = 1.0f), contentColor = colorScheme.onSurface),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight)
-        ) { Icon(Icons.Outlined.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
 
         Spacer(Modifier.width(8.dp))
 
@@ -402,6 +402,6 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             interactionSource = nextInteractionSource,
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = colorScheme.surfaceContainerHighest.copy(alpha = 1.0f), contentColor = colorScheme.onSurface),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight)
-        ) { Icon(Icons.Outlined.SkipNext, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
     }
 }

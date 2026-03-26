@@ -4,14 +4,12 @@ import com.metrolist.desktop.state.BackgroundVisualStyle
 import com.sun.jna.Memory
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Native
-import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinDef.HWND
-import com.sun.jna.platform.win32.WinNT.HRESULT
 import java.awt.Window
 
 object WindowsBackdrop {
     private interface DwmApiLib : com.sun.jna.Library {
-        fun DwmSetWindowAttribute(hwnd: HWND, dwAttribute: Int, pvAttribute: Memory, cbAttribute: Int): HRESULT
+        fun DwmSetWindowAttribute(hwnd: HWND, dwAttribute: Int, pvAttribute: Memory, cbAttribute: Int): Int
     }
 
     private val dwmApi: DwmApiLib? = runCatching {
@@ -27,11 +25,6 @@ object WindowsBackdrop {
     private const val BACKDROP_TABBEDWINDOW = 4    // Tabbed
     private const val BACKDROP_TRANSIENTWINDOW = 3 // Acrylic-like
 
-    private fun setBackdrop(hwnd: HWND, backdropType: Int) {
-        setIntAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, backdropType)
-    }
-
-    /** Syncs DWM backdrop with [BackgroundVisualStyle] (Windows only; no-op elsewhere). */
     fun applyForStyle(window: Window, style: BackgroundVisualStyle) {
         if (!isWindows()) return
         
@@ -39,7 +32,7 @@ object WindowsBackdrop {
             val handle = Native.getComponentPointer(window) ?: return
             val hwnd = HWND(handle)
 
-            // Ensure dark-compatible caption rendering for M3 dark surfaces.
+            // Set dark mode
             setIntAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, 1)
 
             when (style) {
@@ -49,6 +42,10 @@ object WindowsBackdrop {
                 BackgroundVisualStyle.ACRYLIC -> setBackdrop(hwnd, BACKDROP_TRANSIENTWINDOW)
             }
         }
+    }
+
+    private fun setBackdrop(hwnd: HWND, backdropType: Int) {
+        setIntAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, backdropType)
     }
 
     private fun setIntAttribute(hwnd: HWND, attribute: Int, value: Int) {

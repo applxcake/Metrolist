@@ -54,6 +54,7 @@ fun SquigglySlider(
     isPlaying: Boolean = true,
 ) {
     val primaryColor = colors.activeTrackColor
+    val inactiveColor = colors.inactiveTrackColor
 
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(value) }
@@ -68,10 +69,10 @@ fun SquigglySlider(
 
     val scope = rememberCoroutineScope()
 
-    // Wave parameters
-    val waveLength = 80f
-    val lineAmplitude = 6f
-    val phaseSpeed = 24f // Faster wave movement to match old squiggly
+    // Wave parameters - tighter waves
+    val waveLength = 40f  // Shorter wavelength = more waves per pixel
+    val lineAmplitude = 4f  // Less amplitude = subtler waves
+    val phaseSpeed = 20f
     val transitionPeriods = 1.5f
     val minWaveEndpoint = 0f
     val matchedWaveEndpoint = 1f
@@ -82,7 +83,7 @@ fun SquigglySlider(
         scope.launch {
             val shouldFlatten = !isPlaying || isDragging
             val targetHeight = if (shouldFlatten) 0f else 1f
-            val animDuration = if (shouldFlatten) 150 else 200 // Faster appear/disappear
+            val animDuration = if (shouldFlatten) 150 else 200
             val startDelay = if (shouldFlatten) 0L else 30L
 
             delay(startDelay)
@@ -164,7 +165,7 @@ fun SquigglySlider(
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            val strokeWidth = 5.dp.toPx()
+            val strokeWidth = 4.dp.toPx()
             val progress = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
             val totalWidth = size.width
             val totalProgressPx = totalWidth * progress
@@ -222,9 +223,7 @@ fun SquigglySlider(
 
             // Draw path up to progress position using clipping
             val clipTop = lineAmplitude + strokeWidth
-
-            val disabledAlpha = 77f / 255f
-            val inactiveTrackColor = primaryColor.copy(alpha = disabledAlpha)
+            val inactiveTrackColor = inactiveColor
             val capRadius = strokeWidth / 2f
 
             fun drawPathSegment(startX: Float, endX: Float, color: Color) {
@@ -255,7 +254,6 @@ fun SquigglySlider(
                 val waveCycle = phase - kotlin.math.floor(phase)
                 val waveValue = kotlin.math.cos(waveCycle * 2f * kotlin.math.PI.toFloat())
                 
-                // Calculate amplitude coefficient at this x position
                 val ampCoeff = if (transitionEnabled) {
                     val length = transitionPeriods * waveLength
                     ((waveProgressPx + length / 2f - x) / length).coerceIn(0f, 1f)
@@ -273,7 +271,7 @@ fun SquigglySlider(
                 center = Offset(0f, getWaveY(0f)),
             )
 
-            // Draw round cap at end (only right half, synced with wave movement)
+            // Draw round cap at end
             val endWaveY = getWaveY(totalWidth)
             clipRect(
                 left = totalWidth,
@@ -290,7 +288,7 @@ fun SquigglySlider(
 
             // Vertical Bar Thumb
             val barHalfHeight = (lineAmplitude + strokeWidth)
-            val barWidth = 5.dp.toPx()
+            val barWidth = 4.dp.toPx()
 
             if (barHalfHeight > 0.5f) {
                 drawLine(

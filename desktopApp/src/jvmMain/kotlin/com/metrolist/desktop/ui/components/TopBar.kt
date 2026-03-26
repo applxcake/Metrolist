@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.filled.Check
@@ -83,6 +84,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -130,15 +132,25 @@ fun WindowScope.CustomTitleBar(
 
     WindowDraggableArea {
         val frosted = AppState.useFrostedGlassChrome
+        val topColor = colorScheme.surface.copy(alpha = 0.88f)
+        val midColor = colorScheme.surface.copy(alpha = 0.78f)
         val bgColor = when {
             AppState.isExpanded -> Color.Transparent
-            frosted -> colorScheme.surfaceContainer.copy(alpha = 0.6f)
+            frosted -> Color.Transparent
             else -> colorScheme.surfaceContainer
         }
-        Surface(
-            color = bgColor,
-            modifier = Modifier.fillMaxWidth().height(48.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(bgColor)
         ) {
+            if (frosted) {
+                Canvas(Modifier.fillMaxSize()) {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(topColor, midColor, Color.Transparent)
+                        )
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), 
                 verticalAlignment = Alignment.CenterVertically
@@ -397,35 +409,6 @@ confirmButton = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Spacer(Modifier.width(12.dp))
 
-                        // Expand mode toggle
-                        IconButton(
-                            onClick = { AppState.isExpanded = !AppState.isExpanded },
-                            enabled = AppState.currentTrack != null,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                if (AppState.isExpanded) Icons.Default.Compress else Icons.Default.OpenInFull,
-                                contentDescription = if (AppState.isExpanded) "Exit expanded mode" else "Enter expanded mode",
-                                tint = if (AppState.isExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // Miniplayer toggle
-                        IconButton(
-                            onClick = { AppState.showMiniplayer = !AppState.showMiniplayer },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.PictureInPictureAlt,
-                                contentDescription = "Toggle miniplayer",
-                                tint = if (AppState.showMiniplayer) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        PersistentPlayerToggle(colorScheme = colorScheme)
-                        LyricsDrawerToggle(colorScheme = colorScheme)
                         Spacer(Modifier.width(8.dp))
 
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)

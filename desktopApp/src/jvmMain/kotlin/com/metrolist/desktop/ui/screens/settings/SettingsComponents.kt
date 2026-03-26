@@ -298,6 +298,8 @@ private fun lyricsProviderLabel(provider: LyricsProvider) = when (provider) {
     LyricsProvider.BETTERLYRICS -> "BetterLyrics"
     LyricsProvider.SIMPMUSIC -> "SimpMusic"
     LyricsProvider.LRCLIB -> "LrcLib"
+    LyricsProvider.KUGOU -> "KuGou"
+    LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
     LyricsProvider.LYRICSPLUS -> "LyricsPlus"
     LyricsProvider.YOUTUBE -> "YouTube"
 }

@@ -508,6 +508,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     
     var isFloatingPlayer by mutableStateOf(prefs.getBoolean("FLOATING_PLAYER", false))
     var sliderStyleState by mutableStateOf(runCatching { SliderStyle.valueOf(prefs.get("SLIDER_STYLE", SliderStyle.DEFAULT.name)) }.getOrDefault(SliderStyle.DEFAULT))
+    var useRoundedRectPlayButton by mutableStateOf(prefs.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
     var discordRpcButton1Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
     var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
     var shuffleEnabled by mutableStateOf(false)
@@ -535,12 +536,12 @@ private var libraryViewTypeInternal by mutableStateOf(
         val saved = prefs.get("BACKGROUND_VISUAL_STYLE", null)
         if (saved != null) {
             return runCatching { BackgroundVisualStyle.valueOf(saved) }
-                .getOrDefault(BackgroundVisualStyle.NONE)
+                .getOrDefault(BackgroundVisualStyle.ACRYLIC)
         }
         // Migrate legacy boolean
         val legacyGradient = prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false)
         return if (legacyGradient) BackgroundVisualStyle.ACRYLIC
-        else BackgroundVisualStyle.NONE
+        else BackgroundVisualStyle.ACRYLIC // Default to ACRYLIC for Cider-like look
     }
 
     var backgroundVisualStyle by mutableStateOf(loadBackgroundVisualStyle())
@@ -644,7 +645,8 @@ private var libraryViewTypeInternal by mutableStateOf(
     // Lyrics provider preferences — ordered list with per-provider enable/disable (matches Android app default)
     private val defaultLyricsOrder = listOf(
         LyricsProvider.LRCLIB, LyricsProvider.BETTERLYRICS, LyricsProvider.SIMPMUSIC,
-        LyricsProvider.LYRICSPLUS, LyricsProvider.YOUTUBE
+        LyricsProvider.KUGOU, LyricsProvider.LYRICSPLUS, LyricsProvider.YOUTUBESUBTITLE, 
+        LyricsProvider.YOUTUBE
     )
     var lyricsProviderOrder by mutableStateOf(
         prefs.get("LYRICS_PROVIDER_ORDER", null)
@@ -1251,6 +1253,39 @@ private var libraryViewTypeInternal by mutableStateOf(
     var swipeToRemoveSong by mutableStateOf(prefs.getBoolean("SWIPE_TO_REMOVE_SONG", false))
     var showLyrics by mutableStateOf(prefs.getBoolean("SHOW_LYRICS", false))
 
+    // Lyrics Animation Settings (matching Android app)
+    var lyricsAnimationStyle by mutableStateOf(
+        prefs.get("LYRICS_ANIMATION_STYLE", "APPLE")
+    )
+    var lyricsGlowEffect by mutableStateOf(prefs.getBoolean("LYRICS_GLOW_EFFECT", false))
+    var lyricsTextSize by mutableStateOf(prefs.getFloat("LYRICS_TEXT_SIZE", 24f).takeIf { it > 0 } ?: 24f)
+    var lyricsLineSpacing by mutableStateOf(prefs.getFloat("LYRICS_LINE_SPACING", 1.3f).takeIf { it > 0 } ?: 1.3f)
+    var lyricsClickToSeek by mutableStateOf(prefs.getBoolean("LYRICS_CLICK_TO_SEEK", true))
+
+    fun updateLyricsAnimationStyle(style: String) {
+        lyricsAnimationStyle = style
+        prefs.put("LYRICS_ANIMATION_STYLE", style)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    fun updateLyricsGlowEffect(enabled: Boolean) {
+        lyricsGlowEffect = enabled
+        prefs.putBoolean("LYRICS_GLOW_EFFECT", enabled)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    fun updateLyricsTextSize(size: Float) {
+        lyricsTextSize = size
+        prefs.putFloat("LYRICS_TEXT_SIZE", size)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    fun updateLyricsLineSpacing(spacing: Float) {
+        lyricsLineSpacing = spacing
+        prefs.putFloat("LYRICS_LINE_SPACING", spacing)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
     // Integration Settings
     var lastFmUsername by mutableStateOf(prefs.get("LASTFM_USERNAME", ""))
     var showLastFmSettings by mutableStateOf(false)
@@ -1593,6 +1628,12 @@ private var libraryViewTypeInternal by mutableStateOf(
         sliderStyle = style
         sliderStyleState = style
         prefs.put("SLIDER_STYLE", style.name)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    fun toggleRoundedRectPlayButton(enabled: Boolean) {
+        useRoundedRectPlayButton = enabled
+        prefs.putBoolean("ROUNDED_RECT_PLAY_BUTTON", enabled)
         try { prefs.flush() } catch (_: Exception) {}
     }
     
@@ -2690,5 +2731,74 @@ private var libraryViewTypeInternal by mutableStateOf(
         showCachedPlaylist = enabled
         prefs.putBoolean("SHOW_CACHED_PLAYLIST", enabled)
         try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    // Album like functionality
+    private var likedAlbumIds by mutableStateOf<Set<String>>(
+        prefs.get("LIKED_ALBUMS", "").split(",").filter { it.isNotBlank() }.toSet()
+    )
+
+    // Cache for liked album data
+    var likedAlbumsCache by mutableStateOf<List<AlbumItem>>(emptyList())
+        private set
+
+    fun isAlbumLiked(albumId: String): Boolean = albumId in likedAlbumIds
+
+    fun toggleAlbumLike(album: AlbumItem) {
+        val albumId = album.id
+        likedAlbumIds = if (albumId in likedAlbumIds) {
+            // Remove from cache when unliked
+            likedAlbumsCache = likedAlbumsCache.filter { it.id != albumId }
+            likedAlbumIds - albumId
+        } else {
+            // Add to cache when liked
+            likedAlbumsCache = listOf(album) + likedAlbumsCache.filter { it.id != albumId }
+            likedAlbumIds + albumId
+        }
+
+        // Persist to preferences
+        prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
+        try { prefs.flush() } catch (_: Exception) {}
+    }
+
+    fun getLikedAlbums(): List<AlbumItem> {
+        // Refresh cache if needed
+        if (likedAlbumIds.isNotEmpty() && likedAlbumsCache.isEmpty()) {
+            refreshLikedAlbumsCache()
+        }
+        return likedAlbumsCache
+    }
+
+    // Fetch album data for liked albums that aren't cached
+    private fun refreshLikedAlbumsCache() {
+        scope.launch {
+            val missingIds = likedAlbumIds.filter { id ->
+                likedAlbumsCache.none { it.id == id }
+            }
+
+            val fetchedAlbums = mutableListOf<AlbumItem>()
+            for (albumId in missingIds) {
+                try {
+                    val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                    albumPage?.let { fetchedAlbums.add(it.album) }
+                } catch (_: Exception) {
+                    // Remove from liked list if album no longer exists
+                    likedAlbumIds = likedAlbumIds - albumId
+                }
+            }
+
+            if (fetchedAlbums.isNotEmpty()) {
+                likedAlbumsCache = (likedAlbumsCache + fetchedAlbums)
+                    .distinctBy { it.id }
+                    .sortedBy { album ->
+                        // Keep order based on when they were liked (not perfect but reasonable)
+                        likedAlbumIds.indexOf(album.id)
+                    }
+            }
+
+            // Persist any changes to liked IDs
+            prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
+            try { prefs.flush() } catch (_: Exception) {}
+        }
     }
 }

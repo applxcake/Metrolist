@@ -193,6 +193,8 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                                     LyricsProvider.LRCLIB -> "LRCLib (recommended)"
                                     LyricsProvider.BETTERLYRICS -> "BetterLyrics"
                                     LyricsProvider.SIMPMUSIC -> "SimpMusic"
+                                    LyricsProvider.KUGOU -> "KuGou"
+                                    LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
                                     LyricsProvider.LYRICSPLUS -> "LyricsPlus"
                                     LyricsProvider.YOUTUBE -> "YouTube"
                                     LyricsProvider.AUTO -> "Auto (detect best)"

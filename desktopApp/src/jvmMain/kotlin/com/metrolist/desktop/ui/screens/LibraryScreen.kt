@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -532,8 +533,12 @@ private fun LibraryAlbumsContent(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme
 ) {
+    val likedAlbums = AppState.getLikedAlbums()
     val albums = sections.values.flatten().filterIsInstance<AlbumItem>()
-    val sortedAlbums = sortAlbums(albums, sortType)
+
+    // Combine liked albums with regular albums, avoiding duplicates
+    val allAlbums = (likedAlbums + albums).distinctBy { it.id }
+    val sortedAlbums = sortAlbums(allAlbums, sortType)
     val filteredAlbums = if (searchQuery.isEmpty()) sortedAlbums
         else sortedAlbums.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
@@ -544,7 +549,11 @@ private fun LibraryAlbumsContent(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             items(filteredAlbums) { album ->
-                YTListItem(album, colorScheme) {
+                AlbumListItem(
+                    album = album,
+                    isLiked = AppState.isAlbumLiked(album.id),
+                    colorScheme = colorScheme
+                ) {
                     val browseId = album.playlistId ?: album.id
                     AppState.selectedAlbumId = browseId
                     AppState.fetchAlbumData(browseId)
@@ -560,7 +569,11 @@ private fun LibraryAlbumsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             items(filteredAlbums) { album ->
-                YTGridItem(album, colorScheme) {
+                AlbumGridItem(
+                    album = album,
+                    isLiked = AppState.isAlbumLiked(album.id),
+                    colorScheme = colorScheme
+                ) {
                     val browseId = album.playlistId ?: album.id
                     AppState.selectedAlbumId = browseId
                     AppState.fetchAlbumData(browseId)
@@ -699,7 +712,138 @@ private fun AutoPlaylistGridItem(
     }
 }
 
-// Utility functions
+// Custom album components that show like status
+@Composable
+private fun AlbumListItem(
+    album: AlbumItem,
+    isLiked: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Album thumbnail
+        Box(modifier = Modifier.size(56.dp)) {
+            com.metrolist.desktop.ui.components.AsyncImage(
+                url = album.thumbnail ?: "",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(8.dp))
+            )
+            // Like indicator
+            if (isLiked) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(16.dp)
+                        .background(colorScheme.error, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Favorite,
+                        contentDescription = "Liked",
+                        modifier = Modifier.size(10.dp),
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.width(16.dp))
+
+        // Album info
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                album.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                album.artists.joinToString { it.name },
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumGridItem(
+    album: AlbumItem,
+    isLiked: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(8.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        // Album artwork
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+            com.metrolist.desktop.ui.components.AsyncImage(
+                url = album.thumbnail ?: "",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(12.dp))
+            )
+            // Like indicator
+            if (isLiked) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(20.dp)
+                        .background(colorScheme.error, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Favorite,
+                        contentDescription = "Liked",
+                        modifier = Modifier.size(12.dp),
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Album title
+        Text(
+            album.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        // Artist name
+        Text(
+            album.artists.joinToString { it.name },
+            style = MaterialTheme.typography.labelSmall,
+            color = colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 @Composable
 private fun getAutoPlaylists(): List<AutoPlaylist> {
     val colorScheme = MaterialTheme.colorScheme

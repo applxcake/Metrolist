@@ -1,5 +1,10 @@
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -22,6 +27,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +57,7 @@ import com.metrolist.desktop.ui.theme.PlayerColorExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
+import kotlin.math.roundToInt
 import org.jetbrains.skia.Image as SkiaImage
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +70,8 @@ fun MetrolistVolumeSlider(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     showIconInside: Boolean = false
 ) {
+    var isInteracting by remember { mutableStateOf(false) }
+
     val volumeOffIcon = rememberVectorPainter(MetrolistVolumeOffIcon)
     val volumeMuteIcon = rememberVectorPainter(MetrolistVolumeMuteIcon)
     val volumeDownIcon = rememberVectorPainter(MetrolistVolumeDownIcon)
@@ -77,50 +86,89 @@ fun MetrolistVolumeSlider(
 
     val iconColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
 
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.height(40.dp),
-        enabled = enabled,
-        thumb = {
-            Box(
-                Modifier
-                    .width(4.dp)
-                    .height(32.dp)
-                    .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
-            )
-        },
-        track = { sliderState ->
-            val fraction = (sliderState.value - sliderState.valueRange.start) / (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
-            
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accentColor.copy(alpha = 0.2f))
-            ) {
+    // Reset interaction state after a delay
+    LaunchedEffect(isInteracting) {
+        if (isInteracting) {
+            kotlinx.coroutines.delay(2000) // Show percentage for 2 seconds
+            isInteracting = false
+        }
+    }
+
+    Box {
+        Slider(
+            value = value,
+            onValueChange = {
+                isInteracting = true
+                onValueChange(it)
+            },
+            onValueChangeFinished = {
+                // Keep showing for a moment after user finishes
+                // Will be reset by LaunchedEffect
+            },
+            modifier = modifier.height(40.dp),
+            enabled = enabled,
+            thumb = {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(32.dp)
+                        .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
+                )
+            },
+            track = { sliderState ->
+                val fraction = (sliderState.value - sliderState.valueRange.start) / (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
+
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(fraction)
-                        .fillMaxHeight()
-                        .background(accentColor)
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.2f))
                 ) {
-                    if (showIconInside) {
-                        Icon(
-                            painter = currentIcon,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 12.dp)
-                                .size(20.dp),
-                            tint = iconColor
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .fillMaxHeight()
+                            .background(accentColor)
+                    ) {
+                        if (showIconInside) {
+                            Icon(
+                                painter = currentIcon,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = 12.dp)
+                                    .size(20.dp),
+                                tint = iconColor
+                            )
+                        }
                     }
                 }
             }
+        )
+
+        // Volume percentage overlay
+        AnimatedVisibility(
+            visible = isInteracting,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier.align(Alignment.Center)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) {
+                Text(
+                    text = "${(value * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
         }
-    )
+    }
 }
 
 @Composable

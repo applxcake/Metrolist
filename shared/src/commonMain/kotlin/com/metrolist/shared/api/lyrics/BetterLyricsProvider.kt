@@ -35,54 +35,254 @@ class BetterLyricsProvider(private val httpClient: HttpClient) {
     } catch (_: Exception) { null }
 }
 
-// ── Regex-based TTML → LRC conversion (KMP-safe, no DOM APIs) ─────────────
+// ── Improved TTML → LRC conversion (KMP-safe, handles namespace attributes) ──
 
-private val pBlockRegex   = Regex("""<p\s([^>]*)>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val spanRegex     = Regex("""<span\s([^>]*)>(.*?)</span>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val attrBeginRegex = Regex("""begin="([^"]+)"""")
-private val attrEndRegex   = Regex("""end="([^"]+)"""")
-private val attrRoleRegex  = Regex("""(?:ttm:)?role="([^"]+)"""")
-private val anyTagRegex    = Regex("""<[^>]+>""")
+private val pBlockRegex       = Regex("""<p\s([^>]*)>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val spanRegex         = Regex("""<span\s([^>]*)>(.*?)</span>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val innerSpanRegex    = Regex("""<span\s([^>]*)[^>]*>.*?</span>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val attrBeginRegex    = Regex("""(?:^|\s)begin="([^"]+)"""")
+private val attrEndRegex      = Regex("""(?:^|\s)end="([^"]+)"""")
+private val attrRoleRegex     = Regex("""(?:(?:ttm:)?role|role)="([^"]+)"""")
+private val attrAgentRegex    = Regex("""(?:(?:ttm:)?agent|agent)="([^"]+)"""")
+private val anyTagRegex       = Regex("""<[^>]+>""")
+private val audioOffsetRegex  = Regex("""<audio[^>]*lyricOffset="([^"]+)"[^>]*/?>""", RegexOption.IGNORE_CASE)
+
+// For namespace-prefixed attributes
+private val nsBeginRegex      = Regex("""(?:^|\s)(?:ttml:)?begin="([^"]+)"""")
+private val nsEndRegex        = Regex("""(?:^|\s)(?:ttml:)?end="([^"]+)"""")
+private val nsRoleRegex       = Regex("""(?:^|\s)(?:ttm:)?role="([^"]+)"""")
+private val nsAgentRegex      = Regex("""(?:^|\s)(?:ttm:)?agent="([^"]+)"""")
+
+private data class ParsedWord(
+    val text: String,
+    val startSec: Double,
+    val endSec: Double,
+    val hasTrailingSpace: Boolean = true
+)
+
+private data class ParsedLine(
+    val text: String,
+    val startTime: Double,
+    val words: List<ParsedWord>,
+    val agent: String?,
+    val isBackground: Boolean
+)
 
 private fun parseTtmlToLrc(ttml: String): String {
-    val sb = StringBuilder()
+    // Extract global offset (Apple TTML style)
+    val globalOffset = audioOffsetRegex.find(ttml)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+    
+    val lines = mutableListOf<ParsedLine>()
+    
     pBlockRegex.findAll(ttml).forEach { pMatch ->
         val pAttrs   = pMatch.groupValues[1]
         val pContent = pMatch.groupValues[2]
-        val pBegin   = attrBeginRegex.find(pAttrs)?.groupValues?.get(1) ?: return@forEach
-        val startSec = parseTime(pBegin)
-
-        data class Word(val text: String, val startSec: Double, val endSec: Double)
-        val words = mutableListOf<Word>()
-
-        spanRegex.findAll(pContent).forEach { spanMatch ->
+        
+        // Get line begin time (try both plain and namespace-prefixed)
+        val pBegin = getAttr(pAttrs, "begin") ?: return@forEach
+        val lineStartSec = parseTime(pBegin) + globalOffset
+        
+        // Get agent/vocalist info
+        val agent = getAttr(pAttrs, "agent")?.takeIf { it.isNotEmpty() }
+        
+        // Check if entire p is background
+        val isPBackground = getAttr(pAttrs, "role") == "x-bg"
+        
+        // Parse spans within this p element
+        val spanInfos = mutableListOf<ParsedWord>()
+        val backgroundLines = mutableListOf<ParsedLine>()
+        
+        // Find all spans (including nested ones)
+        innerSpanRegex.findAll(pContent).forEach { spanMatch ->
             val spanAttrs = spanMatch.groupValues[1]
-            val spanText  = stripTags(spanMatch.groupValues[2]).trim()
-            val role = attrRoleRegex.find(spanAttrs)?.groupValues?.get(1) ?: ""
-            if (role in listOf("x-bg", "x-translation", "x-roman")) return@forEach
+            val rawText = spanMatch.groupValues[0]
+            
+            // Extract text content (strip outer span tag)
+            val innerContent = rawText.substringAfter(">").substringBeforeLast("</span>")
+            val spanText = stripTags(innerContent).trim()
+            
             if (spanText.isEmpty()) return@forEach
-            val wBegin = attrBeginRegex.find(spanAttrs)?.groupValues?.get(1) ?: return@forEach
-            val wEnd   = attrEndRegex.find(spanAttrs)?.groupValues?.get(1) ?: return@forEach
-            words.add(Word(spanText, parseTime(wBegin), parseTime(wEnd)))
+            
+            // Get role (check both plain and namespace-prefixed)
+            val role = getAttr(spanAttrs, "role")
+            
+            // Skip translation and romanization
+            if (role == "x-translation" || role == "x-roman") return@forEach
+            
+            // Get word timings
+            val wBegin = getAttr(spanAttrs, "begin")
+            val wEnd = getAttr(spanAttrs, "end")
+            
+            if (wBegin == null || wEnd == null) return@forEach
+            
+            val wordStart = parseTime(wBegin) + globalOffset
+            val wordEnd = parseTime(wEnd) + globalOffset
+            
+            if (role == "x-bg" && !isPBackground) {
+                // Background vocal line - add to background list
+                val bgWords = parseNestedSpans(innerContent, globalOffset)
+                if (bgWords.isNotEmpty()) {
+                    val bgText = bgWords.joinToString(" ") { it.text }
+                    backgroundLines.add(ParsedLine(bgText, wordStart, bgWords, null, true))
+                }
+            } else {
+                // Regular word (or bg word if p is already marked as bg)
+                val hasTrailingSpace = !spanText.endsWith('-')
+                spanInfos.add(ParsedWord(spanText, wordStart, wordEnd, hasTrailingSpace))
+            }
         }
-
-        val lineText = if (words.isNotEmpty()) words.joinToString(" ") { it.text }
-                       else stripTags(pContent).trim()
-        if (lineText.isEmpty()) return@forEach
-
-        val timeMs = (startSec * 1000).toLong()
-        val min    = timeMs / 60000
-        val sec    = (timeMs % 60000) / 1000
-        val cs     = (timeMs % 1000) / 10
-        val ts = "[${min.pad()}:${sec.pad()}.${cs.pad()}]"
-        sb.appendLine("$ts$lineText")
-
-        if (words.isNotEmpty()) {
-            val wordsData = words.joinToString("|") { "${it.text}:${it.startSec}:${it.endSec}" }
-            sb.appendLine("<$wordsData>")
+        
+        // Merge consecutive spans into words
+        val mergedWords = mergeSpansIntoWords(spanInfos)
+        
+        // Build line text from merged words
+        val lineText = if (mergedWords.isNotEmpty()) {
+            mergedWords.joinToString("") { word ->
+                word.text + if (word.hasTrailingSpace) " " else ""
+            }.trim()
+        } else {
+            stripTags(pContent).trim()
+        }
+        
+        if (lineText.isNotEmpty() || backgroundLines.isNotEmpty()) {
+            lines.add(ParsedLine(
+                text = lineText,
+                startTime = lineStartSec,
+                words = mergedWords,
+                agent = agent,
+                isBackground = isPBackground
+            ))
+            
+            // Add background lines
+            lines.addAll(backgroundLines)
         }
     }
-    return sb.toString()
+    
+    // Sort by start time
+    val sortedLines = lines.sortedBy { it.startTime }
+    
+    // Check if multiple vocalists
+    val mainAgents = sortedLines
+        .filter { !it.isBackground }
+        .mapNotNull { it.agent }
+        .filter { it.isNotEmpty() && it != "v1000" }
+        .distinct()
+    val hasMultipleVocalists = mainAgents.size > 1 || 
+        (mainAgents.size == 1 && mainAgents.first() != "v1")
+    
+    // Generate LRC output
+    return buildString {
+        sortedLines.forEach { line ->
+            val timeMs = (line.startTime * 1000).toLong()
+            val minutes = timeMs / 60000
+            val seconds = (timeMs % 60000) / 1000
+            val centiseconds = (timeMs % 1000) / 10
+            val timestamp = "[${minutes.pad()}:${seconds.pad()}.${centiseconds.pad()}]"
+            
+            val agentTag = when {
+                line.isBackground || line.agent == "v1000" -> "{bg}"
+                hasMultipleVocalists && line.agent != null -> "{agent:${line.agent}}"
+                else -> ""
+            }
+            
+            if (line.words.isNotEmpty()) {
+                appendLine("$timestamp$agentTag${line.text}")
+                val wordData = line.words.joinToString("|") { "${it.text}:${it.startSec}:${it.endSec}" }
+                appendLine("<$wordData>")
+            } else {
+                appendLine("$timestamp$agentTag${line.text}")
+            }
+        }
+    }
+}
+
+private fun parseNestedSpans(content: String, globalOffset: Double): List<ParsedWord> {
+    val words = mutableListOf<ParsedWord>()
+    
+    innerSpanRegex.findAll(content).forEach { spanMatch ->
+        val spanAttrs = spanMatch.groupValues[1]
+        val innerContent = spanMatch.groupValues[0].substringAfter(">").substringBeforeLast("</span>")
+        val text = stripTags(innerContent).trim()
+        
+        if (text.isEmpty()) return@forEach
+        
+        val role = getAttr(spanAttrs, "role")
+        if (role == "x-translation" || role == "x-roman") return@forEach
+        
+        val begin = getAttr(spanAttrs, "begin") ?: return@forEach
+        val end = getAttr(spanAttrs, "end") ?: return@forEach
+        
+        words.add(ParsedWord(
+            text = text,
+            startSec = parseTime(begin) + globalOffset,
+            endSec = parseTime(end) + globalOffset
+        ))
+    }
+    
+    return words
+}
+
+private fun mergeSpansIntoWords(spans: List<ParsedWord>): List<ParsedWord> {
+    if (spans.isEmpty()) return emptyList()
+    
+    val merged = mutableListOf<ParsedWord>()
+    var currentText = StringBuilder()
+    var currentStart = spans[0].startSec
+    var currentEnd = spans[0].endSec
+    
+    for ((index, span) in spans.withIndex()) {
+        if (index == 0) {
+            currentText.append(span.text)
+            currentStart = span.startSec
+            currentEnd = span.endSec
+        } else {
+            val prev = spans[index - 1]
+            // Merge if no trailing space or ends with hyphen
+            val shouldMerge = !prev.hasTrailingSpace || prev.text.endsWith('-')
+            
+            if (shouldMerge) {
+                currentText.append(span.text)
+                currentEnd = span.endSec
+            } else {
+                // Save current word and start new one
+                if (currentText.isNotEmpty()) {
+                    merged.add(ParsedWord(
+                        text = currentText.toString().trim(),
+                        startSec = currentStart,
+                        endSec = currentEnd,
+                        hasTrailingSpace = true
+                    ))
+                }
+                currentText = StringBuilder(span.text)
+                currentStart = span.startSec
+                currentEnd = span.endSec
+            }
+        }
+    }
+    
+    // Add final word
+    if (currentText.isNotEmpty()) {
+        merged.add(ParsedWord(
+            text = currentText.toString().trim(),
+            startSec = currentStart,
+            endSec = currentEnd,
+            hasTrailingSpace = spans.lastOrNull()?.hasTrailingSpace ?: false
+        ))
+    }
+    
+    return merged
+}
+
+private fun getAttr(attrs: String, name: String): String? {
+    // Try plain attribute first
+    val plainRegex = Regex("""(?:^|\s)$name="([^"]+)"""", RegexOption.IGNORE_CASE)
+    plainRegex.find(attrs)?.groupValues?.get(1)?.let { return it }
+    
+    // Try namespace-prefixed attribute (ttm:role, etc.)
+    val nsRegex = Regex("""(?:^|\s)ttm:$name="([^"]+)"""", RegexOption.IGNORE_CASE)
+    nsRegex.find(attrs)?.groupValues?.get(1)?.let { return it }
+    
+    return null
 }
 
 private fun stripTags(s: String) = s.replace(anyTagRegex, "")
@@ -90,10 +290,20 @@ private fun stripTags(s: String) = s.replace(anyTagRegex, "")
 private fun Long.pad() = toString().padStart(2, '0')
 
 private fun parseTime(t: String): Double = try {
-    val parts = t.trim().split(":")
-    when (parts.size) {
-        2 -> parts[0].toDouble() * 60 + parts[1].toDouble()
-        3 -> parts[0].toDouble() * 3600 + parts[1].toDouble() * 60 + parts[2].toDouble()
-        else -> t.toDoubleOrNull() ?: 0.0
+    val trimmed = t.trim().lowercase()
+    when {
+        trimmed.endsWith("ms") -> trimmed.removeSuffix("ms").toDoubleOrNull()?.div(1000.0) ?: 0.0
+        trimmed.endsWith("s") -> trimmed.removeSuffix("s").toDoubleOrNull() ?: 0.0
+        trimmed.endsWith("m") -> trimmed.removeSuffix("m").toDoubleOrNull()?.times(60.0) ?: 0.0
+        trimmed.endsWith("h") -> trimmed.removeSuffix("h").toDoubleOrNull()?.times(3600.0) ?: 0.0
+        trimmed.contains(":") -> {
+            val parts = trimmed.split(":")
+            when (parts.size) {
+                2 -> parts[0].toDouble() * 60 + parts[1].toDouble()
+                3 -> parts[0].toDouble() * 3600 + parts[1].toDouble() * 60 + parts[2].toDouble()
+                else -> trimmed.toDoubleOrNull() ?: 0.0
+            }
+        }
+        else -> trimmed.toDoubleOrNull() ?: 0.0
     }
 } catch (_: Exception) { 0.0 }

@@ -95,30 +95,43 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
         }
         val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
         val outlineColor = if (AppState.isWindowFocused && !AppState.isMaximized) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
-        
-        // Calculate background alpha based on backdrop style
-        val bgAlpha = when (AppState.backgroundVisualStyle) {
-            BackgroundVisualStyle.NONE -> 1f
-            BackgroundVisualStyle.MICA -> 0.85f
-            BackgroundVisualStyle.TABBED -> 0.85f
-            BackgroundVisualStyle.ACRYLIC -> 0.6f
-        }
-        
-        // Use Surface with proper background color and ensure perfect clipping
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = colorScheme.background.copy(alpha = bgAlpha)
+
+        // Clip everything at the top level to ensure no background bleeds through corners
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(if (AppState.isMaximized) 0.dp else 1.dp)
+                .clip(RoundedCornerShape(windowCornerRadius))
         ) {
+            // For backdrop styles that need transparency to show the system backdrop
+            val needsTransparency = AppState.backgroundVisualStyle != BackgroundVisualStyle.NONE
+            val bgAlpha = when (AppState.backgroundVisualStyle) {
+                BackgroundVisualStyle.NONE -> 1f
+                BackgroundVisualStyle.MICA -> 0.85f
+                BackgroundVisualStyle.TABBED -> 0.85f
+                BackgroundVisualStyle.ACRYLIC -> 0.85f
+            }
+
+            // Use Surface with proper background color and ensure perfect clipping
+            // For MICA/ACRYLIC/TABBED: use background color with alpha to let backdrop show through
+            // For NONE: use opaque background
+            val surfaceColor = if (needsTransparency) {
+                colorScheme.background.copy(alpha = bgAlpha)
+            } else {
+                colorScheme.background
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = surfaceColor
+            ) {
             Box(
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Route to appropriate layout based on AppState.appLayout
-                val contentPadding = if (AppState.isMaximized) 0.dp else 1.dp
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(contentPadding)
-                        .clip(RoundedCornerShape(windowCornerRadius))
                         .border(
                             if (AppState.isMaximized) 0.dp else 1.dp,
                             outlineColor,
@@ -136,12 +149,28 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
                 // Expanded player - render at highest level to cover everything
                 if (AppState.currentTrack != null && AppState.isExpanded) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        ExpandedPlayerView()
+                        ExpandedPlayerView(
+                            onMinimize = {
+                                println("DEBUG: Minimize button clicked")
+                                onMinimize()
+                            },
+                            onFocus = {
+                                println("DEBUG: Focus button clicked")
+                                // Just bring window to front without accessing windowState
+                                try {
+                                    window.toFront()
+                                    window.requestFocus()
+                                } catch (e: Exception) {
+                                    println("Could not bring window to front: ${e.message}")
+                                }
+                            }
+                        )
                     }
                 }
             }
         }
     }
+}
 }
 // Settings categories for sidebar navigation
 private enum class SettingsSection(

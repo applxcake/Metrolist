@@ -7,10 +7,12 @@ import com.metrolist.shared.api.innertube.models.response.AccountMenuResponse
 import com.metrolist.shared.api.innertube.models.response.BrowseResponse
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.lyrics.BetterLyricsProvider
+import com.metrolist.shared.api.lyrics.KuGouLyricsProvider
 import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsPlusProvider
 import com.metrolist.shared.api.lyrics.SimpMusicLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
+import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.AlbumTiny
@@ -63,6 +65,8 @@ class YouTubeRepository(private val innerTube: InnerTube) {
     private val lyricsPlusProvider = LyricsPlusProvider(innerTube.httpClient)
     private val simpMusicProvider = SimpMusicLyricsProvider(innerTube.httpClient)
     private val youtubeLyricsProvider = YouTubeLyricsProvider(innerTube)
+    private val kuGouLyricsProvider = KuGouLyricsProvider(innerTube.httpClient)
+    private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube.httpClient)
     var lastAccountInfo: AccountInfo? = null
 
     fun setCookie(cookie: String?) {
@@ -634,22 +638,30 @@ class YouTubeRepository(private val innerTube: InnerTube) {
         videoId: String? = null,
         provider: LyricsProvider = LyricsProvider.AUTO
     ): LyricsWithProvider {
+        val durationMs = duration ?: 0L
+        val durationSec = durationMs / 1000
         return when (provider) {
             LyricsProvider.BETTERLYRICS -> LyricsWithProvider(betterLyricsProvider.getLyrics(title, artist, duration, album), "BetterLyrics")
             LyricsProvider.SIMPMUSIC -> LyricsWithProvider(videoId?.let { simpMusicProvider.getLyrics(it, duration) }, "SimpMusic")
             LyricsProvider.LRCLIB -> LyricsWithProvider(lyricsProvider.getLyrics(title, artist, duration, album), "LrcLib")
+            LyricsProvider.KUGOU -> LyricsWithProvider(kuGouLyricsProvider.getLyrics(title, artist, durationSec.toInt(), album), "KuGou")
+            LyricsProvider.YOUTUBESUBTITLE -> LyricsWithProvider(videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() }, "YouTube Subtitle")
             LyricsProvider.LYRICSPLUS -> LyricsWithProvider(lyricsPlusProvider.getLyrics(title, artist, duration, videoId), "LyricsPlus")
             LyricsProvider.YOUTUBE -> LyricsWithProvider(videoId?.let { youtubeLyricsProvider.getLyrics(it) }, "YouTube Music")
             LyricsProvider.AUTO -> {
-                // Priority: BetterLyrics -> SimpMusic -> LrcLib -> LyricsPlus -> YouTube
+                // Priority: BetterLyrics -> SimpMusic -> LrcLib -> KuGou -> LyricsPlus -> YouTube Subtitle -> YouTube
                 betterLyricsProvider.getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "BetterLyrics") }
                 (videoId?.let { simpMusicProvider.getLyrics(it, duration) })
                     ?.let { return LyricsWithProvider(it, "SimpMusic") }
                 lyricsProvider.getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "LrcLib") }
+                kuGouLyricsProvider.getLyrics(title, artist, durationSec.toInt(), album)
+                    ?.let { return LyricsWithProvider(it, "KuGou") }
                 lyricsPlusProvider.getLyrics(title, artist, duration, videoId)
                     ?.let { return LyricsWithProvider(it, "LyricsPlus") }
+                videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() }
+                    ?.let { return LyricsWithProvider(it, "YouTube Subtitle") }
                 LyricsWithProvider(videoId?.let { youtubeLyricsProvider.getLyrics(it) }, "YouTube Music")
             }
         }

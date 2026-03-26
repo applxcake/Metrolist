@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import com.metrolist.shared.model.*
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.desktop.ui.layouts.LayoutConstants
@@ -303,17 +305,33 @@ private fun StandardSidebarNavigation(
             val onClick = { onNavSelect(idx) }
 
             if (isSidebarExpanded) {
-                NavigationDrawerItem(
-                    selected = selected,
-                    onClick = onClick,
-                    icon = { Icon(if (selected) icons.second else icons.first, navItem.label) },
-                    label = { Text(navItem.label) },
-                    colors = NavigationDrawerItemDefaults.colors(
-                        unselectedContainerColor = Color.Transparent
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                )
+                // Android-style navigation item with proper Material 3 styling
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(if (selected) colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable(onClick = onClick)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        if (selected) icons.second else icons.first,
+                        navItem.label,
+                        tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Text(
+                        navItem.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                    )
+                }
             } else {
+                // Collapsed mode - circular icon with indicator
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -327,15 +345,16 @@ private fun StandardSidebarNavigation(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(if (selected) colorScheme.secondaryContainer else Color.Transparent),
+                            .background(if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             if (selected) icons.second else icons.first,
                             navItem.label,
-                            tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant
+                            tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -623,7 +642,7 @@ fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
             }
             IconButton(onClick = { AppState.togglePlay() }) {
                 Icon(
-                    if (AppState.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (AppState.isPlaying) "Pause" else "Play",
                     tint = colorScheme.onSurface
                 )
@@ -639,7 +658,7 @@ private val MyStatsIcon = Icons.Outlined.BarChart
 private val MyTogetherIcon = Icons.Outlined.Group
 
 /**
- * Collapsible section header for sidebar sections - Cider-style
+ * Collapsible section header for sidebar sections - Android style
  */
 @Composable
 fun SidebarSectionHeader(
@@ -655,52 +674,41 @@ fun SidebarSectionHeader(
         label = "chevronRotation"
     )
 
-    // Cider-style: pill-shaped header with rounded corners
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(
-                if (isExpanded) colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                if (isExpanded) colorScheme.surfaceContainer.copy(alpha = 0.5f)
                 else Color.Transparent
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onToggle() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 Icons.Outlined.KeyboardArrowDown,
                 contentDescription = if (isExpanded) "Collapse" else "Expand",
-                modifier = Modifier.size(18.dp).rotate(rotation),
-                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                modifier = Modifier.size(20.dp).rotate(rotation),
+                tint = colorScheme.onSurfaceVariant
             )
             Text(
-                title.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface
             )
         }
         trailingContent()
-    }
-
-    // Divider line after header (Cider style)
-    if (isExpanded) {
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            thickness = 0.5.dp,
-            color = colorScheme.outlineVariant.copy(alpha = 0.3f)
-        )
     }
 }
 

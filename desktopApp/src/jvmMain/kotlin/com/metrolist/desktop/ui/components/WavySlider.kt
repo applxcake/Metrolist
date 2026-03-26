@@ -43,12 +43,9 @@ fun WavySlider(
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
     enabled: Boolean = true,
-    strokeWidth: Dp = 4.dp,
-    thumbRadius: Dp = 8.dp,
 ) {
-    val density = LocalDensity.current
-    val strokeWidthPx = with(density) { strokeWidth.toPx() }
-    val thumbRadiusPx = with(density) { thumbRadius.toPx() }
+    val activeColor = colors.activeTrackColor
+    val inactiveColor = colors.inactiveTrackColor
     
     val normalizedValue = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
         .coerceIn(0f, 1f)
@@ -63,11 +60,7 @@ fun WavySlider(
         label = "amplitude"
     )
     
-    val activeColor = colors.activeTrackColor
-    val inactiveColor = colors.inactiveTrackColor
-    val thumbColor = colors.thumbColor
-    
-    val containerHeight = maxOf(48.dp, thumbRadius * 2)
+    val containerHeight = 48.dp
     
     val interactiveModifier = if (enabled) {
         modifier
@@ -117,15 +110,18 @@ fun WavySlider(
             val centerY = height / 2
             val progressPx = width * displayValue
             
+            val strokeWidth = 5.dp.toPx()
             val waveLength = 40.dp.toPx()
             val amplitude = 6.dp.toPx() * animatedAmplitude
+            val thumbWidth = 5.dp.toPx()
+            val thumbHalfHeight = (6.dp.toPx() + strokeWidth) / 2f
             
             // Inactive track (straight line)
             drawLine(
                 color = inactiveColor,
                 start = Offset(progressPx, centerY),
                 end = Offset(width, centerY),
-                strokeWidth = strokeWidthPx,
+                strokeWidth = strokeWidth,
                 cap = StrokeCap.Round
             )
             
@@ -143,15 +139,17 @@ fun WavySlider(
             drawPath(
                 path = path,
                 color = activeColor,
-                style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
             
-            // Thumb
+            // Vertical Bar Thumb (matching Android style)
             val thumbY = centerY + amplitude * sin(progressPx * 2 * PI.toFloat() / waveLength)
-            drawCircle(
-                color = thumbColor,
-                radius = thumbRadiusPx,
-                center = Offset(progressPx, thumbY)
+            drawLine(
+                color = activeColor,
+                start = Offset(progressPx, centerY - thumbHalfHeight),
+                end = Offset(progressPx, centerY + thumbHalfHeight),
+                strokeWidth = thumbWidth,
+                cap = StrokeCap.Round,
             )
         }
     }

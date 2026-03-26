@@ -58,12 +58,13 @@ import com.metrolist.desktop.state.AppState
 @Composable
 fun PlayerMenuPanel(
     colorScheme: ColorScheme,
+    song: com.metrolist.shared.model.SongItem? = null,
     onDismiss: () -> Unit,
     onShowAddToPlaylistDialog: () -> Unit,
     onShowDetailsDialog: () -> Unit,
     onShowSleepTimerDialog: () -> Unit
 ) {
-    val currentTrack = AppState.currentTrack
+    val currentTrack = song ?: AppState.currentTrack
 
     Popup(
         alignment = Alignment.BottomEnd,

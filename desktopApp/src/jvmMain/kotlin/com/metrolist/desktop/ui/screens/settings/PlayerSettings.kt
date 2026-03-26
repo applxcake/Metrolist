@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.VolumeOff
@@ -155,6 +156,15 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 icon = Icons.Outlined.Crop,
                 checked = AppState.cropAlbumArt,
                 onCheckedChange = { AppState.toggleCropAlbumArt(it) },
+                colorScheme = colorScheme
+            )
+
+            SettingsToggleWithIcon(
+                title = "Rounded rectangle play button",
+                subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
+                icon = Icons.Outlined.PlayArrow,
+                checked = AppState.useRoundedRectPlayButton,
+                onCheckedChange = { AppState.toggleRoundedRectPlayButton(it) },
                 colorScheme = colorScheme
             )
 
