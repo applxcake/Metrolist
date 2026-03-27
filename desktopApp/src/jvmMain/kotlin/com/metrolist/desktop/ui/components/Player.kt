@@ -425,11 +425,6 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val width = maxWidth
         val height = maxHeight
         val isWide = width > 900.dp
-
-        // ========================================
-        // SIMPLE BLURRED BACKGROUND (like Figma redesign)
-        // Single static blurred artwork filling screen
-        // ========================================
         
         // Full-screen blurred artwork
         Box(
@@ -445,16 +440,12 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             )
         }
 
-        // Dark overlay for readability
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f))
         )
 
-        // ========================================
-        // WINDOW CONTROLS (Top right)
-        // ========================================
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -483,14 +474,12 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         // MAIN CONTENT LAYOUT
         // ========================================
         if (isWide) {
-            // TRUE Lyricify-style layout: Left half (big album + stacked controls), Right half (lyrics)
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 32.dp, vertical = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(32.dp)
             ) {
-                // LEFT HALF: Album Art + All Controls Vertically Stacked
                 Column(
                     modifier = Modifier
                         .weight(1f)  // Takes 50% of screen
@@ -498,7 +487,6 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    // Large Album Art - takes most of the left half like Lyricify
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(0.8f)
@@ -517,7 +505,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
 
                     Spacer(Modifier.height(20.dp))
 
-                    // Song Info with three dot menu - vertically stacked under album art
+                    // Song Info
                     Row(
                         modifier = Modifier.fillMaxWidth(0.8f), // Match album art width
                         horizontalArrangement = Arrangement.Center,
@@ -563,7 +551,7 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
 
                     Spacer(Modifier.height(24.dp))
 
-                    // Progress Bar - vertically stacked
+                    // Progress Bar 
                     val position by AppState.player.currentPosition.collectAsState()
                     val duration by AppState.player.duration.collectAsState()
                     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
@@ -616,87 +604,115 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
 
                     Spacer(Modifier.height(24.dp))
 
-                    // Main Controls - vertically stacked, compact horizontal row
+                    // Main Controls - pill buttons with weight animation (matching non-expanded player)
+                    val expandedBackInteractionSource = remember { MutableInteractionSource() }
+                    val expandedNextInteractionSource = remember { MutableInteractionSource() }
+                    val expandedPlayPauseInteractionSource = remember { MutableInteractionSource() }
+
+                    val expandedIsBackPressed by expandedBackInteractionSource.collectIsPressedAsState()
+                    val expandedIsNextPressed by expandedNextInteractionSource.collectIsPressedAsState()
+                    val expandedIsPlayPausePressed by expandedPlayPauseInteractionSource.collectIsPressedAsState()
+
+                    val expandedPlayPauseWeight by animateFloatAsState(
+                        targetValue = if (expandedIsPlayPausePressed) 2.2f else if (expandedIsBackPressed || expandedIsNextPressed) 1.2f else 1.8f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+                    )
+                    val expandedBackButtonWeight by animateFloatAsState(
+                        targetValue = if (expandedIsBackPressed) 0.65f else if (expandedIsPlayPausePressed) 0.35f else 0.45f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+                    )
+                    val expandedNextButtonWeight by animateFloatAsState(
+                        targetValue = if (expandedIsNextPressed) 0.65f else if (expandedIsPlayPausePressed) 0.35f else 0.45f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+                    )
+
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .width(280.dp)
+                            .wrapContentWidth(Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        // Shuffle
-                        IconButton(
-                            onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = if (AppState.shuffleEnabled) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-
-                        // Previous
-                        IconButton(
+                        // Previous button - weight animation
+                        FilledTonalButton(
                             onClick = { AppState.skipPrevious() },
-                            modifier = Modifier.size(40.dp)
+                            shape = RoundedCornerShape(28.dp),
+                            interactionSource = expandedBackInteractionSource,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .weight(expandedBackButtonWeight)
                         ) {
-                            Icon(
-                                Icons.Rounded.SkipPrevious,
-                                contentDescription = "Previous",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
+                            Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
                         }
-
-                        // Play/Pause - slightly larger
-                        IconButton(
+                        
+                        Spacer(Modifier.width(8.dp))
+                        
+                        // Play/Pause - pill button with weight animation
+                        val playButtonShape = if (AppState.useRoundedRectPlayButton) 
+                            RoundedCornerShape(16.dp) 
+                        else 
+                            RoundedCornerShape(28.dp)
+                        
+                        FilledTonalButton(
                             onClick = { AppState.togglePlay() },
-                            modifier = Modifier.size(56.dp)
+                            shape = playButtonShape,
+                            interactionSource = expandedPlayPauseInteractionSource,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(56.dp)
+                                .widthIn(min = 160.dp)
+                                .weight(expandedPlayPauseWeight)
                         ) {
-                            Icon(
-                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    null,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    if (isPlaying) "Pause" else "Play",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
                         }
-
-                        // Next
-                        IconButton(
+                        
+                        Spacer(Modifier.width(8.dp))
+                        
+                        // Next button - weight animation
+                        FilledTonalButton(
                             onClick = { AppState.skipNext() },
-                            modifier = Modifier.size(40.dp)
+                            shape = RoundedCornerShape(28.dp),
+                            interactionSource = expandedNextInteractionSource,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .weight(expandedNextButtonWeight)
                         ) {
-                            Icon(
-                                Icons.Rounded.SkipNext,
-                                contentDescription = "Next",
-                                tint = Color.White,
-                                modifier = Modifier.size(26.dp)
-                            )
-                        }
-
-                        // Repeat
-                        IconButton(
-                            onClick = {
-                                AppState.repeatMode = when (AppState.repeatMode) {
-                                    RepeatMode.OFF -> RepeatMode.ALL
-                                    RepeatMode.ALL -> RepeatMode.ONE
-                                    RepeatMode.ONE -> RepeatMode.OFF
-                                }
-                            },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                if (AppState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
-                                contentDescription = "Repeat",
-                                tint = if (AppState.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
                         }
                     }
 
                 }
 
-                // RIGHT HALF: Just Lyrics (takes other half of screen like Lyricify)
                 Box(
                     modifier = Modifier
                         .weight(1f)  // Takes 50% of screen

@@ -49,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.window.*
+import com.metrolist.desktop.constants.RepeatMode
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import javafx.application.Platform
@@ -122,7 +124,66 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
             }
 
             Surface(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
+                    .onKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown) {
+                            when (event.key) {
+                                Key.Spacebar -> {
+                                    // Only toggle play if not focused on a text field
+                                    AppState.togglePlay()
+                                    true
+                                }
+                                Key.DirectionRight, Key.MediaNext -> {
+                                    AppState.skipNext()
+                                    true
+                                }
+                                Key.DirectionLeft, Key.MediaPrevious -> {
+                                    AppState.skipPrevious()
+                                    true
+                                }
+                                Key.M -> {
+                                    // Toggle mute by setting volume to 0 or 0.5
+                                    if (AppState.volume > 0) {
+                                        AppState.player.setVolume(0)
+                                    } else {
+                                        AppState.player.setVolume(50)
+                                    }
+                                    true
+                                }
+                                Key.S -> {
+                                    AppState.shuffleEnabled = !AppState.shuffleEnabled
+                                    true
+                                }
+                                Key.R -> {
+                                    AppState.cycleRepeatMode()
+                                    true
+                                }
+                                Key.F -> {
+                                    AppState.isExpanded = !AppState.isExpanded
+                                    true
+                                }
+                                Key.L -> {
+                                    AppState.showLyricsDrawer = !AppState.showLyricsDrawer
+                                    true
+                                }
+                                Key.Q -> {
+                                    AppState.showPersistentPlayerDrawer = !AppState.showPersistentPlayerDrawer
+                                    true
+                                }
+                                Key.Equals, Key.Plus -> {
+                                    AppState.volume = (AppState.volume + 0.1f).coerceIn(0f, 1f)
+                                    AppState.player.setVolume((AppState.volume * 100).toInt())
+                                    true
+                                }
+                                Key.Minus -> {
+                                    AppState.volume = (AppState.volume - 0.1f).coerceIn(0f, 1f)
+                                    AppState.player.setVolume((AppState.volume * 100).toInt())
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    },
                 color = surfaceColor
             ) {
             Box(

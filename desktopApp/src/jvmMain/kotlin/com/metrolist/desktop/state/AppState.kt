@@ -513,6 +513,14 @@ private var libraryViewTypeInternal by mutableStateOf(
     var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
     var shuffleEnabled by mutableStateOf(false)
     var repeatMode by mutableStateOf(RepeatMode.OFF)
+    
+    fun cycleRepeatMode() {
+        repeatMode = when (repeatMode) {
+            RepeatMode.OFF -> RepeatMode.ALL
+            RepeatMode.ALL -> RepeatMode.ONE
+            RepeatMode.ONE -> RepeatMode.OFF
+        }
+    }
 
     var swapPlayerControls by mutableStateOf(prefs.getBoolean("SWAP_PLAYER_CONTROLS", false))
     var animatedGradient by mutableStateOf(prefs.getBoolean("ANIMATED_GRADIENT", true))
@@ -1305,24 +1313,26 @@ private var libraryViewTypeInternal by mutableStateOf(
         crossfadeInJob?.cancel()
         crossfadeOutTriggered = false
         player.setVolume((volume * 100).toInt())
+        
+        // Set queue synchronously first to ensure state is updated
+        if (list != null) {
+            queue.setQueue(list, list.indexOf(track).coerceAtLeast(0))
+        } else {
+            queue.setQueue(listOf(track), 0)
+        }
+        
         scope.launch {
-            if (list != null) {
-                queue.setQueue(list, list.indexOf(track).coerceAtLeast(0))
+            // Check for downloaded local file first, otherwise stream
+            val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val url = if (localPath != null) {
+                localPath // Use local file if downloaded
             } else {
-                queue.setQueue(listOf(track), 0)
+                GlobalYouTubeRepository.instance.getStreamUrl(track.id) // Otherwise stream from internet
             }
 
-            // Check for downloaded local file first, otherwise stream
-        val localPath = DownloadManager.getLocalAudioPath(track.id)
-        val url = if (localPath != null) {
-            localPath // Use local file if downloaded
-        } else {
-            GlobalYouTubeRepository.instance.getStreamUrl(track.id) // Otherwise stream from internet
-        }
-
-        if (url != null) {
-            player.play(track, url)
-        }
+            if (url != null) {
+                player.play(track, url)
+            }
         }
     }
 
