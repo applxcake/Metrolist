@@ -1,11 +1,13 @@
 package com.metrolist.android.ui
 
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,14 +29,21 @@ import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
 import com.metrolist.music.ui.player.PlayerScreen
+import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import com.metrolist.music.viewmodels.PlayerViewModel
-import com.metrolist.shared.ui.theme.MetrolistTheme
 
 @OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
 @Composable
 fun MetrolistApp() {
-    MetrolistTheme(useDarkTheme = true) {
+    // Follow system theme and use dynamic colors on Android 12+
+    val darkTheme = isSystemInDarkTheme()
+    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    MetrolistTheme(
+        darkTheme = darkTheme,
+        dynamicColor = dynamicColor,
+    ) {
         val navController = rememberNavController()
         val playbackViewModel: PlaybackViewModel = hiltViewModel()
         val playerConnection = playbackViewModel.playerConnection

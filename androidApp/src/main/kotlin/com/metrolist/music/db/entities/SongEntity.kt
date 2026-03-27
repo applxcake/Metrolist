@@ -14,18 +14,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Immutable
 @Entity(
     tableName = "song",
     indices = [
         Index(
-            value = ["albumId"]
-        )
-    ]
+            value = ["albumId"],
+        ),
+    ],
 )
 data class SongEntity(
     @PrimaryKey val id: String,
@@ -65,37 +65,41 @@ data class SongEntity(
     @ColumnInfo(name = "uploadEntityId", defaultValue = "NULL")
     val uploadEntityId: String? = null,
     @ColumnInfo(name = "isCached", defaultValue = "0")
-    val isCached: Boolean = false
+    val isCached: Boolean = false,
 ) {
-    fun localToggleLike() = copy(
-        liked = !liked,
-        likedDate = if (!liked) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
-    )
+    fun localToggleLike() =
+        copy(
+            liked = !liked,
+            likedDate = if (!liked) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
+        )
 
-    fun toggleLike() = copy(
-        liked = !liked,
-        likedDate = if (!liked) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
-        inLibrary = if (!liked) inLibrary ?: Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else inLibrary
-    ).also {
-        CoroutineScope(Dispatchers.IO).launch {
-            {} // TODO: Migrate import - YouTube.likeVideo
-        }
-    }
-
-    fun toggleLibrary(syncToYouTube: Boolean = true) = copy(
-        liked = if (inLibrary == null) liked else false,
-        inLibrary = if (inLibrary == null) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
-        likedDate = if (inLibrary == null) likedDate else null
-    ).also {
-        if (syncToYouTube) {
+    fun toggleLike() =
+        copy(
+            liked = !liked,
+            likedDate = if (!liked) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
+            inLibrary = if (!liked) inLibrary ?: Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else inLibrary,
+        ).also {
             CoroutineScope(Dispatchers.IO).launch {
-                // Use the new reliable method that fetches fresh tokens
-                {} // TODO: Migrate import - YouTube.toggleSongLibrary
+                {} // TODO: Migrate import - YouTube.likeVideo
             }
         }
-    }
 
-    fun toggleUploaded() = copy(
-        isUploaded = !isUploaded
-    )
+    fun toggleLibrary(syncToYouTube: Boolean = true) =
+        copy(
+            liked = if (inLibrary == null) liked else false,
+            inLibrary = if (inLibrary == null) Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) else null,
+            likedDate = if (inLibrary == null) likedDate else null,
+        ).also {
+            if (syncToYouTube) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    // Use the new reliable method that fetches fresh tokens
+                    {} // TODO: Migrate import - YouTube.toggleSongLibrary
+                }
+            }
+        }
+
+    fun toggleUploaded() =
+        copy(
+            isUploaded = !isUploaded,
+        )
 }

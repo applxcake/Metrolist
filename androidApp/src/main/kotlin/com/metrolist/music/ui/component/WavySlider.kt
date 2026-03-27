@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ProgressIndicatorDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,14 +26,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlin.math.sin
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WavySlider(
     value: Float,
@@ -48,105 +48,133 @@ fun WavySlider(
     enabled: Boolean = true,
     strokeWidth: Dp = 4.dp,
     thumbRadius: Dp = 8.dp,
-    wavelength: Dp = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
-    waveSpeed: Dp = wavelength
 ) {
     val density = LocalDensity.current
     val strokeWidthPx = with(density) { strokeWidth.toPx() }
     val thumbRadiusPx = with(density) { thumbRadius.toPx() }
-    val stroke = remember(strokeWidthPx) { 
-        Stroke(width = strokeWidthPx, cap = StrokeCap.Round) 
-    }
-    
-    val normalizedValue = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
-        .coerceIn(0f, 1f)
-    
+    val stroke =
+        remember(strokeWidthPx) {
+            Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+        }
+
+    val normalizedValue =
+        ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
+            .coerceIn(0f, 1f)
+
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(normalizedValue) }
-    
+    var wavePhase by remember { mutableFloatStateOf(0f) }
+
     val displayValue = if (isDragging) dragValue else normalizedValue
-    
-    val animatedAmplitude by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-        label = "amplitude"
-    )
-    
+
+    // Animate wave when playing
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            while (true) {
+                wavePhase += 0.15f
+                delay(16) // ~60fps
+            }
+        }
+    }
+
     val activeColor = colors.activeTrackColor
     val inactiveColor = colors.inactiveTrackColor
     val thumbColor = colors.thumbColor
-    
-    // Calculate container height to accommodate thumb
-    val containerHeight = maxOf(WavyProgressIndicatorDefaults.LinearContainerHeight, thumbRadius * 2)
-    
-    val baseModifier = modifier
-        .fillMaxWidth()
-        .height(containerHeight)
 
-    val interactiveModifier = if (enabled) {
-        baseModifier
-            .pointerInput(valueRange) {
-                detectTapGestures { offset ->
-                    val newValue = (offset.x / size.width).coerceIn(0f, 1f)
-                    val mappedValue = valueRange.start + newValue * (valueRange.endInclusive - valueRange.start)
-                    onValueChange(mappedValue)
-                    onValueChangeFinished?.invoke()
-                }
-            }
-            .pointerInput(valueRange) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        dragValue = (offset.x / size.width).coerceIn(0f, 1f)
-                        val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+    val containerHeight = thumbRadius * 3
+
+    val baseModifier =
+        modifier
+            .fillMaxWidth()
+            .height(containerHeight)
+
+    val interactiveModifier =
+        if (enabled) {
+            baseModifier
+                .pointerInput(valueRange) {
+                    detectTapGestures { offset ->
+                        val newValue = (offset.x / size.width).coerceIn(0f, 1f)
+                        val mappedValue = valueRange.start + newValue * (valueRange.endInclusive - valueRange.start)
                         onValueChange(mappedValue)
-                    },
-                    onDragEnd = {
-                        isDragging = false
                         onValueChangeFinished?.invoke()
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        dragValue = (dragValue + dragAmount / size.width).coerceIn(0f, 1f)
-                        val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
-                        onValueChange(mappedValue)
                     }
-                )
-            }
-    } else {
-        baseModifier
-    }
+                }.pointerInput(valueRange) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            isDragging = true
+                            dragValue = (offset.x / size.width).coerceIn(0f, 1f)
+                            val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+                            onValueChange(mappedValue)
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            onValueChangeFinished?.invoke()
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            dragValue = (dragValue + dragAmount / size.width).coerceIn(0f, 1f)
+                            val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+                            onValueChange(mappedValue)
+                        },
+                    )
+                }
+        } else {
+            baseModifier
+        }
 
     Box(
         modifier = interactiveModifier,
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
-        LinearWavyProgressIndicator(
-            progress = { displayValue },
-            modifier = Modifier.fillMaxWidth(),
-            color = activeColor,
-            trackColor = inactiveColor,
-            stroke = stroke,
-            trackStroke = stroke,
-            gapSize = thumbRadius + 4.dp,
-            stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
-            amplitude = { progress -> if (progress > 0f) animatedAmplitude else 0f },
-            wavelength = wavelength,
-            waveSpeed = waveSpeed
-        )
-        
-        // Draw circular thumb - synced with progress indicator position
+        // Custom wave progress indicator
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val thumbX = size.width * displayValue
-            val thumbY = size.height / 2
-            
-            drawCircle(
-                color = thumbColor,
-                radius = thumbRadiusPx,
-                center = Offset(thumbX, thumbY)
+            val width = size.width
+            val height = size.height
+            val centerY = height / 2
+            val progressWidth = width * displayValue
+
+            // Draw background track
+            drawLine(
+                color = inactiveColor,
+                start = Offset(0f, centerY),
+                end = Offset(width, centerY),
+                strokeWidth = strokeWidthPx,
+                cap = StrokeCap.Round,
             )
+
+            // Draw active track with wave
+            if (progressWidth > 0) {
+                val path =
+                    androidx.compose.ui.graphics
+                        .Path()
+                path.moveTo(0f, centerY)
+
+                for (x in 0..progressWidth.toInt() step 4) {
+                    val waveY =
+                        if (isPlaying) {
+                            centerY + sin((x * 0.05f) + wavePhase) * 4f
+                        } else {
+                            centerY
+                        }
+                    path.lineTo(x.toFloat(), waveY)
+                }
+                path.lineTo(progressWidth, centerY)
+
+                drawPath(
+                    path = path,
+                    color = activeColor,
+                    style = stroke,
+                )
+
+                // Draw progress head/thumb
+                drawCircle(
+                    color = thumbColor,
+                    radius = thumbRadiusPx,
+                    center = Offset(progressWidth, centerY),
+                )
+            }
         }
     }
 }

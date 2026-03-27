@@ -13,9 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Immutable
 @Entity(tableName = "artist")
@@ -29,7 +29,7 @@ data class ArtistEntity(
     @ColumnInfo(name = "isLocal", defaultValue = false.toString())
     val isLocal: Boolean = false,
     @ColumnInfo(name = "isPodcastChannel", defaultValue = false.toString())
-    val isPodcastChannel: Boolean = false
+    val isPodcastChannel: Boolean = false,
 ) {
     val isYouTubeArtist: Boolean
         get() = id.startsWith("UC") || id.startsWith("FEmusic_library_privately_owned_artist")
@@ -37,15 +37,17 @@ data class ArtistEntity(
     val isPrivatelyOwnedArtist: Boolean
         get() = id.startsWith("FEmusic_library_privately_owned_artist")
 
-    fun localToggleLike() = copy(
-        bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
-    )
+    fun localToggleLike() =
+        copy(
+            bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+        )
 
-    fun toggleLike() = localToggleLike().also {
-        CoroutineScope(Dispatchers.IO).launch {
-            // TODO: Migrate import - YouTube.subscribeChannel
+    fun toggleLike() =
+        localToggleLike().also {
+            CoroutineScope(Dispatchers.IO).launch {
+                // TODO: Migrate import - YouTube.subscribeChannel
+            }
         }
-    }
 
     companion object {
         fun generateArtistId() = "LA" + (1..8).map { (('A'..'Z') + ('a'..'z')).random() }.joinToString("")

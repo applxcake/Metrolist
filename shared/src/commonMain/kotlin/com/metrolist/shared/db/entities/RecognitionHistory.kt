@@ -8,10 +8,10 @@ package com.metrolist.shared.db.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Entity(
     tableName = "recognition_history",
@@ -39,5 +39,5 @@ data class RecognitionHistory(
     val isrc: String? = null,
     val youtubeVideoId: String? = null,
     val recognizedAt: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-    val liked: Boolean = false
+    val liked: Boolean = false,
 )

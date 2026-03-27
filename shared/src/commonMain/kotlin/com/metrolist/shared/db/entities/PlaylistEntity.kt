@@ -8,11 +8,11 @@ package com.metrolist.shared.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.random.Random
+import kotlin.time.Clock
 
 @Entity(tableName = "playlist")
 data class PlaylistEntity(
@@ -32,7 +32,7 @@ data class PlaylistEntity(
     @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
     @ColumnInfo(name = "isAutoSync", defaultValue = "0")
-    val isAutoSync: Boolean = false
+    val isAutoSync: Boolean = false,
 ) {
     companion object {
         const val LIKED_PLAYLIST_ID = "LP_LIKED"
@@ -41,10 +41,11 @@ data class PlaylistEntity(
         const val MONTHLY_MOST_PLAYLIST_ID = "LP_MONTHLY_MOST"
 
         fun generatePlaylistId(): String {
-            val charPool : List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
-            val randomString = (1..8)
-                .map { Random.nextInt(0, charPool.size).let { charPool[it] } }
-                .joinToString("")
+            val charPool: List<Char> = ('a'..'z') + ('A'..'Z') + ('0'..'9')
+            val randomString =
+                (1..8)
+                    .map { Random.nextInt(0, charPool.size).let { charPool[it] } }
+                    .joinToString("")
             return "LP$randomString"
         }
     }

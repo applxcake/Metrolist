@@ -33,8 +33,11 @@ import io.ktor.http.encodedPath
 import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.Clock
 
-class InnerTube(val httpClient: HttpClient) {
+class InnerTube(
+    val httpClient: HttpClient,
+) {
     var locale = YouTubeLocale(gl = "US", hl = "en")
     var visitorData: String? = null
     var dataSyncId: String? = null
@@ -47,7 +50,10 @@ class InnerTube(val httpClient: HttpClient) {
 
     var useLoginForBrowse: Boolean = false
 
-    private fun HttpRequestBuilder.ytClient(client: YouTubeClient, setLogin: Boolean = false) {
+    private fun HttpRequestBuilder.ytClient(
+        client: YouTubeClient,
+        setLogin: Boolean = false,
+    ) {
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
@@ -60,20 +66,21 @@ class InnerTube(val httpClient: HttpClient) {
                 cookie?.let { cookieValue ->
                     append("cookie", cookieValue)
                     if ("SAPISID" in cookieMap) {
-                        val currentTime = System.currentTimeMillis() / 1000
+                        val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
                         val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} ${YouTubeClient.ORIGIN_YOUTUBE_MUSIC}")
-                        append("Authorization", "SAPISIDHASH ${currentTime}_${sapisidHash}")
+                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                     }
                 }
             }
         }
-        
-        val apiBase = if (client.clientName == "ANDROID" || client.clientName == "IOS") {
-            "https://youtubei.googleapis.com/youtubei/v1"
-        } else {
-            "https://music.youtube.com/youtubei/v1"
-        }
-        
+
+        val apiBase =
+            if (client.clientName == "ANDROID" || client.clientName == "IOS") {
+                "https://youtubei.googleapis.com/youtubei/v1"
+            } else {
+                "https://music.youtube.com/youtubei/v1"
+            }
+
         val endpoint = url.encodedPath.removePrefix("/")
         url("$apiBase/$endpoint")
         parameter("prettyPrint", false)
@@ -110,15 +117,16 @@ class InnerTube(val httpClient: HttpClient) {
             ytClient(client, setLogin = setLogin || useLoginForBrowse)
             setBody(
                 BrowseBody(
-                    context = client.toContext(
-                        locale,
-                        visitorData,
-                        if (setLogin || useLoginForBrowse) dataSyncId else null
-                    ),
+                    context =
+                        client.toContext(
+                            locale,
+                            visitorData,
+                            if (setLogin || useLoginForBrowse) dataSyncId else null,
+                        ),
                     browseId = browseId,
                     params = params,
-                    continuation = continuation
-                )
+                    continuation = continuation,
+                ),
             )
         }
     }
@@ -137,15 +145,21 @@ class InnerTube(val httpClient: HttpClient) {
                     context = client.toContext(locale, visitorData, dataSyncId),
                     videoId = videoId,
                     playlistId = playlistId,
-                    playbackContext = if (client.useSignatureTimestamp && signatureTimestamp != null) {
-                        PlayerBody.PlaybackContext(
-                            PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp)
-                        )
-                    } else null,
-                    serviceIntegrityDimensions = if (client.useWebPoTokens && poToken != null) {
-                        PlayerBody.ServiceIntegrityDimensions(poToken)
-                    } else null,
-                )
+                    playbackContext =
+                        if (client.useSignatureTimestamp && signatureTimestamp != null) {
+                            PlayerBody.PlaybackContext(
+                                PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp),
+                            )
+                        } else {
+                            null
+                        },
+                    serviceIntegrityDimensions =
+                        if (client.useWebPoTokens && poToken != null) {
+                            PlayerBody.ServiceIntegrityDimensions(poToken)
+                        } else {
+                            null
+                        },
+                ),
             )
         }
     }
@@ -169,8 +183,8 @@ class InnerTube(val httpClient: HttpClient) {
                     playlistSetVideoId = playlistSetVideoId,
                     index = index,
                     params = params,
-                    continuation = continuation
-                )
+                    continuation = continuation,
+                ),
             )
         }
     }
@@ -185,14 +199,15 @@ class InnerTube(val httpClient: HttpClient) {
             ytClient(client, setLogin = useLoginForBrowse)
             setBody(
                 SearchBody(
-                    context = client.toContext(
-                        locale,
-                        visitorData,
-                        if (useLoginForBrowse) dataSyncId else null
-                    ),
+                    context =
+                        client.toContext(
+                            locale,
+                            visitorData,
+                            if (useLoginForBrowse) dataSyncId else null,
+                        ),
                     query = query,
-                    params = params
-                )
+                    params = params,
+                ),
             )
             if (continuation != null) {
                 parameter("continuation", continuation)
@@ -210,8 +225,8 @@ class InnerTube(val httpClient: HttpClient) {
             setBody(
                 GetSearchSuggestionsBody(
                     context = client.toContext(locale, visitorData, null),
-                    input = input
-                )
+                    input = input,
+                ),
             )
         }
     }
@@ -225,8 +240,8 @@ class InnerTube(val httpClient: HttpClient) {
             setBody(
                 FeedbackBody(
                     context = client.toContext(locale, visitorData, dataSyncId),
-                    feedbackTokens = tokens
-                )
+                    feedbackTokens = tokens,
+                ),
             )
         }
     }
@@ -242,8 +257,8 @@ class InnerTube(val httpClient: HttpClient) {
                 GetQueueBody(
                     context = client.toContext(locale, visitorData, null),
                     videoIds = videoIds,
-                    playlistId = playlistId
-                )
+                    playlistId = playlistId,
+                ),
             )
         }
     }
@@ -261,89 +276,125 @@ class InnerTube(val httpClient: HttpClient) {
             setBody(
                 GetTranscriptBody(
                     context = client.toContext(locale, null, null),
-                    params = Base64.Default.encode(
-                        "\n${11.toChar()}$videoId".encodeToByteArray()
-                    )
-                )
+                    params =
+                        Base64.Default.encode(
+                            "\n${11.toChar()}$videoId".encodeToByteArray(),
+                        ),
+                ),
             )
         }
     }
 
-    suspend fun accountMenu(client: YouTubeClient) = withRetry {
-        httpClient.post("account/account_menu") {
-            ytClient(client, setLogin = true)
-            setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+    suspend fun accountMenu(client: YouTubeClient) =
+        withRetry {
+            httpClient.post("account/account_menu") {
+                ytClient(client, setLogin = true)
+                setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
+            }
         }
-    }
 
-    suspend fun likeVideo(client: YouTubeClient, videoId: String) = withRetry {
+    suspend fun likeVideo(
+        client: YouTubeClient,
+        videoId: String,
+    ) = withRetry {
         httpClient.post("like/like") {
             ytClient(client, setLogin = true)
             setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
         }
     }
 
-    suspend fun unlikeVideo(client: YouTubeClient, videoId: String) = withRetry {
+    suspend fun unlikeVideo(
+        client: YouTubeClient,
+        videoId: String,
+    ) = withRetry {
         httpClient.post("like/removelike") {
             ytClient(client, setLogin = true)
             setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
         }
     }
 
-    suspend fun subscribeChannel(client: YouTubeClient, channelId: String, params: String? = null) = withRetry {
+    suspend fun subscribeChannel(
+        client: YouTubeClient,
+        channelId: String,
+        params: String? = null,
+    ) = withRetry {
         httpClient.post("subscription/subscribe") {
             ytClient(client, setLogin = true)
             setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
         }
     }
 
-    suspend fun unsubscribeChannel(client: YouTubeClient, channelId: String, params: String? = null) = withRetry {
+    suspend fun unsubscribeChannel(
+        client: YouTubeClient,
+        channelId: String,
+        params: String? = null,
+    ) = withRetry {
         httpClient.post("subscription/unsubscribe") {
             ytClient(client, setLogin = true)
             setBody(SubscribeBody(client.toContext(locale, visitorData, dataSyncId), listOf(channelId), params))
         }
     }
 
-    suspend fun likePlaylist(client: YouTubeClient, playlistId: String) = withRetry {
+    suspend fun likePlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+    ) = withRetry {
         httpClient.post("like/like") {
             ytClient(client, setLogin = true)
             setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
         }
     }
 
-    suspend fun unlikePlaylist(client: YouTubeClient, playlistId: String) = withRetry {
+    suspend fun unlikePlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+    ) = withRetry {
         httpClient.post("like/removelike") {
             ytClient(client, setLogin = true)
             setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.playlist(playlistId)))
         }
     }
 
-    suspend fun addToPlaylist(client: YouTubeClient, playlistId: String, videoId: String) = withRetry {
+    suspend fun addToPlaylist(
+        client: YouTubeClient,
+        playlistId: String,
+        videoId: String,
+    ) = withRetry {
         httpClient.post("browse/edit_playlist") {
             ytClient(client, setLogin = true)
-            setBody(EditPlaylistBody(client.toContext(locale, visitorData, dataSyncId), playlistId.removePrefix("VL"), listOf(Action.AddVideoAction(addedVideoId = videoId))))
+            setBody(
+                EditPlaylistBody(
+                    client.toContext(locale, visitorData, dataSyncId),
+                    playlistId.removePrefix("VL"),
+                    listOf(Action.AddVideoAction(addedVideoId = videoId)),
+                ),
+            )
         }
     }
 
-    suspend fun createPlaylist(client: YouTubeClient, title: String) = withRetry {
+    suspend fun createPlaylist(
+        client: YouTubeClient,
+        title: String,
+    ) = withRetry {
         httpClient.post("playlist/create") {
             ytClient(client, setLogin = true)
             setBody(CreatePlaylistBody(client.toContext(locale, visitorData, dataSyncId), title))
         }
     }
 
-    suspend fun fetchFreshVisitorData(): String? {
-        return try {
-            val response = httpClient.post("https://music.youtube.com/youtubei/v1/browse") {
-                contentType(ContentType.Application.Json)
-                header("User-Agent", YouTubeClient.USER_AGENT_WEB)
-                setBody(
-                    BrowseBody(
-                        context = YouTubeClient.WEB_REMIX.toContext(locale, null, null),
-                        browseId = "FEmusic_home"
+    suspend fun fetchFreshVisitorData(): String? =
+        try {
+            val response =
+                httpClient.post("https://music.youtube.com/youtubei/v1/browse") {
+                    contentType(ContentType.Application.Json)
+                    header("User-Agent", YouTubeClient.USER_AGENT_WEB)
+                    setBody(
+                        BrowseBody(
+                            context = YouTubeClient.WEB_REMIX.toContext(locale, null, null),
+                            browseId = "FEmusic_home",
+                        ),
                     )
-                )
-            }
+                }
             val responseText = response.bodyAsText()
             val match = Regex(""""visitorData"\s*:\s*"([^"]+)"""").find(responseText)
             val data = match?.groupValues?.get(1)
@@ -352,5 +403,4 @@ class InnerTube(val httpClient: HttpClient) {
         } catch (e: Exception) {
             null
         }
-    }
 }

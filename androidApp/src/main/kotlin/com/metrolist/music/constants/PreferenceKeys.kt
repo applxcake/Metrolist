@@ -10,11 +10,11 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
+import kotlin.time.Clock
 
 val EnableDynamicIconKey = booleanPreferencesKey("enableDynamicIcon")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
@@ -350,25 +350,29 @@ enum class MyTopFilter {
     fun toTimeMillis(): Long =
         when (this) {
             DAY -> {
-                Clock.System.now()
+                Clock.System
+                    .now()
                     .minus(1, DateTimeUnit.DAY, TimeZone.UTC)
                     .toEpochMilliseconds()
             }
 
             WEEK -> {
-                Clock.System.now()
+                Clock.System
+                    .now()
                     .minus(7, DateTimeUnit.DAY, TimeZone.UTC)
                     .toEpochMilliseconds()
             }
 
             MONTH -> {
-                Clock.System.now()
+                Clock.System
+                    .now()
                     .minus(1, DateTimeUnit.MONTH, TimeZone.UTC)
                     .toEpochMilliseconds()
             }
 
             YEAR -> {
-                Clock.System.now()
+                Clock.System
+                    .now()
                     .minus(12, DateTimeUnit.MONTH, TimeZone.UTC)
                     .toEpochMilliseconds()
             }

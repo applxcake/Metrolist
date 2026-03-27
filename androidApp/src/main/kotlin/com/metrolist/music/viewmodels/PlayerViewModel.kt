@@ -79,8 +79,20 @@ class PlayerViewModel
                     _uiState.value = _uiState.value.copy(duration = duration)
                 }.launchIn(viewModelScope)
 
+            // Collect repeat mode
+            playerConnection.repeatMode
+                .onEach { repeatMode ->
+                    _uiState.value = _uiState.value.copy(repeatMode = repeatMode)
+                }.launchIn(viewModelScope)
+
+            // Collect shuffle mode
+            playerConnection.shuffleModeEnabled
+                .onEach { isShuffleOn ->
+                    _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
+                }.launchIn(viewModelScope)
+
             // TODO: Collect lyrics from lyrics providers
-            // This is a placeholder - integrate with LyricsProviderRegistry
+            // TODO: Collect like status from database
         }
 
         private fun extractDominantColor(thumbnailUrl: String) {
@@ -169,6 +181,26 @@ class PlayerViewModel
             _uiState.value = _uiState.value.copy(error = null)
         }
 
+        fun toggleLike() {
+            // TODO: Implement like/unlike functionality with database
+            val currentIsLiked = _uiState.value.isLiked
+            _uiState.value = _uiState.value.copy(isLiked = !currentIsLiked)
+        }
+
+        fun shareSong() {
+            // TODO: Implement share functionality
+            val song = _uiState.value.currentSong ?: return
+            // Create share intent with song URL
+        }
+
+        fun toggleShuffle() {
+            playerConnection.toggleShuffle()
+        }
+
+        fun toggleRepeat() {
+            playerConnection.cycleRepeatMode()
+        }
+
         // TODO: Load lyrics from providers
         fun loadLyrics(songId: String) {
             viewModelScope.launch {
@@ -205,6 +237,9 @@ class PlayerViewModel
             val lyrics: List<LyricLineUiModel> = emptyList(),
             val currentLyricLine: Int = 0,
             val dominantColor: Color = Color(0xFF4ECDC4),
+            val isLiked: Boolean = false,
+            val repeatMode: Int = 0,
+            val isShuffleOn: Boolean = false,
         )
 
         data class SongUiModel(

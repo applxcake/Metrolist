@@ -63,8 +63,8 @@ dependencies {
     implementation(libs.viewmodel.compose)
     implementation(libs.navigation.compose)
     implementation(libs.material3)
-    implementation("androidx.compose.material:material-icons-core:1.7.6")
-    implementation("androidx.compose.material:material-icons-extended:1.7.6")
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     // Dependency Injection
     implementation(libs.hilt)

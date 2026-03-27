@@ -7,7 +7,7 @@ package com.metrolist.shared.db.entities
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 @Entity(tableName = "speed_dial")
 data class SpeedDialItem(
@@ -19,5 +19,5 @@ data class SpeedDialItem(
     val type: String, // "SONG", "ALBUM", "ARTIST", "PLAYLIST", "LOCAL_PLAYLIST"
     val explicit: Boolean = false,
     val index: Int = 0,
-    val createDate: Long = Clock.System.now().toEpochMilliseconds()
+    val createDate: Long = Clock.System.now().toEpochMilliseconds(),
 )

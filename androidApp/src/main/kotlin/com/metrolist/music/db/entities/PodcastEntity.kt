@@ -9,9 +9,9 @@ import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 /**
  * Podcast library entries with YTM "Save to Library" sync support.
@@ -36,10 +36,11 @@ data class PodcastEntity(
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
 ) {
-    fun toggleBookmark() = copy(
-        bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
-        lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
-    )
+    fun toggleBookmark() =
+        copy(
+            bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+            lastUpdateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+        )
 
     val inLibrary: Boolean get() = bookmarkedAt != null
 }

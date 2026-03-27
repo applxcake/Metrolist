@@ -13,9 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Immutable
 @Entity(tableName = "album")
@@ -37,24 +37,27 @@ data class AlbumEntity(
     @ColumnInfo(name = "isLocal", defaultValue = false.toString())
     val isLocal: Boolean = false,
     @ColumnInfo(name = "isUploaded", defaultValue = false.toString())
-    val isUploaded: Boolean = false
+    val isUploaded: Boolean = false,
 ) {
-    fun localToggleLike() = copy(
-        bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    )
+    fun localToggleLike() =
+        copy(
+            bookmarkedAt = if (bookmarkedAt != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+        )
 
-    fun toggleUploaded() = copy(
-        isUploaded = !isUploaded
-    )
+    fun toggleUploaded() =
+        copy(
+            isUploaded = !isUploaded,
+        )
 
-    fun toggleLibrary() = copy(
-        inLibrary = if (inLibrary != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    )
+    fun toggleLibrary() =
+        copy(
+            inLibrary = if (inLibrary != null) null else Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+        )
 
-    fun toggleLike() = localToggleLike().also {
-        CoroutineScope(Dispatchers.IO).launch {
-            if (playlistId != null)
-            {} // TODO: Migrate import - YouTube.likePlaylist
+    fun toggleLike() =
+        localToggleLike().also {
+            CoroutineScope(Dispatchers.IO).launch {
+                if (playlistId != null) {} // TODO: Migrate import - YouTube.likePlaylist
+            }
         }
-    }
 }

@@ -8,10 +8,10 @@ package com.metrolist.shared.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 @Entity(tableName = "album")
 data class AlbumEntity(
@@ -32,5 +32,5 @@ data class AlbumEntity(
     @ColumnInfo(name = "isLocal", defaultValue = "0")
     val isLocal: Boolean = false,
     @ColumnInfo(name = "isUploaded", defaultValue = "0")
-    val isUploaded: Boolean = false
+    val isUploaded: Boolean = false,
 )
