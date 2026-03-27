@@ -40,69 +40,85 @@ fun MetrolistTheme(
     val useSystemDynamicColor = (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
     // Select the appropriate color scheme generation method
-    val baseColorScheme = if (useSystemDynamicColor) {
-        // Use standard Material 3 dynamic color functions for system wallpaper colors
-        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        // Use materialKolor only when a specific seed color is provided
-        rememberDynamicColorScheme(
-            seedColor = themeColor, // themeColor is guaranteed non-default here
-            isDark = darkTheme,
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
-            style = PaletteStyle.TonalSpot // Keep existing style
-        )
-    }
+    val baseColorScheme =
+        if (useSystemDynamicColor) {
+            // Use standard Material 3 dynamic color functions for system wallpaper colors
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else {
+            // Use materialKolor only when a specific seed color is provided
+            rememberDynamicColorScheme(
+                seedColor = themeColor, // themeColor is guaranteed non-default here
+                isDark = darkTheme,
+                specVersion = ColorSpec.SpecVersion.SPEC_2025,
+                style = PaletteStyle.TonalSpot, // Keep existing style
+            )
+        }
 
     // Apply pureBlack modification if needed, similar to original logic
-    val colorScheme = remember(baseColorScheme, pureBlack, darkTheme) {
-        if (darkTheme && pureBlack) {
-            baseColorScheme.pureBlack(true)
-        } else {
-            baseColorScheme
+    val colorScheme =
+        remember(baseColorScheme, pureBlack, darkTheme) {
+            if (darkTheme && pureBlack) {
+                baseColorScheme.pureBlack(true)
+            } else {
+                baseColorScheme
+            }
         }
-    }
 
-    // Use standard MaterialTheme instead of MaterialExpressiveTheme
+    // Use standard MaterialTheme with Metrolist shapes and typography
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = AppTypography, // Use the defined AppTypography
-        content = content
+        typography = AppTypography,
+        shapes = MetrolistShapes,
+        content = content,
     )
 }
 
 fun Bitmap.extractThemeColor(): Color {
-    val colorsToPopulation = Palette.from(this)
-        .maximumColorCount(8)
-        .generate()
-        .swatches
-        .associate { it.rgb to it.population }
+    val colorsToPopulation =
+        Palette
+            .from(this)
+            .maximumColorCount(8)
+            .generate()
+            .swatches
+            .associate { it.rgb to it.population }
     val rankedColors = Score.score(colorsToPopulation)
     return Color(rankedColors.first())
 }
 
 fun Bitmap.extractGradientColors(): List<Color> {
-    val extractedColors = Palette.from(this)
-        .maximumColorCount(64)
-        .generate()
-        .swatches
-        .associate { it.rgb to it.population }
+    val extractedColors =
+        Palette
+            .from(this)
+            .maximumColorCount(64)
+            .generate()
+            .swatches
+            .associate { it.rgb to it.population }
 
-    val orderedColors = Score.score(extractedColors, 2, 0xff4285f4.toInt(), true)
-        .sortedByDescending { Color(it).luminance() }
+    val orderedColors =
+        Score
+            .score(extractedColors, 2, 0xff4285f4.toInt(), true)
+            .sortedByDescending { Color(it).luminance() }
 
-    return if (orderedColors.size >= 2)
+    return if (orderedColors.size >= 2) {
         listOf(Color(orderedColors[0]), Color(orderedColors[1]))
-    else
+    } else {
         listOf(Color(0xFF595959), Color(0xFF0D0D0D))
+    }
 }
 
 fun ColorScheme.pureBlack(apply: Boolean) =
-    if (apply) copy(
-        surface = Color.Black,
-        background = Color.Black
-    ) else this
+    if (apply) {
+        copy(
+            surface = Color.Black,
+            background = Color.Black,
+        )
+    } else {
+        this
+    }
 
-val ColorSaver = object : Saver<Color, Int> {
-    override fun restore(value: Int): Color = Color(value)
-    override fun SaverScope.save(value: Color): Int = value.toArgb()
-}
+val ColorSaver =
+    object : Saver<Color, Int> {
+        override fun restore(value: Int): Color = Color(value)
+
+        override fun SaverScope.save(value: Color): Int = value.toArgb()
+    }

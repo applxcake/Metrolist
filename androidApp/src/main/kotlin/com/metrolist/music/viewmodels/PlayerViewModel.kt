@@ -1,0 +1,230 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.music.viewmodels
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import coil3.ImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
+import com.metrolist.music.playback.PlayerConnection
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.LyricsEntry
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class PlayerViewModel
+    @Inject
+    constructor(
+        private val playerConnection: PlayerConnection,
+        private val imageLoader: ImageLoader,
+        @ApplicationContext private val context: Context,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(PlayerUiState())
+        val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+        init {
+            // Collect current song
+            playerConnection.currentSong
+                .onEach { song ->
+                    _uiState.value =
+                        _uiState.value.copy(
+                            currentSong =
+                                song?.let {
+                                    SongUiModel(
+                                        id = it.id,
+                                        title = it.title,
+                                        artists = it.artists,
+                                        thumbnail = it.thumbnail,
+                                        duration = it.duration ?: 0L,
+                                    )
+                                },
+                        )
+                    // Extract dominant color when song changes
+                    song?.thumbnail?.let { extractDominantColor(it) }
+                }.launchIn(viewModelScope)
+
+            // Collect playback state
+            playerConnection.isPlaying
+                .onEach { isPlaying ->
+                    _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
+                }.launchIn(viewModelScope)
+
+            // Collect progress
+            playerConnection.progress
+                .onEach { progress ->
+                    _uiState.value = _uiState.value.copy(progress = progress)
+                }.launchIn(viewModelScope)
+
+            // Collect duration
+            playerConnection.duration
+                .onEach { duration ->
+                    _uiState.value = _uiState.value.copy(duration = duration)
+                }.launchIn(viewModelScope)
+
+            // TODO: Collect lyrics from lyrics providers
+            // This is a placeholder - integrate with LyricsProviderRegistry
+        }
+
+        private fun extractDominantColor(thumbnailUrl: String) {
+            viewModelScope.launch {
+                try {
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(thumbnailUrl)
+                            .build()
+
+                    val result = imageLoader.execute(request)
+                    if (result is SuccessResult) {
+                        val bitmap = result.image.toBitmap()
+                        bitmap?.let { bmp ->
+                            val color = extractColorFromBitmap(bmp)
+                            _uiState.value = _uiState.value.copy(dominantColor = color)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Use default color on error
+                    _uiState.value = _uiState.value.copy(dominantColor = Color(0xFF4ECDC4))
+                }
+            }
+        }
+
+        private fun extractColorFromBitmap(bitmap: Bitmap): Color {
+            // Simple color extraction - sample center pixels
+            val width = bitmap.width
+            val height = bitmap.height
+            val centerX = width / 2
+            val centerY = height / 2
+            val sampleSize = Math.min(width, height) / 4
+
+            var r = 0
+            var g = 0
+            var b = 0
+            var count = 0
+
+            for (x in (centerX - sampleSize / 2) until (centerX + sampleSize / 2) step 10) {
+                for (y in (centerY - sampleSize / 2) until (centerY + sampleSize / 2) step 10) {
+                    if (x >= 0 && x < width && y >= 0 && y < height) {
+                        val pixel = bitmap.getPixel(x, y)
+                        r += android.graphics.Color.red(pixel)
+                        g += android.graphics.Color.green(pixel)
+                        b += android.graphics.Color.blue(pixel)
+                        count++
+                    }
+                }
+            }
+
+            return if (count > 0) {
+                Color(r / count, g / count, b / count)
+            } else {
+                Color(0xFF4ECDC4)
+            }
+        }
+
+        fun togglePlayPause() {
+            playerConnection.togglePlayPause()
+        }
+
+        fun next() {
+            playerConnection.skipToNext()
+        }
+
+        fun previous() {
+            playerConnection.skipToPrevious()
+        }
+
+        fun seekTo(progress: Float) {
+            val position = (progress * _uiState.value.duration).toLong()
+            playerConnection.seekTo(position)
+        }
+
+        fun retry() {
+            // Retry playback - could reload the current song or restart the player
+            _uiState.value = _uiState.value.copy(error = null)
+            // Attempt to resume playback
+            if (!_uiState.value.isPlaying) {
+                playerConnection.togglePlayPause()
+            }
+        }
+
+        fun clearError() {
+            _uiState.value = _uiState.value.copy(error = null)
+        }
+
+        // TODO: Load lyrics from providers
+        fun loadLyrics(songId: String) {
+            viewModelScope.launch {
+                // Integrate with LyricsProviderRegistry
+                // This is a placeholder implementation
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyrics = emptyList(), // Load actual lyrics
+                        currentLyricLine = 0,
+                    )
+            }
+        }
+
+        fun updateCurrentLyricLine(positionMs: Long) {
+            val lyrics = _uiState.value.lyrics
+            if (lyrics.isEmpty()) return
+
+            val lineIndex =
+                lyrics
+                    .indexOfLast { it.timeMs <= positionMs }
+                    .coerceIn(0, lyrics.size - 1)
+
+            if (lineIndex != _uiState.value.currentLyricLine) {
+                _uiState.value = _uiState.value.copy(currentLyricLine = lineIndex)
+            }
+        }
+
+        data class PlayerUiState(
+            val currentSong: SongUiModel? = null,
+            val isPlaying: Boolean = false,
+            val progress: Float = 0f,
+            val duration: Long = 0L,
+            val error: String? = null,
+            val lyrics: List<LyricLineUiModel> = emptyList(),
+            val currentLyricLine: Int = 0,
+            val dominantColor: Color = Color(0xFF4ECDC4),
+        )
+
+        data class SongUiModel(
+            val id: String,
+            val title: String,
+            val artists: List<ArtistTiny>,
+            val thumbnail: String?,
+            val duration: Long,
+        )
+
+        data class LyricLineUiModel(
+            val timeMs: Long,
+            val text: String,
+        )
+
+        companion object {
+            fun fromLyricsEntry(entry: LyricsEntry): LyricLineUiModel =
+                LyricLineUiModel(
+                    timeMs = entry.time,
+                    text = entry.text,
+                )
+        }
+    }

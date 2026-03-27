@@ -6,13 +6,18 @@
 package com.metrolist.music.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.metrolist.innertube.YouTube
-import com.metrolist.innertube.models.SongItem
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.models.MediaMetadata
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 
+/**
+ * YouTube playlist queue implementation.
+ *
+ * Note: This is a stub implementation. The full implementation requires
+ * integration with YouTube Music API from the shared module.
+ */
 class YouTubePlaylistQueue(
     private val playlistId: String,
     private val playlistTitle: String? = null,
@@ -25,8 +30,8 @@ class YouTubePlaylistQueue(
     private var retryCount = 0
     private val maxRetries = 3
 
-    override suspend fun getInitialStatus(): Queue.Status {
-        return withContext(IO) {
+    override suspend fun getInitialStatus(): Queue.Status =
+        withContext(IO) {
             if (initialSongs.isNotEmpty()) {
                 Queue.Status(
                     title = playlistTitle,
@@ -34,16 +39,15 @@ class YouTubePlaylistQueue(
                     mediaItemIndex = startIndex,
                 )
             } else {
-                val playlistPage = YouTube.playlist(playlistId).getOrThrow()
-                continuation = playlistPage.songsContinuation
+                // TODO: Integrate with YouTubeMusicApi to fetch playlist
+                // For now, return empty status
                 Queue.Status(
-                    title = playlistPage.playlist.title,
-                    items = playlistPage.songs.map { it.toMediaItem() },
+                    title = playlistTitle,
+                    items = emptyList(),
                     mediaItemIndex = startIndex,
                 )
             }
         }
-    }
 
     override fun hasNextPage(): Boolean = continuation != null
 
@@ -51,13 +55,13 @@ class YouTubePlaylistQueue(
         return withContext(IO) {
             val currentContinuation = continuation ?: return@withContext emptyList()
             var lastException: Throwable? = null
-            
+
             for (attempt in 0..maxRetries) {
                 try {
-                    val continuationPage = YouTube.playlistContinuation(currentContinuation).getOrThrow()
-                    continuation = continuationPage.continuation
+                    // TODO: Integrate with YouTubeMusicApi for playlist continuation
+                    continuation = null
                     retryCount = 0
-                    return@withContext continuationPage.songs.map { it.toMediaItem() }
+                    return@withContext emptyList()
                 } catch (e: Exception) {
                     lastException = e
                     retryCount++

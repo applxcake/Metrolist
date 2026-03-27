@@ -6,15 +6,38 @@
 package com.metrolist.music.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.metrolist.innertube.YouTube
-import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 
+/**
+ * Simple data class to represent a radio/queue endpoint
+ */
+data class RadioEndpoint(
+    val videoId: String? = null,
+    val playlistId: String? = null,
+)
+
+/**
+ * Result of fetching next songs from a radio
+ */
+data class RadioResult(
+    val endpoint: RadioEndpoint,
+    val title: String?,
+    val items: List<MediaMetadata>,
+    val continuation: String?,
+    val currentIndex: Int?,
+)
+
+/**
+ * YouTube radio queue implementation.
+ *
+ * Note: This is a stub implementation. The full implementation requires
+ * integration with YouTube Music API from the shared module.
+ */
 class YouTubeQueue(
-    private var endpoint: WatchEndpoint,
+    private var endpoint: RadioEndpoint,
     override val preloadItem: MediaMetadata? = null,
 ) : Queue {
     private var continuation: String? = null
@@ -25,23 +48,24 @@ class YouTubeQueue(
         return withContext(IO) {
             var lastException: Throwable? = null
 
-            if (endpoint.videoId != null && endpoint.playlistId == null) {
-                endpoint = WatchEndpoint(
-                    videoId = endpoint.videoId,
-                    playlistId = "RDAMVM${endpoint.videoId}"
-                )
-            }
+            // Ensure we have a playlist ID for radio
+            val effectiveEndpoint =
+                if (endpoint.videoId != null && endpoint.playlistId == null) {
+                    endpoint.copy(playlistId = "RDAMVM${endpoint.videoId}")
+                } else {
+                    endpoint
+                }
 
             for (attempt in 0..maxRetries) {
                 try {
-                    val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
-                    endpoint = nextResult.endpoint
-                    continuation = nextResult.continuation
+                    // TODO: Integrate with YouTubeMusicApi from shared module
+                    // For now, return empty status as stub
+                    val items = preloadItem?.let { listOf(it.toMediaItem()) } ?: emptyList()
                     retryCount = 0
                     return@withContext Queue.Status(
-                        title = nextResult.title,
-                        items = nextResult.items.map { it.toMediaItem() },
-                        mediaItemIndex = nextResult.currentIndex ?: 0,
+                        title = null,
+                        items = items,
+                        mediaItemIndex = 0,
                     )
                 } catch (e: Exception) {
                     lastException = e
@@ -59,16 +83,14 @@ class YouTubeQueue(
 
             for (attempt in 0..maxRetries) {
                 try {
-                    val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
-                    endpoint = nextResult.endpoint
-                    continuation = nextResult.continuation
+                    // TODO: Integrate with YouTubeMusicApi from shared module
                     retryCount = 0
-                    return@withContext nextResult.items.map { it.toMediaItem() }
+                    return@withContext emptyList()
                 } catch (e: Exception) {
                     lastException = e
                     retryCount++
                     if (retryCount >= maxRetries) {
-                        continuation = null // Stop trying to load more
+                        continuation = null
                     }
                 }
             }
@@ -81,14 +103,13 @@ class YouTubeQueue(
          * Creates a radio queue based on a song.
          * Explicitly requests the RDAMVM playlist to trigger automotive/radio mixing.
          */
-        fun radio(song: MediaMetadata): YouTubeQueue {
-            return YouTubeQueue(
-                WatchEndpoint(
+        fun radio(song: MediaMetadata): YouTubeQueue =
+            YouTubeQueue(
+                RadioEndpoint(
                     videoId = song.id,
-                    playlistId = "RDAMVM${song.id}"
+                    playlistId = "RDAMVM${song.id}",
                 ),
-                song
+                song,
             )
-        }
     }
 }

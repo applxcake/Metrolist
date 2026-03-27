@@ -11,6 +11,11 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.request.CachePolicy
+import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.constants.MaxSongCacheSizeKey
 import com.metrolist.shared.db.MusicDatabase
@@ -25,18 +30,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toPath
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-
     @Provides
     @Singleton
     @ApplicationScope
-    fun provideApplicationScope(): CoroutineScope {
-        return CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    }
+    fun provideApplicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Singleton
     @Provides
@@ -46,9 +49,7 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideDao(
-        database: MusicDatabase,
-    ) = database.dao()
+    fun provideDao(database: MusicDatabase) = database.dao()
 
     @Singleton
     @Provides
@@ -78,11 +79,43 @@ object AppModule {
     fun provideDownloadCache(
         @ApplicationContext context: Context,
         databaseProvider: DatabaseProvider,
-    ): SimpleCache {
-        return SimpleCache(
+    ): SimpleCache =
+        SimpleCache(
             context.filesDir.resolve("download"),
             NoOpCacheEvictor(),
-            databaseProvider
+            databaseProvider,
         )
-    }
+
+    @Singleton
+    @Provides
+    fun provideImageLoader(
+        @ApplicationContext context: Context,
+    ): ImageLoader =
+        ImageLoader
+            .Builder(context)
+            .memoryCache {
+                MemoryCache
+                    .Builder()
+                    .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
+                    .build()
+            }.diskCache {
+                DiskCache
+                    .Builder()
+                    .directory(
+                        context.cacheDir
+                            .resolve("image_cache")
+                            .absolutePath
+                            .toPath(),
+                    ).maxSizeBytes(512L * 1024 * 1024) // 512MB
+                    .build()
+            }.memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .build()
+
+    @Singleton
+    @Provides
+    fun providePlayerConnection(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope,
+    ): PlayerConnection = PlayerConnection(context, scope)
 }

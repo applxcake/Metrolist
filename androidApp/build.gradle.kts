@@ -56,7 +56,6 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(project(":innertube"))
 
     // Core Android / Compose
     implementation(libs.activity)
