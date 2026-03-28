@@ -15,9 +15,9 @@ import kotlinx.datetime.LocalDateTime
     tableName = "song",
     indices = [
         Index(
-            value = ["albumId"]
-        )
-    ]
+            value = ["albumId"],
+        ),
+    ],
 )
 data class SongEntity(
     @PrimaryKey val id: String,
@@ -26,7 +26,7 @@ data class SongEntity(
     val thumbnailUrl: String? = null,
     val albumId: String? = null,
     val albumName: String? = null,
-    @ColumnInfo(defaultValue = "0")
+    @ColumnInfo(defaultValue = false.toString())
     val explicit: Boolean = false,
     val year: Int? = null,
     val date: LocalDateTime? = null, // ID3 tag property
@@ -36,26 +36,26 @@ data class SongEntity(
     val totalPlayTime: Long = 0, // in milliseconds
     val inLibrary: LocalDateTime? = null,
     val dateDownload: LocalDateTime? = null,
-    @ColumnInfo(name = "isLocal", defaultValue = "0")
+    @ColumnInfo(name = "isLocal", defaultValue = false.toString())
     val isLocal: Boolean = false,
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     @ColumnInfo(defaultValue = "0")
     val lyricsOffset: Int = 0,
-    @ColumnInfo(defaultValue = "1")
+    @ColumnInfo(defaultValue = true.toString())
     val romanizeLyrics: Boolean = true,
-    @ColumnInfo(defaultValue = "0")
+    @ColumnInfo(defaultValue = false.toString())
     val isDownloaded: Boolean = false,
-    @ColumnInfo(name = "isUploaded", defaultValue = "0")
+    @ColumnInfo(name = "isUploaded", defaultValue = false.toString())
     val isUploaded: Boolean = false,
-    @ColumnInfo(name = "isVideo", defaultValue = "0")
+    @ColumnInfo(name = "isVideo", defaultValue = false.toString())
     val isVideo: Boolean = false,
-    @ColumnInfo(name = "isEpisode", defaultValue = "0")
+    @ColumnInfo(name = "isEpisode", defaultValue = false.toString())
     val isEpisode: Boolean = false,
     @ColumnInfo(name = "playbackPosition", defaultValue = "NULL")
     val playbackPosition: Long? = null,
     @ColumnInfo(name = "uploadEntityId", defaultValue = "NULL")
     val uploadEntityId: String? = null,
-    @ColumnInfo(name = "isCached", defaultValue = "0")
-    val isCached: Boolean = false
+    @ColumnInfo(name = "isCached", defaultValue = false.toString())
+    val isCached: Boolean = false,
 )

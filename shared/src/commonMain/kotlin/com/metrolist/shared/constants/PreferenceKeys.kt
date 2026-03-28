@@ -97,3 +97,61 @@ enum class QuickPicks {
     QUICK_PICKS,
     LAST_LISTEN,
 }
+
+enum class SongSortType {
+    CREATE_DATE,
+    NAME,
+    ARTIST,
+    PLAY_TIME,
+}
+
+enum class PlaylistSongSortType {
+    CUSTOM,
+    CREATE_DATE,
+    NAME,
+    ARTIST,
+    PLAY_TIME,
+}
+
+enum class AutoPlaylistSongSortType {
+    CREATE_DATE,
+    NAME,
+    ARTIST,
+    PLAY_TIME,
+}
+
+enum class ArtistSortType {
+    CREATE_DATE,
+    NAME,
+    SONG_COUNT,
+    PLAY_TIME,
+}
+
+enum class ArtistSongSortType {
+    CREATE_DATE,
+    NAME,
+    PLAY_TIME,
+}
+
+enum class AlbumSortType {
+    CREATE_DATE,
+    NAME,
+    ARTIST,
+    YEAR,
+    SONG_COUNT,
+    LENGTH,
+    PLAY_TIME,
+}
+
+enum class PlaylistSortType {
+    CREATE_DATE,
+    NAME,
+    SONG_COUNT,
+    LAST_UPDATED,
+}
+
+enum class PodcastFilter {
+    EPISODES,
+    CHANNELS,
+    DOWNLOADED,
+}
