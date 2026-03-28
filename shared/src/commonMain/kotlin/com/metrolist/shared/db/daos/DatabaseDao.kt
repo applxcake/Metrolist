@@ -187,4 +187,11 @@ interface DatabaseDao {
 
     @Query("SELECT * FROM event ORDER BY id DESC")
     fun events(): Flow<List<Event>>
+
+    // Playlist queries
+    @Query("SELECT * FROM playlist ORDER BY name")
+    fun allPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name")
+    fun bookmarkedPlaylists(): Flow<List<PlaylistEntity>>
 }

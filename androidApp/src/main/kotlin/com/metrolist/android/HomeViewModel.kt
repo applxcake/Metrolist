@@ -1,89 +1,333 @@
 package com.metrolist.android
 
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.metrolist.music.ui.home.sections.UserPlaylist
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class HomeViewModel @Inject constructor() : ViewModel() {
-    private val _homePageData = mutableStateOf(HomePageData())
-    val homePageData: State<HomePageData> = _homePageData
+class HomeViewModel
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        private val database: MusicDatabase,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(HomeUiState())
+        val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
-    private val _isLoading = mutableStateOf(false)
-    val isLoading: State<Boolean> = _isLoading
+        init {
+            loadHomeData()
+        }
 
-    private val _errorMessage = mutableStateOf<String?>(null)
-    val errorMessage: State<String?> = _errorMessage
+        private fun loadHomeData() {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true, error = null) }
 
-    private val _selectedChip = mutableStateOf<Chip?>(null)
-    val selectedChip: State<Chip?> = _selectedChip
+                try {
+                    // Fetch home page data and playlists in parallel
+                    val homePageDataDeferred = async { GlobalYouTubeRepository.instance.getHomePageData() }
+                    val userPlaylistsDeferred = async { fetchUserPlaylists() }
+                    val accountInfoDeferred = async { GlobalYouTubeRepository.instance.getAccountInfo() }
 
-    init {
-        loadHome()
-    }
+                    val homePageData = homePageDataDeferred.await()
+                    val userPlaylists = userPlaylistsDeferred.await()
+                    val accountInfo = accountInfoDeferred.await()
 
-    fun loadHome() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
+                    // Map sections to specific categories based on title patterns
+                    val sections = homePageData.sections
+
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            chips = homePageData.chips,
+                            // Try to identify sections by their titles
+                            trending = findSectionSongs(sections, listOf("trending", "trend", "hot", "popular")),
+                            quickPicks = findSectionSongs(sections, listOf("quick pick", "quickpick", "for you", "made for you")),
+                            newReleases = findSectionAlbums(sections, listOf("new release", "new album", "just released")),
+                            moodsAndGenres = findMoodsAndGenres(sections),
+                            podcasts = findSectionPodcasts(sections, listOf("podcast", "episode")),
+                            similarRecommendations = findSimilarRecommendations(sections),
+                            recapPlaylists = findRecapPlaylists(sections),
+                            // User library
+                            userPlaylists = userPlaylists,
+                            // Generic sections for anything we couldn't categorize
+                            sections = sections.filter { !isSectionCategorized(it) },
+                            // TODO: Fetch from database once implemented
+                            recentlyPlayed = emptyList(),
+                            accountName = accountInfo?.name,
+                        )
+                    }
+                } catch (e: Exception) {
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+            }
+        }
+
+        private suspend fun fetchUserPlaylists(): List<UserPlaylist> {
+            val playlists = mutableListOf<UserPlaylist>()
+
+            // Add Liked Music (auto playlist)
+            val likedSongsCount = database.dao().likedSongsCount().first()
+            playlists.add(
+                UserPlaylist(
+                    id = "LM",
+                    name = "Liked Music",
+                    thumbnailUrl = null,
+                    songCount = likedSongsCount,
+                    isAutoPlaylist = true,
+                ),
+            )
+
+            // Fetch local playlists from database
             try {
-                _homePageData.value = GlobalYouTubeRepository.instance.getHomePageData()
-            } catch (t: Throwable) {
-                _errorMessage.value = t.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
+                val localPlaylists = database.dao().allPlaylists().first()
+                playlists.addAll(
+                    localPlaylists.map { playlist ->
+                        UserPlaylist(
+                            id = playlist.id,
+                            name = playlist.name,
+                            thumbnailUrl = playlist.thumbnailUrl,
+                            songCount = playlist.remoteSongCount,
+                            author = null,
+                            isAutoPlaylist = playlist.remoteSongCount == null,
+                        )
+                    },
+                )
+            } catch (_: Exception) {
+                // Ignore database errors
             }
-        }
-    }
 
-    fun toggleChip(chip: Chip?) {
-        if (_selectedChip.value?.title == chip?.title) {
-            _selectedChip.value = null
-            loadHome()
-        } else {
-            _selectedChip.value = chip
-            chip?.params?.let { params ->
-                loadHomeWithParams(params)
-            }
-        }
-    }
-
-    private fun loadHomeWithParams(params: String) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
+            // Fetch YouTube Music playlists
             try {
-                // Fetch home with chip params
-                val result = GlobalYouTubeRepository.instance.getHomePageData(params)
-                _homePageData.value = result
-            } catch (t: Throwable) {
-                _errorMessage.value = t.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
+                val ytPlaylists = GlobalYouTubeRepository.instance.getUserPlaylists()
+                // Add YouTube playlists that aren't already in the list
+                ytPlaylists.forEach { ytPlaylist ->
+                    if (playlists.none { it.id == ytPlaylist.id }) {
+                        playlists.add(
+                            UserPlaylist(
+                                id = ytPlaylist.id,
+                                name = ytPlaylist.title,
+                                thumbnailUrl = ytPlaylist.thumbnail,
+                                songCount = ytPlaylist.songCount?.toIntOrNull(),
+                                author = ytPlaylist.author,
+                                isAutoPlaylist = false,
+                            ),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore YouTube API errors
+            }
+
+            return playlists
+        }
+
+        fun refresh() {
+            loadHomeData()
+        }
+
+        fun toggleChip(chip: Chip?) {
+            if (_uiState.value.selectedChip?.title == chip?.title) {
+                _uiState.update { it.copy(selectedChip = null) }
+                loadHomeData()
+            } else {
+                _uiState.update { it.copy(selectedChip = chip) }
+                chip?.params?.let { params ->
+                    loadHomeWithParams(params)
+                }
             }
         }
-    }
 
-    fun shouldShowSection(section: HomeSection): Boolean {
-        // Add logic to filter sections based on user preferences
-        return section.items.isNotEmpty()
-    }
+        fun setFilter(filter: String?) {
+            _uiState.update { it.copy(selectedFilter = filter) }
+        }
 
-    fun getSectionSongs(section: HomeSection): List<SongItem> {
-        return section.items.filterIsInstance<SongItem>()
-    }
+        private fun loadHomeWithParams(params: String) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+                try {
+                    val homePageData = GlobalYouTubeRepository.instance.getHomePageData(params)
+                    val sections = homePageData.sections
 
-    fun isSongsOnlySection(section: HomeSection): Boolean {
-        return section.items.isNotEmpty() && section.items.all { it is SongItem }
+                    _uiState.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            chips = homePageData.chips,
+                            trending = findSectionSongs(sections, listOf("trending", "trend", "hot", "popular")),
+                            quickPicks = findSectionSongs(sections, listOf("quick pick", "quickpick", "for you", "made for you")),
+                            newReleases = findSectionAlbums(sections, listOf("new release", "new album", "just released")),
+                            moodsAndGenres = findMoodsAndGenres(sections),
+                            podcasts = findSectionPodcasts(sections, listOf("podcast", "episode")),
+                            similarRecommendations = findSimilarRecommendations(sections),
+                            recapPlaylists = findRecapPlaylists(sections),
+                            sections = sections.filter { !isSectionCategorized(it) },
+                            recentlyPlayed = emptyList(),
+                            // Keep existing user playlists
+                            userPlaylists = state.userPlaylists,
+                        )
+                    }
+                } catch (e: Exception) {
+                    _uiState.update { it.copy(isLoading = false, error = e.message) }
+                }
+            }
+        }
+
+        // Helper functions to categorize sections
+        private fun findSectionSongs(
+            sections: List<HomeSection>,
+            keywords: List<String>,
+        ): List<SongItem> =
+            sections
+                .find { section ->
+                    keywords.any { keyword ->
+                        section.title.lowercase().contains(keyword)
+                    }
+                }?.items
+                ?.filterIsInstance<SongItem>() ?: emptyList()
+
+        private fun findSectionAlbums(
+            sections: List<HomeSection>,
+            keywords: List<String>,
+        ): List<AlbumItem> =
+            sections
+                .find { section ->
+                    keywords.any { keyword ->
+                        section.title.lowercase().contains(keyword)
+                    }
+                }?.items
+                ?.filterIsInstance<AlbumItem>() ?: emptyList()
+
+        private fun findMoodsAndGenres(sections: List<HomeSection>): List<Genre> {
+            val genreSection =
+                sections.find { section ->
+                    section.title.lowercase().contains("mood") ||
+                        section.title.lowercase().contains("genre") ||
+                        section.title.lowercase().contains("vibe")
+                }
+
+            return genreSection?.items?.mapNotNull { item ->
+                when (item) {
+                    is PlaylistItem -> Genre(item.title, item.id, item.thumbnail)
+                    else -> null
+                }
+            } ?: emptyList()
+        }
+
+        private fun findSectionPodcasts(
+            sections: List<HomeSection>,
+            keywords: List<String>,
+        ): List<PodcastItem> =
+            sections
+                .find { section ->
+                    keywords.any { keyword ->
+                        section.title.lowercase().contains(keyword)
+                    }
+                }?.items
+                ?.filterIsInstance<PodcastItem>() ?: emptyList()
+
+        private fun findSimilarRecommendations(sections: List<HomeSection>): List<SimilarRecommendation> =
+            sections
+                .filter { section ->
+                    section.title.lowercase().contains("similar") ||
+                        section.title.lowercase().contains("like") ||
+                        section.title.lowercase().contains("because you listened")
+                }.map { section ->
+                    val artistName = section.title.replace(Regex("(?i)(similar to|because you listened to|like|more like)"), "").trim()
+                    val songs = section.items.filterIsInstance<SongItem>()
+                    val artistItem =
+                        section.items.filterIsInstance<ArtistItem>().firstOrNull()
+                            ?: ArtistItem(
+                                id = "",
+                                title = artistName,
+                                thumbnail =
+                                    songs
+                                        .firstOrNull()
+                                        ?.artists
+                                        ?.firstOrNull()
+                                        ?.thumbnail,
+                            )
+                    SimilarRecommendation(artistItem, songs)
+                }
+
+        private fun findRecapPlaylists(sections: List<HomeSection>): List<PlaylistItem> =
+            sections
+                .find { section ->
+                    section.title.lowercase().contains("recap") ||
+                        section.title.lowercase().contains("rewind") ||
+                        section.title.lowercase().contains("wrapped")
+                }?.items
+                ?.filterIsInstance<PlaylistItem>() ?: emptyList()
+
+        private fun isSectionCategorized(section: HomeSection): Boolean {
+            val title = section.title.lowercase()
+            return title.contains("trending") || title.contains("trend") ||
+                title.contains("quick pick") || title.contains("for you") ||
+                title.contains("new release") || title.contains("new album") ||
+                title.contains("mood") || title.contains("genre") ||
+                title.contains("podcast") || title.contains("episode") ||
+                title.contains("similar") || title.contains("recap") ||
+                title.contains("rewind") || title.contains("wrapped")
+        }
+
+        fun playSong(song: SongItem) {
+            // Handled by PlayerConnection in UI layer
+        }
+
+        fun shuffleQuickPicks() {
+            // Handled by PlayerConnection in UI layer
+        }
+
+        data class HomeUiState(
+            val isLoading: Boolean = false,
+            val error: String? = null,
+            val accountName: String? = null,
+            val selectedFilter: String? = null,
+            val selectedChip: Chip? = null,
+            val chips: List<Chip> = emptyList(),
+            // Specific sections
+            val trending: List<SongItem> = emptyList(),
+            val quickPicks: List<SongItem> = emptyList(),
+            val newReleases: List<AlbumItem> = emptyList(),
+            val moodsAndGenres: List<Genre> = emptyList(),
+            val recentlyPlayed: List<SongItem> = emptyList(),
+            val recapPlaylists: List<PlaylistItem> = emptyList(),
+            val podcasts: List<PodcastItem> = emptyList(),
+            val similarRecommendations: List<SimilarRecommendation> = emptyList(),
+            // User library
+            val userPlaylists: List<UserPlaylist> = emptyList(),
+            // Uncategorized sections
+            val sections: List<HomeSection> = emptyList(),
+        )
+
+        data class Genre(
+            val name: String,
+            val id: String,
+            val thumbnail: String? = null,
+        )
+
+        data class SimilarRecommendation(
+            val artist: ArtistItem,
+            val songs: List<SongItem>,
+        )
     }
-}
