@@ -1,16 +1,17 @@
-import java.util.Properties
 import org.gradle.api.tasks.JavaExec
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
 
 val javafxVersion = "21"
-val platform = org.gradle.internal.os.OperatingSystem.current().let {
-    when {
-        it.isWindows -> "win"
-        it.isMacOsX -> "mac"
-        it.isLinux -> "linux"
-        else -> error("Unknown OS")
+val platform =
+    org.gradle.internal.os.OperatingSystem.current().let {
+        when {
+            it.isWindows -> "win"
+            it.isMacOsX -> "mac"
+            it.isLinux -> "linux"
+            else -> error("Unknown OS")
+        }
     }
-}
 
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
@@ -23,6 +24,7 @@ plugins {
     id("org.jetbrains.compose")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.protobuf") version "0.9.4"
 }
 
 group = "com.metrolist"
@@ -52,14 +54,14 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.18.1")
     implementation("dev.firstdark.discordrpc:discord-rpc:1.0.3")
     implementation("com.google.code.gson:gson:2.11.0")
-    
+
     implementation("org.openjfx:javafx-base:$javafxVersion:$platform")
     implementation("org.openjfx:javafx-graphics:$javafxVersion:$platform")
     implementation("org.openjfx:javafx-controls:$javafxVersion:$platform")
     implementation("org.openjfx:javafx-swing:$javafxVersion:$platform")
     implementation("org.openjfx:javafx-web:$javafxVersion:$platform")
     implementation("org.openjfx:javafx-media:$javafxVersion:$platform")
-    
+
     val ktorVersion = "3.4.1"
     implementation("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
@@ -68,20 +70,37 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.9.3")
+
+    // Protobuf dependencies for Listen Together
+    implementation("com.google.protobuf:protobuf-java:4.34.1")
+}
+
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:4.34.1"
+    }
 }
 
 // Generate a Config file similar to Android's BuildConfig
 val generateConfig by tasks.registering {
-    val outputDir = layout.buildDirectory.dir("generated/source/config/main/kotlin").get().asFile
+    val outputDir =
+        layout.buildDirectory
+            .dir("generated/source/config/main/kotlin")
+            .get()
+            .asFile
 
-    val lastFmKeyProvider = providers.gradleProperty("LASTFM_API_KEY")
-        .filter { it.isNotEmpty() }
-        .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
-        .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
-    val lastFmSecretProvider = providers.gradleProperty("LASTFM_SECRET")
-        .filter { it.isNotEmpty() }
-        .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
-        .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
+    val lastFmKeyProvider =
+        providers
+            .gradleProperty("LASTFM_API_KEY")
+            .filter { it.isNotEmpty() }
+            .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
+            .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
+    val lastFmSecretProvider =
+        providers
+            .gradleProperty("LASTFM_SECRET")
+            .filter { it.isNotEmpty() }
+            .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
+            .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
 
     inputs.property("lastFmKey", lastFmKeyProvider)
     inputs.property("lastFmSecret", lastFmSecretProvider)
@@ -94,22 +113,24 @@ val generateConfig by tasks.registering {
 
         val configFile = outputDir.resolve("com/metrolist/desktop/BuildConfig.kt")
         configFile.parentFile.mkdirs()
-        configFile.writeText("""
+        configFile.writeText(
+            """
             package com.metrolist.desktop
 
             object BuildConfig {
-                const val LASTFM_API_KEY = "${lastFmKey}"
-                const val LASTFM_SECRET = "${lastFmSecret}"
+                const val LASTFM_API_KEY = "$lastFmKey"
+                const val LASTFM_SECRET = "$lastFmSecret"
                 const val APP_VERSION = "1.0.1"
             }
-        """.trimIndent())
+            """.trimIndent(),
+        )
     }
 }
 
 val syncExternalResources by tasks.registering(Sync::class) {
     val destination = layout.buildDirectory.dir("native-resources")
     into(destination)
-    
+
     from(rootProject.file("external")) {
         include("*.dll")
         into("windows")
@@ -137,11 +158,12 @@ compose.desktop {
     application {
         mainClass = "com.metrolist.desktop.MainKt"
         nativeDistributions {
-            val formats = when (platform) {
-                "win"  -> arrayOf(TargetFormat.Msi, TargetFormat.Exe)
-                "mac"  -> arrayOf(TargetFormat.Dmg)
-                else   -> arrayOf(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
-            }
+            val formats =
+                when (platform) {
+                    "win" -> arrayOf(TargetFormat.Msi, TargetFormat.Exe)
+                    "mac" -> arrayOf(TargetFormat.Dmg)
+                    else -> arrayOf(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+                }
             targetFormats(*formats)
             packageName = "Metrolist"
             packageVersion = "1.0.1"
@@ -162,15 +184,16 @@ compose.desktop {
                 "jdk.crypto.ec",
                 "jdk.jsobject",
                 "jdk.unsupported",
-                "jdk.unsupported.desktop"
+                "jdk.unsupported.desktop",
             )
 
-            jvmArgs += listOf(
-                "--add-opens=java.base/java.lang=ALL-UNNAMED",
-                "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
-                "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
-                "--add-opens=java.desktop/sun.swing=ALL-UNNAMED"
-            )
+            jvmArgs +=
+                listOf(
+                    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                    "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
+                    "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                    "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+                )
 
             appResourcesRootDir.set(syncExternalResources.map { project.layout.projectDirectory.dir(it.destinationDir.absolutePath) })
 
@@ -195,6 +218,10 @@ compose.desktop {
 sourceSets {
     main {
         kotlin.srcDirs("src/jvmMain/kotlin", generateConfig)
+        java.srcDirs("build/generated/source/proto/main/java")
         resources.srcDirs("src/jvmMain/resources")
+        proto {
+            srcDir("${rootProject.rootDir}/metroproto")
+        }
     }
 }

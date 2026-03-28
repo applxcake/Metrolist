@@ -1,17 +1,25 @@
 @file:Suppress("UNUSED_VARIABLE", "NAME_SHADOWING", "UNUSED_PARAMETER")
+
 package com.metrolist.desktop.state
-import com.metrolist.desktop.ui.screens.LibraryViewType
-
-import androidx.compose.ui.graphics.Color
-import com.metrolist.desktop.ui.components.parseLrc
-import kotlinx.coroutines.CoroutineScope
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
-import java.net.HttpURLConnection
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.metrolist.desktop.BuildConfig
+import com.metrolist.desktop.constants.DefaultThemeColor
+import com.metrolist.desktop.constants.RepeatMode
+import com.metrolist.desktop.constants.SliderStyle
+import com.metrolist.desktop.listentogether.ListenTogetherClient
+import com.metrolist.desktop.listentogether.ListenTogetherManager
+import com.metrolist.desktop.ui.components.parseLrc
+import com.metrolist.desktop.ui.screens.LibraryViewType
+import com.metrolist.desktop.utils.DiscordRPCManager
+import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.DownloadedFile
+import com.metrolist.desktop.utils.HistoryEntry
+import com.metrolist.desktop.utils.HistoryRepository
+import com.metrolist.desktop.utils.HistoryStat
+import com.metrolist.desktop.utils.ScrobbleManager
 import com.metrolist.shared.api.LyricsWithProvider
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.*
@@ -19,17 +27,9 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.desktop.constants.DefaultThemeColor
-import com.metrolist.desktop.BuildConfig
-import com.metrolist.desktop.constants.RepeatMode
-import com.metrolist.desktop.constants.SliderStyle
-import com.metrolist.desktop.utils.DiscordRPCManager
-import com.metrolist.desktop.utils.HistoryEntry
-import com.metrolist.desktop.utils.HistoryRepository
-import com.metrolist.desktop.utils.HistoryStat
-import com.metrolist.desktop.utils.ScrobbleManager
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadedFile
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -39,22 +39,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.net.HttpURLConnection
 import java.net.URI
 import java.util.prefs.Preferences
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
 
 enum class ThemeMode {
     LIGHT,
     DARK,
-    AUTO  // Follows system theme
+    AUTO, // Follows system theme
 }
 
 enum class AppLayout {
-    EXPRESS,      // Clean foundation - sidebar + main content + bottom player (default)
-    COMFORTABLE,  // Expanded sidebar, search at top, no top bar, floating controls
-    FOCUSED,      // Player in top bar, search in sidebar below player
-    DYNAMIC       // Player in top bar, search in top left corner
+    EXPRESS, // Clean foundation - sidebar + main content + bottom player (default)
+    COMFORTABLE, // Expanded sidebar, search at top, no top bar, floating controls
+    FOCUSED, // Player in top bar, search in sidebar below player
+    DYNAMIC, // Player in top bar, search in top left corner
 }
 
 /**
@@ -64,12 +65,18 @@ enum class AppLayout {
 enum class BackgroundVisualStyle {
     /** Solid M3 surfaces; dynamic theme from artwork; no animated gradient; no system backdrop effects. */
     NONE,
+
     /** Windows 11 Mica behind the window; subtle shell translucency; no animated gradient layer. */
     MICA,
+
     /** Windows 11 Tabbed backdrop (for tabbed apps). */
     TABBED,
+
     /** Album-driven animated gradient + frosted chrome + Windows acrylic-style backdrop when available. */
-    ACRYLIC;
+    ACRYLIC,
+
+    ;
+
     // Legacy aliases for migration
     companion object {
         val MATERIAL_EXPRESSIVE = NONE
@@ -78,325 +85,356 @@ enum class BackgroundVisualStyle {
     }
 }
 
-data class NavItem(val id: String, val label: String, val visible: Boolean = true)
+data class NavItem(
+    val id: String,
+    val label: String,
+    val visible: Boolean = true,
+)
 
 // Language and country mappings
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 
-val LanguageCodeToName = mapOf(
-    "SYSTEM_DEFAULT" to "System Default",
-    "af" to "Afrikaans",
-    "ar" to "العربية",
-    "as" to "অসমীয়া",
-    "az" to "Azərbaycan",
-    "bg" to "Български",
-    "bn" to "বাংলা",
-    "ca" to "Català",
-    "cs" to "Čeština",
-    "da" to "Dansk",
-    "de" to "Deutsch",
-    "en" to "English (US)",
-    "en-GB" to "English (UK)",
-    "es" to "Español (España)",
-    "es-419" to "Español (Latinoamérica)",
-    "et" to "Eesti",
-    "eu" to "Euskara",
-    "fa" to "فارسی",
-    "fi" to "Suomi",
-    "fil" to "Filipino",
-    "fr" to "Français",
-    "fr-CA" to "Français (Canada)",
-    "gl" to "Galego",
-    "gu" to "ગુજરાતી",
-    "he" to "עברית",
-    "hi" to "हिन्दी",
-    "hr" to "Hrvatski",
-    "hu" to "Magyar",
-    "id" to "Bahasa Indonesia",
-    "is" to "Íslenska",
-    "it" to "Italiano",
-    "ja" to "日本語",
-    "kk" to "Қазақ Тілі",
-    "km" to "ខ្មែរ",
-    "kn" to "ಕನ್ನಡ",
-    "ko" to "한국어",
-    "lt" to "Lietuvių",
-    "mr" to "মরাठी",
-    "ms" to "Bahasa Malaysia",
-    "my" to "ဗမာ",
-    "nl" to "Nederlands",
-    "no" to "Norsk",
-    "or" to "Odia",
-    "pa" to "ਪੰਜਾਬੀ",
-    "pl" to "Polski",
-    "pt" to "Português (Brasil)",
-    "pt-PT" to "Português",
-    "ro" to "Română",
-    "ru" to "Русский",
-    "sk" to "Slovenčina",
-    "sl" to "Slovenščina",
-    "sq" to "Shqip",
-    "sr" to "Срਪਸਕੀ",
-    "sv" to "Svenska",
-    "sw" to "Kiswahili",
-    "ta" to "தமிழ்",
-    "te" to "తెలుగు",
-    "th" to "ไทย",
-    "tr" to "Türkçe",
-    "uk" to "Українська",
-    "uz" to "O'zbe",
-    "vi" to "Tiếng Việt",
-    "zh-CN" to "中文 (简体)",
-    "zh-HK" to "中文 (香港)",
-    "zh-TW" to "中文 (繁體)",
-    "zu" to "IsiZulu"
-)
+val LanguageCodeToName =
+    mapOf(
+        "SYSTEM_DEFAULT" to "System Default",
+        "af" to "Afrikaans",
+        "ar" to "العربية",
+        "as" to "অসমীয়া",
+        "az" to "Azərbaycan",
+        "bg" to "Български",
+        "bn" to "বাংলা",
+        "ca" to "Català",
+        "cs" to "Čeština",
+        "da" to "Dansk",
+        "de" to "Deutsch",
+        "en" to "English (US)",
+        "en-GB" to "English (UK)",
+        "es" to "Español (España)",
+        "es-419" to "Español (Latinoamérica)",
+        "et" to "Eesti",
+        "eu" to "Euskara",
+        "fa" to "فارسی",
+        "fi" to "Suomi",
+        "fil" to "Filipino",
+        "fr" to "Français",
+        "fr-CA" to "Français (Canada)",
+        "gl" to "Galego",
+        "gu" to "ગુજરાતી",
+        "he" to "עברית",
+        "hi" to "हिन्दी",
+        "hr" to "Hrvatski",
+        "hu" to "Magyar",
+        "id" to "Bahasa Indonesia",
+        "is" to "Íslenska",
+        "it" to "Italiano",
+        "ja" to "日本語",
+        "kk" to "Қазақ Тілі",
+        "km" to "ខ្មែរ",
+        "kn" to "ಕನ್ನಡ",
+        "ko" to "한국어",
+        "lt" to "Lietuvių",
+        "mr" to "মরাठी",
+        "ms" to "Bahasa Malaysia",
+        "my" to "ဗမာ",
+        "nl" to "Nederlands",
+        "no" to "Norsk",
+        "or" to "Odia",
+        "pa" to "ਪੰਜਾਬੀ",
+        "pl" to "Polski",
+        "pt" to "Português (Brasil)",
+        "pt-PT" to "Português",
+        "ro" to "Română",
+        "ru" to "Русский",
+        "sk" to "Slovenčina",
+        "sl" to "Slovenščina",
+        "sq" to "Shqip",
+        "sr" to "Срਪਸਕੀ",
+        "sv" to "Svenska",
+        "sw" to "Kiswahili",
+        "ta" to "தமிழ்",
+        "te" to "తెలుగు",
+        "th" to "ไทย",
+        "tr" to "Türkçe",
+        "uk" to "Українська",
+        "uz" to "O'zbe",
+        "vi" to "Tiếng Việt",
+        "zh-CN" to "中文 (简体)",
+        "zh-HK" to "中文 (香港)",
+        "zh-TW" to "中文 (繁體)",
+        "zu" to "IsiZulu",
+    )
 
-val CountryCodeToName = mapOf(
-    "SYSTEM_DEFAULT" to "System Default",
-    "AE" to "United Arab Emirates",
-    "AR" to "Argentina",
-    "AT" to "Austria",
-    "AU" to "Australia",
-    "AZ" to "Azerbaijan",
-    "BA" to "Bosnia and Herzegovina",
-    "BD" to "Bangladesh",
-    "BE" to "Belgium",
-    "BG" to "Bulgaria",
-    "BH" to "Bahrain",
-    "BO" to "Bolivia",
-    "BR" to "Brazil",
-    "BY" to "Belarus",
-    "CA" to "Canada",
-    "CH" to "Switzerland",
-    "CL" to "Chile",
-    "CM" to "Cameroon",
-    "CN" to "China",
-    "CO" to "Colombia",
-    "CR" to "Costa Rica",
-    "CZ" to "Czechia",
-    "DE" to "Germany",
-    "DK" to "Denmark",
-    "DO" to "Dominican Republic",
-    "DZ" to "Algeria",
-    "EC" to "Ecuador",
-    "EE" to "Estonia",
-    "EG" to "Egypt",
-    "ES" to "Spain",
-    "FI" to "Finland",
-    "FR" to "France",
-    "GB" to "United Kingdom",
-    "GE" to "Georgia",
-    "GH" to "Ghana",
-    "GR" to "Greece",
-    "GT" to "Guatemala",
-    "HK" to "Hong Kong",
-    "HN" to "Honduras",
-    "HR" to "Croatia",
-    "HU" to "Hungary",
-    "ID" to "Indonesia",
-    "IE" to "Ireland",
-    "IL" to "Israel",
-    "IN" to "India",
-    "IQ" to "Iraq",
-    "IS" to "Iceland",
-    "IT" to "Italy",
-    "JM" to "Jamaica",
-    "JO" to "Jordan",
-    "JP" to "Japan",
-    "KE" to "Kenya",
-    "KH" to "Cambodia",
-    "KR" to "South Korea",
-    "KW" to "Kuwait",
-    "KZ" to "Kazakhstan",
-    "LB" to "Lebanon",
-    "LI" to "Liechtenstein",
-    "LK" to "Sri Lanka",
-    "LT" to "Lithuania",
-    "LU" to "Luxembourg",
-    "LV" to "Latvia",
-    "LY" to "Libya",
-    "MA" to "Morocco",
-    "MD" to "Moldova",
-    "ME" to "Montenegro",
-    "MK" to "Macedonia",
-    "MN" to "Mongolia",
-    "MT" to "Malta",
-    "MX" to "Mexico",
-    "MY" to "Malaysia",
-    "NG" to "Nigeria",
-    "NI" to "Nicaragua",
-    "NL" to "Netherlands",
-    "NO" to "Norway",
-    "NP" to "Nepal",
-    "NZ" to "New Zealand",
-    "OM" to "Oman",
-    "PA" to "Panama",
-    "PE" to "Peru",
-    "PG" to "Papua New Guinea",
-    "PH" to "Philippines",
-    "PK" to "Pakistan",
-    "PL" to "Poland",
-    "PR" to "Puerto Rico",
-    "PT" to "Portugal",
-    "PY" to "Paraguay",
-    "QA" to "Qatar",
-    "RO" to "Romania",
-    "RS" to "Serbia",
-    "RU" to "Russia",
-    "SA" to "Saudi Arabia",
-    "SE" to "Sweden",
-    "SG" to "Singapore",
-    "SI" to "Slovenia",
-    "SK" to "Slovakia",
-    "SN" to "Senegal",
-    "SV" to "El Salvador",
-    "TH" to "Thailand",
-    "TN" to "Tunisia",
-    "TR" to "Turkey",
-    "TW" to "Taiwan",
-    "TZ" to "Tanzania",
-    "UA" to "Ukraine",
-    "UG" to "Uganda",
-    "US" to "United States",
-    "UY" to "Uruguay",
-    "VE" to "Venezuela",
-    "VN" to "Vietnam",
-    "YE" to "Yemen",
-    "ZA" to "South Africa",
-    "ZW" to "Zimbabwe"
-)
+val CountryCodeToName =
+    mapOf(
+        "SYSTEM_DEFAULT" to "System Default",
+        "AE" to "United Arab Emirates",
+        "AR" to "Argentina",
+        "AT" to "Austria",
+        "AU" to "Australia",
+        "AZ" to "Azerbaijan",
+        "BA" to "Bosnia and Herzegovina",
+        "BD" to "Bangladesh",
+        "BE" to "Belgium",
+        "BG" to "Bulgaria",
+        "BH" to "Bahrain",
+        "BO" to "Bolivia",
+        "BR" to "Brazil",
+        "BY" to "Belarus",
+        "CA" to "Canada",
+        "CH" to "Switzerland",
+        "CL" to "Chile",
+        "CM" to "Cameroon",
+        "CN" to "China",
+        "CO" to "Colombia",
+        "CR" to "Costa Rica",
+        "CZ" to "Czechia",
+        "DE" to "Germany",
+        "DK" to "Denmark",
+        "DO" to "Dominican Republic",
+        "DZ" to "Algeria",
+        "EC" to "Ecuador",
+        "EE" to "Estonia",
+        "EG" to "Egypt",
+        "ES" to "Spain",
+        "FI" to "Finland",
+        "FR" to "France",
+        "GB" to "United Kingdom",
+        "GE" to "Georgia",
+        "GH" to "Ghana",
+        "GR" to "Greece",
+        "GT" to "Guatemala",
+        "HK" to "Hong Kong",
+        "HN" to "Honduras",
+        "HR" to "Croatia",
+        "HU" to "Hungary",
+        "ID" to "Indonesia",
+        "IE" to "Ireland",
+        "IL" to "Israel",
+        "IN" to "India",
+        "IQ" to "Iraq",
+        "IS" to "Iceland",
+        "IT" to "Italy",
+        "JM" to "Jamaica",
+        "JO" to "Jordan",
+        "JP" to "Japan",
+        "KE" to "Kenya",
+        "KH" to "Cambodia",
+        "KR" to "South Korea",
+        "KW" to "Kuwait",
+        "KZ" to "Kazakhstan",
+        "LB" to "Lebanon",
+        "LI" to "Liechtenstein",
+        "LK" to "Sri Lanka",
+        "LT" to "Lithuania",
+        "LU" to "Luxembourg",
+        "LV" to "Latvia",
+        "LY" to "Libya",
+        "MA" to "Morocco",
+        "MD" to "Moldova",
+        "ME" to "Montenegro",
+        "MK" to "Macedonia",
+        "MN" to "Mongolia",
+        "MT" to "Malta",
+        "MX" to "Mexico",
+        "MY" to "Malaysia",
+        "NG" to "Nigeria",
+        "NI" to "Nicaragua",
+        "NL" to "Netherlands",
+        "NO" to "Norway",
+        "NP" to "Nepal",
+        "NZ" to "New Zealand",
+        "OM" to "Oman",
+        "PA" to "Panama",
+        "PE" to "Peru",
+        "PG" to "Papua New Guinea",
+        "PH" to "Philippines",
+        "PK" to "Pakistan",
+        "PL" to "Poland",
+        "PR" to "Puerto Rico",
+        "PT" to "Portugal",
+        "PY" to "Paraguay",
+        "QA" to "Qatar",
+        "RO" to "Romania",
+        "RS" to "Serbia",
+        "RU" to "Russia",
+        "SA" to "Saudi Arabia",
+        "SE" to "Sweden",
+        "SG" to "Singapore",
+        "SI" to "Slovenia",
+        "SK" to "Slovakia",
+        "SN" to "Senegal",
+        "SV" to "El Salvador",
+        "TH" to "Thailand",
+        "TN" to "Tunisia",
+        "TR" to "Turkey",
+        "TW" to "Taiwan",
+        "TZ" to "Tanzania",
+        "UA" to "Ukraine",
+        "UG" to "Uganda",
+        "US" to "United States",
+        "UY" to "Uruguay",
+        "VE" to "Venezuela",
+        "VN" to "Vietnam",
+        "YE" to "Yemen",
+        "ZA" to "South Africa",
+        "ZW" to "Zimbabwe",
+    )
 
 object AppState {
     val client get() = GlobalInnerTube.client
     val prefs: Preferences = Preferences.userNodeForPackage(AppState::class.java)
-private var libraryViewTypeInternal by mutableStateOf(
- try {
- prefs.get("LIBRARY_VIEW_TYPE", null)?.let { LibraryViewType.valueOf(it) }
- } catch (_: Exception) { null }
- ?: LibraryViewType.LIST
- )
- 
- val libraryViewType: LibraryViewType
- get() = libraryViewTypeInternal
- 
-  fun setLibraryViewType(type: LibraryViewType) {
-  libraryViewTypeInternal = type
-  prefs.put("LIBRARY_VIEW_TYPE", type.name)
-  try { prefs.flush() } catch (_: Exception) {}
-  }
-  
-  // Navigation history for back/forward buttons
-  private val navigationHistory = mutableListOf<NavEntry>()
-  private var historyIndex = -1
-  
-  data class NavEntry(
-      val localPlaylist: String? = null,
-      val artistId: String? = null,
-      val playlistId: String? = null,
-      val albumId: String? = null,
-      val mainTabIndex: Int? = null  // Track main sidebar tab selection
-  )
-  
-  val canGoBack: Boolean get() = historyIndex > 0
-  val canGoForward: Boolean get() = historyIndex < navigationHistory.size - 1
-  
-  fun navigateTo(localPlaylist: String? = null, artistId: String? = null, playlistId: String? = null, albumId: String? = null, mainTabIndex: Int? = null) {
-      // Remove any forward history when navigating to new page
-      while (navigationHistory.size > historyIndex + 1) {
-          navigationHistory.removeAt(navigationHistory.size - 1)
-      }
-      navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, mainTabIndex))
-      historyIndex = navigationHistory.size - 1
-  }
-  
-  fun goBack(): NavEntry? {
-      if (canGoBack) {
-          historyIndex--
-          return navigationHistory[historyIndex]
-      }
-      return null
-  }
-  
-  fun goForward(): NavEntry? {
-      if (canGoForward) {
-          historyIndex++
-          return navigationHistory[historyIndex]
-      }
-      return null
-  }
-  
+    private var libraryViewTypeInternal by mutableStateOf(
+        try {
+            prefs.get("LIBRARY_VIEW_TYPE", null)?.let { LibraryViewType.valueOf(it) }
+        } catch (_: Exception) {
+            null
+        }
+            ?: LibraryViewType.LIST,
+    )
+
+    val libraryViewType: LibraryViewType
+        get() = libraryViewTypeInternal
+
+    fun setLibraryViewType(type: LibraryViewType) {
+        libraryViewTypeInternal = type
+        prefs.put("LIBRARY_VIEW_TYPE", type.name)
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
+    }
+
+    // Navigation history for back/forward buttons
+    private val navigationHistory = mutableListOf<NavEntry>()
+    private var historyIndex = -1
+
+    data class NavEntry(
+        val localPlaylist: String? = null,
+        val artistId: String? = null,
+        val playlistId: String? = null,
+        val albumId: String? = null,
+        val mainTabIndex: Int? = null, // Track main sidebar tab selection
+    )
+
+    val canGoBack: Boolean get() = historyIndex > 0
+    val canGoForward: Boolean get() = historyIndex < navigationHistory.size - 1
+
+    fun navigateTo(
+        localPlaylist: String? = null,
+        artistId: String? = null,
+        playlistId: String? = null,
+        albumId: String? = null,
+        mainTabIndex: Int? = null,
+    ) {
+        // Remove any forward history when navigating to new page
+        while (navigationHistory.size > historyIndex + 1) {
+            navigationHistory.removeAt(navigationHistory.size - 1)
+        }
+        navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, mainTabIndex))
+        historyIndex = navigationHistory.size - 1
+    }
+
+    fun goBack(): NavEntry? {
+        if (canGoBack) {
+            historyIndex--
+            return navigationHistory[historyIndex]
+        }
+        return null
+    }
+
+    fun goForward(): NavEntry? {
+        if (canGoForward) {
+            historyIndex++
+            return navigationHistory[historyIndex]
+        }
+        return null
+    }
+
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     // SoundCloud artist image fetching with enhanced fallback strategy
-    private suspend fun fetchSoundCloudArtistImage(artistName: String): String? = withContext(Dispatchers.IO) {
-        return@withContext try {
-            // Clean the artist name
-            val cleanArtistName = artistName.trim()
-                .replace("?", "")
-                .replace("$", "s")
-                .take(50)
+    private suspend fun fetchSoundCloudArtistImage(artistName: String): String? =
+        withContext(Dispatchers.IO) {
+            return@withContext try {
+                // Clean the artist name
+                val cleanArtistName =
+                    artistName
+                        .trim()
+                        .replace("?", "")
+                        .replace("$", "s")
+                        .take(50)
 
-            if (cleanArtistName.isBlank()) {
-                return@withContext null
-            }
+                if (cleanArtistName.isBlank()) {
+                    return@withContext null
+                }
 
-            // Try DuckDuckGo search first (more reliable for music artists)
-            val duckDuckGoResult = fetchDuckDuckGoIcon(cleanArtistName)
-            if (duckDuckGoResult != null) {
-                return@withContext duckDuckGoResult
-            }
+                // Try DuckDuckGo search first (more reliable for music artists)
+                val duckDuckGoResult = fetchDuckDuckGoIcon(cleanArtistName)
+                if (duckDuckGoResult != null) {
+                    return@withContext duckDuckGoResult
+                }
 
-            // Try Bing image search as fallback
-            val bingResult = fetchBingIcon(cleanArtistName)
-            if (bingResult != null) {
-                return@withContext bingResult
-            }
+                // Try Bing image search as fallback
+                val bingResult = fetchBingIcon(cleanArtistName)
+                if (bingResult != null) {
+                    return@withContext bingResult
+                }
 
-            // Try direct SoundCloud scraping as last resort (updated patterns)
-            val encodedName = cleanArtistName.replace(" ", "%20")
-            val searchUrl = "https://soundcloud.com/search/people?q=$encodedName"
+                // Try direct SoundCloud scraping as last resort (updated patterns)
+                val encodedName = cleanArtistName.replace(" ", "%20")
+                val searchUrl = "https://soundcloud.com/search/people?q=$encodedName"
 
-            val response = client.get(searchUrl) {
-                header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36")
-                header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
-                header("Accept-Language", "en-US,en;q=0.5")
-            }
+                val response =
+                    client.get(searchUrl) {
+                        header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+                        )
+                        header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
+                        header("Accept-Language", "en-US,en;q=0.5")
+                    }
 
-            if (response.status.value == 200) {
-                val html = response.bodyAsText()
+                if (response.status.value == 200) {
+                    val html = response.bodyAsText()
 
-                // Updated regex patterns for current SoundCloud structure
-                val patterns = listOf(
-                    // Modern SoundCloud avatar patterns
-                    Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-t500x500\.[jpg|jpeg|png]"""),
-                    Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-large\.[jpg|jpeg|png]"""),
-                    Regex("""https://i1\.sndcdn\.com/avatars-[^"]*?-(?:large|t500x500)\.jpg"""),
-                    // Fallback patterns
-                    Regex("""https://i1\.sndcdn\.com/[^"]*avatar[^"]*\.(jpg|jpeg|png)""")
-                )
+                    // Updated regex patterns for current SoundCloud structure
+                    val patterns =
+                        listOf(
+                            // Modern SoundCloud avatar patterns
+                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-t500x500\.[jpg|jpeg|png]"""),
+                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-large\.[jpg|jpeg|png]"""),
+                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*?-(?:large|t500x500)\.jpg"""),
+                            // Fallback patterns
+                            Regex("""https://i1\.sndcdn\.com/[^"]*avatar[^"]*\.(jpg|jpeg|png)"""),
+                        )
 
-                for (pattern in patterns) {
-                    val match = pattern.find(html)
-                    if (match != null) {
-                        return@withContext match.value
+                    for (pattern in patterns) {
+                        val match = pattern.find(html)
+                        if (match != null) {
+                            return@withContext match.value
+                        }
                     }
                 }
-            }
 
-            null
-        } catch (e: Exception) {
-            null
+                null
+            } catch (e: Exception) {
+                null
+            }
         }
-    }
 
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
-    fun setCustomArtistBanner(artistId: String, imageUrl: String) {
+    fun setCustomArtistBanner(
+        artistId: String,
+        imageUrl: String,
+    ) {
         customBanners[artistId] = imageUrl
         prefs.put("CUSTOM_BANNER_$artistId", imageUrl)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
 
         artistBannerCache[artistId] = imageUrl
     }
@@ -404,25 +442,27 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun removeCustomArtistBanner(artistId: String) {
         customBanners.remove(artistId)
         prefs.remove("CUSTOM_BANNER_$artistId")
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
 
         artistBannerCache.remove(artistId)
     }
 
-    fun getCustomArtistBanner(artistId: String): String? {
-        return customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
-    }
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
 
     val player = MusicPlayer()
     val queue = MusicQueue()
     private val scrobbleManager = ScrobbleManager(scope)
+    val listenTogetherManager = ListenTogetherManager(ListenTogetherClient())
 
     // Download manager state
     var downloadStates by mutableStateOf(DownloadManager.downloadStates.value)
     var downloadProgress by mutableStateOf(DownloadManager.downloadProgress.value)
     var downloadedFiles by mutableStateOf<List<DownloadedFile>>(emptyList())
     var isDownloadManagerLoaded by mutableStateOf(false)
-    
+
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
@@ -432,10 +472,10 @@ private var libraryViewTypeInternal by mutableStateOf(
     private var crossfadeOutJob: Job? = null
     private var crossfadeInJob: Job? = null
     private var crossfadeOutTriggered = false
-    
+
     // Remember expanded state
     var isExpanded by mutableStateOf(prefs.getBoolean("PLAYER_EXPANDED", false))
-    
+
     var seedColor by mutableStateOf(DefaultThemeColor)
     var isWindowFocused by mutableStateOf(true)
     var isMaximized by mutableStateOf(false)
@@ -457,7 +497,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     var showPrivacySettings by mutableStateOf(false)
     var showStorageSettings by mutableStateOf(false)
     var showAboutSettings by mutableStateOf(false)
-    
+
     var selectedArtistId by mutableStateOf<String?>(null)
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     var artistSectionBrowseIds by mutableStateOf<Map<String, Pair<String?, String?>>>(emptyMap())
@@ -468,8 +508,17 @@ private var libraryViewTypeInternal by mutableStateOf(
     // Artist photos and source
     var artistPhotos by mutableStateOf<List<ArtistPhoto>>(emptyList())
     var isArtistPhotosLoading by mutableStateOf(false)
-    var artistBannerSource by mutableStateOf(runCatching { ArtistSource.valueOf(prefs.get("ARTIST_BANNER_SOURCE", ArtistSource.YOUTUBE.name)) }.getOrDefault(ArtistSource.YOUTUBE))
-    var artistIconSource by mutableStateOf(runCatching { ArtistSource.valueOf(prefs.get("ARTIST_ICON_SOURCE", ArtistSource.YOUTUBE.name)) }.getOrDefault(ArtistSource.YOUTUBE))
+    var artistBannerSource by mutableStateOf(
+        runCatching {
+            ArtistSource.valueOf(prefs.get("ARTIST_BANNER_SOURCE", ArtistSource.YOUTUBE.name))
+        }.getOrDefault(ArtistSource.YOUTUBE),
+    )
+    var artistIconSource by mutableStateOf(
+        runCatching {
+            ArtistSource.valueOf(prefs.get("ARTIST_ICON_SOURCE", ArtistSource.YOUTUBE.name))
+        }.getOrDefault(ArtistSource.YOUTUBE),
+    )
+
     // Transient per-artist: which specific Last.fm photo is actively shown as banner (null = none selected)
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
     var lastFmPhotoAutoCycle by mutableStateOf(prefs.getBoolean("LASTFM_PHOTO_AUTO_CYCLE", false))
@@ -495,31 +544,36 @@ private var libraryViewTypeInternal by mutableStateOf(
     var isAlbumLoading by mutableStateOf(false)
 
     var isHomeLoading by mutableStateOf(false)
-    
+
     var isSignedIn by mutableStateOf(false)
     var profilePicUrl by mutableStateOf<String?>(null)
-    
+
     // New Home Data Structure
     var homePageData by mutableStateOf(HomePageData())
     var selectedChip by mutableStateOf<Chip?>(null)
     private var previousHomePageData: HomePageData? = null
 
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
-    
+
     var isFloatingPlayer by mutableStateOf(prefs.getBoolean("FLOATING_PLAYER", false))
-    var sliderStyleState by mutableStateOf(runCatching { SliderStyle.valueOf(prefs.get("SLIDER_STYLE", SliderStyle.DEFAULT.name)) }.getOrDefault(SliderStyle.DEFAULT))
+    var sliderStyleState by mutableStateOf(
+        runCatching {
+            SliderStyle.valueOf(prefs.get("SLIDER_STYLE", SliderStyle.DEFAULT.name))
+        }.getOrDefault(SliderStyle.DEFAULT),
+    )
     var useRoundedRectPlayButton by mutableStateOf(prefs.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
     var discordRpcButton1Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
     var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
     var shuffleEnabled by mutableStateOf(false)
     var repeatMode by mutableStateOf(RepeatMode.OFF)
-    
+
     fun cycleRepeatMode() {
-        repeatMode = when (repeatMode) {
-            RepeatMode.OFF -> RepeatMode.ALL
-            RepeatMode.ALL -> RepeatMode.ONE
-            RepeatMode.ONE -> RepeatMode.OFF
-        }
+        repeatMode =
+            when (repeatMode) {
+                RepeatMode.OFF -> RepeatMode.ALL
+                RepeatMode.ALL -> RepeatMode.ONE
+                RepeatMode.ONE -> RepeatMode.OFF
+            }
     }
 
     var swapPlayerControls by mutableStateOf(prefs.getBoolean("SWAP_PLAYER_CONTROLS", false))
@@ -532,12 +586,16 @@ private var libraryViewTypeInternal by mutableStateOf(
             "FOCUSED" -> AppLayout.FOCUSED
             "DYNAMIC" -> AppLayout.DYNAMIC
             else -> AppLayout.EXPRESS
-        }
+        },
     )
+
     fun updateAppLayout(layout: AppLayout) {
         appLayout = layout
         prefs.put("APP_LAYOUT", layout.name)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     private fun loadBackgroundVisualStyle(): BackgroundVisualStyle {
@@ -548,8 +606,11 @@ private var libraryViewTypeInternal by mutableStateOf(
         }
         // Migrate legacy boolean
         val legacyGradient = prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false)
-        return if (legacyGradient) BackgroundVisualStyle.ACRYLIC
-        else BackgroundVisualStyle.ACRYLIC // Default to ACRYLIC for Cider-like look
+        return if (legacyGradient) {
+            BackgroundVisualStyle.ACRYLIC
+        } else {
+            BackgroundVisualStyle.ACRYLIC // Default to ACRYLIC for Cider-like look
+        }
     }
 
     var backgroundVisualStyle by mutableStateOf(loadBackgroundVisualStyle())
@@ -558,7 +619,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         backgroundVisualStyle = style
         prefs.put("BACKGROUND_VISUAL_STYLE", style.name)
         prefs.putBoolean("FULL_GRADIENT_BACKGROUND", style == BackgroundVisualStyle.ACRYLIC)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     /** Animated album-color gradient layer (Compose) — ACRYLIC only. */
@@ -570,30 +634,38 @@ private var libraryViewTypeInternal by mutableStateOf(
         get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
 
     /** Root shell [Surface] alpha over optional gradient / system backdrop. */
-    fun mainShellContentAlpha(): Float = when (backgroundVisualStyle) {
-        BackgroundVisualStyle.NONE -> 1f
-        BackgroundVisualStyle.ACRYLIC -> 0.62f
-        BackgroundVisualStyle.MICA -> 0.88f
-        BackgroundVisualStyle.TABBED -> 0.88f
-    }
+    fun mainShellContentAlpha(): Float =
+        when (backgroundVisualStyle) {
+            BackgroundVisualStyle.NONE -> 1f
+            BackgroundVisualStyle.ACRYLIC -> 0.62f
+            BackgroundVisualStyle.MICA -> 0.88f
+            BackgroundVisualStyle.TABBED -> 0.88f
+        }
 
     @Deprecated("Use backgroundVisualStyle / useAnimatedAlbumGradient", ReplaceWith("AppState.useAnimatedAlbumGradient"))
     val fullGradientBackground: Boolean
         get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
 
-    @Deprecated("Use updateBackgroundVisualStyle", ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.ACRYLIC else BackgroundVisualStyle.NONE)"))
+    @Deprecated(
+        "Use updateBackgroundVisualStyle",
+        ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.ACRYLIC else BackgroundVisualStyle.NONE)"),
+    )
     fun toggleFullGradientBackground(enabled: Boolean) {
         updateBackgroundVisualStyle(
-            if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE
+            if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE,
         )
     }
 
     // Persistent side drawer toggle
     var persistentSideDrawer by mutableStateOf(prefs.getBoolean("PERSISTENT_SIDE_DRAWER", false))
+
     fun togglePersistentSideDrawer(enabled: Boolean) {
         persistentSideDrawer = enabled
         prefs.putBoolean("PERSISTENT_SIDE_DRAWER", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     var currentLyrics by mutableStateOf<String?>(null)
@@ -638,7 +710,11 @@ private var libraryViewTypeInternal by mutableStateOf(
 
     // Like / Queue / Playlist
     var likedSongIds by mutableStateOf(
-        prefs.get("LIKED_SONG_IDS", "").split(",").filter { it.isNotBlank() }.toMutableSet()
+        prefs
+            .get("LIKED_SONG_IDS", "")
+            .split(",")
+            .filter { it.isNotBlank() }
+            .toMutableSet(),
     )
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
@@ -651,25 +727,32 @@ private var libraryViewTypeInternal by mutableStateOf(
     val artistBannerCache = mutableMapOf<String, String>()
 
     // Lyrics provider preferences — ordered list with per-provider enable/disable (matches Android app default)
-    private val defaultLyricsOrder = listOf(
-        LyricsProvider.LRCLIB, LyricsProvider.BETTERLYRICS, LyricsProvider.SIMPMUSIC,
-        LyricsProvider.KUGOU, LyricsProvider.LYRICSPLUS, LyricsProvider.YOUTUBESUBTITLE, 
-        LyricsProvider.YOUTUBE
-    )
+    private val defaultLyricsOrder =
+        listOf(
+            LyricsProvider.LRCLIB,
+            LyricsProvider.BETTERLYRICS,
+            LyricsProvider.SIMPMUSIC,
+            LyricsProvider.KUGOU,
+            LyricsProvider.LYRICSPLUS,
+            LyricsProvider.YOUTUBESUBTITLE,
+            LyricsProvider.YOUTUBE,
+        )
     var lyricsProviderOrder by mutableStateOf(
-        prefs.get("LYRICS_PROVIDER_ORDER", null)
+        prefs
+            .get("LYRICS_PROVIDER_ORDER", null)
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.filter { it != LyricsProvider.AUTO }
             ?.takeIf { it.isNotEmpty() }
-            ?: defaultLyricsOrder
+            ?: defaultLyricsOrder,
     )
     var lyricsEnabledProviders by mutableStateOf(
-        prefs.get("LYRICS_ENABLED_PROVIDERS", null)
+        prefs
+            .get("LYRICS_ENABLED_PROVIDERS", null)
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.toSet()
-            ?: defaultLyricsOrder.toSet()
+            ?: defaultLyricsOrder.toSet(),
     )
 
     // Sleep timer
@@ -692,10 +775,13 @@ private var libraryViewTypeInternal by mutableStateOf(
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
 
+        // Initialize Listen Together manager
+        listenTogetherManager.initialize()
+
         // Sync UI state with shared player state
         scope.launch {
-            player.isPlaying.collectLatest { 
-                isPlaying = it 
+            player.isPlaying.collectLatest {
+                isPlaying = it
                 updateDiscordRpc()
             }
         }
@@ -708,24 +794,51 @@ private var libraryViewTypeInternal by mutableStateOf(
                     val firstArtist = song.artists.firstOrNull()
                     if (firstArtist != null) {
                         val existingThumb = firstArtist.thumbnail
-                        
+
                         // Icon Resolution Priority: Source Preference -> Explicit Selection -> Default Thumbnail
                         scope.launch {
                             val artistId = firstArtist.id
                             val cacheKey = artistId ?: firstArtist.name
-                            
-                            val icon = when (artistIconSource) {
-                                ArtistSource.YOUTUBE -> existingThumb ?: (if (!artistId.isNullOrEmpty()) GlobalYouTubeRepository.instance.fetchArtistThumbnail(artistId) else null)
-                                ArtistSource.ITUNES -> GlobalYouTubeRepository.instance.fetchArtistIcon(firstArtist.name)
-                                ArtistSource.LASTFM -> fetchLastFmIcon(firstArtist.name)
-                                ArtistSource.SOUNDCLOUD -> fetchSoundCloudArtistImage(firstArtist.name)
-                                    ?: fetchLastFmIcon(firstArtist.name) // Fallback to Last.fm only, not YouTube
-                                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId ?: firstArtist.name)
-                                    ?: fetchLastFmIcon(firstArtist.name) // Fallback to Last.fm if no custom banner set
-                            }
+
+                            val icon =
+                                when (artistIconSource) {
+                                    ArtistSource.YOUTUBE -> {
+                                        existingThumb
+                                            ?: (
+                                                if (!artistId.isNullOrEmpty()) {
+                                                    GlobalYouTubeRepository.instance.fetchArtistThumbnail(
+                                                        artistId,
+                                                    )
+                                                } else {
+                                                    null
+                                                }
+                                            )
+                                    }
+
+                                    ArtistSource.ITUNES -> {
+                                        GlobalYouTubeRepository.instance.fetchArtistIcon(firstArtist.name)
+                                    }
+
+                                    ArtistSource.LASTFM -> {
+                                        fetchLastFmIcon(firstArtist.name)
+                                    }
+
+                                    ArtistSource.SOUNDCLOUD -> {
+                                        fetchSoundCloudArtistImage(firstArtist.name)
+                                            ?: fetchLastFmIcon(firstArtist.name)
+                                    }
+
+                                    // Fallback to Last.fm only, not YouTube
+                                    ArtistSource.CUSTOM -> {
+                                        getCustomArtistBanner(artistId ?: firstArtist.name)
+                                            ?: fetchLastFmIcon(firstArtist.name)
+                                    } // Fallback to Last.fm if no custom banner set
+                                }
 
                             cachedArtistIcon = icon ?: when (artistIconSource) {
-                                ArtistSource.YOUTUBE -> existingThumb // Only fallback to YouTube thumbnail if YouTube is the selected source
+                                ArtistSource.YOUTUBE -> existingThumb
+
+                                // Only fallback to YouTube thumbnail if YouTube is the selected source
                                 else -> null // For non-YouTube sources, don't fallback to YouTube thumbnail
                             }
                             updateDiscordRpc()
@@ -771,8 +884,8 @@ private var libraryViewTypeInternal by mutableStateOf(
         scope.launch {
             combine(player.currentPosition, player.duration) { pos, dur ->
                 if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
-            }.collectLatest { 
-                progress = it 
+            }.collectLatest {
+                progress = it
             }
         }
 
@@ -796,7 +909,7 @@ private var libraryViewTypeInternal by mutableStateOf(
                     }
                 }
         }
-        
+
         // Periodic Discord RPC update for when nothing is playing (keep Paused state alive)
         scope.launch {
             while (true) {
@@ -808,8 +921,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         // Check for a newer release on GitHub
         scope.launch(Dispatchers.IO) {
             try {
-                val conn = URI("https://api.github.com/repos/LampDelivery/Metrolist-Desktop/releases/latest")
-                    .toURL().openConnection() as HttpURLConnection
+                val conn =
+                    URI("https://api.github.com/repos/LampDelivery/Metrolist-Desktop/releases/latest")
+                        .toURL()
+                        .openConnection() as HttpURLConnection
                 conn.setRequestProperty("User-Agent", "Metrolist-Desktop/${BuildConfig.APP_VERSION}")
                 conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
                 conn.connectTimeout = 10_000
@@ -817,10 +932,16 @@ private var libraryViewTypeInternal by mutableStateOf(
                 conn.connect()
                 val body = conn.inputStream.bufferedReader().readText()
                 conn.disconnect()
-                val tag = Json.parseToJsonElement(body).jsonObject["tag_name"]
-                    ?.jsonPrimitive?.contentOrNull?.trimStart('v') ?: return@launch
+                val tag =
+                    Json
+                        .parseToJsonElement(body)
+                        .jsonObject["tag_name"]
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.trimStart('v') ?: return@launch
                 if (isNewerVersion(tag, BuildConfig.APP_VERSION)) availableUpdate = tag
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
 
         // Load play history on startup
@@ -851,7 +972,13 @@ private var libraryViewTypeInternal by mutableStateOf(
             val images = artistInfo?.get("image")?.jsonArray
 
             // Last.fm returns images in multiple sizes, get the largest one
-            val largeImage = images?.lastOrNull()?.jsonObject?.get("#text")?.jsonPrimitive?.contentOrNull
+            val largeImage =
+                images
+                    ?.lastOrNull()
+                    ?.jsonObject
+                    ?.get("#text")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
             if (largeImage?.isNotBlank() == true) {
                 return largeImage
             }
@@ -859,7 +986,9 @@ private var libraryViewTypeInternal by mutableStateOf(
             // Fallback to any available image if large is missing
             images?.forEach { imageElement ->
                 val url = imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
-                if (url?.isNotBlank() == true && url != "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png") {
+                if (url?.isNotBlank() == true &&
+                    url != "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
+                ) {
                     return url
                 }
             }
@@ -900,19 +1029,24 @@ private var libraryViewTypeInternal by mutableStateOf(
         }
     }
 
-    private suspend fun fetchDuckDuckGoIcon(name: String): String? {
-        return try {
+    private suspend fun fetchDuckDuckGoIcon(name: String): String? =
+        try {
             val encodedName = name.replace(" ", "+")
-            val response = client.get("https://duckduckgo.com/i.js?q=${encodedName}+artist+music&o=json&p=1&s=0").bodyAsText()
+            val response = client.get("https://duckduckgo.com/i.js?q=$encodedName+artist+music&o=json&p=1&s=0").bodyAsText()
             val regex = Regex("\"image\":\"([^\"]+)\"")
-            regex.find(response)?.groups?.get(1)?.value
-        } catch (_: Exception) { null }
-    }
+            regex
+                .find(response)
+                ?.groups
+                ?.get(1)
+                ?.value
+        } catch (_: Exception) {
+            null
+        }
 
     private suspend fun fetchBingIcon(name: String): String? {
         return try {
             val encodedName = name.replace(" ", "%20")
-            val response = client.get("https://www.bing.com/images/search?q=${encodedName}+artist+musician").bodyAsText()
+            val response = client.get("https://www.bing.com/images/search?q=$encodedName+artist+musician").bodyAsText()
             // Look for high-quality image URLs in Bing search results
             val regex = Regex("murl&quot;:&quot;([^&]+)&quot;")
             val matches = regex.findAll(response)
@@ -924,10 +1058,15 @@ private var libraryViewTypeInternal by mutableStateOf(
                 }
             }
             null
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    private fun isNewerVersion(latest: String, current: String): Boolean {
+    private fun isNewerVersion(
+        latest: String,
+        current: String,
+    ): Boolean {
         val l = latest.split(".").mapNotNull { it.toIntOrNull() }
         val c = current.split(".").mapNotNull { it.toIntOrNull() }
         for (i in 0 until maxOf(l.size, c.size)) {
@@ -950,63 +1089,90 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun toggleDiscordRpc(enabled: Boolean) {
         discordRpcEnabled = enabled
         prefs.putBoolean("DISCORD_RPC_ENABLED", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowIdle(enabled: Boolean) {
         discordRpcShowIdle = enabled
         prefs.putBoolean("DISCORD_RPC_SHOW_IDLE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcUseDetails(enabled: Boolean) {
         discordRpcUseDetails = enabled
         prefs.putBoolean("DISCORD_RPC_USE_DETAILS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowButtons(enabled: Boolean) {
         discordRpcShowButtons = enabled
         prefs.putBoolean("DISCORD_RPC_SHOW_BUTTONS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Text(text: String) {
         discordRpcButton1Text = text
         prefs.put("DISCORD_RPC_BUTTON1_TEXT", text)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Text(text: String) {
         discordRpcButton2Text = text
         prefs.put("DISCORD_RPC_BUTTON2_TEXT", text)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton1Visible(enabled: Boolean) {
         discordRpcButton1Visible = enabled
         prefs.putBoolean("DISCORD_RPC_BUTTON1_VISIBLE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton2Visible(enabled: Boolean) {
         discordRpcButton2Visible = enabled
         prefs.putBoolean("DISCORD_RPC_BUTTON2_VISIBLE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcAppId(id: String) {
         discordRpcAppId = id
         prefs.put("DISCORD_RPC_APP_ID", id)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun applyDiscordRpcAppId() {
@@ -1017,21 +1183,30 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateDiscordRpcActivityType(type: String) {
         discordRpcActivityType = type
         prefs.put("DISCORD_RPC_ACTIVITY_TYPE", type)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Url(url: String) {
         discordRpcButton1Url = url
         prefs.put("DISCORD_RPC_BUTTON1_URL", url)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Url(url: String) {
         discordRpcButton2Url = url
         prefs.put("DISCORD_RPC_BUTTON2_URL", url)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         updateDiscordRpc()
     }
 
@@ -1049,7 +1224,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         val limited = current.take(10)
         searchHistory = limited
         prefs.put("SEARCH_HISTORY", limited.joinToString("|"))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun removeSearchQuery(query: String) {
@@ -1057,20 +1235,24 @@ private var libraryViewTypeInternal by mutableStateOf(
         current.remove(query)
         searchHistory = current
         prefs.put("SEARCH_HISTORY", current.joinToString("|"))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     private fun loadSidebarNavItems(): List<NavItem> {
         val saved = prefs.get("SIDEBAR_NAV_ITEMS", null)
-        val defaultItems = listOf(
-            NavItem("home", "Home"),
-            NavItem("library", "Library"),
-            NavItem("history", "History"),
-            NavItem("stats", "Stats"),
-            NavItem("together", "Together")
-        )
+        val defaultItems =
+            listOf(
+                NavItem("home", "Home"),
+                NavItem("library", "Library"),
+                NavItem("history", "History"),
+                NavItem("stats", "Stats"),
+                NavItem("together", "Together"),
+            )
         if (saved == null) return defaultItems
-        
+
         return try {
             saved.split(",").map { it ->
                 val parts = it.split(":")
@@ -1088,7 +1270,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
         prefs.put("SIDEBAR_NAV_ITEMS", stringValue)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     private fun loadPlaylistOrder(): List<String> {
@@ -1104,7 +1289,10 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun savePlaylistOrder(ids: List<String>) {
         playlistOrder = ids
         prefs.put("PLAYLIST_ORDER", ids.joinToString(","))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePlaylistVisibility(playlistId: String) {
@@ -1112,7 +1300,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
         hiddenPlaylistIds = newSet
         prefs.put("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {
@@ -1132,7 +1323,7 @@ private var libraryViewTypeInternal by mutableStateOf(
             "LIGHT" -> ThemeMode.LIGHT
             "DARK" -> ThemeMode.DARK
             else -> ThemeMode.AUTO
-        }
+        },
     )
 
     var themeMode: ThemeMode
@@ -1140,11 +1331,14 @@ private var libraryViewTypeInternal by mutableStateOf(
         set(value) {
             _themeMode = value
             prefs.put("THEME_MODE", value.name)
-            try { prefs.flush() } catch (_: Exception) {}
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
         }
     var dynamicTheme by mutableStateOf(prefs.getBoolean("DYNAMIC_THEME", true))
     var selectedThemeColor by mutableStateOf(
-        prefs.getLong("SELECTED_THEME_COLOR", DefaultThemeColor.value.toLong())
+        prefs.getLong("SELECTED_THEME_COLOR", DefaultThemeColor.value.toLong()),
     )
 
     // Appearance Settings
@@ -1171,17 +1365,23 @@ private var libraryViewTypeInternal by mutableStateOf(
 
     // Home section configuration
     var homeSectionOrder by mutableStateOf(
-        prefs.get("HOME_SECTION_ORDER", "").split(",").filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: 0 }
+        prefs
+            .get("HOME_SECTION_ORDER", "")
+            .split(",")
+            .filter { it.isNotEmpty() }
+            .map { it.toIntOrNull() ?: 0 },
     )
 
     // Dynamic section visibility - stores visibility by section title
-    private val sectionVisibilityPrefs: Map<String, Boolean> = prefs.get("HOME_SECTION_VISIBILITY", "")
-        .split(",")
-        .filter { it.contains(":") }
-        .associate<String, String, Boolean> { entry ->
-            val parts = entry.split(":", limit = 2)
-            parts[0] to (parts.getOrNull(1) == "true")
-        }
+    private val sectionVisibilityPrefs: Map<String, Boolean> =
+        prefs
+            .get("HOME_SECTION_VISIBILITY", "")
+            .split(",")
+            .filter { it.contains(":") }
+            .associate<String, String, Boolean> { entry ->
+                val parts = entry.split(":", limit = 2)
+                parts[0] to (parts.getOrNull(1) == "true")
+            }
 
     var homeSectionVisibility by mutableStateOf<MutableMap<String, Boolean>>(sectionVisibilityPrefs.toMutableMap())
     var showMixedForYou by mutableStateOf(prefs.getBoolean("SHOW_MIXED_FOR_YOU", true))
@@ -1201,14 +1401,21 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     // Function to toggle section visibility dynamically
-    fun toggleHomeSectionVisibility(sectionTitle: String, visible: Boolean) {
-        homeSectionVisibility = homeSectionVisibility.toMutableMap().apply {
-            this[sectionTitle] = visible
-        }
+    fun toggleHomeSectionVisibility(
+        sectionTitle: String,
+        visible: Boolean,
+    ) {
+        homeSectionVisibility =
+            homeSectionVisibility.toMutableMap().apply {
+                this[sectionTitle] = visible
+            }
         // Save to preferences
         val serialized = homeSectionVisibility.map { "${it.key}:${it.value}" }.joinToString(",")
         prefs.put("HOME_SECTION_VISIBILITY", serialized)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Content and language settings
@@ -1263,7 +1470,7 @@ private var libraryViewTypeInternal by mutableStateOf(
 
     // Lyrics Animation Settings (matching Android app)
     var lyricsAnimationStyle by mutableStateOf(
-        prefs.get("LYRICS_ANIMATION_STYLE", "APPLE")
+        prefs.get("LYRICS_ANIMATION_STYLE", "APPLE"),
     )
     var lyricsGlowEffect by mutableStateOf(prefs.getBoolean("LYRICS_GLOW_EFFECT", false))
     var lyricsTextSize by mutableStateOf(prefs.getFloat("LYRICS_TEXT_SIZE", 24f).takeIf { it > 0 } ?: 24f)
@@ -1273,25 +1480,37 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateLyricsAnimationStyle(style: String) {
         lyricsAnimationStyle = style
         prefs.put("LYRICS_ANIMATION_STYLE", style)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateLyricsGlowEffect(enabled: Boolean) {
         lyricsGlowEffect = enabled
         prefs.putBoolean("LYRICS_GLOW_EFFECT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateLyricsTextSize(size: Float) {
         lyricsTextSize = size
         prefs.putFloat("LYRICS_TEXT_SIZE", size)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateLyricsLineSpacing(spacing: Float) {
         lyricsLineSpacing = spacing
         prefs.putFloat("LYRICS_LINE_SPACING", spacing)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Integration Settings
@@ -1308,27 +1527,40 @@ private var libraryViewTypeInternal by mutableStateOf(
     // Local playlist nav ("top50", "downloaded", "cached", "uploaded")
     var selectedLocalPlaylist: String? by mutableStateOf(null)
 
-    fun playTrack(track: SongItem, list: List<SongItem>? = null) {
-        crossfadeOutJob?.cancel()
-        crossfadeInJob?.cancel()
-        crossfadeOutTriggered = false
-        player.setVolume((volume * 100).toInt())
-        
-        // Set queue synchronously first to ensure state is updated
-        if (list != null) {
-            queue.setQueue(list, list.indexOf(track).coerceAtLeast(0))
-        } else {
-            queue.setQueue(listOf(track), 0)
-        }
-        
+    /**
+     * Check if user is a guest in a Listen Together room (not the host).
+     * Guests should not be able to control playback via UI, but sync operations should work.
+     */
+    private fun isListenTogetherGuest(): Boolean =
+        listenTogetherManager.isInRoom && !listenTogetherManager.isHost && !listenTogetherManager.isSyncing
+
+    fun playTrack(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
+        // Guests in Listen Together cannot control playback (except during sync)
+        if (isListenTogetherGuest()) return
+
+        playTrackInternal(track, list)
+    }
+
+    /**
+     * Internal method to play a track without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
+    internal fun playTrackInternal(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
         scope.launch {
             // Check for downloaded local file first, otherwise stream
             val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val url = if (localPath != null) {
-                localPath // Use local file if downloaded
-            } else {
-                GlobalYouTubeRepository.instance.getStreamUrl(track.id) // Otherwise stream from internet
-            }
+            val url =
+                if (localPath != null) {
+                    localPath // Use local file if downloaded
+                } else {
+                    GlobalYouTubeRepository.instance.getStreamUrl(track.id) // Otherwise stream from internet
+                }
 
             if (url != null) {
                 player.play(track, url)
@@ -1337,6 +1569,9 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun skipNext(fromEOF: Boolean = false) {
+        // Guests in Listen Together cannot control playback
+        if (!fromEOF && isListenTogetherGuest()) return
+
         // Sleep timer: stop after current song ends
         if (sleepTimerStopAfterCurrentSong) {
             player.pause()
@@ -1376,6 +1611,9 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun skipPrevious() {
+        // Guests in Listen Together cannot control playback
+        if (isListenTogetherGuest()) return
+
         crossfadeOutJob?.cancel()
         crossfadeInJob?.cancel()
         crossfadeOutTriggered = false
@@ -1399,12 +1637,19 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun addToQueue(songs: List<SongItem>) {
+        // Guests in Listen Together cannot modify queue
+        if (isListenTogetherGuest()) return
+
         queue.addToQueue(songs)
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
 
-    fun startSleepTimer(minutes: Int, stopAfterCurrentSong: Boolean, fadeOut: Boolean) {
+    fun startSleepTimer(
+        minutes: Int,
+        stopAfterCurrentSong: Boolean,
+        fadeOut: Boolean,
+    ) {
         sleepTimerJob?.cancel()
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
         sleepTimerEnabled = true
@@ -1415,20 +1660,21 @@ private var libraryViewTypeInternal by mutableStateOf(
         preSleepVolume = volume
         val totalMs = minutes * 60 * 1000L
         sleepTimerTimeLeftMs = totalMs
-        sleepTimerJob = scope.launch {
-            while (sleepTimerTimeLeftMs > 0) {
-                delay(500L)
-                sleepTimerTimeLeftMs = (sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
-                // Fade out in last 60 seconds
-                if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
-                    val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
-                    player.setVolume((preSleepVolume * 100f * fadeFraction).toInt().coerceAtLeast(0))
+        sleepTimerJob =
+            scope.launch {
+                while (sleepTimerTimeLeftMs > 0) {
+                    delay(500L)
+                    sleepTimerTimeLeftMs = (sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
+                    // Fade out in last 60 seconds
+                    if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
+                        val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
+                        player.setVolume((preSleepVolume * 100f * fadeFraction).toInt().coerceAtLeast(0))
+                    }
                 }
+                player.pause()
+                if (fadeOut) player.setVolume((preSleepVolume * 100f).toInt())
+                clearSleepTimer()
             }
-            player.pause()
-            if (fadeOut) player.setVolume((preSleepVolume * 100f).toInt())
-            clearSleepTimer()
-        }
     }
 
     fun clearSleepTimer() {
@@ -1443,7 +1689,7 @@ private var libraryViewTypeInternal by mutableStateOf(
     private fun refreshHistory() {
         scope.launch(Dispatchers.IO) {
             val recent = HistoryRepository.getRecentHistory(50)
-            val top    = HistoryRepository.getMostPlayed(50)
+            val top = HistoryRepository.getMostPlayed(50)
             withContext(Dispatchers.Main) {
                 historyEntries = recent
                 topSongs = top
@@ -1468,6 +1714,9 @@ private var libraryViewTypeInternal by mutableStateOf(
     }
 
     fun playNext(songs: List<SongItem>) {
+        // Guests in Listen Together cannot modify queue
+        if (isListenTogetherGuest()) return
+
         queue.playNext(songs)
     }
 
@@ -1498,11 +1747,17 @@ private var libraryViewTypeInternal by mutableStateOf(
 
             // Persist to preferences
             prefs.put("LIKED_SONG_IDS", likedSongIds.joinToString(","))
-            try { prefs.flush() } catch (_: Exception) {}
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun startRadio(song: SongItem) {
+        // Guests in Listen Together cannot start radio
+        if (isListenTogetherGuest()) return
+
         scope.launch {
             val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
             if (radioSongs.isNotEmpty()) {
@@ -1522,7 +1777,8 @@ private var libraryViewTypeInternal by mutableStateOf(
                     val url = GlobalYouTubeRepository.instance.getStreamUrl(songs[0].id)
                     if (url != null) player.play(songs[0], url)
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1532,7 +1788,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         }
     }
 
-    fun addToPlaylist(playlistId: String, song: SongItem) {
+    fun addToPlaylist(
+        playlistId: String,
+        song: SongItem,
+    ) {
         scope.launch {
             GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
         }
@@ -1541,14 +1800,23 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
         prefs.put("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         currentTrack?.let { fetchLyrics(it) }
     }
 
-    fun toggleLyricsProvider(provider: LyricsProvider, enabled: Boolean) {
+    fun toggleLyricsProvider(
+        provider: LyricsProvider,
+        enabled: Boolean,
+    ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
         prefs.put("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -1556,14 +1824,29 @@ private var libraryViewTypeInternal by mutableStateOf(
         try {
             val sel = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePlay() {
+        // Guests in Listen Together cannot control playback
+        if (isListenTogetherGuest()) return
+
         if (isPlaying) player.pause() else player.resume()
     }
 
     fun seekTo(fraction: Float) {
+        // Guests in Listen Together cannot control playback (except during sync)
+        if (isListenTogetherGuest()) return
+
+        seekToInternal(fraction)
+    }
+
+    /**
+     * Internal method to seek without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
+    internal fun seekToInternal(fraction: Float) {
         val dur = player.duration.value
         if (dur > 0) {
             player.seekTo((fraction * dur).toLong())
@@ -1574,7 +1857,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         volume = level
         player.setVolume((level * 100).toInt())
         prefs.putFloat("PLAYER_VOLUME", level)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleCrossfade(enabled: Boolean) {
@@ -1586,77 +1872,100 @@ private var libraryViewTypeInternal by mutableStateOf(
             crossfadeOutTriggered = false
             player.setVolume((volume * 100).toInt())
         }
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateCrossfadeDuration(seconds: Float) {
         crossfadeDuration = seconds
         prefs.putFloat("CROSSFADE_DURATION", seconds)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     private fun triggerCrossfadeOut(remainingMs: Long) {
         crossfadeOutJob?.cancel()
-        crossfadeOutJob = scope.launch {
-            val steps = 20
-            val startVolume = (volume * 100).toInt()
-            val stepDelayMs = (remainingMs / steps).coerceAtLeast(50L)
-            for (i in 1..steps) {
-                val t = i.toFloat() / steps
-                val eased = 1f - t * t  // quadratic ease-out: slow start, fast end
-                player.setVolume((startVolume * eased).toInt().coerceAtLeast(0))
-                delay(stepDelayMs)
+        crossfadeOutJob =
+            scope.launch {
+                val steps = 20
+                val startVolume = (volume * 100).toInt()
+                val stepDelayMs = (remainingMs / steps).coerceAtLeast(50L)
+                for (i in 1..steps) {
+                    val t = i.toFloat() / steps
+                    val eased = 1f - t * t // quadratic ease-out: slow start, fast end
+                    player.setVolume((startVolume * eased).toInt().coerceAtLeast(0))
+                    delay(stepDelayMs)
+                }
+                player.setVolume(0)
             }
-            player.setVolume(0)
-        }
     }
 
     private fun triggerCrossfadeIn() {
         crossfadeInJob?.cancel()
-        crossfadeInJob = scope.launch {
-            val steps = 20
-            val targetVolume = (volume * 100).toInt()
-            val stepDelayMs = (crossfadeDuration * 1000f / steps).toLong().coerceAtLeast(50L)
-            player.setVolume(0)
-            for (i in 1..steps) {
-                val t = i.toFloat() / steps
-                val eased = t * t  // quadratic ease-in: fast start, slow end
-                player.setVolume((targetVolume * eased).toInt())
-                delay(stepDelayMs)
+        crossfadeInJob =
+            scope.launch {
+                val steps = 20
+                val targetVolume = (volume * 100).toInt()
+                val stepDelayMs = (crossfadeDuration * 1000f / steps).toLong().coerceAtLeast(50L)
+                player.setVolume(0)
+                for (i in 1..steps) {
+                    val t = i.toFloat() / steps
+                    val eased = t * t // quadratic ease-in: fast start, slow end
+                    player.setVolume((targetVolume * eased).toInt())
+                    delay(stepDelayMs)
+                }
+                player.setVolume(targetVolume)
             }
-            player.setVolume(targetVolume)
-        }
     }
 
     fun updateFloatingPlayerMode(enabled: Boolean) {
         isFloatingPlayer = enabled
         prefs.putBoolean("FLOATING_PLAYER", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
-    
+
     fun updateSliderStyle(style: SliderStyle) {
         sliderStyle = style
         sliderStyleState = style
         prefs.put("SLIDER_STYLE", style.name)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleRoundedRectPlayButton(enabled: Boolean) {
         useRoundedRectPlayButton = enabled
         prefs.putBoolean("ROUNDED_RECT_PLAY_BUTTON", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
-    
+
     fun toggleSwapPlayerControls(enabled: Boolean) {
         swapPlayerControls = enabled
         prefs.putBoolean("SWAP_PLAYER_CONTROLS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
-    
+
     fun togglePureBlack(enabled: Boolean) {
         pureBlack = enabled
         prefs.putBoolean("PURE_BLACK", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleAutoNightMode(enabled: Boolean) {
@@ -1667,30 +1976,42 @@ private var libraryViewTypeInternal by mutableStateOf(
             val luma = 0.299f * seedColor.red + 0.587f * seedColor.green + 0.114f * seedColor.blue
             pureBlack = luma <= 0.3f
         }
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     /** Called after each track's album art is decoded; no-op when autoNightMode is off. */
     fun applyAutoNightMode(isBright: Boolean) {
         if (autoNightMode) pureBlack = !isBright
     }
-    
+
     fun toggleMiniplayerNightMode(enabled: Boolean) {
         miniplayerNightMode = enabled
         prefs.putBoolean("MINIPLAYER_NIGHT_MODE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
-    
+
     fun togglePureBlackMiniPlayer(enabled: Boolean) {
         pureBlackMiniPlayer = enabled
         prefs.putBoolean("PURE_BLACK_MINI_PLAYER", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleAnimatedGradient(enabled: Boolean) {
         animatedGradient = enabled
         prefs.putBoolean("ANIMATED_GRADIENT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Modern theme system functions
@@ -1698,62 +2019,92 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun toggleDynamicTheme(enabled: Boolean) {
         dynamicTheme = enabled
         prefs.putBoolean("DYNAMIC_THEME", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Appearance Settings Functions
     fun toggleHighRefreshRate(enabled: Boolean) {
         enableHighRefreshRate = enabled
         prefs.putBoolean("ENABLE_HIGH_REFRESH_RATE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleNewMiniPlayerDesign(enabled: Boolean) {
         newMiniPlayerDesign = enabled
         prefs.putBoolean("NEW_MINI_PLAYER_DESIGN", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleNewPlayerDesign(enabled: Boolean) {
         newPlayerDesign = enabled
         prefs.putBoolean("NEW_PLAYER_DESIGN", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleHidePlayerThumbnail(enabled: Boolean) {
         hidePlayerThumbnail = enabled
         prefs.putBoolean("HIDE_PLAYER_THUMBNAIL", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleCropAlbumArt(enabled: Boolean) {
         cropAlbumArt = enabled
         prefs.putBoolean("CROP_ALBUM_ART", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updatePlayerPanelSide(side: String) {
         playerPanelSide = side
         prefs.put("PLAYER_PANEL_SIDE", side)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleUseLoginForBrowse(enabled: Boolean) {
         useLoginForBrowse = enabled
         prefs.putBoolean("USE_LOGIN_FOR_BROWSE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleYtmSync(enabled: Boolean) {
         ytmSync = enabled
         prefs.putBoolean("YTM_SYNC", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun setSelectedThemeColor(color: ULong) {
         selectedThemeColor = color.toLong()
         prefs.putLong("SELECTED_THEME_COLOR", color.toLong())
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         if (!dynamicTheme) {
             // Update seed color when not using dynamic theme
             seedColor = Color(color)
@@ -1767,16 +2118,25 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateThemeColor(color: Long) {
         selectedThemeColor = color
         prefs.putLong("SELECTED_THEME_COLOR", color)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         if (!dynamicTheme) {
             seedColor = Color(color.toULong())
         }
     }
 
-    fun getCurrentThemeIsDark(): Boolean {
-        return when (themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
+    fun getCurrentThemeIsDark(): Boolean =
+        when (themeMode) {
+            ThemeMode.LIGHT -> {
+                false
+            }
+
+            ThemeMode.DARK -> {
+                true
+            }
+
             ThemeMode.AUTO -> {
                 // Check system dark mode (Windows registry or JavaFX preference)
                 try {
@@ -1784,14 +2144,20 @@ private var libraryViewTypeInternal by mutableStateOf(
                     when {
                         osName.contains("windows") -> {
                             // Check Windows registry for dark mode
-                            val process = ProcessBuilder("reg", "query",
-                                "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                                "/v", "AppsUseLightTheme").start()
+                            val process =
+                                ProcessBuilder(
+                                    "reg",
+                                    "query",
+                                    "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                                    "/v",
+                                    "AppsUseLightTheme",
+                                ).start()
                             val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
                             process.waitFor()
                             // AppsUseLightTheme: 0 = dark, 1 = light
                             !output.contains("0x1")
                         }
+
                         osName.contains("mac") -> {
                             // Check macOS system preference
                             val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
@@ -1799,6 +2165,7 @@ private var libraryViewTypeInternal by mutableStateOf(
                             process.waitFor()
                             output.trim().lowercase() == "dark"
                         }
+
                         else -> {
                             // Linux/other: fallback to current pure black setting
                             pureBlack
@@ -1810,199 +2177,289 @@ private var libraryViewTypeInternal by mutableStateOf(
                 }
             }
         }
-    }
 
     fun toggleHideExplicit(enabled: Boolean) {
         hideExplicit = enabled
         prefs.putBoolean("HIDE_EXPLICIT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleHideVideoSongs(enabled: Boolean) {
         hideVideoSongs = enabled
         prefs.putBoolean("HIDE_VIDEO_SONGS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowArtistPhotos(enabled: Boolean) {
         showArtistPhotos = enabled
         prefs.putBoolean("SHOW_ARTIST_PHOTOS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Content and language settings functions
     fun updateContentLanguage(language: String) {
         contentLanguage = language
         prefs.put("CONTENT_LANGUAGE", language)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateContentCountry(country: String) {
         contentCountry = country
         prefs.put("CONTENT_COUNTRY", country)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateAppLanguage(language: String) {
         appLanguage = language
         prefs.put("APP_LANGUAGE", language)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Artist page display settings functions
     fun toggleShowArtistDescription(enabled: Boolean) {
         showArtistDescription = enabled
         prefs.putBoolean("SHOW_ARTIST_DESCRIPTION", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowArtistSubscriberCount(enabled: Boolean) {
         showArtistSubscriberCount = enabled
         prefs.putBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowMonthlyListeners(enabled: Boolean) {
         showMonthlyListeners = enabled
         prefs.putBoolean("SHOW_MONTHLY_LISTENERS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Home page settings functions
     fun toggleRandomizeHomeOrder(enabled: Boolean) {
         randomizeHomeOrder = enabled
         prefs.putBoolean("RANDOMIZE_HOME_ORDER", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateTopListLength(size: Float) {
         topListLength = size
         prefs.put("TOP_SIZE", size.toInt().toString())
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateQuickPicksMode(mode: String) {
         quickPicksMode = mode
         prefs.put("QUICK_PICKS_MODE", mode)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePauseListenHistory(enabled: Boolean) {
         pauseListenHistory = enabled
         prefs.putBoolean("PAUSE_LISTEN_HISTORY", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePauseSearchHistory(enabled: Boolean) {
         pauseSearchHistory = enabled
         prefs.putBoolean("PAUSE_SEARCH_HISTORY", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Player Settings Functions
     fun updateAudioQuality(quality: String) {
         audioQuality = quality
         prefs.put("AUDIO_QUALITY", quality)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleAudioOffload(enabled: Boolean) {
         audioOffload = enabled
         prefs.putBoolean("AUDIO_OFFLOAD", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePersistentQueue(enabled: Boolean) {
         persistentQueue = enabled
         prefs.putBoolean("PERSISTENT_QUEUE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePersistentShuffleAcrossQueues(enabled: Boolean) {
         persistentShuffleAcrossQueues = enabled
         prefs.putBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleRememberShuffleAndRepeat(enabled: Boolean) {
         rememberShuffleAndRepeat = enabled
         prefs.putBoolean("REMEMBER_SHUFFLE_AND_REPEAT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleSwipeToSong(enabled: Boolean) {
         swipeToSong = enabled
         prefs.putBoolean("SWIPE_TO_SONG", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleSwipeToRemoveSong(enabled: Boolean) {
         swipeToRemoveSong = enabled
         prefs.putBoolean("SWIPE_TO_REMOVE_SONG", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowLyrics(enabled: Boolean) {
         showLyrics = enabled
         prefs.putBoolean("SHOW_LYRICS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleSeekExtraSeconds(enabled: Boolean) {
         seekExtraSeconds = enabled
         prefs.putBoolean("SEEK_EXTRA_SECONDS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun togglePauseOnMute(enabled: Boolean) {
         pauseOnMute = enabled
         prefs.putBoolean("PAUSE_ON_MUTE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleResumeOnBluetoothConnect(enabled: Boolean) {
         resumeOnBluetoothConnect = enabled
         prefs.putBoolean("RESUME_ON_BLUETOOTH_CONNECT", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleKeepScreenOn(enabled: Boolean) {
         keepScreenOn = enabled
         prefs.putBoolean("KEEP_SCREEN_ON", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Appearance Settings Functions
     fun toggleMiniPlayerOutline(enabled: Boolean) {
         miniPlayerOutline = enabled
         prefs.putBoolean("MINI_PLAYER_OUTLINE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleSquigglySlider(enabled: Boolean) {
         squigglySlider = enabled
         prefs.putBoolean("SQUIGGLY_SLIDER", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Privacy Settings Functions
     fun toggleDeveloperMode(enabled: Boolean) {
         developerMode = enabled
         prefs.putBoolean("DEVELOPER_MODE", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Integration Settings Functions
     fun toggleCheckForUpdates(enabled: Boolean) {
         checkForUpdates = enabled
         prefs.putBoolean("CHECK_FOR_UPDATES", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun openUpdatePage() {
         try {
             Desktop.getDesktop().browse(URI("https://github.com/LampDelivery/Metrolist-Desktop/releases/latest"))
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
     }
 
     fun clearListenHistory() {
@@ -2018,22 +2475,35 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun clearSearchHistory() {
         searchHistory = emptyList()
         prefs.put("SEARCH_HISTORY", "")
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun updateDefaultOpenTab(tabId: String) {
         defaultOpenTab = tabId
         prefs.put("DEFAULT_OPEN_TAB", tabId)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleMiniplayerFocusMode() {
         miniplayerFocusMode = !miniplayerFocusMode
         prefs.putBoolean("MINIPLAYER_FOCUS_MODE", miniplayerFocusMode)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
-    fun updateAuth(cookie: String, visitorData: String, dataSyncId: String) {
+    fun updateAuth(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+    ) {
         prefs.put("COOKIES", cookie)
         prefs.put("VISITOR_DATA", visitorData)
         prefs.put("DATASYNC_ID", dataSyncId)
@@ -2047,7 +2517,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         fetchAccountInfo()
         fetchHomeData()
         fetchLibraryData()
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun loadSession() {
@@ -2069,7 +2542,7 @@ private var libraryViewTypeInternal by mutableStateOf(
         // Always try to fetch home data (will use visitorData if not signed in)
         fetchHomeData()
     }
-    
+
     private fun fetchAccountInfo() {
         scope.launch {
             try {
@@ -2079,7 +2552,8 @@ private var libraryViewTypeInternal by mutableStateOf(
                     prefs.put("PFP_URL", info.thumbnailUrl ?: "")
                     prefs.flush()
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -2095,7 +2569,7 @@ private var libraryViewTypeInternal by mutableStateOf(
                         prefs.flush()
                     }
                 }
-                
+
                 val result = GlobalYouTubeRepository.instance.getHomePageData(params)
 
                 if (params == null) {
@@ -2142,7 +2616,7 @@ private var libraryViewTypeInternal by mutableStateOf(
         selectedSearchFilter = null
         searchSummaryPage = null
         searchResultPage = null
-        
+
         // Navigation Logic: ensure we leave detail pages when searching
         selectedArtistId = null
         selectedPlaylistId = null
@@ -2187,11 +2661,16 @@ private var libraryViewTypeInternal by mutableStateOf(
             try {
                 val page = GlobalYouTubeRepository.instance.getLibrary()
                 librarySections = mapOf("Library" to page.items)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
-    fun fetchArtistSection(sectionTitle: String, browseId: String, params: String?) {
+    fun fetchArtistSection(
+        sectionTitle: String,
+        browseId: String,
+        params: String?,
+    ) {
         artistSectionTitle = sectionTitle
         artistSectionItems = emptyList()
         isArtistSectionLoading = true
@@ -2199,8 +2678,10 @@ private var libraryViewTypeInternal by mutableStateOf(
             try {
                 val data = GlobalYouTubeRepository.instance.getPlaylist(browseId)
                 artistSectionItems = data.values.flatten().filter { it !is PlaylistItem || it.id != "header" }
-            } catch (_: Exception) {}
-            finally { isArtistSectionLoading = false }
+            } catch (_: Exception) {
+            } finally {
+                isArtistSectionLoading = false
+            }
         }
     }
 
@@ -2230,18 +2711,21 @@ private var libraryViewTypeInternal by mutableStateOf(
                 artistSectionBrowseIds = result.sectionBrowseIds
                 val header = (result.sections["header"]?.firstOrNull() as? ArtistItem)
                 artistIsSubscribed = header?.isSubscribed ?: false
-                
+
                 header?.title?.let { name ->
                     fetchArtistPhotos(name, header.id)
                 }
-            } catch (_: Exception) {}
-            finally {
+            } catch (_: Exception) {
+            } finally {
                 isArtistLoading = false
             }
         }
     }
 
-    fun fetchArtistPhotos(name: String, artistId: String? = null) {
+    fun fetchArtistPhotos(
+        name: String,
+        artistId: String? = null,
+    ) {
         isArtistPhotosLoading = true
         scope.launch(Dispatchers.IO) {
             try {
@@ -2266,32 +2750,35 @@ private var libraryViewTypeInternal by mutableStateOf(
                     // Restore saved manual selection or auto-select first Last.fm photo when banner source is LASTFM
                     if (artistBannerSource == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
                         val savedPhotoUrl = selectedArtistId?.let { getSavedLastFmPhotoUrl(it) }
-                        selectedLastFmPhotoUrl = if (savedPhotoUrl != null && photos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
-                            savedPhotoUrl // Restore manual selection if still available
-                        } else {
-                            photos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
-                        }
+                        selectedLastFmPhotoUrl =
+                            if (savedPhotoUrl != null && photos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
+                                savedPhotoUrl // Restore manual selection if still available
+                            } else {
+                                photos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
+                            }
                     }
                     // Populate icon cache for the current artist based on icon source preference
                     if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
-                        val iconUrl = when (artistIconSource) {
-                            ArtistSource.ITUNES -> itunesPhoto
-                            ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
-                            ArtistSource.SOUNDCLOUD -> soundcloudIcon
-                            ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                            else -> null
-                        }
+                        val iconUrl =
+                            when (artistIconSource) {
+                                ArtistSource.ITUNES -> itunesPhoto
+                                ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
+                                ArtistSource.SOUNDCLOUD -> soundcloudIcon
+                                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
+                                else -> null
+                            }
                         iconUrl?.let { artistIconCache[artistId] = it }
                     }
                     // Populate banner cache to prevent YouTube banner flash
                     if (artistId != null) {
-                        val bannerUrl = when (artistBannerSource) {
-                            ArtistSource.ITUNES -> itunesPhoto
-                            ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: photos.firstOrNull { it.source == "Last.fm" }?.url
-                            ArtistSource.SOUNDCLOUD -> soundcloudIcon
-                            ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                            else -> null
-                        }
+                        val bannerUrl =
+                            when (artistBannerSource) {
+                                ArtistSource.ITUNES -> itunesPhoto
+                                ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: photos.firstOrNull { it.source == "Last.fm" }?.url
+                                ArtistSource.SOUNDCLOUD -> soundcloudIcon
+                                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
+                                else -> null
+                            }
                         bannerUrl?.let { artistBannerCache[artistId] = it }
                     }
                     // Start auto-cycle if enabled and we have multiple Last.fm photos
@@ -2299,8 +2786,8 @@ private var libraryViewTypeInternal by mutableStateOf(
                         startLastFmAutoCycle()
                     }
                 }
-            } catch (_: Exception) {}
-            finally {
+            } catch (_: Exception) {
+            } finally {
                 isArtistPhotosLoading = false
             }
         }
@@ -2309,17 +2796,21 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
         prefs.put("ARTIST_BANNER_SOURCE", source.name)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
 
         // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
-            val bannerUrl = when (source) {
-                ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
-                ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
-                ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
-                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                else -> null
-            }
+            val bannerUrl =
+                when (source) {
+                    ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
+                    ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
+                    ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
+                    ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
+                    else -> null
+                }
             if (bannerUrl != null) {
                 artistBannerCache[artistId] = bannerUrl
             } else {
@@ -2329,48 +2820,58 @@ private var libraryViewTypeInternal by mutableStateOf(
 
         // Show checkmark briefly for manual selection (not during auto-cycle)
         if (!lastFmPhotoAutoCycle) {
-            val selectedPhotoUrl = when (source) {
-                ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
-                ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
-                ArtistSource.LASTFM -> selectedLastFmPhotoUrl
-                ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
-                else -> null
-            }
+            val selectedPhotoUrl =
+                when (source) {
+                    ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
+                    ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
+                    ArtistSource.LASTFM -> selectedLastFmPhotoUrl
+                    ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
+                    else -> null
+                }
             if (selectedPhotoUrl != null) {
                 recentlySelectedPhotoUrl = selectedPhotoUrl
                 checkmarkHideJob?.cancel()
-                checkmarkHideJob = scope.launch {
-                    delay(2000) // Show checkmark for 2 seconds
-                    recentlySelectedPhotoUrl = null
-                }
+                checkmarkHideJob =
+                    scope.launch {
+                        delay(2000) // Show checkmark for 2 seconds
+                        recentlySelectedPhotoUrl = null
+                    }
             }
         }
 
         // When switching to LASTFM and photos are already loaded, restore saved selection or auto-select the first one
         if (source == ArtistSource.LASTFM && selectedLastFmPhotoUrl == null) {
             val savedPhotoUrl = selectedArtistId?.let { getSavedLastFmPhotoUrl(it) }
-            selectedLastFmPhotoUrl = if (savedPhotoUrl != null && artistPhotos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
-                savedPhotoUrl // Restore manual selection if still available
-            } else {
-                artistPhotos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
-            }
+            selectedLastFmPhotoUrl =
+                if (savedPhotoUrl != null && artistPhotos.any { it.url == savedPhotoUrl && it.source == "Last.fm" }) {
+                    savedPhotoUrl // Restore manual selection if still available
+                } else {
+                    artistPhotos.firstOrNull { it.source == "Last.fm" }?.url // Auto-select first as fallback
+                }
         }
     }
 
     fun updateArtistIconSource(source: ArtistSource) {
         artistIconSource = source
         prefs.put("ARTIST_ICON_SOURCE", source.name)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Persistent manual photo selection: saves and restores last selected photo per artist
-    private fun getSavedLastFmPhotoUrl(artistId: String): String? {
-        return prefs.get("LASTFM_MANUAL_PHOTO_$artistId", null)
-    }
+    private fun getSavedLastFmPhotoUrl(artistId: String): String? = prefs.get("LASTFM_MANUAL_PHOTO_$artistId", null)
 
-    private fun saveLastFmPhotoUrl(artistId: String, url: String) {
+    private fun saveLastFmPhotoUrl(
+        artistId: String,
+        url: String,
+    ) {
         prefs.put("LASTFM_MANUAL_PHOTO_$artistId", url)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun selectLastFmPhoto(url: String) {
@@ -2388,22 +2889,29 @@ private var libraryViewTypeInternal by mutableStateOf(
         if (!lastFmPhotoAutoCycle) {
             recentlySelectedPhotoUrl = url
             checkmarkHideJob?.cancel()
-            checkmarkHideJob = scope.launch {
-                delay(2000) // Show checkmark for 2 seconds
-                recentlySelectedPhotoUrl = null
-            }
+            checkmarkHideJob =
+                scope.launch {
+                    delay(2000) // Show checkmark for 2 seconds
+                    recentlySelectedPhotoUrl = null
+                }
         }
         if (artistBannerSource != ArtistSource.LASTFM) {
             artistBannerSource = ArtistSource.LASTFM
             prefs.put("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
-            try { prefs.flush() } catch (_: Exception) {}
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun toggleLastFmAutoCycle() {
         lastFmPhotoAutoCycle = !lastFmPhotoAutoCycle
         prefs.putBoolean("LASTFM_PHOTO_AUTO_CYCLE", lastFmPhotoAutoCycle)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         if (lastFmPhotoAutoCycle) {
             // Clear checkmarks when entering auto-cycle mode
             recentlySelectedPhotoUrl = null
@@ -2433,7 +2941,10 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateLastFmPhotoCycleInterval(seconds: Float) {
         lastFmPhotoCycleInterval = seconds
         prefs.putFloat("LASTFM_PHOTO_CYCLE_INTERVAL", seconds)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         // Restart auto-cycle with new interval if it's currently running
         if (lastFmPhotoAutoCycle && artistPhotos.filter { it.source == "Last.fm" }.size > 1) {
             startLastFmAutoCycle()
@@ -2442,24 +2953,25 @@ private var libraryViewTypeInternal by mutableStateOf(
 
     private fun startLastFmAutoCycle() {
         autoCycleJob?.cancel()
-        autoCycleJob = scope.launch {
-            while (true) {
-                delay((lastFmPhotoCycleInterval * 1000).toLong())
-                val photos = artistPhotos.filter { it.source == "Last.fm" }
-                if (photos.size > 1) {
-                    val currentIdx = photos.indexOfFirst { it.url == selectedLastFmPhotoUrl }
-                    val nextIdx = (currentIdx + 1) % photos.size
-                    selectedLastFmPhotoUrl = photos[nextIdx].url
-                    if (artistBannerSource != ArtistSource.LASTFM) {
-                        artistBannerSource = ArtistSource.LASTFM
-                    }
-                    // Update banner cache with new auto-cycled photo
-                    selectedArtistId?.let { artistId ->
-                        artistBannerCache[artistId] = photos[nextIdx].url
+        autoCycleJob =
+            scope.launch {
+                while (true) {
+                    delay((lastFmPhotoCycleInterval * 1000).toLong())
+                    val photos = artistPhotos.filter { it.source == "Last.fm" }
+                    if (photos.size > 1) {
+                        val currentIdx = photos.indexOfFirst { it.url == selectedLastFmPhotoUrl }
+                        val nextIdx = (currentIdx + 1) % photos.size
+                        selectedLastFmPhotoUrl = photos[nextIdx].url
+                        if (artistBannerSource != ArtistSource.LASTFM) {
+                            artistBannerSource = ArtistSource.LASTFM
+                        }
+                        // Update banner cache with new auto-cycled photo
+                        selectedArtistId?.let { artistId ->
+                            artistBannerCache[artistId] = photos[nextIdx].url
+                        }
                     }
                 }
             }
-        }
     }
 
     fun toggleArtistSubscription() {
@@ -2481,15 +2993,20 @@ private var libraryViewTypeInternal by mutableStateOf(
                     val url = GlobalYouTubeRepository.instance.getStreamUrl(radioSongs[0].id)
                     if (url != null) player.play(radioSongs[0], url)
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun shuffleArtistSongs() {
-        val songs = artistData.entries
-            .filter { it.key != "header" }
-            .flatMap { it.value }
-            .filterIsInstance<SongItem>()
+        // Guests in Listen Together cannot control playback
+        if (isListenTogetherGuest()) return
+
+        val songs =
+            artistData.entries
+                .filter { it.key != "header" }
+                .flatMap { it.value }
+                .filterIsInstance<SongItem>()
         if (songs.isEmpty()) return
         val shuffled = songs.shuffled()
         scope.launch {
@@ -2499,7 +3016,10 @@ private var libraryViewTypeInternal by mutableStateOf(
         }
     }
 
-    fun fetchPlaylistData(id: String, thumbnailHint: String? = null) {
+    fun fetchPlaylistData(
+        id: String,
+        thumbnailHint: String? = null,
+    ) {
         navigateTo(playlistId = id)
         isExpanded = false
         selectedPlaylistId = id
@@ -2510,8 +3030,8 @@ private var libraryViewTypeInternal by mutableStateOf(
         scope.launch {
             try {
                 playlistData = GlobalYouTubeRepository.instance.getPlaylist(id)
-            } catch (_: Exception) {}
-            finally {
+            } catch (_: Exception) {
+            } finally {
                 isPlaylistLoading = false
             }
         }
@@ -2527,8 +3047,8 @@ private var libraryViewTypeInternal by mutableStateOf(
         scope.launch {
             try {
                 albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)
-            } catch (_: Exception) {}
-            finally {
+            } catch (_: Exception) {
+            } finally {
                 isAlbumLoading = false
             }
         }
@@ -2545,14 +3065,15 @@ private var libraryViewTypeInternal by mutableStateOf(
                 var fallbackResult: LyricsWithProvider? = null
 
                 for (provider in orderedEnabled) {
-                    val candidate = GlobalYouTubeRepository.instance.getLyrics(
-                        title = song.title,
-                        artist = song.artists.joinToString { it.name },
-                        duration = song.duration,
-                        album = song.album?.name,
-                        videoId = song.id,
-                        provider = provider
-                    )
+                    val candidate =
+                        GlobalYouTubeRepository.instance.getLyrics(
+                            title = song.title,
+                            artist = song.artists.joinToString { it.name },
+                            duration = song.duration,
+                            album = song.album?.name,
+                            videoId = song.id,
+                            provider = provider,
+                        )
                     if (candidate.lyrics != null) {
                         val parsed = parseLrc(candidate.lyrics!!)
                         val hasWordSync = parsed.any { it.words != null }
@@ -2591,22 +3112,45 @@ private var libraryViewTypeInternal by mutableStateOf(
         profilePicUrl = null
         homePageData = HomePageData()
         librarySections = emptyMap()
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
         fetchHomeData() // Refresh home for guest
     }
 
     // Artist photo fetching methods
-    fun fetchArtistIconOnDemand(artistId: String, artistName: String, source: ArtistSource) {
+    fun fetchArtistIconOnDemand(
+        artistId: String,
+        artistName: String,
+        source: ArtistSource,
+    ) {
         scope.launch(Dispatchers.IO) {
             try {
-                val photoUrl = when (source) {
-                    ArtistSource.LASTFM -> fetchLastFmIcon(artistName)
-                    ArtistSource.SOUNDCLOUD -> fetchSoundCloudArtistImage(artistName)
-                        ?: fetchLastFmIcon(artistName) // Fallback to Last.fm if SoundCloud fails
-                    ArtistSource.ITUNES -> GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
-                    ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                    else -> null
-                }
+                val photoUrl =
+                    when (source) {
+                        ArtistSource.LASTFM -> {
+                            fetchLastFmIcon(artistName)
+                        }
+
+                        ArtistSource.SOUNDCLOUD -> {
+                            fetchSoundCloudArtistImage(artistName)
+                                ?: fetchLastFmIcon(artistName)
+                        }
+
+                        // Fallback to Last.fm if SoundCloud fails
+                        ArtistSource.ITUNES -> {
+                            GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
+                        }
+
+                        ArtistSource.CUSTOM -> {
+                            getCustomArtistBanner(artistId)
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
                 if (photoUrl != null) {
                     withContext(Dispatchers.Main) {
                         artistIconCache[artistId] = photoUrl
@@ -2618,20 +3162,38 @@ private var libraryViewTypeInternal by mutableStateOf(
         }
     }
 
-    suspend fun fetchArtistBannerOnDemand(artistId: String, artistName: String, source: ArtistSource): String? {
-        return try {
+    suspend fun fetchArtistBannerOnDemand(
+        artistId: String,
+        artistName: String,
+        source: ArtistSource,
+    ): String? =
+        try {
             when (source) {
-                ArtistSource.LASTFM -> fetchLastFmIcon(artistName)
-                ArtistSource.SOUNDCLOUD -> fetchSoundCloudArtistImage(artistName)
-                    ?: fetchLastFmIcon(artistName) // Fallback to Last.fm if SoundCloud fails
-                ArtistSource.ITUNES -> GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
-                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                else -> null
+                ArtistSource.LASTFM -> {
+                    fetchLastFmIcon(artistName)
+                }
+
+                ArtistSource.SOUNDCLOUD -> {
+                    fetchSoundCloudArtistImage(artistName)
+                        ?: fetchLastFmIcon(artistName)
+                }
+
+                // Fallback to Last.fm if SoundCloud fails
+                ArtistSource.ITUNES -> {
+                    GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
+                }
+
+                ArtistSource.CUSTOM -> {
+                    getCustomArtistBanner(artistId)
+                }
+
+                else -> {
+                    null
+                }
             }
         } catch (e: Exception) {
             null
         }
-    }
 
     // Album playback method
     fun playAlbum(albumId: String) {
@@ -2654,98 +3216,147 @@ private var libraryViewTypeInternal by mutableStateOf(
     fun updateHomeSectionOrder(order: List<Int>) {
         homeSectionOrder = order
         prefs.put("HOME_SECTION_ORDER", order.joinToString(","))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Home section toggle methods
     fun toggleShowMixedForYou(enabled: Boolean) {
         showMixedForYou = enabled
         prefs.putBoolean("SHOW_MIXED_FOR_YOU", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowListenAgain(enabled: Boolean) {
         showListenAgain = enabled
         prefs.putBoolean("SHOW_LISTEN_AGAIN", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowRecentlyPlayed(enabled: Boolean) {
         showRecentlyPlayed = enabled
         prefs.putBoolean("SHOW_RECENTLY_PLAYED", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowQuickPicks(enabled: Boolean) {
         showQuickPicks = enabled
         prefs.putBoolean("SHOW_QUICK_PICKS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowCharts(enabled: Boolean) {
         showCharts = enabled
         prefs.putBoolean("SHOW_CHARTS", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowNewReleases(enabled: Boolean) {
         showNewReleases = enabled
         prefs.putBoolean("SHOW_NEW_RELEASES", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowMadeForYou(enabled: Boolean) {
         showMadeForYou = enabled
         prefs.putBoolean("SHOW_MADE_FOR_YOU", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowSimilarTo(enabled: Boolean) {
         showSimilarTo = enabled
         prefs.putBoolean("SHOW_SIMILAR_TO", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowTrendingMusic(enabled: Boolean) {
         showTrendingMusic = enabled
         prefs.putBoolean("SHOW_TRENDING_MUSIC", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Playlist visibility toggle methods (for future library customization)
     fun toggleShowLikedPlaylist(enabled: Boolean) {
         showLikedPlaylist = enabled
         prefs.putBoolean("SHOW_LIKED_PLAYLIST", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowDownloadedPlaylist(enabled: Boolean) {
         showDownloadedPlaylist = enabled
         prefs.putBoolean("SHOW_DOWNLOADED_PLAYLIST", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowTopPlaylist(enabled: Boolean) {
         showTopPlaylist = enabled
         prefs.putBoolean("SHOW_TOP_PLAYLIST", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowUploadedPlaylist(enabled: Boolean) {
         showUploadedPlaylist = enabled
         prefs.putBoolean("SHOW_UPLOADED_PLAYLIST", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun toggleShowCachedPlaylist(enabled: Boolean) {
         showCachedPlaylist = enabled
         prefs.putBoolean("SHOW_CACHED_PLAYLIST", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Album like functionality
     private var likedAlbumIds by mutableStateOf<Set<String>>(
-        prefs.get("LIKED_ALBUMS", "").split(",").filter { it.isNotBlank() }.toSet()
+        prefs
+            .get("LIKED_ALBUMS", "")
+            .split(",")
+            .filter { it.isNotBlank() }
+            .toSet(),
     )
 
     // Cache for liked album data
@@ -2756,19 +3367,23 @@ private var libraryViewTypeInternal by mutableStateOf(
 
     fun toggleAlbumLike(album: AlbumItem) {
         val albumId = album.id
-        likedAlbumIds = if (albumId in likedAlbumIds) {
-            // Remove from cache when unliked
-            likedAlbumsCache = likedAlbumsCache.filter { it.id != albumId }
-            likedAlbumIds - albumId
-        } else {
-            // Add to cache when liked
-            likedAlbumsCache = listOf(album) + likedAlbumsCache.filter { it.id != albumId }
-            likedAlbumIds + albumId
-        }
+        likedAlbumIds =
+            if (albumId in likedAlbumIds) {
+                // Remove from cache when unliked
+                likedAlbumsCache = likedAlbumsCache.filter { it.id != albumId }
+                likedAlbumIds - albumId
+            } else {
+                // Add to cache when liked
+                likedAlbumsCache = listOf(album) + likedAlbumsCache.filter { it.id != albumId }
+                likedAlbumIds + albumId
+            }
 
         // Persist to preferences
         prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     fun getLikedAlbums(): List<AlbumItem> {
@@ -2782,9 +3397,10 @@ private var libraryViewTypeInternal by mutableStateOf(
     // Fetch album data for liked albums that aren't cached
     private fun refreshLikedAlbumsCache() {
         scope.launch {
-            val missingIds = likedAlbumIds.filter { id ->
-                likedAlbumsCache.none { it.id == id }
-            }
+            val missingIds =
+                likedAlbumIds.filter { id ->
+                    likedAlbumsCache.none { it.id == id }
+                }
 
             val fetchedAlbums = mutableListOf<AlbumItem>()
             for (albumId in missingIds) {
@@ -2798,17 +3414,21 @@ private var libraryViewTypeInternal by mutableStateOf(
             }
 
             if (fetchedAlbums.isNotEmpty()) {
-                likedAlbumsCache = (likedAlbumsCache + fetchedAlbums)
-                    .distinctBy { it.id }
-                    .sortedBy { album ->
-                        // Keep order based on when they were liked (not perfect but reasonable)
-                        likedAlbumIds.indexOf(album.id)
-                    }
+                likedAlbumsCache =
+                    (likedAlbumsCache + fetchedAlbums)
+                        .distinctBy { it.id }
+                        .sortedBy { album ->
+                            // Keep order based on when they were liked (not perfect but reasonable)
+                            likedAlbumIds.indexOf(album.id)
+                        }
             }
 
             // Persist any changes to liked IDs
             prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-            try { prefs.flush() } catch (_: Exception) {}
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
         }
     }
 }
