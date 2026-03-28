@@ -5,7 +5,7 @@
 
 package com.metrolist.music.models
 
-import com.metrolist.music.db.entities.LocalItem
+import com.metrolist.shared.db.entities.LocalItem
 import com.metrolist.shared.model.YTItem
 
 data class SimilarRecommendation(

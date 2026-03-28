@@ -2,8 +2,8 @@ package com.metrolist.music
 
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
-import com.metrolist.music.db.MusicDatabase
 import com.metrolist.music.playback.PlayerConnection
+import com.metrolist.shared.db.MusicDatabase
 
 /**
  * CompositionLocal for PlayerConnection

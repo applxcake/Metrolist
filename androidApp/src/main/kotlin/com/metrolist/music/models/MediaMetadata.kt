@@ -6,8 +6,8 @@
 package com.metrolist.music.models
 
 import androidx.compose.runtime.Immutable
-import com.metrolist.music.db.entities.Song
-import com.metrolist.music.db.entities.SongEntity
+import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.datetime.LocalDateTime
@@ -62,7 +62,7 @@ data class MediaMetadata(
             libraryRemoveToken = libraryRemoveToken,
             isVideo = isVideoSong,
             isEpisode = isEpisode,
-            uploadEntityId = uploadEntityId
+            uploadEntityId = uploadEntityId,
         )
 }
 
@@ -71,26 +71,26 @@ fun Song.toMediaMetadata() =
         id = song.id,
         title = song.title,
         artists =
-        orderedArtists.map {
-            MediaMetadata.Artist(
-                id = it.id,
-                name = it.name,
-            )
-        },
+            orderedArtists.map {
+                MediaMetadata.Artist(
+                    id = it.id,
+                    name = it.name,
+                )
+            },
         duration = song.duration,
         thumbnailUrl = song.thumbnailUrl,
         album =
-        album?.let {
-            MediaMetadata.Album(
-                id = it.id,
-                title = it.title,
-            )
-        } ?: song.albumId?.let { albumId ->
-            MediaMetadata.Album(
-                id = albumId,
-                title = song.albumName.orEmpty(),
-            )
-        },
+            album?.let {
+                MediaMetadata.Album(
+                    id = it.id,
+                    title = it.title,
+                )
+            } ?: song.albumId?.let { albumId ->
+                MediaMetadata.Album(
+                    id = albumId,
+                    title = song.albumName.orEmpty(),
+                )
+            },
         explicit = song.explicit,
         // Use a non-ATV type if isVideo is true to indicate it's a video song
         musicVideoType = if (song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
@@ -103,20 +103,21 @@ fun SongItem.toMediaMetadata() =
         id = id,
         title = title,
         artists =
-        artists.map {
-            MediaMetadata.Artist(
-                id = it.id,
-                name = it.name,
-            )
-        },
+            artists.map {
+                MediaMetadata.Artist(
+                    id = it.id,
+                    name = it.name,
+                )
+            },
         duration = duration?.toInt() ?: -1,
         thumbnailUrl = thumbnail,
-        album = album?.let { a -> 
-            MediaMetadata.Album(
-                id = a.id,
-                title = a.name,
-            )
-        },
+        album =
+            album?.let { a ->
+                MediaMetadata.Album(
+                    id = a.id,
+                    title = a.name,
+                )
+            },
         explicit = isExplicit,
         setVideoId = null,
         musicVideoType = musicVideoType,
@@ -124,19 +125,20 @@ fun SongItem.toMediaMetadata() =
         libraryRemoveToken = libraryRemoveToken,
         suggestedBy = null,
         isEpisode = false,
-        uploadEntityId = null
+        uploadEntityId = null,
     )
 
 fun EpisodeItem.toMediaMetadata() =
     MediaMetadata(
         id = id,
         title = title,
-        artists = listOfNotNull(author).map {
-            MediaMetadata.Artist(
-                id = it.id,
-                name = it.name,
-            )
-        },
+        artists =
+            listOfNotNull(author).map {
+                MediaMetadata.Artist(
+                    id = it.id,
+                    name = it.name,
+                )
+            },
         duration = duration?.toInt() ?: -1,
         thumbnailUrl = thumbnail,
         album = null,
