@@ -11,46 +11,128 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class SearchMode {
+    ONLINE, LOCAL
+}
+
 @HiltViewModel
-class SearchViewModel
-    @Inject
-    constructor() : ViewModel() {
-        private val _query = MutableStateFlow("")
-        val query: StateFlow<String> = _query
+class SearchViewModel @Inject constructor() : ViewModel() {
 
-        private val _isSearching = MutableStateFlow(false)
-        val isSearching: StateFlow<Boolean> = _isSearching
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query
 
-        private val _songs = MutableStateFlow<List<SongItem>>(emptyList())
-        val songs: StateFlow<List<SongItem>> = _songs
+    private val _searchMode = MutableStateFlow(SearchMode.ONLINE)
+    val searchMode: StateFlow<SearchMode> = _searchMode
 
-        private val _albums = MutableStateFlow<List<AlbumItem>>(emptyList())
-        val albums: StateFlow<List<AlbumItem>> = _albums
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching
 
-        private val _artists = MutableStateFlow<List<ArtistItem>>(emptyList())
-        val artists: StateFlow<List<ArtistItem>> = _artists
+    private val _songs = MutableStateFlow<List<SongItem>>(emptyList())
+    val songs: StateFlow<List<SongItem>> = _songs
 
-        private val _playlists = MutableStateFlow<List<PlaylistItem>>(emptyList())
-        val playlists: StateFlow<List<PlaylistItem>> = _playlists
+    private val _albums = MutableStateFlow<List<AlbumItem>>(emptyList())
+    val albums: StateFlow<List<AlbumItem>> = _albums
 
-        fun onQueryChange(newQuery: String) {
-            _query.value = newQuery
+    private val _artists = MutableStateFlow<List<ArtistItem>>(emptyList())
+    val artists: StateFlow<List<ArtistItem>> = _artists
+
+    private val _playlists = MutableStateFlow<List<PlaylistItem>>(emptyList())
+    val playlists: StateFlow<List<PlaylistItem>> = _playlists
+
+    private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
+    val searchHistory: StateFlow<List<String>> = _searchHistory
+
+    private val _hasSearched = MutableStateFlow(false)
+    val hasSearched: StateFlow<Boolean> = _hasSearched
+
+    fun onQueryChange(newQuery: String) {
+        _query.value = newQuery
+        if (newQuery.isNotEmpty() && newQuery.length > 2) {
+            search()
+        } else if (newQuery.isEmpty()) {
+            clearResults()
         }
+    }
 
-        fun search() {
-            viewModelScope.launch {
-                _isSearching.value = true
-                try {
-                    // TODO: Implement search using YouTubeMusicApi
-                } finally {
-                    _isSearching.value = false
+    fun toggleSearchMode() {
+        _searchMode.value = if (_searchMode.value == SearchMode.ONLINE) {
+            SearchMode.LOCAL
+        } else {
+            SearchMode.ONLINE
+        }
+        if (_query.value.isNotEmpty()) {
+            search()
+        }
+    }
+
+    fun search() {
+        val currentQuery = _query.value
+        if (currentQuery.isEmpty()) return
+
+        viewModelScope.launch {
+            _isSearching.value = true
+            _hasSearched.value = true
+
+            try {
+                when (_searchMode.value) {
+                    SearchMode.ONLINE -> {
+                        // Search YouTube Music
+                        val searchResult = GlobalYouTubeRepository.instance.search(currentQuery)
+
+                        _songs.value = searchResult.filterIsInstance<SongItem>()
+                        _albums.value = searchResult.filterIsInstance<AlbumItem>()
+                        _artists.value = searchResult.filterIsInstance<ArtistItem>()
+                        _playlists.value = searchResult.filterIsInstance<PlaylistItem>()
+                    }
+                    SearchMode.LOCAL -> {
+                        // TODO: Implement local search when database is available
+                        // For now, clear results for local search
+                        clearResults()
+                    }
                 }
+
+                // Add to search history
+                addToSearchHistory(currentQuery)
+
+            } catch (e: Exception) {
+                e.printStackTrace()
+                clearResults()
+            } finally {
+                _isSearching.value = false
             }
         }
     }
+
+    private fun addToSearchHistory(query: String) {
+        val currentHistory = _searchHistory.value.toMutableList()
+        currentHistory.remove(query) // Remove if already exists
+        currentHistory.add(0, query) // Add to front
+        if (currentHistory.size > 10) { // Keep only last 10 searches
+            currentHistory.removeAt(currentHistory.size - 1)
+        }
+        _searchHistory.value = currentHistory
+    }
+
+    fun searchFromHistory(query: String) {
+        _query.value = query
+        search()
+    }
+
+    fun clearSearchHistory() {
+        _searchHistory.value = emptyList()
+    }
+
+    private fun clearResults() {
+        _songs.value = emptyList()
+        _albums.value = emptyList()
+        _artists.value = emptyList()
+        _playlists.value = emptyList()
+    }
+}

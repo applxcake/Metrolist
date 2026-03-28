@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
+import com.metrolist.music.ui.screens.*
 
 sealed class Screen(
     val route: String,
@@ -62,7 +63,34 @@ fun MetrolistNavHost(
         }
         composable(Screen.Library.route) { LibraryScreen() }
         composable(Screen.Search.route) { SearchScreen() }
-        composable(Screen.Settings.route) { SettingsScreen() }
+        composable(Screen.Settings.route) {
+            SettingsScreen(
+                onNavigateToHistory = { navController.navigate("history") },
+                onNavigateToAccount = { navController.navigate("account") }
+            )
+        }
+
+        // History screen
+        composable("history") {
+            HistoryScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        // Account screen
+        composable("account") {
+            AccountScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToLogin = { navController.navigate("login") }
+            )
+        }
+
+        // Login screen
+        composable("login") {
+            LoginScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
 
         // Playlist screen with argument
         composable(

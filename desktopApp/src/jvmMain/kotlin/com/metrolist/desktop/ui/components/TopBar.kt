@@ -3,17 +3,22 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,6 +34,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -51,12 +58,23 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.FormatAlignCenter
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Upgrade
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -74,6 +92,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,6 +120,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.WindowScope
+import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
@@ -119,7 +139,8 @@ fun WindowScope.CustomTitleBar(
     isEditingSidebar: Boolean = false,
     onToggleEdit: () -> Unit = {},
     selectedNavIndex: Int = 0,
-    onNavSelect: (Int) -> Unit = {}
+    onNavSelect: (Int) -> Unit = {},
+    hideSearch: Boolean = false
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
     var showAccountPanel by remember { mutableStateOf(false) }
@@ -324,6 +345,10 @@ confirmButton = {
                 }
                 
                 // Middle: Search Bar
+                if (hideSearch) {
+                    // Empty space to maintain layout when search is hidden
+                    Spacer(Modifier.weight(2f))
+                } else {
                 Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
                     Box {
                         BasicTextField(
@@ -403,6 +428,7 @@ confirmButton = {
                         }
                     }
                 }
+                } // End of else block for search
 
                 // Right side: Window Controls only
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -686,5 +712,429 @@ fun WindowControlButton(
             modifier = Modifier.size(16.dp), 
             tint = contentColor
         )
+    }
+}
+
+@Composable
+fun WindowScope.TopBarWithPlayer(
+    colorScheme: ColorScheme,
+    searchText: String,
+    onSearchChange: (String) -> Unit,
+    onSearchFocusChange: (Boolean) -> Unit,
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+    showSearchInTopBar: Boolean = true,
+    showAccountPanel: Boolean = false,
+    onShowAccountPanel: () -> Unit = {},
+    onDismissAccountPanel: () -> Unit = {}
+) {
+    val currentTrack = AppState.currentTrack
+    val isPlaying = AppState.isPlaying
+    val position by AppState.player.currentPosition.collectAsState()
+    val duration by AppState.player.duration.collectAsState()
+    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
+    val swapControls = AppState.swapPlayerControls
+
+    val backInteractionSource = remember { MutableInteractionSource() }
+    val nextInteractionSource = remember { MutableInteractionSource() }
+    val playPauseInteractionSource = remember { MutableInteractionSource() }
+
+    val isBackPressed by backInteractionSource.collectIsPressedAsState()
+    val isNextPressed by nextInteractionSource.collectIsPressedAsState()
+    val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
+
+    val playPauseWeight by animateFloatAsState(
+        targetValue = if (isPlayPausePressed) 2.2f else if (isBackPressed || isNextPressed) 1.2f else 1.8f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+    )
+    val backButtonWeight by animateFloatAsState(
+        targetValue = if (isBackPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+    )
+    val nextButtonWeight by animateFloatAsState(
+        targetValue = if (isNextPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f)
+    )
+
+    WindowDraggableArea {
+        val bgColor = colorScheme.surfaceContainer
+        Box(
+            modifier = Modifier.fillMaxWidth().height(48.dp).background(bgColor)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left: Navigation buttons
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onShowAccountPanel,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.MoreHoriz,
+                            contentDescription = "Menu",
+                            tint = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { AppState.goBack()?.let { entry ->
+                            AppState.isExpanded = false
+                            AppState.selectedLocalPlaylist = entry.localPlaylist
+                            AppState.selectedArtistId = entry.artistId
+                            AppState.selectedPlaylistId = entry.playlistId
+                            AppState.selectedAlbumId = entry.albumId
+                        }},
+                        enabled = AppState.canGoBack,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "Back",
+                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { AppState.goForward()?.let { entry ->
+                            AppState.isExpanded = false
+                            AppState.selectedLocalPlaylist = entry.localPlaylist
+                            AppState.selectedArtistId = entry.artistId
+                            AppState.selectedPlaylistId = entry.playlistId
+                            AppState.selectedAlbumId = entry.albumId
+                        }},
+                        enabled = AppState.canGoForward,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Forward",
+                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Center: Player controls + Card
+                if (currentTrack != null) {
+                    Row(
+                        modifier = Modifier.weight(2f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (swapControls) {
+                            // Swapped: Card on left, controls centered
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f)
+                                ),
+                                modifier = Modifier.weight(1.5f)
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                                            AsyncImage(url = currentTrack.thumbnail ?: "", modifier = Modifier.fillMaxSize())
+                                        }
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                            Text(currentTrack.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer)
+                                            Text(currentTrack.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                        }
+                                    }
+                                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))) {
+                                        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).background(colorScheme.onPrimaryContainer))
+                                    }
+                                }
+                            }
+
+                            // Controls centered
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                // Previous button
+                                FilledTonalButton(
+                                    onClick = { AppState.skipPrevious() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = backInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.surfaceContainerHighest,
+                                        contentColor = colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                    modifier = Modifier.height(36.dp).weight(backButtonWeight)
+                                ) {
+                                    Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Play/Pause button with text
+                                FilledTonalButton(
+                                    onClick = { AppState.togglePlay() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = playPauseInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.primary,
+                                        contentColor = colorScheme.onPrimary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    modifier = Modifier.height(36.dp).weight(playPauseWeight)
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            if (isPlaying) "Pause" else "Play",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Next button
+                                FilledTonalButton(
+                                    onClick = { AppState.skipNext() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = nextInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.surfaceContainerHighest,
+                                        contentColor = colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                    modifier = Modifier.height(36.dp).weight(nextButtonWeight)
+                                ) {
+                                    Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        } else {
+                            // Default: Controls on left, card on right
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Start
+                            ) {
+                                // Shuffle button
+                                IconButton(
+                                    onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = if (AppState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Previous button
+                                FilledTonalButton(
+                                    onClick = { AppState.skipPrevious() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = backInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.surfaceContainerHighest,
+                                        contentColor = colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                    modifier = Modifier.height(36.dp).weight(backButtonWeight)
+                                ) {
+                                    Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Play/Pause button with text
+                                FilledTonalButton(
+                                    onClick = { AppState.togglePlay() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = playPauseInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.primary,
+                                        contentColor = colorScheme.onPrimary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    modifier = Modifier.height(36.dp).weight(playPauseWeight)
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            if (isPlaying) "Pause" else "Play",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Next button
+                                FilledTonalButton(
+                                    onClick = { AppState.skipNext() },
+                                    shape = RoundedCornerShape(18.dp),
+                                    interactionSource = nextInteractionSource,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = colorScheme.surfaceContainerHighest,
+                                        contentColor = colorScheme.onSurface
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                    modifier = Modifier.height(36.dp).weight(nextButtonWeight)
+                                ) {
+                                    Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                                }
+
+                                Spacer(Modifier.width(4.dp))
+
+                                // Repeat button
+                                IconButton(
+                                    onClick = { AppState.cycleRepeatMode() },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        if (AppState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
+                                        contentDescription = "Repeat",
+                                        tint = if (AppState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+
+                            // Player card with album art, song info, and progress bar
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f)
+                                ),
+                                modifier = Modifier.weight(1.5f)
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
+                                            AsyncImage(url = currentTrack.thumbnail ?: "", modifier = Modifier.fillMaxSize())
+                                        }
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                            Text(currentTrack.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer)
+                                            Text(currentTrack.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                        }
+                                    }
+                                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))) {
+                                        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).background(colorScheme.onPrimaryContainer))
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.width(4.dp))
+
+                            // Lyrics button
+                            val isLyricsOpen = AppState.showLyricsDrawer
+                            IconButton(
+                                onClick = {
+                                    if (AppState.showLyricsDrawer) {
+                                        AppState.showLyricsDrawer = false
+                                    } else {
+                                        AppState.showPersistentPlayerDrawer = false
+                                        AppState.showLyricsDrawer = true
+                                    }
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.FormatAlignCenter,
+                                    contentDescription = "Lyrics",
+                                    tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            // Queue button
+                            val isQueueOpen = AppState.showPersistentPlayerDrawer
+                            IconButton(
+                                onClick = {
+                                    if (AppState.showPersistentPlayerDrawer) {
+                                        AppState.showPersistentPlayerDrawer = false
+                                    } else {
+                                        AppState.showLyricsDrawer = false
+                                        AppState.showPersistentPlayerDrawer = true
+                                    }
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.QueueMusic,
+                                    contentDescription = "Queue",
+                                    tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            // Fullscreen button
+                            IconButton(
+                                onClick = { AppState.isExpanded = !AppState.isExpanded },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    if (AppState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                                    contentDescription = if (AppState.isExpanded) "Exit fullscreen" else "Fullscreen",
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(Modifier.weight(2f))
+                }
+
+                // Right: Window controls
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                    WindowControlButton(if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                    WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                }
+            }
+        }
     }
 }

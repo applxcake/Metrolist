@@ -52,6 +52,10 @@ android {
             excludes += "META-INF/io.netty.versions.properties"
         }
     }
+
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 dependencies {

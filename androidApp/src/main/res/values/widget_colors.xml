@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget colors fallback for Android < 12 (API 31) - Light Mode -->
+    <!-- Material 3 Primary Container (Light) -->
+    <color name="widget_primary_container">#EADDFF</color>
+    <color name="widget_on_primary_container">#21005D</color>
+
+    <!-- Material 3 Tertiary Container (Light) - For like button -->
+    <color name="widget_tertiary_container">#FFD8E4</color>
+    <color name="widget_on_tertiary_container">#31111D</color>
+
+    <!-- Play button colors (Low style) -->
+    <color name="widget_play_button_low_bg">@color/widget_primary_container</color>
+    <color name="widget_play_button_low_icon">@color/widget_on_primary_container</color>
+
+    <!-- Music Recognizer Widget colors (Light) -->
+    <!-- Active mic button background – darker accent for light theme -->
+    <color name="widget_mic_active_bg">#6750A4</color>
+    <!-- Pulse ring colors (opacity variants for outward ripple animation) -->
+    <color name="widget_mic_pulse_ring">#9921005D</color>
+    <color name="widget_mic_pulse_ring_mid">#6621005D</color>
+    <color name="widget_mic_pulse_ring_low">#3321005D</color>
+    <color name="widget_mic_pulse_ring_fade">#1A21005D</color>
+</resources>
