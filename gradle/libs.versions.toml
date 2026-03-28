@@ -4,7 +4,7 @@ json = "20251224"
 kotlin = "2.3.20"
 compose = "1.10.3"
 lifecycle = "2.10.0"
-material3 = "1.4.0"
+material3 = "1.9.0-alpha04"
 appcompat = "1.7.1"
 media3 = "1.10.0"
 mediarouter = "1.8.1"
@@ -62,7 +62,7 @@ jetbrains-compose-animation = { module = "org.jetbrains.compose.animation:animat
 compose-reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "composeReorderable" }
 viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
