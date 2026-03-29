@@ -1,5 +1,10 @@
 package com.metrolist.android.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -59,6 +64,9 @@ fun MetrolistNavHost(
                 onNavigateToPlaylist = { playlistId ->
                     navController.navigate("playlist/$playlistId")
                 },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
             )
         }
         composable(Screen.Library.route) { LibraryScreen() }
@@ -112,32 +120,36 @@ fun BottomBar(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
-    val items = listOf(Screen.Home, Screen.Library, Screen.Search, Screen.Settings)
+    val items = listOf(Screen.Home, Screen.Search, Screen.Library)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
-    // Only show bottom bar on main screens
     val currentRoute = currentDestination?.route
     val showBottomBar = items.any { it.route == currentRoute }
 
-    if (!showBottomBar) return
-
-    NavigationBar(modifier = modifier) {
-        items.forEach { screen ->
-            NavigationBarItem(
-                icon = { Icon(screen.icon, contentDescription = screen.label) },
-                label = { Text(screen.label) },
-                selected = currentDestination?.route == screen.route,
-                onClick = {
-                    navController.navigate(screen.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+    AnimatedVisibility(
+        visible = showBottomBar,
+        enter = fadeIn() + slideInVertically { it },
+        exit = fadeOut() + slideOutVertically { it },
+        modifier = modifier,
+    ) {
+        NavigationBar {
+            items.forEach { screen ->
+                NavigationBarItem(
+                    icon = { Icon(screen.icon, contentDescription = screen.label) },
+                    label = { Text(screen.label) },
+                    selected = currentDestination?.route == screen.route,
+                    onClick = {
+                        navController.navigate(screen.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 }
