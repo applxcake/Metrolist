@@ -1,10 +1,12 @@
 package com.metrolist.android.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -53,7 +55,13 @@ fun MetrolistNavHost(
     playerConnection: PlayerConnection? = null,
 ) {
     NavHost(navController, startDestination = Screen.Home.route, modifier = modifier) {
-        composable(Screen.Home.route) {
+        composable(
+            route = Screen.Home.route,
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
             HomeScreen(
                 onNavigateToAlbum = { albumId ->
                     // TODO: Navigate to album
@@ -69,9 +77,27 @@ fun MetrolistNavHost(
                 },
             )
         }
-        composable(Screen.Library.route) { LibraryScreen() }
-        composable(Screen.Search.route) { SearchScreen() }
-        composable(Screen.Settings.route) {
+        composable(
+            route = Screen.Library.route,
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) { LibraryScreen() }
+        composable(
+            route = Screen.Search.route,
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) { SearchScreen() }
+        composable(
+            route = Screen.Settings.route,
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
             SettingsScreen(
                 onNavigateToHistory = { navController.navigate("history") },
                 onNavigateToAccount = { navController.navigate("account") }
@@ -79,14 +105,26 @@ fun MetrolistNavHost(
         }
 
         // History screen
-        composable("history") {
+        composable(
+            route = "history",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
             HistoryScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
 
         // Account screen
-        composable("account") {
+        composable(
+            route = "account",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
             AccountScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToLogin = { navController.navigate("login") }
@@ -94,7 +132,13 @@ fun MetrolistNavHost(
         }
 
         // Login screen
-        composable("login") {
+        composable(
+            route = "login",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
             LoginScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
@@ -107,6 +151,10 @@ fun MetrolistNavHost(
                 listOf(
                     navArgument("playlistId") { type = NavType.StringType },
                 ),
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
         ) { backStackEntry ->
             PlaylistScreen(
                 onBackClick = { navController.popBackStack() },
