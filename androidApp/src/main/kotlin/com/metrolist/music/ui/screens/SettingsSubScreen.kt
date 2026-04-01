@@ -1,6 +1,8 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -15,6 +17,8 @@ fun SettingsSubScreen(
     onNavigateBack: () -> Unit,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
+    val scrollState = rememberScrollState()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -31,9 +35,11 @@ fun SettingsSubScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
         ) {
             content()
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

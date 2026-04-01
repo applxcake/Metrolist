@@ -1,11 +1,13 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
@@ -15,11 +17,12 @@ import com.metrolist.music.ui.component.Material3SettingsItem
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onNavigateBack: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToPlayerAudio: () -> Unit,
     onNavigateToContentFilters: () -> Unit,
     onNavigateToAiTranslation: () -> Unit,
-    onNavigateToHistory: () -> Unit,
+    onNavigateToPrivacy: () -> Unit,
     onNavigateToStorage: () -> Unit,
     onNavigateToBackupRestore: () -> Unit,
     onNavigateToAccount: () -> Unit,
@@ -27,97 +30,139 @@ fun SettingsScreen(
     onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                ),
+                scrollBehavior = scrollBehavior
             )
         }
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Material3SettingsGroup(
-                items = listOf(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_palette),
-                        title = { Text("Appearance") },
-                        description = { Text("Theme, colors, and visual preferences") },
-                        onClick = onNavigateToAppearance
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_headset),
-                        title = { Text("Player & Audio") },
-                        description = { Text("Playback settings and audio preferences") },
-                        onClick = onNavigateToPlayerAudio
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_tune),
-                        title = { Text("Content & Filters") },
-                        description = { Text("Content filtering and display options") },
-                        onClick = onNavigateToContentFilters
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_translate),
-                        title = { Text("AI & Translation") },
-                        description = { Text("AI-powered lyrics translation settings") },
-                        onClick = onNavigateToAiTranslation
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_lock),
-                        title = { Text("Listening History") },
-                        description = { Text("Manage your listening history and data") },
-                        onClick = onNavigateToHistory
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_storage),
-                        title = { Text("Storage") },
-                        description = { Text("Cache management and storage settings") },
-                        onClick = onNavigateToStorage
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_backup),
-                        title = { Text("Backup & Restore") },
-                        description = { Text("Data backup and restore options") },
-                        onClick = onNavigateToBackupRestore
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_person),
-                        title = { Text("Account") },
-                        description = { Text("Google account and authentication") },
-                        onClick = onNavigateToAccount
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_link),
-                        title = { Text("Integrations") },
-                        description = { Text("Discord, Last.fm, and other services") },
-                        onClick = onNavigateToIntegrations
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_system_update),
-                        title = { Text("Updates") },
-                        description = { Text("Check for app updates and changelog") },
-                        onClick = onNavigateToUpdates
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_info),
-                        title = { Text("About Metrolist") },
-                        description = { Text("Version 13.3.0 • Open source music player") },
-                        onClick = onNavigateToAbout
+            item {
+                Material3SettingsGroup(
+                    title = "User Interface",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_palette),
+                            title = { Text("Appearance") },
+                            description = { Text("Theme, colors, and visual preferences") },
+                            onClick = onNavigateToAppearance
+                        )
                     )
                 )
-            )
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            item {
+                Material3SettingsGroup(
+                    title = "Player & Content",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_headset),
+                            title = { Text("Player & Audio") },
+                            description = { Text("Playback settings and audio preferences") },
+                            onClick = onNavigateToPlayerAudio
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_tune),
+                            title = { Text("Content & Filters") },
+                            description = { Text("Content filtering and display options") },
+                            onClick = onNavigateToContentFilters
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_translate),
+                            title = { Text("AI & Translation") },
+                            description = { Text("AI-powered lyrics translation settings") },
+                            onClick = onNavigateToAiTranslation
+                        )
+                    )
+                )
+            }
+
+            item {
+                Material3SettingsGroup(
+                    title = "Privacy & Account",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_lock),
+                            title = { Text("Privacy") },
+                            description = { Text("Listening history and data privacy controls") },
+                            onClick = onNavigateToPrivacy
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_person),
+                            title = { Text("Account") },
+                            description = { Text("Google account and authentication") },
+                            onClick = onNavigateToAccount
+                        )
+                    )
+                )
+            }
+
+            item {
+                Material3SettingsGroup(
+                    title = "Data & Storage",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_storage),
+                            title = { Text("Storage") },
+                            description = { Text("Cache management and storage settings") },
+                            onClick = onNavigateToStorage
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_backup),
+                            title = { Text("Backup & Restore") },
+                            description = { Text("Data backup and restore options") },
+                            onClick = onNavigateToBackupRestore
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_link),
+                            title = { Text("Integrations") },
+                            description = { Text("Discord, Last.fm, and other services") },
+                            onClick = onNavigateToIntegrations
+                        )
+                    )
+                )
+            }
+
+            item {
+                Material3SettingsGroup(
+                    title = "About",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_system_update),
+                            title = { Text("Updates") },
+                            description = { Text("Check for app updates and changelog") },
+                            onClick = onNavigateToUpdates
+                        ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.ic_info),
+                            title = { Text("About Metrolist") },
+                            description = { Text("Version 13.3.0 • Open source music player") },
+                            onClick = onNavigateToAbout
+                        )
+                    )
+                )
+            }
         }
     }
 }

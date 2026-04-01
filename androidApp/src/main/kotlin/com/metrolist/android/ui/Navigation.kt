@@ -102,11 +102,12 @@ fun MetrolistNavHost(
             popExitTransition = { fadeOut(tween(90)) },
         ) {
             SettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
                 onNavigateToAppearance = { navController.navigate("appearance") },
                 onNavigateToPlayerAudio = { navController.navigate("player_audio") },
                 onNavigateToContentFilters = { navController.navigate("content_filters") },
                 onNavigateToAiTranslation = { navController.navigate("ai_translation") },
-                onNavigateToHistory = { navController.navigate("history") },
+                onNavigateToPrivacy = { navController.navigate("privacy") },
                 onNavigateToStorage = { navController.navigate("storage") },
                 onNavigateToBackupRestore = { navController.navigate("backup_restore") },
                 onNavigateToAccount = { navController.navigate("account") },
@@ -218,6 +219,18 @@ fun MetrolistNavHost(
             popExitTransition = { fadeOut(tween(90)) },
         ) {
             AiTranslationScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "privacy",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            PrivacyScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
