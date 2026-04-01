@@ -68,8 +68,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import coil3.compose.AsyncImage
 import com.metrolist.android.HomeViewModel
 import com.metrolist.music.ui.home.sections.KeepListeningSection
 import com.metrolist.music.ui.home.sections.MoodAndGenresSection
@@ -92,6 +92,7 @@ fun HomeScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToLibrary: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
+    onNavigateToAccount: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -99,7 +100,6 @@ fun HomeScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showProfileDialog by remember { mutableStateOf(false) }
 
-    // Greeting based on time of day
     val greeting =
         remember {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -114,28 +114,31 @@ fun HomeScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text =
-                            buildAnnotatedString {
-                                append(greeting)
-                                uiState.accountName?.let { name ->
-                                    append(", ")
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                                        append(name)
-                                    }
-                                }
-                            },
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
+                    Column {
+                        Text(
+                            text = greeting,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        uiState.accountName?.let { name ->
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 },
                 actions = {
                     IconButton(onClick = { /* Notifications */ }) {
                         Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
                     }
-                    IconButton(onClick = { showProfileDialog = true }) {
+                    IconButton(
+                        onClick = { showProfileDialog = true }
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (uiState.accountName != null) MaterialTheme.colorScheme.primaryContainer
@@ -147,9 +150,7 @@ fun HomeScreen(
                                 AsyncImage(
                                     model = uiState.accountThumbnail,
                                     contentDescription = "Profile",
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape)
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             } else {
                                 Icon(
@@ -380,7 +381,11 @@ fun HomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(16.dp)
+                                .clickable {
+                                    showProfileDialog = false
+                                    onNavigateToAccount()
+                                },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AsyncImage(
@@ -408,12 +413,6 @@ fun HomeScreen(
                         modifier = Modifier.clickable {
                             showProfileDialog = false
                             onNavigateToSettings()
-                        },
-                    )
-                    ListItem(
-                        headlineContent = { Text("Account") },
-                        leadingContent = {
-                            Icon(Icons.Outlined.Person, contentDescription = null)
                         },
                     )
                 }

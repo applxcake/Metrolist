@@ -75,6 +75,9 @@ fun MetrolistNavHost(
                 onNavigateToSettings = {
                     navController.navigate(Screen.Settings.route)
                 },
+                onNavigateToAccount = {
+                    navController.navigate("account")
+                },
             )
         }
         composable(
