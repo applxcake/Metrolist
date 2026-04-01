@@ -106,7 +106,7 @@ fun MetrolistNavHost(
                 onNavigateToPlayerAudio = { navController.navigate("player_audio") },
                 onNavigateToContentFilters = { navController.navigate("content_filters") },
                 onNavigateToAiTranslation = { navController.navigate("ai_translation") },
-                onNavigateToPrivacy = { navController.navigate("history") },
+                onNavigateToHistory = { navController.navigate("history") },
                 onNavigateToStorage = { navController.navigate("storage") },
                 onNavigateToBackupRestore = { navController.navigate("backup_restore") },
                 onNavigateToAccount = { navController.navigate("account") },

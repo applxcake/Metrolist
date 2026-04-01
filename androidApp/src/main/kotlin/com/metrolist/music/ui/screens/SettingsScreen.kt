@@ -8,27 +8,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.viewmodels.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel = hiltViewModel(),
-    onNavigateToAppearance: () -> Unit = {},
-    onNavigateToPlayerAudio: () -> Unit = {},
-    onNavigateToContentFilters: () -> Unit = {},
-    onNavigateToAiTranslation: () -> Unit = {},
-    onNavigateToPrivacy: () -> Unit = {},
-    onNavigateToStorage: () -> Unit = {},
-    onNavigateToBackupRestore: () -> Unit = {},
-    onNavigateToAccount: () -> Unit = {},
-    onNavigateToIntegrations: () -> Unit = {},
-    onNavigateToUpdates: () -> Unit = {},
-    onNavigateToAbout: () -> Unit = {}
+    onNavigateToAppearance: () -> Unit,
+    onNavigateToPlayerAudio: () -> Unit,
+    onNavigateToContentFilters: () -> Unit,
+    onNavigateToAiTranslation: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToStorage: () -> Unit,
+    onNavigateToBackupRestore: () -> Unit,
+    onNavigateToAccount: () -> Unit,
+    onNavigateToIntegrations: () -> Unit,
+    onNavigateToUpdates: () -> Unit,
+    onNavigateToAbout: () -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -77,9 +74,9 @@ fun SettingsScreen(
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.ic_lock),
-                        title = { Text("Privacy") },
-                        description = { Text("Listening history and data privacy controls") },
-                        onClick = onNavigateToPrivacy
+                        title = { Text("Listening History") },
+                        description = { Text("Manage your listening history and data") },
+                        onClick = onNavigateToHistory
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.ic_storage),
