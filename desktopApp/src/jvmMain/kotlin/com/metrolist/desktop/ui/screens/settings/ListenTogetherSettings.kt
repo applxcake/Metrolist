@@ -87,9 +87,329 @@ import com.metrolist.desktop.listentogether.ListenTogetherManager
 import com.metrolist.desktop.listentogether.ListenTogetherServers
 import com.metrolist.desktop.listentogether.LogEntry
 import com.metrolist.desktop.listentogether.LogLevel
+import com.metrolist.desktop.state.AppState
 
 /**
- * Settings screen for Listen Together feature
+ * Settings screen for Listen Together feature - used as a sub-screen in global settings
+ */
+@Composable
+fun ListenTogetherSettingsScreen() {
+    val manager = com.metrolist.desktop.state.AppState.listenTogetherManager
+    val autoApproveJoins by manager.autoApproveJoins.collectAsState()
+    val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
+    val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
+    val serverUrl by manager.serverUrl.collectAsState()
+    val blockedUsers by manager.blockedUsernames.collectAsState()
+    val savedUsername by manager.username.collectAsState()
+
+    var showLogsDialog by remember { mutableStateOf(false) }
+    var showBlockedUsersDialog by remember { mutableStateOf(false) }
+    var showServerUrlDialog by remember { mutableStateOf(false) }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(32.dp)
+                .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { AppState.showListenTogetherSettings = false }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+            Text(
+                "Listen Together",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+
+        SettingsSection(title = "General") {
+            SettingsCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Username",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                savedUsername.ifBlank { "Not set" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Server Settings Section
+        SettingsSection(title = "Server") {
+            SettingsCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Server URL",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                serverUrl,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        TextButton(onClick = { showServerUrlDialog = true }) {
+                            Text("Change")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Host Settings Section
+        SettingsSection(title = "Host Options") {
+            SettingsCard {
+                Column {
+                    SettingsSwitchItem(
+                        title = "Auto-approve Join Requests",
+                        subtitle = "Automatically allow users to join your room",
+                        checked = autoApproveJoins,
+                        onCheckedChange = { manager.setAutoApproveJoins(it) },
+                    )
+
+                    HorizontalDivider()
+
+                    SettingsSwitchItem(
+                        title = "Auto-approve Suggestions",
+                        subtitle = "Automatically add suggested tracks to the queue",
+                        checked = autoApproveSuggestions,
+                        onCheckedChange = { manager.setAutoApproveSuggestions(it) },
+                    )
+                }
+            }
+        }
+
+        // Guest Settings Section
+        SettingsSection(title = "Guest Options") {
+            SettingsCard {
+                Column {
+                    SettingsSwitchItem(
+                        title = "Sync Volume with Host",
+                        subtitle = "Match your volume level to the host's volume",
+                        checked = syncVolume,
+                        onCheckedChange = { manager.setSyncVolume(it) },
+                    )
+                }
+            }
+        }
+
+        // Privacy Section
+        SettingsSection(title = "Privacy") {
+            SettingsCard(
+                onClick = { showBlockedUsersDialog = true },
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.errorContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Default.Block,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+
+                        Column {
+                            Text(
+                                "Blocked Users",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                "${blockedUsers.size} blocked",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Info Section
+        SettingsSection(title = "About") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            "How it works",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+
+                    Text(
+                        "Listen Together allows you to listen to music in sync with friends. " +
+                            "The host controls playback and guests follow along automatically.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        "• Create a room to become the host\n" +
+                            "• Share your room code with friends\n" +
+                            "• Guests can join using the room code\n" +
+                            "• Only the host can control playback",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // View Logs
+        SettingsCard(
+            onClick = { showLogsDialog = true },
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.List,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+
+                    Column {
+                        Text(
+                            "View Logs",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            "Debug and connection logs",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+
+    if (showLogsDialog) {
+        LogsDialog(
+            manager = manager,
+            onDismiss = { showLogsDialog = false },
+        )
+    }
+
+    if (showBlockedUsersDialog) {
+        BlockedUsersDialog(
+            manager = manager,
+            onDismiss = { showBlockedUsersDialog = false },
+        )
+    }
+
+    if (showServerUrlDialog) {
+        ServerUrlDialog(
+            currentUrl = serverUrl,
+            onDismiss = { showServerUrlDialog = false },
+            onSave = { newUrl ->
+                manager.setServerUrl(newUrl)
+                showServerUrlDialog = false
+            },
+        )
+    }
+}
+
+/**
+ * Legacy settings screen - kept for compatibility
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

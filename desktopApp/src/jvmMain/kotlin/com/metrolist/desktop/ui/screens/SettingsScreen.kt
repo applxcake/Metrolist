@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
@@ -43,33 +44,65 @@ import com.metrolist.desktop.ui.screens.settings.ThemeSettingsScreen
 fun SettingsScreen(colorScheme: ColorScheme) {
     // Show sub-screens based on state
     when {
-        AppState.showThemeSettings -> ThemeSettingsScreen(colorScheme)
-        AppState.showAppearanceSettings -> AppearanceSettingsScreen(colorScheme)
-        AppState.showPlayerSettings -> PlayerSettingsScreen(colorScheme)
-        AppState.showContentSettings -> ContentSettingsScreen(colorScheme)
-        AppState.showAiSettings -> AiSettingsScreen(colorScheme)
-        AppState.showPrivacySettings -> PrivacySettingsScreen(colorScheme)
-        AppState.showStorageSettings -> StorageSettingsScreen(colorScheme)
-        AppState.showAboutSettings -> com.metrolist.desktop.ui.screens.settings.AboutScreen()
+        AppState.showThemeSettings -> {
+            ThemeSettingsScreen(colorScheme)
+        }
+
+        AppState.showAppearanceSettings -> {
+            AppearanceSettingsScreen(colorScheme)
+        }
+
+        AppState.showPlayerSettings -> {
+            PlayerSettingsScreen(colorScheme)
+        }
+
+        AppState.showContentSettings -> {
+            ContentSettingsScreen(colorScheme)
+        }
+
+        AppState.showAiSettings -> {
+            AiSettingsScreen(colorScheme)
+        }
+
+        AppState.showPrivacySettings -> {
+            PrivacySettingsScreen(colorScheme)
+        }
+
+        AppState.showStorageSettings -> {
+            StorageSettingsScreen(colorScheme)
+        }
+
+        AppState.showAboutSettings -> {
+            com.metrolist.desktop.ui.screens.settings
+                .AboutScreen()
+        }
+
+        AppState.showListenTogetherSettings -> {
+            com.metrolist.desktop.ui.screens.settings
+                .ListenTogetherSettingsScreen()
+        }
+
         else -> {
             // Main settings screen
             val scrollState = rememberScrollState()
 
             Column(
-                modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(scrollState)
+                modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(scrollState),
             ) {
                 // Back button and title row
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { AppState.showSettings = false }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                    Text("Settings",
+                    Text(
+                        "Settings",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 8.dp))
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
 
                 // User Interface Section
@@ -79,7 +112,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Theme, colors, and visual preferences",
                         icon = Icons.Outlined.Palette,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAppearanceSettings = true }
+                        onClick = { AppState.showAppearanceSettings = true },
                     )
                 }
 
@@ -92,21 +125,34 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Playback settings and audio preferences",
                         icon = Icons.Outlined.PlayArrow,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showPlayerSettings = true }
+                        onClick = { AppState.showPlayerSettings = true },
                     )
                     SettingsNavigationWithIcon(
                         title = "Content & Filters",
                         subtitle = "Content filtering and display options",
                         icon = Icons.Outlined.Language,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showContentSettings = true }
+                        onClick = { AppState.showContentSettings = true },
                     )
                     SettingsNavigationWithIcon(
                         title = "AI & Translation",
                         subtitle = "AI-powered lyrics translation settings",
                         icon = Icons.Outlined.Translate,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAiSettings = true }
+                        onClick = { AppState.showAiSettings = true },
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // Social Section
+                SettingsGroup(title = "Social", colorScheme = colorScheme) {
+                    SettingsNavigationWithIcon(
+                        title = "Listen Together",
+                        subtitle = "Shared listening sessions and sync settings",
+                        icon = Icons.Outlined.People,
+                        colorScheme = colorScheme,
+                        onClick = { AppState.showListenTogetherSettings = true },
                     )
                 }
 
@@ -119,7 +165,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "History and data privacy controls",
                         icon = Icons.Outlined.Security,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showPrivacySettings = true }
+                        onClick = { AppState.showPrivacySettings = true },
                     )
                 }
 
@@ -132,7 +178,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Cache management and storage settings",
                         icon = Icons.Outlined.Storage,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showStorageSettings = true }
+                        onClick = { AppState.showStorageSettings = true },
                     )
                 }
 
@@ -145,7 +191,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "App information and updates",
                         icon = Icons.Outlined.Info,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAboutSettings = true }
+                        onClick = { AppState.showAboutSettings = true },
                     )
                 }
             }

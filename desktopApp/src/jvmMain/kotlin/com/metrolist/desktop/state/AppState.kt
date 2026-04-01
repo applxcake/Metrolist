@@ -497,6 +497,7 @@ object AppState {
     var showPrivacySettings by mutableStateOf(false)
     var showStorageSettings by mutableStateOf(false)
     var showAboutSettings by mutableStateOf(false)
+    var showListenTogetherSettings by mutableStateOf(false)
 
     var selectedArtistId by mutableStateOf<String?>(null)
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
@@ -1532,7 +1533,7 @@ object AppState {
      * Guests should not be able to control playback via UI, but sync operations should work.
      */
     private fun isListenTogetherGuest(): Boolean =
-        listenTogetherManager.isInRoom && !listenTogetherManager.isHost && !listenTogetherManager.isSyncing
+        listenTogetherManager.isInRoom.value && !listenTogetherManager.isHost.value && !listenTogetherManager.isSyncing
 
     fun playTrack(
         track: SongItem,
@@ -1564,6 +1565,33 @@ object AppState {
 
             if (url != null) {
                 player.play(track, url)
+            }
+        }
+    }
+
+    /**
+     * Suspend version of playTrackInternal for sync operations.
+     * Blocks until the player has actually started playing.
+     */
+    internal suspend fun playTrackInternalSuspend(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
+        val localPath = DownloadManager.getLocalAudioPath(track.id)
+        val url =
+            if (localPath != null) {
+                localPath
+            } else {
+                GlobalYouTubeRepository.instance.getStreamUrl(track.id)
+            }
+
+        if (url != null) {
+            player.play(track, url)
+            // Wait for the player to actually report the track as current
+            var waited = 0L
+            while (currentTrack?.id != track.id && waited < 5000L) {
+                kotlinx.coroutines.delay(50)
+                waited += 50
             }
         }
     }
@@ -1832,6 +1860,10 @@ object AppState {
         // Guests in Listen Together cannot control playback
         if (isListenTogetherGuest()) return
 
+        if (isPlaying) player.pause() else player.resume()
+    }
+
+    internal fun togglePlayInternal() {
         if (isPlaying) player.pause() else player.resume()
     }
 
