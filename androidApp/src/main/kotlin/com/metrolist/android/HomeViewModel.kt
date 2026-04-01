@@ -76,6 +76,7 @@ class HomeViewModel
                             // TODO: Fetch from database once implemented
                             recentlyPlayed = emptyList(),
                             accountName = accountInfo?.name,
+                            accountThumbnail = accountInfo?.thumbnailUrl,
                         )
                     }
                 } catch (e: Exception) {
@@ -302,6 +303,7 @@ class HomeViewModel
             val isLoading: Boolean = false,
             val error: String? = null,
             val accountName: String? = null,
+            val accountThumbnail: String? = null,
             val selectedFilter: String? = null,
             val selectedChip: Chip? = null,
             val chips: List<Chip> = emptyList(),

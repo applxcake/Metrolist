@@ -7,6 +7,7 @@
 
 package com.metrolist.music.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -18,33 +19,36 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
-import com.metrolist.music.utils.rememberPreference
-import com.metrolist.music.constants.*
+import com.metrolist.android.auth.AuthManagerViewModel
 import com.metrolist.music.viewmodels.AccountViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    viewModel: AccountViewModel = hiltViewModel()
+    viewModel: AccountViewModel = hiltViewModel(),
+    authManagerViewModel: AuthManagerViewModel = hiltViewModel(),
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val authManager = authManagerViewModel.authManager
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
 
-    // Preference states
-    val accountName by rememberPreference(AccountNameKey, "")
-    val accountEmail by rememberPreference(AccountEmailKey, "")
-    val accountChannelHandle by rememberPreference(AccountChannelHandleKey, "")
-
-    val isLoggedIn = accountName.isNotEmpty()
+    val accountName by authManager.accountName.collectAsState(initial = "")
+    val accountEmail by authManager.accountEmail.collectAsState(initial = "")
+    val accountChannelHandle by authManager.accountChannelHandle.collectAsState(initial = "")
+    val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
+    val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
 
     Scaffold(
         topBar = {
@@ -66,22 +70,20 @@ fun AccountScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (isLoggedIn) {
-                // User profile section
                 item {
                     UserProfileCard(
                         name = accountName,
                         email = accountEmail,
                         channelHandle = accountChannelHandle,
+                        thumbnailUrl = accountThumbnail.takeIf { it.isNotEmpty() },
                         onLogoutClick = { showLogoutDialog = true }
                     )
                 }
 
-                // Account statistics
                 item {
                     AccountStatsCard(uiState = uiState)
                 }
 
-                // Account data management
                 item {
                     AccountDataCard(
                         onClearDataClick = { showClearDataDialog = true },
@@ -89,7 +91,6 @@ fun AccountScreen(
                     )
                 }
             } else {
-                // Not logged in state
                 item {
                     SignInPromptCard(
                         onSignInClick = onNavigateToLogin
@@ -97,14 +98,12 @@ fun AccountScreen(
                 }
             }
 
-            // Privacy & Terms
             item {
                 PrivacyTermsCard()
             }
         }
     }
 
-    // Logout confirmation dialog
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -113,7 +112,13 @@ fun AccountScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.logout()
+                        coroutineScope.launch {
+                            authManager.clearAllCredentials()
+                            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                            context.startActivity(intent)
+                            Runtime.getRuntime().exit(0)
+                        }
                         showLogoutDialog = false
                     }
                 ) {
@@ -128,7 +133,6 @@ fun AccountScreen(
         )
     }
 
-    // Clear data confirmation dialog
     if (showClearDataDialog) {
         AlertDialog(
             onDismissRequest = { showClearDataDialog = false },
@@ -158,6 +162,7 @@ private fun UserProfileCard(
     name: String,
     email: String,
     channelHandle: String,
+    thumbnailUrl: String?,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -166,25 +171,34 @@ private fun UserProfileCard(
             modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Profile avatar placeholder
             Box(
                 modifier = Modifier
                     .size(80.dp)
                     .clip(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = CircleShape
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Default.Person,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                if (thumbnailUrl != null) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
                 }
             }
@@ -379,7 +393,7 @@ private fun PrivacyTermsCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             TextButton(
-                onClick = { /* Navigate to privacy policy */ },
+                onClick = { },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -393,7 +407,7 @@ private fun PrivacyTermsCard(
             }
 
             TextButton(
-                onClick = { /* Navigate to terms */ },
+                onClick = { },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -433,7 +447,6 @@ private fun StatItem(
     }
 }
 
-// Data class for account UI state
 data class AccountUiState(
     val totalSongs: Int = 0,
     val totalPlaylists: Int = 0,

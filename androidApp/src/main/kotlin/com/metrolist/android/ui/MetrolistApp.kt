@@ -17,6 +17,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,22 +30,26 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.rememberNavController
-import com.metrolist.android.constants.AccountNameKey
-import com.metrolist.android.constants.InnerTubeCookieKey
+import com.metrolist.android.auth.AuthManagerViewModel
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
 import com.metrolist.music.ui.player.PlayerScreen
 import com.metrolist.music.ui.theme.MetrolistTheme
-import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.PlaybackViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
 @Composable
-fun MetrolistApp() {
-    // Follow system theme and use dynamic colors on Android 12+
+fun MetrolistApp(
+    authManagerViewModel: AuthManagerViewModel = hiltViewModel(),
+) {
     val darkTheme = isSystemInDarkTheme()
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
+    val authManager = authManagerViewModel.authManager
+
+    LaunchedEffect(Unit) {
+        authManager.restoreSession()
+    }
 
     MetrolistTheme(
         darkTheme = darkTheme,
@@ -52,28 +59,24 @@ fun MetrolistApp() {
         val playbackViewModel: PlaybackViewModel = hiltViewModel()
         val playerConnection = playbackViewModel.playerConnection
 
-        // Account state
-        var accountName by rememberPreference(AccountNameKey, "")
-        var innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
-        val isLoggedIn = remember(innerTubeCookie) {
-            "SAPISID" in innerTubeCookie
-        }
+        val accountName by authManager.accountName.collectAsState(initial = "")
+        val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
+        val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
         var showAccountPanel by remember { mutableStateOf(false) }
 
-        // Collect state to trigger recomposition
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
         var isPlayerExpanded by remember { mutableStateOf(false) }
+
+        val coroutineScope = rememberCoroutineScope()
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Main content scaffold
                 Scaffold(
                     bottomBar = {
                         Column {
-                            // Mini player above navigation bar - always visible when has media
                             AnimatedVisibility(
                                 visible = hasMedia && !isPlayerExpanded,
                                 enter = slideInVertically { it },
@@ -95,7 +98,6 @@ fun MetrolistApp() {
                     )
                 }
 
-                // Expanded player overlay - full screen with new Material 3 Expressive design
                 AnimatedVisibility(
                     visible = isPlayerExpanded,
                     enter = fadeIn(animationSpec = tween(300)),
@@ -107,11 +109,10 @@ fun MetrolistApp() {
                     )
                 }
 
-                // Account panel overlay
                 if (showAccountPanel) {
                     AccountPanel(
                         accountName = accountName,
-                        accountImageUrl = null,
+                        accountImageUrl = accountThumbnail.takeIf { it.isNotEmpty() },
                         isLoggedIn = isLoggedIn,
                         onDismiss = { showAccountPanel = false },
                         onNavigateToLogin = {
@@ -124,17 +125,16 @@ fun MetrolistApp() {
                         },
                         onNavigateToIntegrations = {
                             showAccountPanel = false
-                            // TODO: Navigate to integrations screen
                         },
                         onLogout = {
-                            // Clear credentials and restart
-                            accountName = ""
-                            innerTubeCookie = ""
                             showAccountPanel = false
-                            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                            context.startActivity(intent)
-                            Runtime.getRuntime().exit(0)
+                            coroutineScope.launch {
+                                authManager.clearAllCredentials()
+                                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                                intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                context.startActivity(intent)
+                                Runtime.getRuntime().exit(0)
+                            }
                         }
                     )
                 }

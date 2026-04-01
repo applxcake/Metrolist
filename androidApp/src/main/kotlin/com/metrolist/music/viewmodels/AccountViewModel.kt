@@ -5,12 +5,10 @@
 
 package com.metrolist.music.viewmodels
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.music.ui.screens.AccountUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,9 +16,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class AccountViewModel @Inject constructor(
-    @ApplicationContext private val context: Context
-) : ViewModel() {
+class AccountViewModel @Inject constructor() : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
@@ -37,34 +33,6 @@ class AccountViewModel @Inject constructor(
                 totalPlaylists = generateMockStat(5, 25),
                 totalHours = generateMockStat(20, 200)
             )
-        }
-    }
-
-    fun logout() {
-        viewModelScope.launch {
-            try {
-                // Clear authentication-related preferences
-                val sharedPrefs = context.getSharedPreferences("metrolist_prefs", Context.MODE_PRIVATE)
-                with(sharedPrefs.edit()) {
-                    remove("account_name")
-                    remove("account_email")
-                    remove("account_channel_handle")
-                    remove("inner_tube_cookie")
-                    remove("visitor_data")
-                    remove("data_sync_id")
-                    apply()
-                }
-
-                // Clear any cached user data
-                clearUserSpecificData()
-
-                // Reset UI state
-                _uiState.value = AccountUiState()
-
-            } catch (e: Exception) {
-                // Handle logout error
-                e.printStackTrace()
-            }
         }
     }
 
@@ -116,15 +84,6 @@ class AccountViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(isExporting = false)
             }
         }
-    }
-
-    private fun clearUserSpecificData() {
-        // Clear any user-specific cached data
-        // This could include:
-        // - Thumbnails cache
-        // - Search history
-        // - Recently played
-        // - Downloaded songs
     }
 
     private fun generateMockStat(min: Int, max: Int): Int {
