@@ -102,8 +102,17 @@ fun MetrolistNavHost(
             popExitTransition = { fadeOut(tween(90)) },
         ) {
             SettingsScreen(
-                onNavigateToHistory = { navController.navigate("history") },
-                onNavigateToAccount = { navController.navigate("account") }
+                onNavigateToAppearance = { navController.navigate("appearance") },
+                onNavigateToPlayerAudio = { navController.navigate("player_audio") },
+                onNavigateToContentFilters = { navController.navigate("content_filters") },
+                onNavigateToAiTranslation = { navController.navigate("ai_translation") },
+                onNavigateToPrivacy = { navController.navigate("history") },
+                onNavigateToStorage = { navController.navigate("storage") },
+                onNavigateToBackupRestore = { navController.navigate("backup_restore") },
+                onNavigateToAccount = { navController.navigate("account") },
+                onNavigateToIntegrations = { navController.navigate("integrations") },
+                onNavigateToUpdates = { navController.navigate("updates") },
+                onNavigateToAbout = { navController.navigate("about") }
             )
         }
 
@@ -161,6 +170,115 @@ fun MetrolistNavHost(
         ) { backStackEntry ->
             PlaylistScreen(
                 onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        // Settings sub-screens
+        composable(
+            route = "appearance",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            AppearanceScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "player_audio",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            PlayerAudioScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "content_filters",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            ContentFiltersScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "ai_translation",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            AiTranslationScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "storage",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            StorageScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "backup_restore",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            BackupRestoreScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "integrations",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            IntegrationsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "updates",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            UpdatesScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = "about",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            AboutScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
     }
