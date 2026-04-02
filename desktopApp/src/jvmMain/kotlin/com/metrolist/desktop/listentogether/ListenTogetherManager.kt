@@ -333,6 +333,14 @@ class ListenTogetherManager(
                             }
                         }
                     }
+                    // Also sync the queue to the new user
+                    val queueItems = AppState.queue.items.value
+                    if (queueItems.isNotEmpty()) {
+                        scope.launch {
+                            delay(500)
+                            sendQueueSync(queueItems)
+                        }
+                    }
                 }
             }
 
@@ -678,16 +686,24 @@ class ListenTogetherManager(
                 }
 
                 PlaybackActions.SYNC_QUEUE -> {
-                    action.queue?.let { queue ->
-                        val position = action.position ?: 0L
-                        if (queue.isNotEmpty()) {
-                            applyPlaybackState(
-                                currentTrack = queue.first(),
-                                isPlaying = false,
-                                position = position,
-                                queue = queue,
-                                queueTitle = action.queueTitle,
-                            )
+                    action.queue?.let { queueList ->
+                        if (queueList.isNotEmpty()) {
+                            // Just update the queue without changing playback state
+                            scope.launch(Dispatchers.IO) {
+                                val queueSongs = queueList.map { it.toSongItem() }
+                                withContext(Dispatchers.Main) {
+                                    // Find current track index in the new queue
+                                    val currentTrackId = AppState.currentTrack?.id
+                                    val currentIndex =
+                                        if (currentTrackId != null) {
+                                            queueList.indexOfFirst { it.id == currentTrackId }
+                                        } else {
+                                            0
+                                        }
+                                    val indexToUse = if (currentIndex >= 0) currentIndex else 0
+                                    AppState.queue.setQueue(queueSongs, indexToUse)
+                                }
+                            }
                         }
                     }
                 }
@@ -1005,6 +1021,50 @@ class ListenTogetherManager(
             PlaybackActions.CHANGE_TRACK,
             trackId = track.id,
             trackInfo = trackInfo,
+        )
+    }
+
+    /**
+     * Send SEEK action to guests
+     */
+    fun sendSeek(positionMs: Long) {
+        if (!isHost.value || !isInRoom.value || isSyncing) return
+        val trackId = AppState.currentTrack?.id ?: return
+
+        println("[$TAG] Sending seek: $positionMs")
+        client.sendPlaybackAction(
+            PlaybackActions.SEEK,
+            trackId = trackId,
+            position = positionMs,
+        )
+    }
+
+    /**
+     * Send queue synchronization to guests
+     */
+    fun sendQueueSync(
+        queue: List<SongItem>,
+        queueTitle: String? = null,
+    ) {
+        if (!isHost.value || !isInRoom.value) return
+
+        val trackInfoList =
+            queue.map { song ->
+                TrackInfo(
+                    id = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString(", ") { it.name },
+                    album = song.album?.name,
+                    duration = song.duration?.times(1000) ?: 180000L,
+                    thumbnail = song.thumbnail,
+                )
+            }
+
+        println("[$TAG] Sending queue sync: ${trackInfoList.size} tracks")
+        client.sendPlaybackAction(
+            PlaybackActions.SYNC_QUEUE,
+            queue = trackInfoList,
+            queueTitle = queueTitle,
         )
     }
 

@@ -786,6 +786,19 @@ object AppState {
                 updateDiscordRpc()
             }
         }
+
+        // Listen Together queue sync with debouncing
+        scope.launch {
+            queue.items.collectLatest { queueItems ->
+                // Only sync if we're the host
+                if (listenTogetherManager.isHost.value && listenTogetherManager.isInRoom.value) {
+                    // Debounce: wait 500ms for rapid queue changes to settle
+                    delay(500)
+                    listenTogetherManager.sendQueueSync(queueItems)
+                }
+            }
+        }
+
         scope.launch {
             player.currentSong.collectLatest { song ->
                 currentTrack = song
@@ -1879,6 +1892,12 @@ object AppState {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) return
 
+        val dur = player.duration.value
+        if (dur > 0) {
+            val positionMs = (fraction * dur).toLong()
+            // Send seek to guests if we're the host
+            listenTogetherManager.sendSeek(positionMs)
+        }
         seekToInternal(fraction)
     }
 
