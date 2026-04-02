@@ -1,0 +1,28 @@
+name: Setup Protobuf
+description: Install protoc and generate protobuf sources
+
+runs:
+  using: composite
+  steps:
+    - name: Install protoc (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y protobuf-compiler
+
+    - name: Install protoc (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install protobuf
+
+    - name: Install protoc (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        choco install protobuf -y --no-progress
+        "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+    - name: Generate protobuf sources
+      shell: bash
+      run: bash ./generate_proto.sh
