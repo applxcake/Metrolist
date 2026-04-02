@@ -789,6 +789,7 @@ object AppState {
         scope.launch {
             player.currentSong.collectLatest { song ->
                 currentTrack = song
+                listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
                     // Reset cached icon then try to resolve it
                     cachedArtistIcon = null
@@ -880,6 +881,7 @@ object AppState {
                 playing to song
             }.collectLatest { (playing, song) ->
                 scrobbleManager.onPlayerStateChanged(playing, song)
+                listenTogetherManager.onPlayerStateChanged()
             }
         }
         scope.launch {
@@ -1571,26 +1573,32 @@ object AppState {
 
     /**
      * Suspend version of playTrackInternal for sync operations.
+     * Fetches URL on IO dispatcher, then plays on Main.
      * Blocks until the player has actually started playing.
      */
     internal suspend fun playTrackInternalSuspend(
         track: SongItem,
         list: List<SongItem>? = null,
     ) {
-        val localPath = DownloadManager.getLocalAudioPath(track.id)
-        val url =
-            if (localPath != null) {
-                localPath
-            } else {
-                GlobalYouTubeRepository.instance.getStreamUrl(track.id)
+        withContext(Dispatchers.IO) {
+            val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val url =
+                if (localPath != null) {
+                    localPath
+                } else {
+                    GlobalYouTubeRepository.instance.getStreamUrl(track.id)
+                }
+
+            if (url != null) {
+                withContext(Dispatchers.Main) {
+                    player.play(track, url)
+                }
             }
 
-        if (url != null) {
-            player.play(track, url)
             // Wait for the player to actually report the track as current
             var waited = 0L
             while (currentTrack?.id != track.id && waited < 5000L) {
-                kotlinx.coroutines.delay(50)
+                delay(50)
                 waited += 50
             }
         }
