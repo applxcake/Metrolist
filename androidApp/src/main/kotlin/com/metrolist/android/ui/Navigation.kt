@@ -78,6 +78,9 @@ fun MetrolistNavHost(
                 onNavigateToAccount = {
                     navController.navigate("account")
                 },
+                onNavigateToIntegrations = {
+                    navController.navigate("integrations")
+                },
             )
         }
         composable(
