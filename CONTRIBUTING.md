@@ -17,6 +17,7 @@ You may make your branch name something like:
 
 You may also pull the latest changes coming from `main` before starting development.
 
+## Prerequisites for development
 - JDK 21
 - Android platform tools (if you don't have a keystore already)
 - protobuf-compiler v3.21 or newer
