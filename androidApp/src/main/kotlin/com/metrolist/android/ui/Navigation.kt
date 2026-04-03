@@ -58,6 +58,7 @@ fun MetrolistNavHost(
     playerConnection: PlayerConnection? = null,
     accountName: String? = null,
     accountThumbnail: String? = null,
+    onToggleAccountPanel: () -> Unit = {},
 ) {
     NavHost(navController, startDestination = Screen.Home.route, modifier = modifier) {
         composable(
@@ -81,7 +82,7 @@ fun MetrolistNavHost(
                     navController.navigate(Screen.Settings.route)
                 },
                 onNavigateToAccount = {
-                    navController.navigate("account")
+                    onToggleAccountPanel()
                 },
                 onNavigateToIntegrations = {
                     navController.navigate("integrations")

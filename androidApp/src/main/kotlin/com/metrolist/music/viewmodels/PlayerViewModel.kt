@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 
 @HiltViewModel
@@ -109,17 +111,17 @@ class PlayerViewModel
                     val result = imageLoader.execute(request)
                     if (result is SuccessResult) {
                         val bitmap = result.image.toBitmap()
-                        bitmap?.let { bmp ->
-                            val palette = Palette.from(bmp)
+                        val palette = withContext(Dispatchers.Default) {
+                            Palette.from(bitmap)
                                 .maximumColorCount(8)
                                 .generate()
-                            val fallbackColor = android.graphics.Color.rgb(78, 205, 196)
-                            val gradientColors = extractGradientColors(palette, fallbackColor)
-                            _uiState.value = _uiState.value.copy(
-                                dominantColor = gradientColors.first(),
-                                gradientColors = gradientColors,
-                            )
                         }
+                        val fallbackColor = android.graphics.Color.rgb(78, 205, 196)
+                        val gradientColors = extractGradientColors(palette, fallbackColor)
+                        _uiState.value = _uiState.value.copy(
+                            dominantColor = gradientColors.first(),
+                            gradientColors = gradientColors,
+                        )
                     }
                 } catch (e: Exception) {
                     _uiState.value = _uiState.value.copy(dominantColor = Color(0xFF4ECDC4))
@@ -148,7 +150,7 @@ class PlayerViewModel
             val fallback = Color(fallbackColor)
             val result = distinctColors.toMutableList()
             while (result.size < 3) {
-                result.add(fallback.copy(alpha = 0.7f))
+                result.add(fallback)
             }
             
             return result.take(5)

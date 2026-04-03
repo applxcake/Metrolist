@@ -100,6 +100,9 @@ fun MetrolistApp(
                         navController = navController,
                         modifier = Modifier.padding(paddingValues),
                         playerConnection = playerConnection,
+                        accountName = accountName,
+                        accountThumbnail = accountThumbnail,
+                        onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
                     )
                 }
 

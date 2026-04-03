@@ -160,8 +160,8 @@ fun HomeScreen(
                 title = {
                     Column {
                         Text(text = greeting, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        accountName?.let { name ->
-                            Text(text = name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!accountName.isNullOrEmpty()) {
+                            Text(text = accountName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -170,12 +170,12 @@ fun HomeScreen(
                     IconButton(onClick = { onNavigateToAccount() }) {
                         Box(
                             modifier = Modifier.size(36.dp).clip(CircleShape).background(
-                                if (accountName != null) MaterialTheme.colorScheme.primaryContainer
+                                if (!accountName.isNullOrEmpty()) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (accountName != null && !accountThumbnail.isNullOrEmpty()) {
+                            if (!accountName.isNullOrEmpty() && !accountThumbnail.isNullOrEmpty()) {
                                 AsyncImage(model = accountThumbnail, contentDescription = "Profile", modifier = Modifier.fillMaxSize())
                             } else {
                                 Icon(Icons.Outlined.Person, contentDescription = "Profile", tint = MaterialTheme.colorScheme.onSurfaceVariant)
