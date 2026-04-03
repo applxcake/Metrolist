@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.palette.graphics.Palette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -102,53 +103,55 @@ class PlayerViewModel
                         ImageRequest
                             .Builder(context)
                             .data(thumbnailUrl)
+                            .size(100, 100)
                             .build()
 
                     val result = imageLoader.execute(request)
                     if (result is SuccessResult) {
                         val bitmap = result.image.toBitmap()
                         bitmap?.let { bmp ->
-                            val color = extractColorFromBitmap(bmp)
-                            _uiState.value = _uiState.value.copy(dominantColor = color)
+                            val palette = Palette.from(bmp)
+                                .maximumColorCount(8)
+                                .generate()
+                            val fallbackColor = android.graphics.Color.rgb(78, 205, 196)
+                            val gradientColors = extractGradientColors(palette, fallbackColor)
+                            _uiState.value = _uiState.value.copy(
+                                dominantColor = gradientColors.first(),
+                                gradientColors = gradientColors,
+                            )
                         }
                     }
                 } catch (e: Exception) {
-                    // Use default color on error
                     _uiState.value = _uiState.value.copy(dominantColor = Color(0xFF4ECDC4))
                 }
             }
         }
 
-        private fun extractColorFromBitmap(bitmap: Bitmap): Color {
-            // Simple color extraction - sample center pixels
-            val width = bitmap.width
-            val height = bitmap.height
-            val centerX = width / 2
-            val centerY = height / 2
-            val sampleSize = Math.min(width, height) / 4
-
-            var r = 0
-            var g = 0
-            var b = 0
-            var count = 0
-
-            for (x in (centerX - sampleSize / 2) until (centerX + sampleSize / 2) step 10) {
-                for (y in (centerY - sampleSize / 2) until (centerY + sampleSize / 2) step 10) {
-                    if (x >= 0 && x < width && y >= 0 && y < height) {
-                        val pixel = bitmap.getPixel(x, y)
-                        r += android.graphics.Color.red(pixel)
-                        g += android.graphics.Color.green(pixel)
-                        b += android.graphics.Color.blue(pixel)
-                        count++
-                    }
-                }
+        private fun extractGradientColors(palette: Palette, fallbackColor: Int): List<Color> {
+            val colors = mutableListOf<Color>()
+            
+            palette.vibrantSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.darkVibrantSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.mutedSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.darkMutedSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.lightVibrantSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.lightMutedSwatch?.let { colors.add(Color(it.rgb)) }
+            palette.dominantSwatch?.let { colors.add(Color(it.rgb)) }
+            
+            // Deduplicate similar colors
+            val distinctColors = colors.distinctBy { 
+                val rgb = it.value.toInt() and 0xFFFFFF
+                Triple((rgb shr 16) and 0x1F, (rgb shr 8) and 0x1F, rgb and 0x1F)
+            }.take(5)
+            
+            // Ensure we have at least 3 colors
+            val fallback = Color(fallbackColor)
+            val result = distinctColors.toMutableList()
+            while (result.size < 3) {
+                result.add(fallback.copy(alpha = 0.7f))
             }
-
-            return if (count > 0) {
-                Color(r / count, g / count, b / count)
-            } else {
-                Color(0xFF4ECDC4)
-            }
+            
+            return result.take(5)
         }
 
         fun togglePlayPause() {
@@ -237,6 +240,7 @@ class PlayerViewModel
             val lyrics: List<LyricLineUiModel> = emptyList(),
             val currentLyricLine: Int = 0,
             val dominantColor: Color = Color(0xFF4ECDC4),
+            val gradientColors: List<Color> = emptyList(),
             val isLiked: Boolean = false,
             val repeatMode: Int = 0,
             val isShuffleOn: Boolean = false,

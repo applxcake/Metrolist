@@ -5,48 +5,52 @@
 
 package com.metrolist.music.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,29 +59,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import coil3.compose.AsyncImage
-import com.metrolist.android.HomeViewModel
-import com.metrolist.music.ui.home.sections.KeepListeningSection
-import com.metrolist.music.ui.home.sections.MoodAndGenresSection
-import com.metrolist.music.ui.home.sections.NewReleasesSection
-import com.metrolist.music.ui.home.sections.PodcastsSection
-import com.metrolist.music.ui.home.sections.QuickPicksSection
-import com.metrolist.music.ui.home.sections.RecapSection
-import com.metrolist.music.ui.home.sections.SimilarToSection
-import com.metrolist.music.ui.home.sections.TrendingSection
-import com.metrolist.music.ui.home.sections.UserPlaylist
-import com.metrolist.music.ui.home.sections.YourLibrarySection
+import com.metrolist.music.viewmodels.CommunityPlaylistItem
+import com.metrolist.music.viewmodels.DailyDiscoverItem
+import com.metrolist.music.viewmodels.HomeViewModel
+import com.metrolist.music.viewmodels.SimilarRecommendation
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+private val ListItemHeight = 64.dp
+private val ThumbnailCornerRadius = 8.dp
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     onNavigateToAlbum: (String) -> Unit = {},
@@ -87,403 +96,483 @@ fun HomeScreen(
     onNavigateToSettings: () -> Unit = {},
     onNavigateToAccount: () -> Unit = {},
     onNavigateToIntegrations: () -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val listState = rememberLazyListState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showProfileDialog by remember { mutableStateOf(false) }
+    val quickPicks by viewModel.quickPicks.collectAsState()
+    val dailyDiscover by viewModel.dailyDiscover.collectAsState()
+    val forgottenFavorites by viewModel.forgottenFavorites.collectAsState()
+    val keepListening by viewModel.keepListening.collectAsState()
+    val similarRecommendations by viewModel.similarRecommendations.collectAsState()
+    val accountPlaylists by viewModel.accountPlaylists.collectAsState()
+    val communityPlaylists by viewModel.communityPlaylists.collectAsState()
+    val homePageData by viewModel.homePageData.collectAsState()
+    val moodAndGenres by viewModel.moodAndGenres.collectAsState()
+    val savedPodcastShows by viewModel.savedPodcastShows.collectAsState()
+    val episodesForLater by viewModel.episodesForLater.collectAsState()
+    val allSpeedDialItems by viewModel.allSpeedDialItems.collectAsState()
 
-    val greeting =
-        remember {
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            when (hour) {
-                in 5..11 -> "Good morning"
-                in 12..17 -> "Good afternoon"
-                else -> "Good evening"
-            }
+    val listState = rememberLazyListState()
+    val quickPicksGridState = rememberLazyGridState()
+    val forgottenFavoritesGridState = rememberLazyGridState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var isRefreshing by remember { mutableStateOf(false) }
+
+    val greeting = remember {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..17 -> "Good afternoon"
+            else -> "Good evening"
         }
+    }
+
+    val selectedChip = uiState.selectedChip
+
+    LaunchedEffect(quickPicks) { quickPicksGridState.scrollToItem(0) }
+    LaunchedEffect(forgottenFavorites) { forgottenFavoritesGridState.scrollToItem(0) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = greeting,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        uiState.accountName?.let { name ->
-                            Text(
-                                text = name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
+                title = { Text(text = greeting, style = MaterialTheme.typography.headlineMedium) },
                 actions = {
-                    IconButton(onClick = { /* Notifications */ }) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
-                    }
-                    IconButton(
-                        onClick = { showProfileDialog = true }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (uiState.accountName != null) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surfaceVariant
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (uiState.accountName != null && !uiState.accountThumbnail.isNullOrEmpty()) {
-                                AsyncImage(
-                                    model = uiState.accountThumbnail,
-                                    contentDescription = "Profile",
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Person,
-                                    contentDescription = "Profile",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                    IconButton(onClick = { }) { Icon(Icons.Outlined.Notifications, contentDescription = "Notifications") }
+                    IconButton(onClick = { }) { Icon(Icons.Outlined.Person, contentDescription = "Profile") }
                 },
                 scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
             )
         },
     ) { padding ->
-        if (uiState.isLoading && uiState.sections.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                // Filter chips
-                if (uiState.chips.isNotEmpty()) {
-                    item {
-                        FilterChipsRow(
-                            chips = uiState.chips,
-                            selectedChip = uiState.selectedChip,
-                            onChipSelected = { viewModel.toggleChip(it) },
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { isRefreshing = true; viewModel.refreshContent { isRefreshing = false } },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            if (uiState.isLoading && homePageData == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = padding,
+                ) {
+                    // Chips row
+                    if (uiState.filters.isNotEmpty()) {
+                        item {
+                            ChipsRow(
+                                chips = homePageData?.chips ?: emptyList(),
+                                currentValue = selectedChip,
+                                onValueUpdate = { chip -> viewModel.selectChip(chip) },
+                            )
+                        }
                     }
-                }
 
-                // Error message
-                uiState.error?.let { error ->
-                    item {
-                        ErrorCard(
-                            error = error,
-                            onRetry = { viewModel.refresh() },
-                        )
-                    }
-                }
-
-                // Keep Listening section (recently played from database)
-                if (uiState.recentlyPlayed.isNotEmpty()) {
-                    item {
-                        KeepListeningSection(
-                            songs = uiState.recentlyPlayed,
-                            onPlay = { song ->
-                                // TODO: Play song via playerConnection
-                            },
-                        )
-                    }
-                }
-
-                // Trending section
-                if (uiState.trending.isNotEmpty()) {
-                    item {
-                        TrendingSection(
-                            songs = uiState.trending,
-                            onPlay = { song ->
-                                // TODO: Play song via playerConnection
-                            },
-                        )
-                    }
-                }
-
-                // Quick Picks section
-                if (uiState.quickPicks.isNotEmpty()) {
-                    item {
-                        QuickPicksSection(
-                            songs = uiState.quickPicks,
-                            onPlay = { song ->
-                                // TODO: Play song via playerConnection
-                            },
-                            onShuffle = {
-                                val shuffled = uiState.quickPicks.shuffled()
-                                if (shuffled.isNotEmpty()) {
-                                    // TODO: Play shuffled queue via playerConnection
+                    if (selectedChip?.title?.contains("Podcast", ignoreCase = true) == true) {
+                        if (savedPodcastShows.isNotEmpty()) {
+                            item { SectionTitle(title = "Your Shows") }
+                            item {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(savedPodcastShows) { _, podcast ->
+                                        YtGridItem(item = podcast, onClick = { onNavigateToPodcast(podcast.id) })
+                                    }
                                 }
-                            },
-                        )
-                    }
-                }
-
-                // Your Library section
-                if (uiState.userPlaylists.isNotEmpty()) {
-                    item {
-                        YourLibrarySection(
-                            playlists = uiState.userPlaylists,
-                            onNavigate = { route ->
-                                when (route) {
-                                    "library" -> onNavigateToLibrary()
-                                    "liked", "LM" -> onNavigateToPlaylist("LM")
-                                    else -> onNavigateToPlaylist(route)
-                                }
-                            },
-                        )
-                    }
-                }
-
-                // New Releases section
-                if (uiState.newReleases.isNotEmpty()) {
-                    item {
-                        NewReleasesSection(
-                            albums = uiState.newReleases,
-                            onPlayAlbum = { album ->
-                                onNavigateToAlbum(album.id)
-                            },
-                        )
-                    }
-                }
-
-                // Recap section
-                if (uiState.recapPlaylists.isNotEmpty()) {
-                    item {
-                        RecapSection(
-                            playlists = uiState.recapPlaylists,
-                        )
-                    }
-                }
-
-                // Podcasts section
-                if (uiState.podcasts.isNotEmpty()) {
-                    item {
-                        PodcastsSection(
-                            podcasts = uiState.podcasts,
-                            onPodcastClick = { podcast ->
-                                // TODO: Navigate to podcast
-                            },
-                        )
-                    }
-                }
-
-                // Mood and Genres section
-                if (uiState.moodsAndGenres.isNotEmpty()) {
-                    item {
-                        MoodAndGenresSection(
-                            genres = uiState.moodsAndGenres,
-                            onGenreClick = { genreId ->
-                                // TODO: Navigate to genre
-                            },
-                        )
-                    }
-                }
-
-                // Similar to sections
-                items(
-                    items = uiState.similarRecommendations,
-                    key = { it.artist.id },
-                ) { recommendation ->
-                    SimilarToSection(
-                        recommendation = recommendation,
-                        onPlay = { song ->
-                            // TODO: Play song via playerConnection
-                        },
-                        onSeeAll = {
-                            onNavigateToArtist(recommendation.artist.id)
-                        },
-                    )
-                }
-
-                // Uncategorized sections (fallback)
-                items(
-                    items = uiState.sections,
-                    key = { it.title },
-                ) { section ->
-                    GenericSection(
-                        section = section,
-                        onItemClick = { item ->
-                            when (item) {
-                                is com.metrolist.shared.model.SongItem -> {
-                                    // TODO: Play song via playerConnection
-                                }
-
-                                is com.metrolist.shared.model.AlbumItem -> {
-                                    onNavigateToAlbum(item.id)
-                                }
-
-                                is com.metrolist.shared.model.ArtistItem -> {
-                                    onNavigateToArtist(item.id)
-                                }
-
-                                is com.metrolist.shared.model.PlaylistItem -> {
-                                    onNavigateToPlaylist(item.id)
-                                }
-
-                                else -> {}
                             }
-                        },
-                    )
-                }
+                        }
+                        if (episodesForLater.isNotEmpty()) {
+                            item { SectionTitle(title = "Episodes for Later") }
+                            item {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(episodesForLater) { _, ep ->
+                                        YtGridItem(item = ep, onClick = { })
+                                    }
+                                }
+                            }
+                        }
+                        homePageData?.sections?.forEachIndexed { index, section ->
+                            item { SectionTitle(title = section.title, label = section.subtitle) }
+                            item {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(section.items) { _, item ->
+                                        YtGridItem(item = item, onClick = { })
+                                    }
+                                }
+                            }
+                        }
+                    } else if (selectedChip == null) {
+                        renderHomeSections(
+                            speedDialItems = allSpeedDialItems,
+                            quickPicks = quickPicks,
+                            communityPlaylists = communityPlaylists,
+                            dailyDiscover = dailyDiscover,
+                            keepListening = keepListening,
+                            accountPlaylists = accountPlaylists,
+                            forgottenFavorites = forgottenFavorites,
+                            similarRecommendations = similarRecommendations,
+                            homePageSections = homePageData?.sections ?: emptyList(),
+                            moodAndGenres = moodAndGenres,
+                            onNavigateToAlbum = onNavigateToAlbum,
+                            onNavigateToArtist = onNavigateToArtist,
+                            onNavigateToPlaylist = onNavigateToPlaylist,
+                            quickPicksGridState = quickPicksGridState,
+                            forgottenFavoritesGridState = forgottenFavoritesGridState,
+                        )
+                    } else {
+                        homePageData?.sections?.forEachIndexed { _, section ->
+                            item { SectionTitle(title = section.title, label = section.subtitle) }
+                            item {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    itemsIndexed(section.items) { _, item ->
+                                        YtGridItem(item = item, onClick = { })
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                // Bottom spacing
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
+    speedDialItems: List<YTItem>,
+    quickPicks: List<SongItem>?,
+    communityPlaylists: List<CommunityPlaylistItem>?,
+    dailyDiscover: List<DailyDiscoverItem>?,
+    keepListening: List<YTItem>?,
+    accountPlaylists: List<PlaylistItem>?,
+    forgottenFavorites: List<SongItem>?,
+    similarRecommendations: List<SimilarRecommendation>?,
+    homePageSections: List<com.metrolist.shared.model.HomeSection>,
+    moodAndGenres: List<YTItem>?,
+    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToArtist: (String) -> Unit,
+    onNavigateToPlaylist: (String) -> Unit,
+    quickPicksGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    forgottenFavoritesGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+) {
+    if (speedDialItems.isNotEmpty()) {
+        item { SectionTitle(title = "Speed dial") }
+        item { SpeedDialGrid(items = speedDialItems) }
+    }
+
+    quickPicks?.takeIf { it.isNotEmpty() }?.let { qp ->
+        item { SectionTitle(title = "Quick picks", onPlayAllClick = { }) }
+        item { QuickPicksHorizontalGrid(songs = qp, gridState = quickPicksGridState) }
+    }
+
+    communityPlaylists?.takeIf { it.isNotEmpty() }?.let { cp ->
+        item { SectionTitle(title = "From the community") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                itemsIndexed(cp) { _, cpi -> CommunityPlaylistCard(item = cpi, onClick = { }) }
+            }
+        }
+    }
+
+    dailyDiscover?.takeIf { it.isNotEmpty() }?.let { dd ->
+        item { DailyDiscoverCarousel(items = dd) }
+    }
+
+    keepListening?.takeIf { it.isNotEmpty() }?.let { kl ->
+        item { SectionTitle(title = "Keep listening") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(kl) { _, item -> YtGridItem(item = item, onClick = { }) }
+            }
+        }
+    }
+
+    accountPlaylists?.takeIf { it.isNotEmpty() }?.let { ap ->
+        item { SectionTitle(title = "Your YouTube Playlists", label = "Account") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(ap.distinctBy { it.id }) { _, item -> YtGridItem(item = item, onClick = { onNavigateToPlaylist(item.id) }) }
+            }
+        }
+    }
+
+    forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { ff ->
+        item { SectionTitle(title = "Forgotten favorites", onPlayAllClick = { }) }
+        item { ForgottenFavoritesHorizontalGrid(songs = ff, gridState = forgottenFavoritesGridState) }
+    }
+
+    similarRecommendations?.forEachIndexed { index, rec ->
+        item {
+            SectionTitle(
+                title = rec.title.title,
+                label = "Similar to",
+                thumbnailUrl = rec.title.thumbnail,
+                isArtistEndpoint = rec.title is ArtistItem,
+                onClick = {
+                    when (rec.title) {
+                        is AlbumItem -> onNavigateToAlbum(rec.title.id)
+                        is ArtistItem -> onNavigateToArtist(rec.title.id)
+                        else -> { }
+                    }
+                },
+            )
+        }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(rec.items) { _, item ->
+                    YtGridItem(item = item, onClick = {
+                        when (item) {
+                            is AlbumItem -> onNavigateToAlbum(item.id)
+                            is ArtistItem -> onNavigateToArtist(item.id)
+                            is PlaylistItem -> onNavigateToPlaylist(item.id)
+                            else -> { }
+                        }
+                    })
                 }
             }
         }
     }
 
-    if (showProfileDialog) {
-        AccountDialog(
-            accountName = uiState.accountName,
-            accountThumbnail = uiState.accountThumbnail,
-            onDismissRequest = { showProfileDialog = false },
-            onNavigateToAccount = onNavigateToAccount,
-            onNavigateToSettings = onNavigateToSettings,
-            onNavigateToIntegrations = onNavigateToIntegrations
-        )
+    homePageSections.forEachIndexed { index, section ->
+        item { SectionTitle(title = section.title, label = section.subtitle) }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                itemsIndexed(section.items) { _, item -> YtGridItem(item = item, onClick = { }) }
+            }
+        }
+    }
+
+    moodAndGenres?.takeIf { it.isNotEmpty() }?.let { mg ->
+        item { SectionTitle(title = "Mood and genres") }
+        item {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(mg) { _, item ->
+                    FilterChip(selected = false, onClick = { }, label = { Text(item.title) })
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun FilterChipsRow(
+private fun ChipsRow(
     chips: List<Chip>,
-    selectedChip: Chip?,
-    onChipSelected: (Chip?) -> Unit,
-    modifier: Modifier = Modifier,
+    currentValue: Chip?,
+    onValueUpdate: (Chip?) -> Unit,
 ) {
     LazyRow(
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(chips) { chip ->
-            val isSelected = chip.title == selectedChip?.title
+        item {
             FilterChip(
-                selected = isSelected,
-                onClick = { onChipSelected(if (isSelected) null else chip) },
+                selected = currentValue == null,
+                onClick = { onValueUpdate(null) },
+                label = { Text("All") },
+                leadingIcon = if (currentValue == null) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
+            )
+        }
+        itemsIndexed(chips) { _, chip ->
+            FilterChip(
+                selected = currentValue == chip,
+                onClick = { onValueUpdate(if (currentValue == chip) null else chip) },
                 label = { Text(chip.title) },
-                leadingIcon =
-                    if (isSelected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else {
-                        null
-                    },
+                leadingIcon = if (currentValue == chip) { { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) } } else null,
             )
         }
     }
 }
 
 @Composable
-private fun ErrorCard(
-    error: String,
-    onRetry: () -> Unit,
+private fun SectionTitle(
+    title: String,
+    label: String? = null,
+    thumbnailUrl: String? = null,
+    isArtistEndpoint: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    onPlayAllClick: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = onClick != null, onClick = onClick ?: {}).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "Error loading content",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        Text(
-            text = error,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        androidx.compose.material3.TextButton(onClick = onRetry) {
-            Text("Retry")
+        if (thumbnailUrl != null) {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp).clip(if (isArtistEndpoint) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)),
+                contentScale = ContentScale.Crop,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            if (label != null) { Text(text = label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(text = title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onPlayAllClick != null) {
+            IconButton(onClick = onPlayAllClick) { Icon(Icons.Default.PlayArrow, contentDescription = "Play all") }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SpeedDialGrid(items: List<YTItem>) {
+    val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
+    Column {
+        HorizontalPager(state = pagerState, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 16.dp) { page ->
+            val pageStartIndex = page * 9
+            val pageItems = items.drop(pageStartIndex).take(9)
+            Column {
+                for (row in 0 until 3) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (col in 0 until 3) {
+                            val itemIndex = row * 3 + col
+                            if (itemIndex < pageItems.size) {
+                                val item = pageItems[itemIndex]
+                                SpeedDialGridItem(item = item, modifier = Modifier.weight(1f).padding(4.dp))
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (pagerState.pageCount > 1) {
+            Row(modifier = Modifier.height(24.dp).fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                repeat(pagerState.pageCount) { iteration ->
+                    val color = if (pagerState.currentPage == iteration) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    Box(modifier = Modifier.padding(4.dp).clip(CircleShape).background(color).size(8.dp))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun GenericSection(
-    section: com.metrolist.shared.model.HomeSection,
-    onItemClick: (com.metrolist.shared.model.YTItem) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        com.metrolist.music.ui.components.primitives.SectionHeader(
-            title = section.title,
-            onSeeAll = section.browseId?.let { { /* Navigate */ } },
-        )
+private fun SpeedDialGridItem(item: YTItem, modifier: Modifier = Modifier) {
+    val shape = when (item) {
+        is ArtistItem -> CircleShape
+        is PodcastItem -> CircleShape
+        else -> RoundedCornerShape(ThumbnailCornerRadius)
+    }
+    Box(
+        modifier = modifier.aspectRatio(1f).clip(shape).clickable { },
+    ) {
+        if (item.thumbnail != null) {
+            AsyncImage(model = item.thumbnail, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+        Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = 0.3f), Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
+        Text(text = item.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+    }
+}
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(section.items) { item ->
-                when (item) {
-                    is com.metrolist.shared.model.SongItem -> {
-                        com.metrolist.music.ui.home.sections.SongCard(
-                            song = item,
-                            onClick = { onItemClick(item) },
-                        )
-                    }
+@Composable
+private fun QuickPicksHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    val rows = 4
+    Box(modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows)) {
+        LazyHorizontalGrid(state = gridState, rows = GridCells.Fixed(rows), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val distinctSongs = songs.distinctBy { it.id }
+            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index]) }
+        }
+    }
+}
 
-                    is com.metrolist.shared.model.AlbumItem -> {
-                        com.metrolist.music.ui.home.sections.AlbumCard(
-                            album = item,
-                            onClick = { onItemClick(item) },
-                        )
-                    }
+@Composable
+private fun QuickPickSongItem(song: SongItem) {
+    Row(
+        modifier = Modifier.width(280.dp).height(ListItemHeight).clip(RoundedCornerShape(8.dp)).clickable { }.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (song.thumbnail != null) { AsyncImage(model = song.thumbnail, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)), contentScale = ContentScale.Crop) }
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = song.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = song.artists.joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
-                    is com.metrolist.shared.model.ArtistItem -> {
-                        com.metrolist.music.ui.home.sections.ArtistCard(
-                            artist = item,
-                            onClick = { onItemClick(item) },
-                        )
-                    }
+@Composable
+private fun ForgottenFavoritesHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    val rows = minOf(4, songs.size)
+    Box(modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows)) {
+        LazyHorizontalGrid(state = gridState, rows = GridCells.Fixed(rows), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val distinctSongs = songs.distinctBy { it.id }
+            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index]) }
+        }
+    }
+}
 
-                    is com.metrolist.shared.model.PlaylistItem -> {
-                        com.metrolist.music.ui.home.sections.PlaylistCard(
-                            playlist = item,
-                            onClick = { onItemClick(item) },
-                        )
-                    }
+@Composable
+private fun DailyDiscoverCarousel(items: List<DailyDiscoverItem>) {
+    Box(modifier = Modifier.fillMaxWidth().height(340.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Column { items.forEach { item -> DailyDiscoverCard(dailyDiscover = item, modifier = Modifier.padding(vertical = 4.dp)) } }
+    }
+}
 
-                    else -> {}
-                }
+@Composable
+private fun DailyDiscoverCard(dailyDiscover: DailyDiscoverItem, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp)),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (dailyDiscover.seed.thumbnail != null) { AsyncImage(model = dailyDiscover.seed.thumbnail, contentDescription = null, modifier = Modifier.size(80.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)), contentScale = ContentScale.Crop) }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = dailyDiscover.seed.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text = "Because you liked this", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(modifier = Modifier.height(8.dp))
+                if (dailyDiscover.recommendation.thumbnail != null) { AsyncImage(model = dailyDiscover.recommendation.thumbnail, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)), contentScale = ContentScale.Crop) }
+                Text(text = dailyDiscover.recommendation.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+@Composable
+private fun CommunityPlaylistCard(item: CommunityPlaylistItem, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.width(200.dp).height(240.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            if (item.playlist.thumbnail != null) { AsyncImage(model = item.playlist.thumbnail, contentDescription = null, modifier = Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop) }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = item.playlist.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text = item.playlist.author ?: "Community Playlist", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun YtGridItem(item: YTItem, onClick: () -> Unit) {
+    val shape = when (item) {
+        is ArtistItem -> CircleShape
+        is PodcastItem -> CircleShape
+        else -> RoundedCornerShape(ThumbnailCornerRadius)
+    }
+    Column(modifier = Modifier.width(140.dp).clickable(onClick = onClick)) {
+        if (item.thumbnail != null) { AsyncImage(model = item.thumbnail, contentDescription = null, modifier = Modifier.size(140.dp).clip(shape), contentScale = ContentScale.Crop) }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val subtitle = when (item) {
+            is SongItem -> item.artists.joinToString { it.name }
+            is AlbumItem -> "Album"
+            is ArtistItem -> "Artist"
+            is PlaylistItem -> item.author ?: "Playlist"
+            is PodcastItem -> "Podcast"
+            is EpisodeItem -> "Episode"
+        }
+        if (subtitle.isNotEmpty()) { Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
