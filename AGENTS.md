@@ -33,6 +33,17 @@ Metrolist is a 3rd party YouTube Music client written in Kotlin. It follows mate
 
 ## Building and testing your changes
 
+
+1. After making changes to the code, you should build the app to ensure that there are no compilation errors. Use the following command from the root directory of the project:
+
+```bash
+./gradlew :app:assembleFossDebug
+```
+
+2. If the build is not successful, review the error messages, fix the issues in your code, and try building again.
+3. Once the build is successful, you can test your changes on an emulator or a physical device. Install the generated APK located at `app/build/outputs/apk/universalFoss/debug/app-universal-foss-debug.apk` and ask a human for help testing the specific features you worked on.
+
+## Other notes
 > [!WARNING]
 > The following contain notes that are used in the Android app, Desktop client may differ and not use the following.
 
