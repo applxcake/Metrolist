@@ -32,6 +32,7 @@ import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.screens.*
+import com.metrolist.music.ui.utils.playSong
 
 sealed class Screen(
     val route: String,
@@ -89,16 +90,6 @@ fun MetrolistNavHost(
                 },
                 onNavigateToPodcast = { podcastId ->
                     navController.navigate("podcast/$podcastId")
-                },
-                onPlaySong = { song ->
-                    playerConnection?.let { pc ->
-                        // Play single song - will need stream URL resolution
-                    }
-                },
-                onPlayQueue = { songs, index ->
-                    playerConnection?.let { pc ->
-                        // Play queue - will need stream URL resolution
-                    }
                 },
                 accountName = accountName,
                 accountThumbnail = accountThumbnail,
