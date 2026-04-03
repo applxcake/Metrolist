@@ -16,25 +16,28 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.music.R
-import com.metrolist.music.viewmodels.PlayerViewModel
 
 /**
  * Interactive search result item for songs with play/pause functionality
@@ -253,7 +256,7 @@ fun InteractiveAlbumItem(
 
             // Album type indicator
             Icon(
-                painter = painterResource(R.drawable.album),
+                Icons.Outlined.Album,
                 contentDescription = "Album",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
@@ -332,7 +335,7 @@ fun InteractiveArtistItem(
 
             // Artist type indicator
             Icon(
-                painter = painterResource(R.drawable.artist),
+                Icons.Outlined.Person,
                 contentDescription = "Artist",
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.size(24.dp)
@@ -423,7 +426,7 @@ fun InteractivePlaylistItem(
 
             // Playlist type indicator
             Icon(
-                painter = painterResource(R.drawable.library_music),
+                Icons.Outlined.LibraryMusic,
                 contentDescription = "Playlist",
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(24.dp)
@@ -467,7 +470,7 @@ fun SearchFilterChips(
                 label = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            painter = painterResource(filter.iconRes),
+                            filter.iconRes,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -488,15 +491,15 @@ fun SearchFilterChips(
 data class SearchFilterOption(
     val id: String,
     val displayName: String,
-    val iconRes: Int
+    val iconRes: ImageVector
 )
 
 val searchFilterOptions = listOf(
-    SearchFilterOption("ALL", "All", R.drawable.grid_view),
-    SearchFilterOption("SONGS", "Songs", R.drawable.ic_music_note),
-    SearchFilterOption("ALBUMS", "Albums", R.drawable.album),
-    SearchFilterOption("ARTISTS", "Artists", R.drawable.artist),
-    SearchFilterOption("PLAYLISTS", "Playlists", R.drawable.library_music)
+    SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
+    SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
+    SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
+    SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
+    SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic)
 )
 
 private fun formatDuration(durationMs: Long): String {

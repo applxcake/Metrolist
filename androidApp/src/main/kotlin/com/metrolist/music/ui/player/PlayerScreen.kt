@@ -36,6 +36,24 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOn
+import androidx.compose.material.icons.outlined.RepeatOneOn
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.ShuffleOn
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -265,7 +283,7 @@ fun PlayerScreen(
                         modifier = Modifier.size(42.dp)
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.share),
+                            Icons.Outlined.Share,
                             contentDescription = "Share",
                             modifier = Modifier.size(24.dp)
                         )
@@ -280,9 +298,7 @@ fun PlayerScreen(
                         modifier = Modifier.size(42.dp)
                     ) {
                         Icon(
-                            painter = painterResource(
-                                if (isLiked) R.drawable.favorite else R.drawable.favorite_border
-                            ),
+                            if (isLiked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
                             contentDescription = if (isLiked) "Unlike" else "Like",
                             modifier = Modifier.size(24.dp),
                             tint = if (isLiked) MaterialTheme.colorScheme.error else iconButtonColor
@@ -370,7 +386,7 @@ fun PlayerScreen(
                     modifier = Modifier.height(68.dp).weight(backButtonWeight)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.skip_previous),
+                        Icons.Outlined.SkipPrevious,
                         contentDescription = "Previous",
                         modifier = Modifier.size(32.dp)
                     )
@@ -390,11 +406,12 @@ fun PlayerScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                         Image(
-                            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                            if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                             contentDescription = null,
                             colorFilter = ColorFilter.tint(iconButtonColor),
                             modifier = Modifier.size(32.dp)
                         )
+
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isPlaying) "Pause" else "Play",
@@ -416,7 +433,7 @@ fun PlayerScreen(
                     modifier = Modifier.height(68.dp).weight(nextButtonWeight)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.skip_next),
+                        Icons.Outlined.SkipNext,
                         contentDescription = "Next",
                         modifier = Modifier.size(32.dp)
                     )
@@ -446,7 +463,7 @@ fun PlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.queue_music),
+                            Icons.AutoMirrored.Outlined.QueueMusic,
                             contentDescription = "Queue",
                             modifier = Modifier.size(24.dp),
                             tint = if (showQueue) iconButtonColor else textBackgroundColor
@@ -463,7 +480,7 @@ fun PlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.timer),
+                            Icons.Outlined.Timer,
                             contentDescription = "Sleep Timer",
                             modifier = Modifier.size(24.dp),
                             tint = if (showSleepTimer) iconButtonColor else textBackgroundColor
@@ -480,7 +497,7 @@ fun PlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(if (isShuffleOn) R.drawable.shuffle_on else R.drawable.shuffle),
+                            if (isShuffleOn) Icons.Outlined.ShuffleOn else Icons.Outlined.Shuffle,
                             contentDescription = "Shuffle",
                             modifier = Modifier.size(24.dp),
                             tint = if (isShuffleOn) iconButtonColor else textBackgroundColor
@@ -497,7 +514,7 @@ fun PlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.lyrics),
+                            Icons.Outlined.Lyrics,
                             contentDescription = "Lyrics",
                             modifier = Modifier.size(24.dp),
                             tint = if (showLyrics) iconButtonColor else textBackgroundColor
@@ -514,13 +531,11 @@ fun PlayerScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            painter = painterResource(
-                                when (repeatMode) {
-                                    1 -> R.drawable.repeat_one_on
-                                    2 -> R.drawable.repeat_on
-                                    else -> R.drawable.repeat
-                                }
-                            ),
+                            when (repeatMode) {
+                                1 -> Icons.Outlined.RepeatOneOn
+                                2 -> Icons.Outlined.RepeatOn
+                                else -> Icons.Outlined.Repeat
+                            },
                             contentDescription = "Repeat",
                             modifier = Modifier.size(24.dp),
                             tint = if (repeatMode > 0) iconButtonColor else textBackgroundColor
@@ -540,7 +555,7 @@ fun PlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.more_vert),
+                        Icons.Outlined.MoreVert,
                         contentDescription = "More",
                         colorFilter = ColorFilter.tint(textBackgroundColor),
                         modifier = Modifier.size(24.dp)

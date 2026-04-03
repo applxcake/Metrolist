@@ -6,6 +6,8 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,7 +27,7 @@ fun AiTranslationScreen(onNavigateBack: () -> Unit) {
             title = "AI Translation",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.translate),
+                    icon = Icons.Outlined.Translate,
                     title = { Text("AI-powered lyrics translation") },
                     description = { Text("AI translation features will be available in a future update") },
                     onClick = { /* Coming Soon */ }

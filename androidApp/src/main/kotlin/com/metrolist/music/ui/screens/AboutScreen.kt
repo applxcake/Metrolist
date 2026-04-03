@@ -116,25 +116,21 @@ fun AboutScreen(onNavigateBack: () -> Unit) {
                 title = "Links & Social",
                 items = listOf(
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.github),
                         title = { Text("GitHub Repository") },
                         description = { Text("View source code and contribute") },
                         onClick = { uriHandler.openUri(githubUrl) }
                     ),
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.discord),
                         title = { Text("Discord Server") },
                         description = { Text("Join our community for support and chat") },
                         onClick = { uriHandler.openUri(discordUrl) }
                     ),
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.info),
                         title = { Text("Telegram") },
                         description = { Text("Get news and updates on Telegram") },
                         onClick = { uriHandler.openUri(telegramUrl) }
                     ),
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_lock),
                         title = { Text("License") },
                         description = { Text("GNU General Public License v3.0") },
                         onClick = { uriHandler.openUri(licenseUrl) }

@@ -28,7 +28,6 @@ fun StorageScreen(onNavigateBack: () -> Unit) {
             title = "Cache Management",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.storage),
                     title = { Text("Enable song cache") },
                     description = { Text("Cache songs locally for faster playback and offline use") },
                     trailingContent = {
@@ -40,13 +39,11 @@ fun StorageScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.enableSongCache.value = !prefs.enableSongCache.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.time_auto),
                     title = { Text("Max song cache size") },
                     description = { Text("Current limit: ${prefs.maxSongCacheSize.value} MB") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.insert_photo),
                     title = { Text("Max image cache size") },
                     description = { Text("Current limit: ${prefs.maxImageCacheSize.value} MB") },
                     onClick = { /* TODO: Show dialog */ }
@@ -60,7 +57,6 @@ fun StorageScreen(onNavigateBack: () -> Unit) {
             title = "Advanced",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.delete),
                     title = { Text("Clear all cache") },
                     description = { Text("Wipe all locally cached data including songs and images") },
                     onClick = { /* TODO: Show confirmation dialog */ }

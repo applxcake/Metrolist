@@ -123,13 +123,13 @@ class MusicService : Service() {
 
         val playPauseAction = if (player.isPlaying.value) {
             NotificationCompat.Action(
-                R.drawable.ic_pause,
+                R.drawable.ic_widget_pause,
                 "Pause",
                 createServiceActionIntent(ACTION_PAUSE)
             )
         } else {
             NotificationCompat.Action(
-                R.drawable.ic_play,
+                R.drawable.ic_widget_play,
                 "Play",
                 createServiceActionIntent(ACTION_PLAY)
             )
@@ -138,12 +138,12 @@ class MusicService : Service() {
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle(song?.title ?: "Unknown")
             .setContentText(song?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist")
-            .setSmallIcon(R.drawable.ic_music_note)
+            .setSmallIcon(R.drawable.ic_dynamic_icon)
             .setContentIntent(pendingIntent)
             .setOngoing(player.isPlaying.value)
             .addAction(
                 NotificationCompat.Action(
-                    R.drawable.ic_skip_previous,
+                    R.drawable.ic_widget_skip_previous,
                     "Previous",
                     createServiceActionIntent(ACTION_PREVIOUS)
                 )
@@ -151,7 +151,7 @@ class MusicService : Service() {
             .addAction(playPauseAction)
             .addAction(
                 NotificationCompat.Action(
-                    R.drawable.ic_skip_next,
+                    R.drawable.media3_icon_skip_forward,
                     "Next",
                     createServiceActionIntent(ACTION_NEXT)
                 )

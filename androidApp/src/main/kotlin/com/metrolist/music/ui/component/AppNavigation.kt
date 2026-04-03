@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.metrolist.music.ui.screens.Screens
@@ -113,7 +112,7 @@ fun AppNavigationRail(
                 interactionSource = interactionSource,
                 icon = {
                     Icon(
-                        painter = painterResource(id = iconRes),
+                        iconRes,
                         contentDescription = stringResource(screen.titleId)
                     )
                 }
@@ -192,7 +191,7 @@ fun AppNavigationBar(
                 interactionSource = interactionSource,
                 icon = {
                     Icon(
-                        painter = painterResource(id = iconRes),
+                        iconRes,
                         contentDescription = stringResource(screen.titleId)
                     )
                 },

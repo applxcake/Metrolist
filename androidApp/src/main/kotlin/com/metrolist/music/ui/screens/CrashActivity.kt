@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -127,7 +130,7 @@ fun CrashScreen(
                 actions = {
                     IconButton(onClick = onClose) {
                         Icon(
-                            painter = painterResource(R.drawable.close),
+                            Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.crash_close)
                         )
                     }
@@ -142,7 +145,7 @@ fun CrashScreen(
                 onClick = onShare,
                 icon = {
                     Icon(
-                        painter = painterResource(R.drawable.share),
+                        Icons.Outlined.Share,
                         contentDescription = null
                     )
                 },

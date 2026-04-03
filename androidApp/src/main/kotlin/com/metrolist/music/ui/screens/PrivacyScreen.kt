@@ -6,6 +6,7 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -35,7 +36,6 @@ fun PrivacyScreen(
             title = "History & Data",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.history),
                     title = { Text("Pause listen history") },
                     description = { Text("Stops recording played songs to your local history") },
                     trailingContent = {
@@ -47,13 +47,11 @@ fun PrivacyScreen(
                     onClick = { prefs.pauseListenHistory.value = !prefs.pauseListenHistory.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.delete_history),
                     title = { Text("Clear listen history") },
                     description = { Text("Permanently deletes all locally stored play history") },
                     onClick = { showClearListenDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.search),
                     title = { Text("Pause search history") },
                     description = { Text("Stops saving your search queries") },
                     trailingContent = {
@@ -65,7 +63,6 @@ fun PrivacyScreen(
                     onClick = { prefs.pauseSearchHistory.value = !prefs.pauseSearchHistory.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.delete),
                     title = { Text("Clear search history") },
                     description = { Text("Removes all saved search queries") },
                     onClick = { showClearSearchDialog = true }
@@ -79,7 +76,6 @@ fun PrivacyScreen(
             title = "Security",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_lock),
                     title = { Text("Disable screenshots") },
                     description = { Text("Prevent taking screenshots or screen recordings within the app") },
                     trailingContent = {
@@ -91,7 +87,6 @@ fun PrivacyScreen(
                     onClick = { prefs.disableScreenshot.value = !prefs.disableScreenshot.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.bug_report),
                     title = { Text("Developer mode") },
                     description = { Text("Enable experimental features and additional logging") },
                     trailingContent = {
@@ -111,7 +106,6 @@ fun PrivacyScreen(
             title = "Network",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.wifi_proxy),
                     title = { Text("Proxy settings") },
                     description = { Text("Configure network proxy for internet connections") },
                     trailingContent = {

@@ -4,6 +4,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Headset
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -63,7 +74,7 @@ fun SettingsScreen(
                     title = "User Interface",
                     items = listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_palette),
+                            Icons.Outlined.Palette,
                             title = { Text("Appearance") },
                             description = { Text("Theme, colors, and visual preferences") },
                             onClick = onNavigateToAppearance
@@ -77,19 +88,19 @@ fun SettingsScreen(
                     title = "Player & Content",
                     items = listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_headset),
+                            Icons.Outlined.Headset,
                             title = { Text("Player & Audio") },
                             description = { Text("Playback settings and audio preferences") },
                             onClick = onNavigateToPlayerAudio
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_tune),
+                            Icons.Outlined.Tune,
                             title = { Text("Content & Filters") },
                             description = { Text("Content filtering and display options") },
                             onClick = onNavigateToContentFilters
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_translate),
+                            Icons.Outlined.Translate,
                             title = { Text("AI & Translation") },
                             description = { Text("AI-powered lyrics translation settings") },
                             onClick = onNavigateToAiTranslation
@@ -103,13 +114,13 @@ fun SettingsScreen(
                     title = "Privacy & Account",
                     items = listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_lock),
+                            Icons.Outlined.Lock,
                             title = { Text("Privacy") },
                             description = { Text("Listening history and data privacy controls") },
                             onClick = onNavigateToPrivacy
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_person),
+                            Icons.Outlined.Person,
                             title = { Text("Account") },
                             description = { Text("Google account and authentication") },
                             onClick = onNavigateToAccount
@@ -123,19 +134,19 @@ fun SettingsScreen(
                     title = "Data & Storage",
                     items = listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_storage),
+                            Icons.Outlined.Storage,
                             title = { Text("Storage") },
                             description = { Text("Cache management and storage settings") },
                             onClick = onNavigateToStorage
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_backup),
+                            Icons.Outlined.Backup,
                             title = { Text("Backup & Restore") },
                             description = { Text("Data backup and restore options") },
                             onClick = onNavigateToBackupRestore
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_link),
+                            Icons.Outlined.Link,
                             title = { Text("Integrations") },
                             description = { Text("Discord, Last.fm, and other services") },
                             onClick = onNavigateToIntegrations
@@ -149,13 +160,13 @@ fun SettingsScreen(
                     title = "About",
                     items = listOf(
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_system_update),
+                            Icons.Outlined.SystemUpdate,
                             title = { Text("Updates") },
                             description = { Text("Check for app updates and changelog") },
                             onClick = onNavigateToUpdates
                         ),
                         Material3SettingsItem(
-                            icon = painterResource(R.drawable.ic_info),
+                            Icons.Outlined.Info,
                             title = { Text("About Metrolist") },
                             description = { Text("Version 13.3.0 • Open source music player") },
                             onClick = onNavigateToAbout

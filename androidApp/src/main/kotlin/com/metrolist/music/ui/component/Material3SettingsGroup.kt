@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 /**
@@ -132,7 +133,7 @@ private fun Material3SettingsItemRow(
                         }
                     ) {
                         Icon(
-                            painter = icon,
+                            imageVector = icon,
                             contentDescription = null,
                             tint = if (!item.enabled)
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -145,7 +146,7 @@ private fun Material3SettingsItemRow(
                     }
                 } else {
                     Icon(
-                        painter = icon,
+                        imageVector = icon,
                         contentDescription = null,
                         tint = if (!item.enabled)
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -205,7 +206,7 @@ private fun Material3SettingsItemRow(
  * Data class for Material 3 settings item
  */
 data class Material3SettingsItem(
-    val icon: Painter? = null,
+    val icon: ImageVector? = null,
     val title: @Composable () -> Unit,
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,

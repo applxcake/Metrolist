@@ -28,13 +28,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
             title = "Audio Quality",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_tune),
                     title = { Text("Audio quality") },
                     description = { Text("Current: ${prefs.audioQuality.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.speed),
                     title = { Text("Audio offload") },
                     description = { Text("Reduces CPU usage during audio playback") },
                     trailingContent = {
@@ -54,7 +52,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
             title = "Playback Behavior",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.playlist_play),
                     title = { Text("Persistent queue") },
                     description = { Text("Remembers queue between app sessions") },
                     trailingContent = {
@@ -66,7 +63,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.persistentQueue.value = !prefs.persistentQueue.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.shuffle),
                     title = { Text("Persistent shuffle across queues") },
                     description = { Text("Maintains shuffle state when switching between queues") },
                     trailingContent = {
@@ -78,7 +74,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.persistentShuffleAcrossQueues.value = !prefs.persistentShuffleAcrossQueues.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.repeat),
                     title = { Text("Remember shuffle and repeat") },
                     description = { Text("Remembers shuffle and repeat mode between sessions") },
                     trailingContent = {
@@ -98,7 +93,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
             title = "Player Interface",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.hide_image),
                     title = { Text("Hide player thumbnail") },
                     description = { Text("Hides album artwork thumbnail in player") },
                     trailingContent = {
@@ -110,7 +104,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.hidePlayerThumbnail.value = !prefs.hidePlayerThumbnail.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.crop),
                     title = { Text("Crop album art") },
                     description = { Text("Crops album artwork to fit player dimensions") },
                     trailingContent = {
@@ -122,7 +115,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.cropAlbumArt.value = !prefs.cropAlbumArt.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.lyrics),
                     title = { Text("Show lyrics") },
                     description = { Text("Displays lyrics in the player when available") },
                     trailingContent = {
@@ -142,7 +134,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
             title = "Advanced",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.fast_forward),
                     title = { Text("Seek extra seconds") },
                     description = { Text("Adds extra seconds when seeking forward/backward") },
                     trailingContent = {
@@ -154,7 +145,6 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.seekExtraSeconds.value = !prefs.seekExtraSeconds.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.volume_off),
                     title = { Text("Pause on mute") },
                     description = { Text("Automatically pauses playback when volume is muted") },
                     trailingContent = {

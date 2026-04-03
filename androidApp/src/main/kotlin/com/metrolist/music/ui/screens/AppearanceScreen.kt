@@ -29,7 +29,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
             title = "Display",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.album),
                     title = { Text("Use Google Sans") },
                     description = { Text("Uses Google Sans instead of the system's default font") },
                     trailingContent = {
@@ -41,7 +40,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.useGoogleSans.value != prefs.useGoogleSans.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.speed),
                     title = { Text("Enable high refresh rate") },
                     description = { Text("Higher refresh rates provide smoother visual experience") },
                     trailingContent = {
@@ -53,7 +51,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.enableHighRefreshRate.value = !prefs.enableHighRefreshRate.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.palette),
                     title = { Text("Enable dynamic theme") },
                     description = { Text("Uses colors from album artwork and system accent color") },
                     trailingContent = {
@@ -65,7 +62,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.dynamicTheme.value = !prefs.dynamicTheme.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.contrast),
                     title = { Text("Pure Black") },
                     description = { Text("Use pure black background in dark mode (Night Mode)") },
                     trailingContent = {
@@ -85,7 +81,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
             title = "Layouts",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.contrast),
                     title = { Text("Pure black mini-player") },
                     description = { Text("Dark theme mini-player uses pure black background") },
                     trailingContent = {
@@ -105,7 +100,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
             title = "Player",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.hide_image),
                     title = { Text("Hide player thumbnail") },
                     description = { Text("Hide album artwork in the player interface") },
                     trailingContent = {
@@ -117,7 +111,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.hidePlayerThumbnail.value = !prefs.hidePlayerThumbnail.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.crop),
                     title = { Text("Crop album art") },
                     description = { Text("Crop album artwork to fit player interface") },
                     trailingContent = {
@@ -129,7 +122,6 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.cropAlbumArt.value = !prefs.cropAlbumArt.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.tune),
                     title = { Text("Slider Style") },
                     description = { Text("Current: ${prefs.sliderStyle.value}") },
                     onClick = { /* TODO: Show dialog */ }

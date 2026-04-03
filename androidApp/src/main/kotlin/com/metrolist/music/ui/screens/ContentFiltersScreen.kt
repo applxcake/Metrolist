@@ -6,6 +6,9 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -28,13 +31,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
             title = "Localization",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.language),
                     title = { Text("Default content language") },
                     description = { Text("Current: ${LanguageCodeToName[prefs.contentLanguage.value] ?: prefs.contentLanguage.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.cloud),
                     title = { Text("Default content country") },
                     description = { Text("Current: ${CountryCodeToName[prefs.contentCountry.value] ?: prefs.contentCountry.value}") },
                     onClick = { /* TODO: Show dialog */ }
@@ -48,7 +49,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
             title = "Content Filtering",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.explicit),
                     title = { Text("Hide explicit content") },
                     description = { Text("Filters songs marked as explicit from search and recommendations") },
                     trailingContent = {
@@ -60,7 +60,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.hideExplicit.value  = !prefs.hideExplicit.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.play),
                     title = { Text("Hide video songs") },
                     description = { Text("Hides songs that are music videos rather than audio tracks") },
                     trailingContent = {
@@ -80,7 +79,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
             title = "Artist Page Display",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.info),
                     title = { Text("Show artist description") },
                     description = { Text("Displays artist biography and description on artist pages") },
                     trailingContent = {
@@ -92,7 +90,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.showArtistDescription.value = !prefs.showArtistDescription.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.group),
                     title = { Text("Show subscriber count") },
                     description = { Text("Displays subscriber count on artist pages") },
                     trailingContent = {
@@ -104,7 +101,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     onClick = { prefs.showArtistSubscriberCount.value = !prefs.showArtistSubscriberCount.value }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.play),
                     title = { Text("Show monthly listeners") },
                     description = { Text("Displays monthly listener count on artist pages") },
                     trailingContent = {
@@ -124,7 +120,6 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
             title = "Home Page",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.shuffle),
                     title = { Text("Randomize home order") },
                     description = { Text("Randomizes the order of content sections on the home screen") },
                     trailingContent = {
