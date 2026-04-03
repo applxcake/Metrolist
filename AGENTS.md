@@ -33,6 +33,9 @@ Metrolist is a 3rd party YouTube Music client written in Kotlin. It follows mate
 
 ## Building and testing your changes
 
+> [!WARNING]
+> The following contain notes that are used in the Android app, Desktop client may differ and not use the following.
+
 If you want to make a preference when it's needed, you can edit PreferenceKeys.kt and add a preference, something like this:
 ```kotlin
 // this is an example of the key being defined
