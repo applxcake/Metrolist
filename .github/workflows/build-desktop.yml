@@ -3,8 +3,38 @@ name: Build Desktop Installers
 on:
   push:
     branches: [ main ]
+    paths:
+      - '.github/actions/setup-protobuf/**'
+      - '.github/workflows/build-desktop.yml'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'settings.gradle.kts'
+      - 'shared/**'
+      - 'desktopApp/**'
+      - 'metroproto'
+      - 'metroproto/**'
+      - 'generate_proto.sh'
+      - 'scripts/gen_icons.py'
   pull_request:
     branches: [ main ]
+    paths:
+      - '.github/actions/setup-protobuf/**'
+      - '.github/workflows/build-desktop.yml'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'settings.gradle.kts'
+      - 'shared/**'
+      - 'desktopApp/**'
+      - 'metroproto'
+      - 'metroproto/**'
+      - 'generate_proto.sh'
+      - 'scripts/gen_icons.py'
 
 jobs:
   build:
@@ -18,6 +48,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up protobuf sources
+        uses: ./.github/actions/setup-protobuf
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -25,29 +60,22 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-gradle-
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Prepare external libraries (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            libmpv-dev \
-            libfuse2 \
-            rpm \
-            zstd
-          # Load FUSE kernel module — required by appimagetool for AppImage packaging
-          sudo modprobe fuse || true
+          sudo apt-get install -y libmpv-dev
           mkdir -p external
           find /usr/lib/x86_64-linux-gnu -name "libmpv.so*" -exec cp {} external/libmpv.so \; || true
+
+      - name: Install UPX (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y upx-ucl || sudo apt-get install -y upx
 
       - name: Prepare external libraries (macOS)
         if: runner.os == 'macOS'
@@ -59,6 +87,10 @@ jobs:
           elif [ -f /usr/local/lib/libmpv.dylib ]; then
             cp /usr/local/lib/libmpv.dylib external/
           fi
+
+      - name: Install UPX (macOS)
+        if: runner.os == 'macOS'
+        run: brew install upx
 
       - name: Prepare external libraries (Windows)
         if: runner.os == 'Windows'
@@ -73,6 +105,13 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile mpv-dev.7z
           7z.exe e mpv-dev.7z -oexternal *.dll -r
 
+      - name: Install UPX (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install upx -y --no-progress
+          "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Grant execute permission for gradlew
         if: runner.os != 'Windows'
         run: chmod +x ./gradlew
@@ -81,7 +120,6 @@ jobs:
         shell: bash
         run: |
           python3 -m pip install --quiet Pillow --break-system-packages
-          # cairosvg gives higher-quality SVG rendering; optional — script falls back to logo.png
           python3 -m pip install --quiet cairosvg --break-system-packages 2>/dev/null || true
           python3 scripts/gen_icons.py
 
@@ -92,14 +130,10 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
-            # APPIMAGE_EXTRACT_AND_RUN=1 lets appimagetool (itself an AppImage) run
-            # without FUSE by extracting to a temp dir instead of mounting.
-            export APPIMAGE_EXTRACT_AND_RUN=1
-            # Build all three Linux formats in one Gradle invocation
             ./gradlew \
               -PLASTFM_API_KEY="$LASTFM_API_KEY" \
               -PLASTFM_SECRET="$LASTFM_SECRET" \
-              :desktopApp:packageDeb :desktopApp:packageRpm :desktopApp:packageAppImage
+              :desktopApp:compressDesktopPayload
           else
             ./gradlew \
               -PLASTFM_API_KEY="$LASTFM_API_KEY" \
@@ -107,31 +141,12 @@ jobs:
               :desktopApp:packageDistributionForCurrentOS
           fi
 
-      # ── Artifact upload (split by OS for clean download names) ────────────────
-
-      - name: Create Arch Linux package (.pkg.tar.zst)
+      - name: Create Linux portable zip
         if: runner.os == 'Linux'
+        working-directory: desktopApp/build/compose/binaries/main
         run: |
-          DEB=$(ls desktopApp/build/compose/binaries/main/deb/*.deb | head -1)
-          NAME=$(dpkg-deb -f "$DEB" Package | tr '[:upper:]' '[:lower:]')
-          VERSION=$(dpkg-deb -f "$DEB" Version)
-          PKGVER="${VERSION}-1"
-
-          mkdir -p arch_staging
-          dpkg-deb -x "$DEB" arch_staging/
-
-          SIZE=$(du -sb arch_staging | awk '{print $1}')
-          {
-            echo "pkgname = ${NAME}"
-            echo "pkgver = ${PKGVER}"
-            echo "pkgdesc = Metrolist Music Player"
-            echo "arch = x86_64"
-            echo "builddate = $(date +%s)"
-            echo "size = ${SIZE}"
-          } > arch_staging/.PKGINFO
-
-          mkdir -p arch_out
-          tar -c -C arch_staging . | zstd -9 -o "arch_out/${NAME}-${PKGVER}-x86_64.pkg.tar.zst"
+          mkdir -p "$GITHUB_WORKSPACE/portable_out"
+          zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
 
       - name: Upload artifacts (Windows)
         if: runner.os == 'Windows'
@@ -154,30 +169,9 @@ jobs:
           name: Metrolist-macOS
           path: desktopApp/build/compose/binaries/main/dmg/*.dmg
 
-      - name: Upload artifacts (Linux .deb — Debian / Ubuntu / Mint)
+      - name: Upload artifacts (Linux portable zip)
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: Metrolist-Linux-deb
-          path: desktopApp/build/compose/binaries/main/deb/*.deb
-
-      - name: Upload artifacts (Linux .rpm — Fedora / RHEL / openSUSE)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Linux-rpm
-          path: desktopApp/build/compose/binaries/main/rpm/*.rpm
-
-      - name: Upload artifacts (Linux .AppImage — NixOS / generic)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Linux-AppImage
-          path: desktopApp/build/compose/binaries/main/app-image/**
-
-      - name: Upload artifacts (Linux .pkg.tar.zst — Arch / Manjaro)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Linux-pkg-tar-zst
-          path: arch_out/*.pkg.tar.zst
+          name: Metrolist-Linux-portable
+          path: portable_out/*.zip
