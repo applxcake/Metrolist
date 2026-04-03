@@ -15,21 +15,10 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.*
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
 
 @Composable
 fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
-    var contentLanguage by rememberPreference(ContentLanguageKey, "en")
-    var contentCountry by rememberPreference(ContentCountryKey, "US")
-    
-    var hideExplicit by rememberPreference(HideExplicitKey, false)
-    var hideVideoSongs by rememberPreference(HideVideoSongsKey, false)
-    
-    var showArtistDescription by rememberPreference(ShowArtistDescriptionKey, true)
-    var showArtistSubscriberCount by rememberPreference(ShowArtistSubscriberCountKey, true)
-    var showMonthlyListeners by rememberPreference(ShowMonthlyListenersKey, true)
-    
-    var randomizeHomeOrder by rememberPreference(RandomizeHomeOrderKey, false)
+    val prefs = getPreferences()
 
     SettingsSubScreen(
         title = "Content & Filters",
@@ -41,13 +30,13 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.language),
                     title = { Text("Default content language") },
-                    description = { Text("Current: ${LanguageCodeToName[contentLanguage] ?: contentLanguage}") },
+                    description = { Text("Current: ${LanguageCodeToName[prefs.contentLanguage.value] ?: prefs.contentLanguage.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cloud),
                     title = { Text("Default content country") },
-                    description = { Text("Current: ${CountryCodeToName[contentCountry] ?: contentCountry}") },
+                    description = { Text("Current: ${CountryCodeToName[prefs.contentCountry.value] ?: prefs.contentCountry.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 )
             )
@@ -64,11 +53,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Filters songs marked as explicit from search and recommendations") },
                     trailingContent = {
                         Switch(
-                            checked = hideExplicit,
-                            onCheckedChange = { hideExplicit = it }
+                            checked = prefs.hideExplicit.value,
+                            onCheckedChange = { prefs.hideExplicit.value = it }
                         )
                     },
-                    onClick = { hideExplicit = !hideExplicit }
+                    onClick = { prefs.hideExplicit.value  = !prefs.hideExplicit.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.play),
@@ -76,11 +65,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Hides songs that are music videos rather than audio tracks") },
                     trailingContent = {
                         Switch(
-                            checked = hideVideoSongs,
-                            onCheckedChange = { hideVideoSongs = it }
+                            checked = prefs.hideVideoSongs.value,
+                            onCheckedChange = { prefs.hideVideoSongs.value = it }
                         )
                     },
-                    onClick = { hideVideoSongs = !hideVideoSongs }
+                    onClick = { prefs.hideVideoSongs.value = !prefs.hideVideoSongs.value }
                 )
             )
         )
@@ -96,11 +85,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Displays artist biography and description on artist pages") },
                     trailingContent = {
                         Switch(
-                            checked = showArtistDescription,
-                            onCheckedChange = { showArtistDescription = it }
+                            checked = prefs.showArtistDescription.value,
+                            onCheckedChange = { prefs.showArtistDescription.value = it }
                         )
                     },
-                    onClick = { showArtistDescription = !showArtistDescription }
+                    onClick = { prefs.showArtistDescription.value = !prefs.showArtistDescription.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.group),
@@ -108,11 +97,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Displays subscriber count on artist pages") },
                     trailingContent = {
                         Switch(
-                            checked = showArtistSubscriberCount,
-                            onCheckedChange = { showArtistSubscriberCount = it }
+                            checked = prefs.showArtistSubscriberCount.value,
+                            onCheckedChange = { prefs.showArtistSubscriberCount.value = it }
                         )
                     },
-                    onClick = { showArtistSubscriberCount = !showArtistSubscriberCount }
+                    onClick = { prefs.showArtistSubscriberCount.value = !prefs.showArtistSubscriberCount.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.play),
@@ -120,11 +109,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Displays monthly listener count on artist pages") },
                     trailingContent = {
                         Switch(
-                            checked = showMonthlyListeners,
-                            onCheckedChange = { showMonthlyListeners = it }
+                            checked = prefs.showMonthlyListeners.value,
+                            onCheckedChange = { prefs.showMonthlyListeners.value = it }
                         )
                     },
-                    onClick = { showMonthlyListeners = !showMonthlyListeners }
+                    onClick = { prefs.showMonthlyListeners.value = !prefs.showMonthlyListeners.value }
                 )
             )
         )
@@ -140,11 +129,11 @@ fun ContentFiltersScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Randomizes the order of content sections on the home screen") },
                     trailingContent = {
                         Switch(
-                            checked = randomizeHomeOrder,
-                            onCheckedChange = { randomizeHomeOrder = it }
+                            checked = prefs.randomizeHomeOrder.value,
+                            onCheckedChange = { prefs.randomizeHomeOrder.value = it }
                         )
                     },
-                    onClick = { randomizeHomeOrder = !randomizeHomeOrder }
+                    onClick = { prefs.randomizeHomeOrder.value = !prefs.randomizeHomeOrder.value }
                 )
             )
         )

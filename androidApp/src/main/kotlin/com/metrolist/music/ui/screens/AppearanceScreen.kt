@@ -6,8 +6,6 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,24 +15,16 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.*
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
-import com.metrolist.shared.constants.useGoogleSans
 
 @Composable
 fun AppearanceScreen(onNavigateBack: () -> Unit) {
-    var enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, false)
-    var dynamicTheme by rememberPreference(DynamicThemeKey, true)
-    var pureBlack by rememberPreference(PureBlackKey, false)
-    var pureBlackMiniPlayer by rememberPreference(PureBlackMiniPlayerKey, false)
-    var hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
-    var cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
-    var sliderStyle by rememberPreference(SliderStyleKey, "DEFAULT")
-    var useGoogleSans by rememberPreference(useGoogleSans, false)
+    val prefs = getPreferences()
 
     SettingsSubScreen(
         title = "Appearance",
         onNavigateBack = onNavigateBack
     ) {
+        /* TODO: make all of the options work (google sans already works) */
         Material3SettingsGroup(
             title = "Display",
             items = listOf(
@@ -44,11 +34,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Uses Google Sans instead of the system's default font") },
                     trailingContent = {
                         Switch(
-                            checked = useGoogleSans,
-                            onCheckedChange = { useGoogleSans = it }
+                            checked = prefs.useGoogleSans.value,
+                            onCheckedChange = { prefs.useGoogleSans.value = it }
                         )
                     },
-                    onClick = { useGoogleSans != useGoogleSans }
+                    onClick = { prefs.useGoogleSans.value != prefs.useGoogleSans.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.speed),
@@ -56,11 +46,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Higher refresh rates provide smoother visual experience") },
                     trailingContent = {
                         Switch(
-                            checked = enableHighRefreshRate,
-                            onCheckedChange = { enableHighRefreshRate = it }
+                            checked = prefs.enableHighRefreshRate.value,
+                            onCheckedChange = { prefs.enableHighRefreshRate.value = it }
                         )
                     },
-                    onClick = { enableHighRefreshRate = !enableHighRefreshRate }
+                    onClick = { prefs.enableHighRefreshRate.value = !prefs.enableHighRefreshRate.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.palette),
@@ -68,11 +58,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Uses colors from album artwork and system accent color") },
                     trailingContent = {
                         Switch(
-                            checked = dynamicTheme,
-                            onCheckedChange = { dynamicTheme = it }
+                            checked = prefs.dynamicTheme.value,
+                            onCheckedChange = { prefs.dynamicTheme.value = it }
                         )
                     },
-                    onClick = { dynamicTheme = !dynamicTheme }
+                    onClick = { prefs.dynamicTheme.value = !prefs.dynamicTheme.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.contrast),
@@ -80,11 +70,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Use pure black background in dark mode (Night Mode)") },
                     trailingContent = {
                         Switch(
-                            checked = pureBlack,
-                            onCheckedChange = { pureBlack = it }
+                            checked = prefs.pureBlack.value,
+                            onCheckedChange = { prefs.pureBlack.value = it }
                         )
                     },
-                    onClick = { pureBlack = !pureBlack }
+                    onClick = { prefs.pureBlack.value = !prefs.pureBlack.value }
                 )
             )
         )
@@ -100,11 +90,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Dark theme mini-player uses pure black background") },
                     trailingContent = {
                         Switch(
-                            checked = pureBlackMiniPlayer,
-                            onCheckedChange = { pureBlackMiniPlayer = it }
+                            checked = prefs.pureBlackMiniPlayer.value,
+                            onCheckedChange = { prefs.pureBlackMiniPlayer.value = it }
                         )
                     },
-                    onClick = { pureBlackMiniPlayer = !pureBlackMiniPlayer }
+                    onClick = { prefs.pureBlackMiniPlayer.value = !prefs.pureBlackMiniPlayer.value }
                 )
             )
         )
@@ -120,11 +110,11 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Hide album artwork in the player interface") },
                     trailingContent = {
                         Switch(
-                            checked = hidePlayerThumbnail,
-                            onCheckedChange = { hidePlayerThumbnail = it }
+                            checked = prefs.hidePlayerThumbnail.value,
+                            onCheckedChange = { prefs.hidePlayerThumbnail.value = it }
                         )
                     },
-                    onClick = { hidePlayerThumbnail = !hidePlayerThumbnail }
+                    onClick = { prefs.hidePlayerThumbnail.value = !prefs.hidePlayerThumbnail.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.crop),
@@ -132,16 +122,16 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Crop album artwork to fit player interface") },
                     trailingContent = {
                         Switch(
-                            checked = cropAlbumArt,
-                            onCheckedChange = { cropAlbumArt = it }
+                            checked = prefs.cropAlbumArt.value,
+                            onCheckedChange = { prefs.cropAlbumArt.value = it }
                         )
                     },
-                    onClick = { cropAlbumArt = !cropAlbumArt }
+                    onClick = { prefs.cropAlbumArt.value = !prefs.cropAlbumArt.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.tune),
                     title = { Text("Slider Style") },
-                    description = { Text("Current: $sliderStyle") },
+                    description = { Text("Current: ${prefs.sliderStyle.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 )
             )

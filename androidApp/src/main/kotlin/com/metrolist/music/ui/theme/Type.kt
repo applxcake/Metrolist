@@ -11,8 +11,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.metrolist.music.utils.rememberPreference
-import com.metrolist.shared.constants.useGoogleSans
+import com.metrolist.music.constants.getPreferences
 
 // TODO: Define or import actual M3 Expressive font families if needed.
 // For now, using default FontFamily as a placeholder.
@@ -23,8 +22,8 @@ import com.metrolist.shared.constants.useGoogleSans
 // Referencing standard M3 roles for now, adjust if Expressive spec differs significantly.
 @Composable
 fun getAppTypography(): Typography {
-    val (pref, onPrefChange) = rememberPreference(useGoogleSans, false)
-    val font = if (pref) googleSans else FontFamily.Default
+    val prefs = getPreferences()
+    val font = if (prefs.useGoogleSans.value) googleSans else FontFamily.Default
 
     val appTypography =
         Typography(

@@ -15,24 +15,10 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.*
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
 
 @Composable
 fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
-    var audioQuality by rememberPreference(AudioQualityKey, "AUTO")
-    var audioOffload by rememberPreference(AudioOffload, false)
-    
-    var persistentQueue by rememberPreference(PersistentQueueKey, true)
-    var persistentShuffleAcrossQueues by rememberPreference(PersistentShuffleAcrossQueuesKey, false)
-    var rememberShuffleAndRepeat by rememberPreference(RememberShuffleAndRepeatKey, true)
-    
-    var useNewPlayerDesign by rememberPreference(UseNewPlayerDesignKey, false)
-    var hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
-    var cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
-    var showLyrics by rememberPreference(ShowLyricsKey, true)
-    
-    var seekExtraSeconds by rememberPreference(SeekExtraSeconds, false)
-    var pauseOnMute by rememberPreference(PauseOnMute, false)
+    val prefs = getPreferences()
 
     SettingsSubScreen(
         title = "Player & Audio",
@@ -44,7 +30,7 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.ic_tune),
                     title = { Text("Audio quality") },
-                    description = { Text("Current: $audioQuality") },
+                    description = { Text("Current: ${prefs.audioQuality.value}") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
@@ -53,11 +39,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Reduces CPU usage during audio playback") },
                     trailingContent = {
                         Switch(
-                            checked = audioOffload,
-                            onCheckedChange = { audioOffload = it }
+                            checked = prefs.audioOffload.value,
+                            onCheckedChange = { prefs.audioOffload.value = it }
                         )
                     },
-                    onClick = { audioOffload = !audioOffload }
+                    onClick = { prefs.audioOffload.value = !prefs.audioOffload.value }
                 )
             )
         )
@@ -73,11 +59,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Remembers queue between app sessions") },
                     trailingContent = {
                         Switch(
-                            checked = persistentQueue,
-                            onCheckedChange = { persistentQueue = it }
+                            checked = prefs.persistentQueue.value,
+                            onCheckedChange = { prefs.persistentQueue.value = it }
                         )
                     },
-                    onClick = { persistentQueue = !persistentQueue }
+                    onClick = { prefs.persistentQueue.value = !prefs.persistentQueue.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
@@ -85,11 +71,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Maintains shuffle state when switching between queues") },
                     trailingContent = {
                         Switch(
-                            checked = persistentShuffleAcrossQueues,
-                            onCheckedChange = { persistentShuffleAcrossQueues = it }
+                            checked = prefs.persistentShuffleAcrossQueues.value,
+                            onCheckedChange = { prefs.persistentShuffleAcrossQueues.value = it }
                         )
                     },
-                    onClick = { persistentShuffleAcrossQueues = !persistentShuffleAcrossQueues }
+                    onClick = { prefs.persistentShuffleAcrossQueues.value = !prefs.persistentShuffleAcrossQueues.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.repeat),
@@ -97,11 +83,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Remembers shuffle and repeat mode between sessions") },
                     trailingContent = {
                         Switch(
-                            checked = rememberShuffleAndRepeat,
-                            onCheckedChange = { rememberShuffleAndRepeat = it }
+                            checked = prefs.rememberShuffleAndRepeat.value,
+                            onCheckedChange = { prefs.rememberShuffleAndRepeat.value = it }
                         )
                     },
-                    onClick = { rememberShuffleAndRepeat = !rememberShuffleAndRepeat }
+                    onClick = { prefs.rememberShuffleAndRepeat.value = !prefs.rememberShuffleAndRepeat.value }
                 )
             )
         )
@@ -112,28 +98,16 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
             title = "Player Interface",
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.app_logo),
-                    title = { Text("New player design") },
-                    description = { Text("Enhanced player interface with improved layout") },
-                    trailingContent = {
-                        Switch(
-                            checked = useNewPlayerDesign,
-                            onCheckedChange = { useNewPlayerDesign = it }
-                        )
-                    },
-                    onClick = { useNewPlayerDesign = !useNewPlayerDesign }
-                ),
-                Material3SettingsItem(
                     icon = painterResource(R.drawable.hide_image),
                     title = { Text("Hide player thumbnail") },
                     description = { Text("Hides album artwork thumbnail in player") },
                     trailingContent = {
                         Switch(
-                            checked = hidePlayerThumbnail,
-                            onCheckedChange = { hidePlayerThumbnail = it }
+                            checked = prefs.hidePlayerThumbnail.value,
+                            onCheckedChange = { prefs.hidePlayerThumbnail.value = it }
                         )
                     },
-                    onClick = { hidePlayerThumbnail = !hidePlayerThumbnail }
+                    onClick = { prefs.hidePlayerThumbnail.value = !prefs.hidePlayerThumbnail.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.crop),
@@ -141,11 +115,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Crops album artwork to fit player dimensions") },
                     trailingContent = {
                         Switch(
-                            checked = cropAlbumArt,
-                            onCheckedChange = { cropAlbumArt = it }
+                            checked = prefs.cropAlbumArt.value,
+                            onCheckedChange = { prefs.cropAlbumArt.value = it }
                         )
                     },
-                    onClick = { cropAlbumArt = !cropAlbumArt }
+                    onClick = { prefs.cropAlbumArt.value = !prefs.cropAlbumArt.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
@@ -153,11 +127,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Displays lyrics in the player when available") },
                     trailingContent = {
                         Switch(
-                            checked = showLyrics,
-                            onCheckedChange = { showLyrics = it }
+                            checked = prefs.showLyrics.value,
+                            onCheckedChange = { prefs.showLyrics.value = it }
                         )
                     },
-                    onClick = { showLyrics = !showLyrics }
+                    onClick = { prefs.showLyrics.value = !prefs.showLyrics.value }
                 )
             )
         )
@@ -173,11 +147,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Adds extra seconds when seeking forward/backward") },
                     trailingContent = {
                         Switch(
-                            checked = seekExtraSeconds,
-                            onCheckedChange = { seekExtraSeconds = it }
+                            checked = prefs.seekExtraSeconds.value,
+                            onCheckedChange = { prefs.seekExtraSeconds.value = it }
                         )
                     },
-                    onClick = { seekExtraSeconds = !seekExtraSeconds }
+                    onClick = { prefs.seekExtraSeconds.value = !prefs.seekExtraSeconds.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_off),
@@ -185,11 +159,11 @@ fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Automatically pauses playback when volume is muted") },
                     trailingContent = {
                         Switch(
-                            checked = pauseOnMute,
-                            onCheckedChange = { pauseOnMute = it }
+                            checked = prefs.pauseOnMute.value,
+                            onCheckedChange = { prefs.pauseOnMute.value = it }
                         )
                     },
-                    onClick = { pauseOnMute = !pauseOnMute }
+                    onClick = { prefs.pauseOnMute.value = !prefs.pauseOnMute.value }
                 )
             )
         )

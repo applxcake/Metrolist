@@ -13,14 +13,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.metrolist.music.R
-import com.metrolist.music.constants.DisableScreenshotKey
-import com.metrolist.music.constants.PauseListenHistoryKey
-import com.metrolist.music.constants.PauseSearchHistoryKey
-import com.metrolist.music.constants.DeveloperModeKey
-import com.metrolist.music.constants.ProxyEnabledKey
+import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.PrivacyViewModel
 
 @Composable
@@ -28,12 +23,7 @@ fun PrivacyScreen(
     onNavigateBack: () -> Unit,
     viewModel: PrivacyViewModel = hiltViewModel()
 ) {
-    var pauseListenHistory by rememberPreference(PauseListenHistoryKey, false)
-    var pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, false)
-    var disableScreenshot by rememberPreference(DisableScreenshotKey, false)
-    var developerMode by rememberPreference(DeveloperModeKey, false)
-    var proxyEnabled by rememberPreference(ProxyEnabledKey, false)
-
+    val prefs = getPreferences()
     var showClearListenDialog by remember { mutableStateOf(false) }
     var showClearSearchDialog by remember { mutableStateOf(false) }
 
@@ -50,11 +40,11 @@ fun PrivacyScreen(
                     description = { Text("Stops recording played songs to your local history") },
                     trailingContent = {
                         Switch(
-                            checked = pauseListenHistory,
-                            onCheckedChange = { pauseListenHistory = it }
+                            checked = prefs.pauseListenHistory.value,
+                            onCheckedChange = { prefs.pauseListenHistory.value = it }
                         )
                     },
-                    onClick = { pauseListenHistory = !pauseListenHistory }
+                    onClick = { prefs.pauseListenHistory.value = !prefs.pauseListenHistory.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.delete_history),
@@ -68,11 +58,11 @@ fun PrivacyScreen(
                     description = { Text("Stops saving your search queries") },
                     trailingContent = {
                         Switch(
-                            checked = pauseSearchHistory,
-                            onCheckedChange = { pauseSearchHistory = it }
+                            checked = prefs.pauseSearchHistory.value,
+                            onCheckedChange = { prefs.pauseSearchHistory.value = it }
                         )
                     },
-                    onClick = { pauseSearchHistory = !pauseSearchHistory }
+                    onClick = { prefs.pauseSearchHistory.value = !prefs.pauseSearchHistory.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.delete),
@@ -94,11 +84,11 @@ fun PrivacyScreen(
                     description = { Text("Prevent taking screenshots or screen recordings within the app") },
                     trailingContent = {
                         Switch(
-                            checked = disableScreenshot,
-                            onCheckedChange = { disableScreenshot = it }
+                            checked = prefs.disableScreenshot.value,
+                            onCheckedChange = { prefs.disableScreenshot.value = it }
                         )
                     },
-                    onClick = { disableScreenshot = !disableScreenshot }
+                    onClick = { prefs.disableScreenshot.value = !prefs.disableScreenshot.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.bug_report),
@@ -106,11 +96,11 @@ fun PrivacyScreen(
                     description = { Text("Enable experimental features and additional logging") },
                     trailingContent = {
                         Switch(
-                            checked = developerMode,
-                            onCheckedChange = { developerMode = it }
+                            checked = prefs.developerMode.value,
+                            onCheckedChange = { prefs.developerMode.value = it }
                         )
                     },
-                    onClick = { developerMode = !developerMode }
+                    onClick = { prefs.developerMode.value = !prefs.developerMode.value }
                 )
             )
         )
@@ -126,11 +116,11 @@ fun PrivacyScreen(
                     description = { Text("Configure network proxy for internet connections") },
                     trailingContent = {
                         Switch(
-                            checked = proxyEnabled,
-                            onCheckedChange = { proxyEnabled = it }
+                            checked = prefs.proxyEnabled.value,
+                            onCheckedChange = { prefs.proxyEnabled.value = it }
                         )
                     },
-                    onClick = { proxyEnabled = !proxyEnabled }
+                    onClick = { prefs.proxyEnabled.value = !prefs.proxyEnabled.value }
                 )
             )
         )

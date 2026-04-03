@@ -15,13 +15,10 @@ import com.metrolist.music.R
 import com.metrolist.music.constants.*
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
 
 @Composable
 fun StorageScreen(onNavigateBack: () -> Unit) {
-    var enableSongCache by rememberPreference(EnableSongCacheKey, true)
-    var maxSongCacheSize by rememberPreference(MaxSongCacheSizeKey, 1024)
-    var maxImageCacheSize by rememberPreference(MaxImageCacheSizeKey, 512)
+    val prefs = getPreferences()
 
     SettingsSubScreen(
         title = "Storage",
@@ -36,22 +33,22 @@ fun StorageScreen(onNavigateBack: () -> Unit) {
                     description = { Text("Cache songs locally for faster playback and offline use") },
                     trailingContent = {
                         Switch(
-                            checked = enableSongCache,
-                            onCheckedChange = { enableSongCache = it }
+                            checked = prefs.enableSongCache.value,
+                            onCheckedChange = { prefs.enableSongCache.value = it }
                         )
                     },
-                    onClick = { enableSongCache = !enableSongCache }
+                    onClick = { prefs.enableSongCache.value = !prefs.enableSongCache.value }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.time_auto),
                     title = { Text("Max song cache size") },
-                    description = { Text("Current limit: $maxSongCacheSize MB") },
+                    description = { Text("Current limit: ${prefs.maxSongCacheSize.value} MB") },
                     onClick = { /* TODO: Show dialog */ }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.insert_photo),
                     title = { Text("Max image cache size") },
-                    description = { Text("Current limit: $maxImageCacheSize MB") },
+                    description = { Text("Current limit: ${prefs.maxImageCacheSize.value} MB") },
                     onClick = { /* TODO: Show dialog */ }
                 )
             )
