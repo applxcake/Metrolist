@@ -20,6 +20,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +30,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 
 @HiltViewModel
@@ -38,7 +38,7 @@ class PlayerViewModel
     constructor(
         private val playerConnection: PlayerConnection,
         private val imageLoader: ImageLoader,
-        @ApplicationContext private val context: Context,
+        @param:ApplicationContext private val context: Context,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(PlayerUiState())
         val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -111,17 +111,20 @@ class PlayerViewModel
                     val result = imageLoader.execute(request)
                     if (result is SuccessResult) {
                         val bitmap = result.image.toBitmap()
-                        val palette = withContext(Dispatchers.Default) {
-                            Palette.from(bitmap)
-                                .maximumColorCount(8)
-                                .generate()
-                        }
+                        val palette =
+                            withContext(Dispatchers.Default) {
+                                Palette
+                                    .from(bitmap)
+                                    .maximumColorCount(8)
+                                    .generate()
+                            }
                         val fallbackColor = android.graphics.Color.rgb(78, 205, 196)
                         val gradientColors = extractGradientColors(palette, fallbackColor)
-                        _uiState.value = _uiState.value.copy(
-                            dominantColor = gradientColors.first(),
-                            gradientColors = gradientColors,
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                dominantColor = gradientColors.first(),
+                                gradientColors = gradientColors,
+                            )
                     }
                 } catch (e: Exception) {
                     _uiState.value = _uiState.value.copy(dominantColor = Color(0xFF4ECDC4))
@@ -129,9 +132,12 @@ class PlayerViewModel
             }
         }
 
-        private fun extractGradientColors(palette: Palette, fallbackColor: Int): List<Color> {
+        private fun extractGradientColors(
+            palette: Palette,
+            fallbackColor: Int,
+        ): List<Color> {
             val colors = mutableListOf<Color>()
-            
+
             palette.vibrantSwatch?.let { colors.add(Color(it.rgb)) }
             palette.darkVibrantSwatch?.let { colors.add(Color(it.rgb)) }
             palette.mutedSwatch?.let { colors.add(Color(it.rgb)) }
@@ -139,20 +145,22 @@ class PlayerViewModel
             palette.lightVibrantSwatch?.let { colors.add(Color(it.rgb)) }
             palette.lightMutedSwatch?.let { colors.add(Color(it.rgb)) }
             palette.dominantSwatch?.let { colors.add(Color(it.rgb)) }
-            
+
             // Deduplicate similar colors
-            val distinctColors = colors.distinctBy { 
-                val rgb = it.value.toInt() and 0xFFFFFF
-                Triple((rgb shr 16) and 0x1F, (rgb shr 8) and 0x1F, rgb and 0x1F)
-            }.take(5)
-            
+            val distinctColors =
+                colors
+                    .distinctBy {
+                        val rgb = it.value.toInt() and 0xFFFFFF
+                        Triple((rgb shr 16) and 0x1F, (rgb shr 8) and 0x1F, rgb and 0x1F)
+                    }.take(5)
+
             // Ensure we have at least 3 colors
             val fallback = Color(fallbackColor)
             val result = distinctColors.toMutableList()
             while (result.size < 3) {
                 result.add(fallback)
             }
-            
+
             return result.take(5)
         }
 

@@ -40,7 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
@@ -52,15 +52,17 @@ import com.metrolist.shared.model.SongItem
 @Composable
 fun PlaylistScreen(
     viewModel: PlaylistViewModel = hiltViewModel(),
-    onBackClick: () -> Unit = {}
+    onBackClick: () -> Unit = {},
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val playerConnection = LocalPlayerConnection.current
-    val currentSong by playerConnection?.currentSong?.collectAsState() ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState() ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val currentSong by playerConnection?.currentSong?.collectAsState()
+        ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(null) }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState()
+        ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -70,37 +72,39 @@ fun PlaylistScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = "Back",
                         )
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             when {
                 isLoading -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator()
                     }
                 }
+
                 error != null -> {
                     Box(
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.Center,
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "Error: $error",
                                 color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyLarge
+                                style = MaterialTheme.typography.bodyLarge,
                             )
                             TextButton(onClick = { viewModel.loadPlaylist() }) {
                                 Text("Retry")
@@ -108,10 +112,11 @@ fun PlaylistScreen(
                         }
                     }
                 }
+
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp)
+                        contentPadding = PaddingValues(bottom = 120.dp),
                     ) {
                         // Header with playlist info
                         item {
@@ -128,7 +133,7 @@ fun PlaylistScreen(
                                         val shuffled = songs.shuffled()
                                         playerConnection?.playQueue(shuffled, 0)
                                     }
-                                }
+                                },
                             )
                         }
 
@@ -141,7 +146,7 @@ fun PlaylistScreen(
                                 isCurrentSong = song.id == currentSong?.id,
                                 onClick = {
                                     playerConnection?.playQueue(songs, index)
-                                }
+                                },
                             )
                         }
                     }
@@ -156,29 +161,32 @@ private fun PlaylistHeader(
     playlistInfo: com.metrolist.shared.model.PlaylistItem?,
     songs: List<SongItem>,
     onPlayAll: () -> Unit,
-    onShuffle: () -> Unit
+    onShuffle: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Playlist thumbnail
         Card(
-            modifier = Modifier
-                .size(200.dp)
-                .clip(RoundedCornerShape(12.dp)),
+            modifier =
+                Modifier
+                    .size(200.dp)
+                    .clip(RoundedCornerShape(12.dp)),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
         ) {
             AsyncImage(
                 model = playlistInfo?.thumbnail,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
             )
         }
 
@@ -190,7 +198,7 @@ private fun PlaylistHeader(
             style = MaterialTheme.typography.headlineSmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
 
         // Author
@@ -199,7 +207,7 @@ private fun PlaylistHeader(
             Text(
                 text = author,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -209,7 +217,7 @@ private fun PlaylistHeader(
             Text(
                 text = "${songs.size} songs",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -218,11 +226,11 @@ private fun PlaylistHeader(
         // Action buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         ) {
             FilledTonalIconButton(
                 onClick = onPlayAll,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(56.dp),
             ) {
                 Text(
                     text = "PLAY",
@@ -231,11 +239,11 @@ private fun PlaylistHeader(
 
             FilledTonalIconButton(
                 onClick = onShuffle,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(56.dp),
             ) {
                 Text(
-                        text = "SHUF",
-                    modifier = Modifier.size(28.dp)
+                    text = "SHUF",
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -250,32 +258,37 @@ private fun SongListItem(
     index: Int,
     isPlaying: Boolean,
     isCurrentSong: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         // Index or playing indicator
         Box(
             modifier = Modifier.width(32.dp),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             if (isPlaying) {
                 Text(
                     text = "▶",
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             } else {
                 Text(
                     text = "${index + 1}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (isCurrentSong) MaterialTheme.colorScheme.primary 
-                           else MaterialTheme.colorScheme.onSurfaceVariant
+                    color =
+                        if (isCurrentSong) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
         }
@@ -284,15 +297,16 @@ private fun SongListItem(
         Card(
             modifier = Modifier.size(48.dp),
             shape = RoundedCornerShape(4.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
         ) {
             AsyncImage(
                 model = song.thumbnail,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
             )
         }
 
@@ -300,22 +314,26 @@ private fun SongListItem(
 
         // Song info
         Column(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         ) {
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (isCurrentSong) MaterialTheme.colorScheme.primary 
-                       else MaterialTheme.colorScheme.onSurface
+                color =
+                    if (isCurrentSong) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
             )
             Text(
                 text = song.artists.joinToString(", ") { it.name },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -326,7 +344,7 @@ private fun SongListItem(
             Text(
                 text = "$minutes:${seconds.toString().padStart(2, '0')}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

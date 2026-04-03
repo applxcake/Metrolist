@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,16 +60,17 @@ fun AccountScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (isLoggedIn) {
                 item {
@@ -76,7 +79,7 @@ fun AccountScreen(
                         email = accountEmail,
                         channelHandle = accountChannelHandle,
                         thumbnailUrl = accountThumbnail.takeIf { it.isNotEmpty() },
-                        onLogoutClick = { showLogoutDialog = true }
+                        onLogoutClick = { showLogoutDialog = true },
                     )
                 }
 
@@ -87,13 +90,13 @@ fun AccountScreen(
                 item {
                     AccountDataCard(
                         onClearDataClick = { showClearDataDialog = true },
-                        onExportDataClick = { viewModel.exportAccountData() }
+                        onExportDataClick = { viewModel.exportAccountData() },
                     )
                 }
             } else {
                 item {
                     SignInPromptCard(
-                        onSignInClick = onNavigateToLogin
+                        onSignInClick = onNavigateToLogin,
                     )
                 }
             }
@@ -120,7 +123,7 @@ fun AccountScreen(
                             Runtime.getRuntime().exit(0)
                         }
                         showLogoutDialog = false
-                    }
+                    },
                 ) {
                     Text("Logout", color = MaterialTheme.colorScheme.error)
                 }
@@ -129,7 +132,7 @@ fun AccountScreen(
                 TextButton(onClick = { showLogoutDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 
@@ -137,13 +140,17 @@ fun AccountScreen(
         AlertDialog(
             onDismissRequest = { showClearDataDialog = false },
             title = { Text("Clear Account Data") },
-            text = { Text("This will permanently delete your local listening history, cached songs, and app preferences. Your YouTube Music account won't be affected.") },
+            text = {
+                Text(
+                    "This will permanently delete your local listening history, cached songs, and app preferences. Your YouTube Music account won't be affected.",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         viewModel.clearLocalData()
                         showClearDataDialog = false
-                    }
+                    },
                 ) {
                     Text("Clear Data", color = MaterialTheme.colorScheme.error)
                 }
@@ -152,7 +159,7 @@ fun AccountScreen(
                 TextButton(onClick = { showClearDataDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 }
@@ -164,39 +171,41 @@ private fun UserProfileCard(
     channelHandle: String,
     thumbnailUrl: String?,
     onLogoutClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(CircleShape),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .size(80.dp)
+                        .clip(CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
                 if (thumbnailUrl != null) {
                     AsyncImage(
                         model = thumbnailUrl,
                         contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape),
                     )
                 } else {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = CircleShape
+                        shape = CircleShape,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.Person,
                                 contentDescription = null,
                                 modifier = Modifier.size(40.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
                     }
@@ -209,7 +218,7 @@ private fun UserProfileCard(
                 text = name,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
 
             if (email.isNotEmpty()) {
@@ -217,7 +226,7 @@ private fun UserProfileCard(
                     text = email,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             }
 
@@ -226,7 +235,7 @@ private fun UserProfileCard(
                     text = channelHandle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             }
 
@@ -234,14 +243,15 @@ private fun UserProfileCard(
 
             OutlinedButton(
                 onClick = onLogoutClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(
-                    Icons.Default.Logout,
+                    Icons.AutoMirrored.Filled.Logout,
                     contentDescription = null,
-                    modifier = Modifier
-                        .size(18.dp)
-                        .padding(end = 4.dp)
+                    modifier =
+                        Modifier
+                            .size(18.dp)
+                            .padding(end = 4.dp),
                 )
                 Text("Logout")
             }
@@ -252,20 +262,20 @@ private fun UserProfileCard(
 @Composable
 private fun AccountStatsCard(
     uiState: AccountUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Account Statistics",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 StatItem("Songs Played", uiState.totalSongs.toString())
                 StatItem("Playlists", uiState.totalPlaylists.toString())
@@ -279,37 +289,37 @@ private fun AccountStatsCard(
 private fun AccountDataCard(
     onClearDataClick: () -> Unit,
     onExportDataClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Data Management",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Manage your local app data and preferences",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(
                     onClick = onExportDataClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
                         Icons.Default.Download,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Export")
@@ -317,12 +327,12 @@ private fun AccountDataCard(
 
                 OutlinedButton(
                     onClick = onClearDataClick,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
                         Icons.Default.Clear,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Clear Data")
@@ -335,18 +345,18 @@ private fun AccountDataCard(
 @Composable
 private fun SignInPromptCard(
     onSignInClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
                 Icons.Default.AccountCircle,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
+                tint = MaterialTheme.colorScheme.primary,
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -355,7 +365,7 @@ private fun SignInPromptCard(
                 text = "Sign in to YouTube Music",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -364,14 +374,14 @@ private fun SignInPromptCard(
                 text = "Access your playlists, recommendations, and sync your music across devices",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
                 onClick = onSignInClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Sign In")
             }
@@ -380,43 +390,41 @@ private fun SignInPromptCard(
 }
 
 @Composable
-private fun PrivacyTermsCard(
-    modifier: Modifier = Modifier
-) {
+private fun PrivacyTermsCard(modifier: Modifier = Modifier) {
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "Privacy & Legal",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(12.dp))
 
             TextButton(
                 onClick = { },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Privacy Policy")
-                    Icon(Icons.Default.OpenInNew, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                 }
             }
 
             TextButton(
                 onClick = { },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Terms of Service")
-                    Icon(Icons.Default.OpenInNew, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                 }
             }
         }
@@ -427,22 +435,22 @@ private fun PrivacyTermsCard(
 private fun StatItem(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -452,5 +460,5 @@ data class AccountUiState(
     val totalPlaylists: Int = 0,
     val totalHours: Int = 0,
     val isExporting: Boolean = false,
-    val isClearing: Boolean = false
+    val isClearing: Boolean = false,
 )

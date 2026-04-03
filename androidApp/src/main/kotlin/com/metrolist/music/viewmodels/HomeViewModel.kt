@@ -10,33 +10,33 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
+import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.SpeedDialItem
-import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.music.playback.PlayerConnection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class DailyDiscoverItem(
@@ -53,22 +53,21 @@ data class SimilarRecommendation(
     val items: List<YTItem>,
 )
 
-fun SpeedDialItem.toYTItem(): YTItem {
-    return when (type) {
+fun SpeedDialItem.toYTItem(): YTItem =
+    when (type) {
         "SONG" -> SongItem(id = id, title = title, thumbnail = thumbnailUrl, artists = emptyList(), album = null)
         "ALBUM" -> AlbumItem(id = id, title = title, thumbnail = thumbnailUrl, artists = emptyList())
         "ARTIST" -> ArtistItem(id = id, title = title, thumbnail = thumbnailUrl)
         "PLAYLIST" -> PlaylistItem(id = id, title = title, thumbnail = thumbnailUrl)
         else -> SongItem(id = id, title = title, thumbnail = thumbnailUrl, artists = emptyList(), album = null)
     }
-}
 
 @HiltViewModel
 @UnstableApi
 class HomeViewModel
     @Inject
     constructor(
-        @ApplicationContext private val context: Context,
+        @param:ApplicationContext private val context: Context,
         private val playerConnection: PlayerConnection,
         private val database: MusicDatabase,
     ) : ViewModel() {
@@ -91,7 +90,9 @@ class HomeViewModel
         val episodesForLater = MutableStateFlow<List<EpisodeItem>>(emptyList())
 
         val speedDialItems: StateFlow<List<SpeedDialItem>> =
-            database.speedDialDao().getAll()
+            database
+                .speedDialDao()
+                .getAll()
                 .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
         val allSpeedDialItems: StateFlow<List<YTItem>> =
@@ -156,9 +157,10 @@ class HomeViewModel
             viewModelScope.launch(Dispatchers.IO) {
                 try {
                     val playlistData = GlobalYouTubeRepository.instance.getPlaylist(playlistId)
-                    val songs = playlistData.values.flatMap { items ->
-                        items.filterIsInstance<SongItem>()
-                    }
+                    val songs =
+                        playlistData.values.flatMap { items ->
+                            items.filterIsInstance<SongItem>()
+                        }
                     if (songs.isNotEmpty()) {
                         playerConnection.playQueue(songs, 0)
                     }
@@ -176,11 +178,12 @@ class HomeViewModel
                     val homePageDataResult = GlobalYouTubeRepository.instance.getHomePageData()
                     homePageData.value = homePageDataResult
 
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        filters = homePageDataResult.chips.map { it.title },
-                        selectedChip = null,
-                    )
+                    _uiState.value =
+                        _uiState.value.copy(
+                            isLoading = false,
+                            filters = homePageDataResult.chips.map { it.title },
+                            selectedChip = null,
+                        )
 
                     fetchQuickPicks(homePageDataResult)
                     fetchKeepListening(homePageDataResult)
@@ -197,74 +200,87 @@ class HomeViewModel
         }
 
         private fun fetchQuickPicks(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Quick picks", ignoreCase = true) ||
-                    s.title.contains("Start radio", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Quick picks", ignoreCase = true) ||
+                        s.title.contains("Start radio", ignoreCase = true)
+                }
             quickPicks.value = section?.items?.filterIsInstance<SongItem>()?.take(20)
         }
 
         private fun fetchKeepListening(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Listen again", ignoreCase = true) ||
-                    s.title.contains("Recently played", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Listen again", ignoreCase = true) ||
+                        s.title.contains("Recently played", ignoreCase = true)
+                }
             keepListening.value = section?.items
         }
 
         private fun fetchForgottenFavorites(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Forgotten favorites", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Forgotten favorites", ignoreCase = true)
+                }
             forgottenFavorites.value = section?.items?.filterIsInstance<SongItem>()
         }
 
         private fun fetchSimilarRecommendations(hp: HomePageData) {
-            val sections = hp.sections.filter { s ->
-                s.title.contains("Similar to", ignoreCase = true)
-            }
-            similarRecommendations.value = sections.mapNotNull { section ->
-                val titleItem = section.items.firstOrNull()
-                if (titleItem != null) {
-                    SimilarRecommendation(
-                        title = titleItem,
-                        items = section.items.drop(1),
-                    )
-                } else null
-            }
+            val sections =
+                hp.sections.filter { s ->
+                    s.title.contains("Similar to", ignoreCase = true)
+                }
+            similarRecommendations.value =
+                sections.mapNotNull { section ->
+                    val titleItem = section.items.firstOrNull()
+                    if (titleItem != null) {
+                        SimilarRecommendation(
+                            title = titleItem,
+                            items = section.items.drop(1),
+                        )
+                    } else {
+                        null
+                    }
+                }
         }
 
         private fun fetchAccountPlaylists(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Your playlists", ignoreCase = true) ||
-                    s.title.contains("Made for you", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Your playlists", ignoreCase = true) ||
+                        s.title.contains("Made for you", ignoreCase = true)
+                }
             accountPlaylists.value = section?.items?.filterIsInstance<PlaylistItem>()
         }
 
         private fun fetchCommunityPlaylists(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Community", ignoreCase = true)
-            }
-            communityPlaylists.value = section?.items
-                ?.filterIsInstance<PlaylistItem>()
-                ?.take(5)
-                ?.map { CommunityPlaylistItem(playlist = it) }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Community", ignoreCase = true)
+                }
+            communityPlaylists.value =
+                section
+                    ?.items
+                    ?.filterIsInstance<PlaylistItem>()
+                    ?.take(5)
+                    ?.map { CommunityPlaylistItem(playlist = it) }
         }
 
         private fun fetchMoodAndGenres(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Mood", ignoreCase = true) ||
-                    s.title.contains("Genre", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Mood", ignoreCase = true) ||
+                        s.title.contains("Genre", ignoreCase = true)
+                }
             moodAndGenres.value = section?.items?.take(10)
         }
 
         private fun fetchPodcastSections(hp: HomePageData) {
-            val section = hp.sections.find { s ->
-                s.title.contains("Podcast", ignoreCase = true) ||
-                    s.title.contains("Your shows", ignoreCase = true)
-            }
+            val section =
+                hp.sections.find { s ->
+                    s.title.contains("Podcast", ignoreCase = true) ||
+                        s.title.contains("Your shows", ignoreCase = true)
+                }
             savedPodcastShows.value = section?.items?.filterIsInstance<PodcastItem>() ?: emptyList()
         }
 

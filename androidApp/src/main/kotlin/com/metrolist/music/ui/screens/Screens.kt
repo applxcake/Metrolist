@@ -22,7 +22,7 @@ import com.metrolist.music.R
 
 @Immutable
 sealed class Screens(
-    @StringRes val titleId: Int,
+    @param:StringRes val titleId: Int,
     val iconIdInactive: ImageVector,
     val iconIdActive: ImageVector,
     val route: String,
@@ -31,28 +31,28 @@ sealed class Screens(
         titleId = R.string.home,
         iconIdInactive = Icons.Outlined.Home,
         iconIdActive = Icons.Filled.Home,
-        route = "home"
+        route = "home",
     )
 
     object Search : Screens(
         titleId = R.string.search,
         iconIdInactive = Icons.Outlined.Search,
         iconIdActive = Icons.Filled.Search,
-        route = "search_input"
+        route = "search_input",
     )
 
     object ListenTogether : Screens(
         titleId = R.string.together,
         iconIdInactive = Icons.Outlined.Group,
         iconIdActive = Icons.Filled.Group,
-        route = "listen_together"
+        route = "listen_together",
     )
 
     object Library : Screens(
         titleId = R.string.filter_library,
         iconIdInactive = Icons.Outlined.LibraryMusic,
         iconIdActive = Icons.Filled.LibraryMusic,
-        route = "library"
+        route = "library",
     )
 
     companion object {

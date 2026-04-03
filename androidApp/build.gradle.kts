@@ -73,6 +73,7 @@ dependencies {
     // Dependency Injection
     implementation(libs.hilt)
     ksp(libs.hilt.compiler)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
     implementation(libs.hilt.navigation)
 
     // Media Playback
