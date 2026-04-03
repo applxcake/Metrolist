@@ -6,12 +6,14 @@ Now, before contributing, you must have least have:
 - Read the AGENTS.md file and the AI Policy
 
 It's also recommended to format your code, making it readable, and putting spaces in between lines if needed.
+
 You may make your branch name something like:
-    - Bug fixes: `fix/short-description`
-    - New features: `feat/short-description`
-    - Refactoring: `ref/short-description`
-    - Documentation: `docs/short-description`
-    - Chores: `chore/short-description`
+
+- Bug fixes: `fix/short-description`
+- New features: `feat/short-description`
+- Refactoring: `ref/short-description`
+- Documentation: `docs/short-description`
+- Chores: `chore/short-description`
 
 You may also pull the latest changes coming from `main` before starting development.
 
@@ -50,6 +52,9 @@ This project uses GitHub Secrets to securely store API keys for building release
 **Note:** These secrets are automatically injected into the build process via GitHub Actions and are not visible in the source code.
 
 ## Other notes
+
+> [!WARNING]
+> The following contain notes that are used in the Android app, Desktop client may differ and not use the following.
 
 If you want to make a preference when it's needed, you can edit PreferenceKeys.kt and add a preference, something like this:
 ```kotlin
