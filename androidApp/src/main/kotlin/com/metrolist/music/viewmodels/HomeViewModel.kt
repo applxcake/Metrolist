@@ -179,7 +179,7 @@ class HomeViewModel
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         filters = homePageDataResult.chips.map { it.title },
-                        selectedChip = homePageDataResult.chips.firstOrNull(),
+                        selectedChip = null,
                     )
 
                     fetchQuickPicks(homePageDataResult)

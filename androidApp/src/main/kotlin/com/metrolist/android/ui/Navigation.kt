@@ -26,6 +26,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.metrolist.android.ui.AlbumScreen
+import com.metrolist.android.ui.ArtistScreen
+import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.screens.*
@@ -53,6 +56,8 @@ fun MetrolistNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     playerConnection: PlayerConnection? = null,
+    accountName: String? = null,
+    accountThumbnail: String? = null,
 ) {
     NavHost(navController, startDestination = Screen.Home.route, modifier = modifier) {
         composable(
@@ -64,10 +69,10 @@ fun MetrolistNavHost(
         ) {
             HomeScreen(
                 onNavigateToAlbum = { albumId ->
-                    // TODO: Navigate to album
+                    navController.navigate("album/$albumId")
                 },
                 onNavigateToArtist = { artistId ->
-                    // TODO: Navigate to artist
+                    navController.navigate("artist/$artistId")
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navController.navigate("playlist/$playlistId")
@@ -81,6 +86,21 @@ fun MetrolistNavHost(
                 onNavigateToIntegrations = {
                     navController.navigate("integrations")
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navController.navigate("podcast/$podcastId")
+                },
+                onPlaySong = { song ->
+                    playerConnection?.let { pc ->
+                        // Play single song - will need stream URL resolution
+                    }
+                },
+                onPlayQueue = { songs, index ->
+                    playerConnection?.let { pc ->
+                        // Play queue - will need stream URL resolution
+                    }
+                },
+                accountName = accountName,
+                accountThumbnail = accountThumbnail,
             )
         }
         composable(
@@ -171,10 +191,56 @@ fun MetrolistNavHost(
             exitTransition = { fadeOut(tween(90)) },
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
-        ) { backStackEntry ->
-            PlaylistScreen(
+        ) {
+            RealPlaylistScreen(
                 onBackClick = { navController.popBackStack() },
             )
+        }
+
+        // Album screen
+        composable(
+            route = "album/{albumId}",
+            arguments = listOf(navArgument("albumId") { type = NavType.StringType }),
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) { backStackEntry ->
+            val albumId = backStackEntry.arguments?.getString("albumId") ?: ""
+            AlbumScreen(
+                albumId = albumId,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        // Artist screen
+        composable(
+            route = "artist/{artistId}",
+            arguments = listOf(navArgument("artistId") { type = NavType.StringType }),
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) { backStackEntry ->
+            val artistId = backStackEntry.arguments?.getString("artistId") ?: ""
+            ArtistScreen(
+                artistId = artistId,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        // Podcast screen (placeholder - PodcastScreen not yet implemented)
+        composable(
+            route = "podcast/{podcastId}",
+            arguments = listOf(navArgument("podcastId") { type = NavType.StringType }),
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) { backStackEntry ->
+            val podcastId = backStackEntry.arguments?.getString("podcastId") ?: ""
+            // TODO: Create PodcastScreen
+            Text("Podcast: $podcastId")
         }
 
         // Settings sub-screens

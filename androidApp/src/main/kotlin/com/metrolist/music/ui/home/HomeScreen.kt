@@ -86,6 +86,23 @@ import java.util.Calendar
 private val ListItemHeight = 64.dp
 private val ThumbnailCornerRadius = 8.dp
 
+private fun handleItemClick(
+    item: YTItem,
+    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToArtist: (String) -> Unit,
+    onNavigateToPlaylist: (String) -> Unit,
+    onNavigateToPodcast: (String) -> Unit,
+) {
+    when (item) {
+        is AlbumItem -> onNavigateToAlbum(item.id)
+        is ArtistItem -> onNavigateToArtist(item.id)
+        is PlaylistItem -> onNavigateToPlaylist(item.id)
+        is PodcastItem -> onNavigateToPodcast(item.id)
+        is EpisodeItem -> onNavigateToPodcast(item.id)
+        else -> { }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -97,6 +114,10 @@ fun HomeScreen(
     onNavigateToAccount: () -> Unit = {},
     onNavigateToIntegrations: () -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onPlaySong: (SongItem) -> Unit = {},
+    onPlayQueue: (List<SongItem>, Int) -> Unit = { _, _ -> },
+    accountName: String? = null,
+    accountThumbnail: String? = null,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -136,10 +157,31 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = greeting, style = MaterialTheme.typography.headlineMedium) },
+                title = {
+                    Column {
+                        Text(text = greeting, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        accountName?.let { name ->
+                            Text(text = name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
                 actions = {
                     IconButton(onClick = { }) { Icon(Icons.Outlined.Notifications, contentDescription = "Notifications") }
-                    IconButton(onClick = { }) { Icon(Icons.Outlined.Person, contentDescription = "Profile") }
+                    IconButton(onClick = { onNavigateToAccount() }) {
+                        Box(
+                            modifier = Modifier.size(36.dp).clip(CircleShape).background(
+                                if (accountName != null) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (accountName != null && !accountThumbnail.isNullOrEmpty()) {
+                                AsyncImage(model = accountThumbnail, contentDescription = "Profile", modifier = Modifier.fillMaxSize())
+                            } else {
+                                Icon(Icons.Outlined.Person, contentDescription = "Profile", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 },
                 scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -189,7 +231,7 @@ fun HomeScreen(
                             item {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     itemsIndexed(episodesForLater) { _, ep ->
-                                        YtGridItem(item = ep, onClick = { })
+                                        YtGridItem(item = ep, onClick = { onNavigateToPodcast(ep.id) })
                                     }
                                 }
                             }
@@ -199,7 +241,10 @@ fun HomeScreen(
                             item {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     itemsIndexed(section.items) { _, item ->
-                                        YtGridItem(item = item, onClick = { })
+                                        YtGridItem(
+                                            item = item,
+                                            onClick = { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) }
+                                        )
                                     }
                                 }
                             }
@@ -219,6 +264,9 @@ fun HomeScreen(
                             onNavigateToAlbum = onNavigateToAlbum,
                             onNavigateToArtist = onNavigateToArtist,
                             onNavigateToPlaylist = onNavigateToPlaylist,
+                            onNavigateToPodcast = onNavigateToPodcast,
+                            onPlaySong = onPlaySong,
+                            onPlayQueue = onPlayQueue,
                             quickPicksGridState = quickPicksGridState,
                             forgottenFavoritesGridState = forgottenFavoritesGridState,
                         )
@@ -228,7 +276,10 @@ fun HomeScreen(
                             item {
                                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     itemsIndexed(section.items) { _, item ->
-                                        YtGridItem(item = item, onClick = { })
+                                        YtGridItem(
+                                            item = item,
+                                            onClick = { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) }
+                                        )
                                     }
                                 }
                             }
@@ -257,37 +308,45 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToPlaylist: (String) -> Unit,
+    onNavigateToPodcast: (String) -> Unit,
+    onPlaySong: (SongItem) -> Unit,
+    onPlayQueue: (List<SongItem>, Int) -> Unit,
     quickPicksGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     forgottenFavoritesGridState: androidx.compose.foundation.lazy.grid.LazyGridState,
 ) {
     if (speedDialItems.isNotEmpty()) {
         item { SectionTitle(title = "Speed dial") }
-        item { SpeedDialGrid(items = speedDialItems) }
+        item { SpeedDialGrid(items = speedDialItems, onNavigateToAlbum = onNavigateToAlbum, onNavigateToArtist = onNavigateToArtist, onNavigateToPlaylist = onNavigateToPlaylist, onNavigateToPodcast = onNavigateToPodcast) }
     }
 
     quickPicks?.takeIf { it.isNotEmpty() }?.let { qp ->
-        item { SectionTitle(title = "Quick picks", onPlayAllClick = { }) }
-        item { QuickPicksHorizontalGrid(songs = qp, gridState = quickPicksGridState) }
+        item { SectionTitle(title = "Quick picks", onPlayAllClick = { onPlayQueue(qp, 0) }) }
+        item { QuickPicksHorizontalGrid(songs = qp, gridState = quickPicksGridState, onPlaySong = onPlaySong) }
     }
 
     communityPlaylists?.takeIf { it.isNotEmpty() }?.let { cp ->
         item { SectionTitle(title = "From the community") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                itemsIndexed(cp) { _, cpi -> CommunityPlaylistCard(item = cpi, onClick = { }) }
+                itemsIndexed(cp) { _, cpi -> CommunityPlaylistCard(item = cpi, onClick = { onNavigateToPlaylist(cpi.playlist.id) }) }
             }
         }
     }
 
     dailyDiscover?.takeIf { it.isNotEmpty() }?.let { dd ->
-        item { DailyDiscoverCarousel(items = dd) }
+        item { DailyDiscoverCarousel(items = dd, onPlaySong = onPlaySong) }
     }
 
     keepListening?.takeIf { it.isNotEmpty() }?.let { kl ->
         item { SectionTitle(title = "Keep listening") }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(kl) { _, item -> YtGridItem(item = item, onClick = { }) }
+                itemsIndexed(kl) { _, item ->
+                    YtGridItem(
+                        item = item,
+                        onClick = { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) }
+                    )
+                }
             }
         }
     }
@@ -302,8 +361,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     }
 
     forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { ff ->
-        item { SectionTitle(title = "Forgotten favorites", onPlayAllClick = { }) }
-        item { ForgottenFavoritesHorizontalGrid(songs = ff, gridState = forgottenFavoritesGridState) }
+        item { SectionTitle(title = "Forgotten favorites", onPlayAllClick = { onPlayQueue(ff, 0) }) }
+        item { ForgottenFavoritesHorizontalGrid(songs = ff, gridState = forgottenFavoritesGridState, onPlaySong = onPlaySong) }
     }
 
     similarRecommendations?.forEachIndexed { index, rec ->
@@ -330,6 +389,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                             is AlbumItem -> onNavigateToAlbum(item.id)
                             is ArtistItem -> onNavigateToArtist(item.id)
                             is PlaylistItem -> onNavigateToPlaylist(item.id)
+                            is SongItem -> onPlaySong(item)
                             else -> { }
                         }
                     })
@@ -342,7 +402,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         item { SectionTitle(title = section.title, label = section.subtitle) }
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(section.items) { _, item -> YtGridItem(item = item, onClick = { }) }
+                itemsIndexed(section.items) { _, item ->
+                    YtGridItem(
+                        item = item,
+                        onClick = { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) }
+                    )
+                }
             }
         }
     }
@@ -352,7 +417,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(mg) { _, item ->
-                    FilterChip(selected = false, onClick = { }, label = { Text(item.title) })
+                    FilterChip(selected = false, onClick = { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) }, label = { Text(item.title) })
                 }
             }
         }
@@ -422,7 +487,13 @@ private fun SectionTitle(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpeedDialGrid(items: List<YTItem>) {
+private fun SpeedDialGrid(
+    items: List<YTItem>,
+    onNavigateToAlbum: (String) -> Unit,
+    onNavigateToArtist: (String) -> Unit,
+    onNavigateToPlaylist: (String) -> Unit,
+    onNavigateToPodcast: (String) -> Unit,
+) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
     Column {
         HorizontalPager(state = pagerState, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 16.dp) { page ->
@@ -435,7 +506,7 @@ private fun SpeedDialGrid(items: List<YTItem>) {
                             val itemIndex = row * 3 + col
                             if (itemIndex < pageItems.size) {
                                 val item = pageItems[itemIndex]
-                                SpeedDialGridItem(item = item, modifier = Modifier.weight(1f).padding(4.dp))
+                                SpeedDialGridItem(item = item, modifier = Modifier.weight(1f).padding(4.dp), onNavigateToAlbum = onNavigateToAlbum, onNavigateToArtist = onNavigateToArtist, onNavigateToPlaylist = onNavigateToPlaylist, onNavigateToPodcast = onNavigateToPodcast)
                             } else {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
@@ -456,14 +527,14 @@ private fun SpeedDialGrid(items: List<YTItem>) {
 }
 
 @Composable
-private fun SpeedDialGridItem(item: YTItem, modifier: Modifier = Modifier) {
+private fun SpeedDialGridItem(item: YTItem, modifier: Modifier = Modifier, onNavigateToAlbum: (String) -> Unit, onNavigateToArtist: (String) -> Unit, onNavigateToPlaylist: (String) -> Unit, onNavigateToPodcast: (String) -> Unit) {
     val shape = when (item) {
         is ArtistItem -> CircleShape
         is PodcastItem -> CircleShape
         else -> RoundedCornerShape(ThumbnailCornerRadius)
     }
     Box(
-        modifier = modifier.aspectRatio(1f).clip(shape).clickable { },
+        modifier = modifier.aspectRatio(1f).clip(shape).clickable { handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast) },
     ) {
         if (item.thumbnail != null) {
             AsyncImage(model = item.thumbnail, contentDescription = item.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -474,20 +545,20 @@ private fun SpeedDialGridItem(item: YTItem, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun QuickPicksHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState) {
+private fun QuickPicksHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState, onPlaySong: (SongItem) -> Unit) {
     val rows = 4
     Box(modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows)) {
         LazyHorizontalGrid(state = gridState, rows = GridCells.Fixed(rows), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val distinctSongs = songs.distinctBy { it.id }
-            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index]) }
+            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index], onPlaySong = onPlaySong) }
         }
     }
 }
 
 @Composable
-private fun QuickPickSongItem(song: SongItem) {
+private fun QuickPickSongItem(song: SongItem, onPlaySong: (SongItem) -> Unit) {
     Row(
-        modifier = Modifier.width(280.dp).height(ListItemHeight).clip(RoundedCornerShape(8.dp)).clickable { }.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)).padding(8.dp),
+        modifier = Modifier.width(280.dp).height(ListItemHeight).clip(RoundedCornerShape(8.dp)).clickable { onPlaySong(song) }.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f)).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (song.thumbnail != null) { AsyncImage(model = song.thumbnail, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(ThumbnailCornerRadius)), contentScale = ContentScale.Crop) }
@@ -500,27 +571,27 @@ private fun QuickPickSongItem(song: SongItem) {
 }
 
 @Composable
-private fun ForgottenFavoritesHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState) {
+private fun ForgottenFavoritesHorizontalGrid(songs: List<SongItem>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState, onPlaySong: (SongItem) -> Unit) {
     val rows = minOf(4, songs.size)
     Box(modifier = Modifier.fillMaxWidth().height(ListItemHeight * rows)) {
         LazyHorizontalGrid(state = gridState, rows = GridCells.Fixed(rows), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val distinctSongs = songs.distinctBy { it.id }
-            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index]) }
+            items(count = distinctSongs.size, key = { distinctSongs[it].id }) { index -> QuickPickSongItem(song = distinctSongs[index], onPlaySong = onPlaySong) }
         }
     }
 }
 
 @Composable
-private fun DailyDiscoverCarousel(items: List<DailyDiscoverItem>) {
+private fun DailyDiscoverCarousel(items: List<DailyDiscoverItem>, onPlaySong: (SongItem) -> Unit) {
     Box(modifier = Modifier.fillMaxWidth().height(340.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-        Column { items.forEach { item -> DailyDiscoverCard(dailyDiscover = item, modifier = Modifier.padding(vertical = 4.dp)) } }
+        Column { items.forEach { item -> DailyDiscoverCard(dailyDiscover = item, modifier = Modifier.padding(vertical = 4.dp), onPlaySong = onPlaySong) } }
     }
 }
 
 @Composable
-private fun DailyDiscoverCard(dailyDiscover: DailyDiscoverItem, modifier: Modifier = Modifier) {
+private fun DailyDiscoverCard(dailyDiscover: DailyDiscoverItem, modifier: Modifier = Modifier, onPlaySong: (SongItem) -> Unit) {
     Surface(
-        modifier = modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(16.dp)).clickable { onPlaySong(dailyDiscover.seed) },
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
