@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -65,12 +67,8 @@ fun SearchScreen(
 
     Scaffold(
         topBar = {
-            SearchTopBar(
-                query = query,
-                searchMode = searchMode,
-                onQueryChange = searchViewModel::onQueryChange,
-                onSearchModeToggle = searchViewModel::toggleSearchMode,
-                onClearQuery = { searchViewModel.onQueryChange("") }
+            TopAppBar(
+                title = { Text("Search") }
             )
         }
     ) { paddingValues ->
@@ -79,6 +77,50 @@ fun SearchScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            /* TODO: stop spamming the youtube api and only search when user presses enter key */
+            OutlinedTextField(
+                value = query,
+                onValueChange = searchViewModel::onQueryChange,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                placeholder = {
+                    Text(
+                        if (searchMode == SearchMode.ONLINE)
+                            "Search YouTube Music…"
+                        else
+                            "Search library…",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { searchViewModel.onQueryChange("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = "Clear")
+                            }
+                        }
+
+                        IconButton(onClick = searchViewModel::toggleSearchMode) {
+                            Icon(
+                                imageVector = if (searchMode == SearchMode.ONLINE)
+                                    Icons.Default.Language else
+                                    Icons.Default.LibraryMusic,
+                                contentDescription = "Toggle search mode",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                ),
+            )
+
             when {
                 isSearching -> {
                     // Loading state
@@ -210,68 +252,6 @@ fun SearchScreen(
             }
         )
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchTopBar(
-    query: String,
-    searchMode: SearchMode,
-    onQueryChange: (String) -> Unit,
-    onSearchModeToggle: () -> Unit,
-    onClearQuery: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    TopAppBar(
-        title = {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = {
-                    Text(
-                        if (searchMode == SearchMode.ONLINE)
-                            "Search YouTube Music…"
-                        else
-                            "Search library…",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = onClearQuery) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear")
-                            }
-                        }
-
-                        IconButton(onClick = onSearchModeToggle) {
-                            Icon(
-                                imageVector = if (searchMode == SearchMode.ONLINE)
-                                    Icons.Default.Language else
-                                    Icons.Default.LibraryMusic,
-                                contentDescription = "Toggle search mode",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                )
-            )
-        },
-        modifier = modifier,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    )
 }
 
 @Composable
