@@ -48,7 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.AlbumViewModel
@@ -61,29 +61,37 @@ fun AlbumScreen(
     albumId: String,
     viewModel: AlbumViewModel = hiltViewModel(),
     onBackClick: () -> Unit = {},
-    onArtistClick: (String) -> Unit = {}
+    onArtistClick: (String) -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    
+
     val albumInfo by viewModel.albumInfo
     val songs by viewModel.songs
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
-    
-    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { androidx.compose.runtime.mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember {
+        androidx.compose.runtime.mutableStateOf(null)
+    }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
+        ?: remember { androidx.compose.runtime.mutableStateOf(false) }
 
     fun playSong(song: SongItem) {
         playerConnection?.let { pc ->
             scope.launch {
-                val url = com.metrolist.shared.state.GlobalYouTubeRepository.instance.getStreamUrl(song.id)
+                val url =
+                    com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                        .getStreamUrl(song.id)
                 if (url != null) pc.playSong(song, url)
             }
         }
     }
 
-    fun playQueue(songs: List<SongItem>, index: Int) {
+    fun playQueue(
+        songs: List<SongItem>,
+        index: Int,
+    ) {
         playerConnection?.playQueue(songs, index)
     }
 
@@ -95,31 +103,34 @@ fun AlbumScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when {
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
+
                 error != null -> {
                     Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(text = error ?: "Error loading album")
                         TextButton(onClick = { viewModel.refresh() }) { Text("Retry") }
                     }
                 }
+
                 songs.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("No songs in this album")
                     }
                 }
+
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // Header
                         item {
@@ -130,7 +141,7 @@ fun AlbumScreen(
                                             model = albumInfo?.thumbnail,
                                             contentDescription = null,
                                             modifier = Modifier.size(120.dp).clip(RoundedCornerShape(12.dp)),
-                                            contentScale = ContentScale.Crop
+                                            contentScale = ContentScale.Crop,
                                         )
                                         Spacer(modifier = Modifier.width(16.dp))
                                     }
@@ -140,21 +151,21 @@ fun AlbumScreen(
                                             style = MaterialTheme.typography.headlineMedium,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         albumInfo?.artists?.firstOrNull()?.let { artist ->
                                             Text(
                                                 text = artist.name,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } }
+                                                modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } },
                                             )
                                         }
                                         albumInfo?.year?.let {
                                             Text(
                                                 text = "$it • ${songs.size} songs",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
@@ -163,13 +174,13 @@ fun AlbumScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     FilledIconButton(
                                         onClick = { playQueue(songs, 0) },
-                                        modifier = Modifier.size(56.dp)
+                                        modifier = Modifier.size(56.dp),
                                     ) {
                                         Icon(Icons.Default.PlayArrow, contentDescription = "Play", modifier = Modifier.size(28.dp))
                                     }
                                     FilledTonalIconButton(
                                         onClick = { playQueue(songs.shuffled(), 0) },
-                                        modifier = Modifier.size(56.dp)
+                                        modifier = Modifier.size(56.dp),
                                     ) {
                                         Icon(Icons.Default.Shuffle, contentDescription = "Shuffle")
                                     }
@@ -181,40 +192,45 @@ fun AlbumScreen(
                         itemsIndexed(songs) { index, song ->
                             val isCurrentSong = song.id == currentSong?.id
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (isCurrentSong) playerConnection?.togglePlayPause()
-                                            else playSong(song)
-                                        },
-                                        onLongClick = { /* TODO: Show menu */ }
-                                    )
-                                    .padding(vertical = 4.dp)
-                                    .background(
-                                        if (isCurrentSong) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                        else Color.Transparent
-                                    )
-                                    .padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (isCurrentSong) {
+                                                    playerConnection?.togglePlayPause()
+                                                } else {
+                                                    playSong(song)
+                                                }
+                                            },
+                                            onLongClick = { /* TODO: Show menu */ },
+                                        ).padding(vertical = 4.dp)
+                                        .background(
+                                            if (isCurrentSong) {
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                        ).padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 // Index or playing indicator
                                 Box(
                                     modifier = Modifier.size(24.dp),
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     if (isCurrentSong) {
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     } else {
                                         Text(
                                             text = "${index + 1}",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -225,7 +241,7 @@ fun AlbumScreen(
                                         model = song.thumbnail,
                                         contentDescription = null,
                                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)),
-                                        contentScale = ContentScale.Crop
+                                        contentScale = ContentScale.Crop,
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
                                 }
@@ -237,14 +253,14 @@ fun AlbumScreen(
                                         fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
                                         text = song.artists.joinToString(", ") { artist -> artist.name },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 IconButton(onClick = { /* TODO: Show menu */ }) {

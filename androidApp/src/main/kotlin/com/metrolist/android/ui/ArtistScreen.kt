@@ -48,7 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.ArtistViewModel
@@ -61,30 +61,38 @@ fun ArtistScreen(
     artistId: String,
     viewModel: ArtistViewModel = hiltViewModel(),
     onBackClick: () -> Unit = {},
-    onAlbumClick: (String) -> Unit = {}
+    onAlbumClick: (String) -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    
+
     val artistInfo by viewModel.artistInfo
     val songs by viewModel.songs
     val albums by viewModel.albums
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
-    
-    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { androidx.compose.runtime.mutableStateOf(null) }
-    val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false) ?: remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null) ?: remember {
+        androidx.compose.runtime.mutableStateOf(null)
+    }
+    val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
+        ?: remember { androidx.compose.runtime.mutableStateOf(false) }
 
     fun playSong(song: SongItem) {
         playerConnection?.let { pc ->
             scope.launch {
-                val url = com.metrolist.shared.state.GlobalYouTubeRepository.instance.getStreamUrl(song.id)
+                val url =
+                    com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                        .getStreamUrl(song.id)
                 if (url != null) pc.playSong(song, url)
             }
         }
     }
 
-    fun playQueue(songs: List<SongItem>, index: Int) {
+    fun playQueue(
+        songs: List<SongItem>,
+        index: Int,
+    ) {
         playerConnection?.playQueue(songs, index)
     }
 
@@ -96,26 +104,28 @@ fun ArtistScreen(
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when {
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
+
                 error != null -> {
                     Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(text = error ?: "Error loading artist")
                         TextButton(onClick = { viewModel.refresh() }) { Text("Retry") }
                     }
                 }
+
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         // Header
                         item {
@@ -124,23 +134,24 @@ fun ArtistScreen(
                                     AsyncImage(
                                         model = artistInfo?.thumbnail,
                                         contentDescription = null,
-                                        modifier = Modifier
-                                            .size(160.dp)
-                                            .clip(CircleShape),
-                                        contentScale = ContentScale.Crop
+                                        modifier =
+                                            Modifier
+                                                .size(160.dp)
+                                                .clip(CircleShape),
+                                        contentScale = ContentScale.Crop,
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
                                     text = artistInfo?.title ?: "",
                                     style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                                 artistInfo?.subscribers?.let {
                                     Text(
                                         text = it,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -148,13 +159,13 @@ fun ArtistScreen(
                                     if (songs.isNotEmpty()) {
                                         FilledIconButton(
                                             onClick = { playQueue(songs, 0) },
-                                            modifier = Modifier.size(56.dp)
+                                            modifier = Modifier.size(56.dp),
                                         ) {
                                             Icon(Icons.Default.PlayArrow, contentDescription = "Play", modifier = Modifier.size(28.dp))
                                         }
                                         FilledTonalIconButton(
                                             onClick = { playQueue(songs.shuffled(), 0) },
-                                            modifier = Modifier.size(56.dp)
+                                            modifier = Modifier.size(56.dp),
                                         ) {
                                             Icon(Icons.Default.Shuffle, contentDescription = "Shuffle")
                                         }
@@ -169,44 +180,49 @@ fun ArtistScreen(
                                 Text(
                                     text = "Songs",
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                             items(songs) { song ->
                                 val isCurrentSong = song.id == currentSong?.id
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(
-                                            onClick = {
-                                                if (isCurrentSong) playerConnection?.togglePlayPause()
-                                                else playSong(song)
-                                            }
-                                        )
-                                        .padding(vertical = 8.dp)
-                                        .background(
-                                            if (isCurrentSong) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                            else Color.Transparent
-                                        )
-                                        .padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable(
+                                                onClick = {
+                                                    if (isCurrentSong) {
+                                                        playerConnection?.togglePlayPause()
+                                                    } else {
+                                                        playSong(song)
+                                                    }
+                                                },
+                                            ).padding(vertical = 8.dp)
+                                            .background(
+                                                if (isCurrentSong) {
+                                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                            ).padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
                                         modifier = Modifier.size(24.dp),
-                                        contentAlignment = Alignment.Center
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         if (isCurrentSong) {
                                             Icon(
                                                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(16.dp)
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         } else {
                                             Text(
                                                 text = "${songs.indexOf(song) + 1}",
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
@@ -216,7 +232,7 @@ fun ArtistScreen(
                                             model = song.thumbnail,
                                             contentDescription = null,
                                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)),
-                                            contentScale = ContentScale.Crop
+                                            contentScale = ContentScale.Crop,
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                     }
@@ -227,7 +243,7 @@ fun ArtistScreen(
                                             fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                     IconButton(onClick = { /* TODO: Show menu */ }) {
@@ -243,23 +259,24 @@ fun ArtistScreen(
                                 Text(
                                     text = "Albums",
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                             items(albums) { album ->
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onAlbumClick(album.id) }
-                                        .padding(vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onAlbumClick(album.id) }
+                                            .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (album.thumbnail != null) {
                                         AsyncImage(
                                             model = album.thumbnail,
                                             contentDescription = null,
                                             modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)),
-                                            contentScale = ContentScale.Crop
+                                            contentScale = ContentScale.Crop,
                                         )
                                         Spacer(modifier = Modifier.width(12.dp))
                                     }
@@ -269,14 +286,14 @@ fun ArtistScreen(
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
                                             text = album.year ?: "",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
                                 }

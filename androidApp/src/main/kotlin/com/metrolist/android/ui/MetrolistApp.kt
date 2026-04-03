@@ -21,17 +21,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.rememberNavController
 import com.metrolist.android.auth.AuthManagerViewModel
@@ -40,12 +39,11 @@ import com.metrolist.music.ui.components.MiniPlayer
 import com.metrolist.music.ui.player.PlayerScreen
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
 @Composable
-fun MetrolistApp(
-    authManagerViewModel: AuthManagerViewModel = hiltViewModel(),
-) {
+fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
     val darkTheme = isSystemInDarkTheme()
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
@@ -143,7 +141,7 @@ fun MetrolistApp(
                                 context.startActivity(intent)
                                 Runtime.getRuntime().exit(0)
                             }
-                        }
+                        },
                     )
                 }
             }

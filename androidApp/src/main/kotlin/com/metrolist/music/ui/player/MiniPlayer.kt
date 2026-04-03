@@ -66,7 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
@@ -95,66 +95,70 @@ fun MiniPlayer(
     AnimatedVisibility(
         visible = currentSong != null,
         enter = fadeIn() + androidx.compose.animation.slideInVertically { it },
-        exit = fadeOut() + androidx.compose.animation.slideOutVertically { it }
+        exit = fadeOut() + androidx.compose.animation.slideOutVertically { it },
     ) {
         Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                if (offsetX > swipeThreshold) {
-                                    viewModel.previous()
-                                } else if (offsetX < -swipeThreshold) {
-                                    viewModel.next()
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                scope.launch {
+                                    if (offsetX > swipeThreshold) {
+                                        viewModel.previous()
+                                    } else if (offsetX < -swipeThreshold) {
+                                        viewModel.next()
+                                    }
+                                    // Animate back to center
+                                    val animatable = Animatable(offsetX)
+                                    animatable.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec =
+                                            spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessLow,
+                                            ),
+                                    ) {
+                                        offsetX = value
+                                    }
                                 }
-                                // Animate back to center
-                                val animatable = Animatable(offsetX)
-                                animatable.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    )
-                                ) {
-                                    offsetX = value
-                                }
-                            }
+                            },
+                        ) { _, dragAmount ->
+                            offsetX += dragAmount
+                            // Limit the drag distance
+                            offsetX = offsetX.coerceIn(-swipeThreshold * 1.5f, swipeThreshold * 1.5f)
                         }
-                    ) { _, dragAmount ->
-                        offsetX += dragAmount
-                        // Limit the drag distance
-                        offsetX = offsetX.coerceIn(-swipeThreshold * 1.5f, swipeThreshold * 1.5f)
-                    }
-                }
-                .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .clickable { onClick() },
-            shape = RoundedCornerShape(
-                topStart = 12.dp,
-                topEnd = 12.dp
-            ),
+                    }.offset { IntOffset(offsetX.roundToInt(), 0) }
+                    .clickable { onClick() },
+            shape =
+                RoundedCornerShape(
+                    topStart = 12.dp,
+                    topEnd = 12.dp,
+                ),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            shadowElevation = 8.dp
+            shadowElevation = 8.dp,
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Album Art with circular progress
                 Box(
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 ) {
                     AsyncImage(
                         model = currentSong?.thumbnail,
                         contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop,
                     )
 
                     // Circular progress indicator
@@ -162,7 +166,7 @@ fun MiniPlayer(
                         progress = progress,
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.primary,
-                        backgroundColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        backgroundColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                     )
                 }
 
@@ -170,7 +174,7 @@ fun MiniPlayer(
 
                 // Song info
                 Column(
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(
                         text = currentSong?.title ?: "Unknown",
@@ -179,11 +183,12 @@ fun MiniPlayer(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if ((currentSong?.title?.length ?: 0) > 20) {
-                            Modifier.basicMarquee()
-                        } else {
-                            Modifier
-                        }
+                        modifier =
+                            if ((currentSong?.title?.length ?: 0) > 20) {
+                                Modifier.basicMarquee()
+                            } else {
+                                Modifier
+                            },
                     )
                     Text(
                         text = currentSong?.artists?.firstOrNull()?.name ?: "Unknown Artist",
@@ -191,58 +196,67 @@ fun MiniPlayer(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if ((currentSong?.artists?.firstOrNull()?.name?.length ?: 0) > 25) {
-                            Modifier.basicMarquee()
-                        } else {
-                            Modifier
-                        }
+                        modifier =
+                            if ((
+                                    currentSong
+                                        ?.artists
+                                        ?.firstOrNull()
+                                        ?.name
+                                        ?.length ?: 0
+                                ) > 25
+                            ) {
+                                Modifier.basicMarquee()
+                            } else {
+                                Modifier
+                            },
                     )
                 }
 
                 // Control buttons
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
                         onClick = { viewModel.previous() },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
                             contentDescription = "Previous",
                             modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
 
                     // Play/Pause button with enhanced visual feedback
                     IconButton(
                         onClick = { viewModel.togglePlayPause() },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(
-                                MaterialTheme.colorScheme.primary,
-                                CircleShape
-                            )
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary,
+                                    CircleShape,
+                                ),
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
                             modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary
+                            tint = MaterialTheme.colorScheme.onPrimary,
                         )
                     }
 
                     IconButton(
                         onClick = { viewModel.next() },
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,
                             contentDescription = "Next",
                             modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 }
@@ -257,44 +271,47 @@ private fun CircularProgressIndicator(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     backgroundColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-    strokeWidth: Float = 3.dp.value
+    strokeWidth: Float = 3.dp.value,
 ) {
     Box(
-        modifier = modifier
-            .drawWithContent {
-                drawContent()
+        modifier =
+            modifier
+                .drawWithContent {
+                    drawContent()
 
-                val stroke = Stroke(
-                    width = strokeWidth * density,
-                    cap = StrokeCap.Round
-                )
+                    val stroke =
+                        Stroke(
+                            width = strokeWidth * density,
+                            cap = StrokeCap.Round,
+                        )
 
-                val radius = (size.minDimension - stroke.width) / 2
-                val center = Offset(size.width / 2, size.height / 2)
+                    val radius = (size.minDimension - stroke.width) / 2
+                    val center = Offset(size.width / 2, size.height / 2)
 
-                // Background circle
-                drawCircle(
-                    color = backgroundColor,
-                    radius = radius,
-                    center = center,
-                    style = stroke
-                )
-
-                // Progress arc
-                if (progress > 0f) {
-                    drawArc(
-                        color = color,
-                        startAngle = -90f,
-                        sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                        useCenter = false,
-                        size = Size(radius * 2, radius * 2),
-                        topLeft = Offset(
-                            center.x - radius,
-                            center.y - radius
-                        ),
-                        style = stroke
+                    // Background circle
+                    drawCircle(
+                        color = backgroundColor,
+                        radius = radius,
+                        center = center,
+                        style = stroke,
                     )
-                }
-            }
+
+                    // Progress arc
+                    if (progress > 0f) {
+                        drawArc(
+                            color = color,
+                            startAngle = -90f,
+                            sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            size = Size(radius * 2, radius * 2),
+                            topLeft =
+                                Offset(
+                                    center.x - radius,
+                                    center.y - radius,
+                                ),
+                            style = stroke,
+                        )
+                    }
+                },
     )
 }

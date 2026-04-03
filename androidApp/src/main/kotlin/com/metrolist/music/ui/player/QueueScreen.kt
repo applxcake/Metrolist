@@ -101,7 +101,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
@@ -143,15 +143,16 @@ fun QueueScreen(
     var sleepTimerMinutes by remember { mutableFloatStateOf(30f) }
 
     val selectedItems = remember { mutableStateListOf<String>() }
-    val queueItems = remember {
-        mutableStateListOf(
-            QueueItem("1", "Song 1", "Artist 1", null, 180000, true, isPlaying),
-            QueueItem("2", "Song 2", "Artist 2", null, 200000),
-            QueueItem("3", "Song 3", "Artist 3", null, 240000),
-            QueueItem("4", "Song 4", "Artist 4", null, 190000),
-            QueueItem("5", "Song 5", "Artist 5", null, 210000),
-        )
-    }
+    val queueItems =
+        remember {
+            mutableStateListOf(
+                QueueItem("1", "Song 1", "Artist 1", null, 180000, true, isPlaying),
+                QueueItem("2", "Song 2", "Artist 2", null, 200000),
+                QueueItem("3", "Song 3", "Artist 3", null, 240000),
+                QueueItem("4", "Song 4", "Artist 4", null, 190000),
+                QueueItem("5", "Song 5", "Artist 5", null, 210000),
+            )
+        }
 
     val onExitSelectionMode = {
         inSelectMode = false
@@ -168,7 +169,7 @@ fun QueueScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = "Close"
+                            contentDescription = "Close",
                         )
                     }
                 },
@@ -176,19 +177,19 @@ fun QueueScreen(
                     IconButton(onClick = { showSleepTimer = true }) {
                         Icon(
                             imageVector = Icons.Default.Timer,
-                            contentDescription = "Sleep Timer"
+                            contentDescription = "Sleep Timer",
                         )
                     }
                     IconButton(
-                        onClick = { isLocked = !isLocked }
+                        onClick = { isLocked = !isLocked },
                     ) {
                         Icon(
                             imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                            contentDescription = if (isLocked) "Unlock Queue" else "Lock Queue"
+                            contentDescription = if (isLocked) "Unlock Queue" else "Lock Queue",
                         )
                     }
                 },
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
             )
 
             // Queue controls
@@ -208,20 +209,21 @@ fun QueueScreen(
                     // Remove selected items
                     queueItems.removeAll { it.id in selectedItems }
                     onExitSelectionMode()
-                }
+                },
             )
 
             // Queue list
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(vertical = 8.dp)
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                contentPadding = PaddingValues(vertical = 8.dp),
             ) {
                 itemsIndexed(
                     items = queueItems,
-                    key = { _, item -> item.id }
+                    key = { _, item -> item.id },
                 ) { index, item ->
                     val dismissState = rememberSwipeToDismissBoxState()
                     var dismissed by remember { mutableStateOf(false) }
@@ -232,11 +234,12 @@ fun QueueScreen(
                             val removedItem = item
                             queueItems.removeAt(index)
 
-                            val result = snackbarHostState.showSnackbar(
-                                message = "Removed ${item.title}",
-                                actionLabel = "Undo",
-                                duration = SnackbarDuration.Short
-                            )
+                            val result =
+                                snackbarHostState.showSnackbar(
+                                    message = "Removed ${item.title}",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short,
+                                )
 
                             if (result == SnackbarResult.ActionPerformed) {
                                 queueItems.add(index, removedItem)
@@ -249,20 +252,21 @@ fun QueueScreen(
                             state = dismissState,
                             backgroundContent = {
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.error)
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.CenterEnd
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(MaterialTheme.colorScheme.error)
+                                            .padding(16.dp),
+                                    contentAlignment = Alignment.CenterEnd,
                                 ) {
                                     Text(
                                         "Remove",
                                         color = MaterialTheme.colorScheme.onError,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
                                     )
                                 }
                             },
-                            enableDismissFromStartToEnd = false
+                            enableDismissFromStartToEnd = false,
                         ) {
                             QueueItemRow(
                                 item = item,
@@ -287,12 +291,13 @@ fun QueueScreen(
                                 onPlay = {
                                     // Simulate playing this item
                                     queueItems.forEachIndexed { i, queueItem ->
-                                        queueItems[i] = queueItem.copy(
-                                            isActive = i == index,
-                                            isPlaying = i == index
-                                        )
+                                        queueItems[i] =
+                                            queueItem.copy(
+                                                isActive = i == index,
+                                                isPlaying = i == index,
+                                            )
                                     }
-                                }
+                                },
                             )
                         }
                     } else {
@@ -318,12 +323,13 @@ fun QueueScreen(
                             },
                             onPlay = {
                                 queueItems.forEachIndexed { i, queueItem ->
-                                    queueItems[i] = queueItem.copy(
-                                        isActive = i == index,
-                                        isPlaying = i == index
-                                    )
+                                    queueItems[i] =
+                                        queueItem.copy(
+                                            isActive = i == index,
+                                            isPlaying = i == index,
+                                        )
                                 }
-                            }
+                            },
                         )
                     }
                 }
@@ -337,10 +343,11 @@ fun QueueScreen(
 
         // Snackbar host at bottom
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentAlignment = Alignment.BottomCenter
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+            contentAlignment = Alignment.BottomCenter,
         ) {
             SnackbarHost(hostState = snackbarHostState)
         }
@@ -357,10 +364,10 @@ fun QueueScreen(
                 scope.launch {
                     snackbarHostState.showSnackbar(
                         "Sleep timer set for ${minutes.roundToInt()} minutes",
-                        duration = SnackbarDuration.Short
+                        duration = SnackbarDuration.Short,
                     )
                 }
-            }
+            },
         )
     }
 }
@@ -376,28 +383,29 @@ private fun QueueControlsSection(
     onExitSelection: () -> Unit,
     onSelectAll: () -> Unit,
     onDeleteSelected: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
         visible = inSelectMode,
         enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut()
+        exit = shrinkVertically() + fadeOut(),
     ) {
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "$selectedCount selected",
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
                 )
                 Row {
                     TextButton(onClick = onSelectAll) {
@@ -417,35 +425,37 @@ private fun QueueControlsSection(
     AnimatedVisibility(
         visible = !inSelectMode,
         enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut()
+        exit = shrinkVertically() + fadeOut(),
     ) {
         Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(
                 onClick = onShuffleToggle,
-                modifier = Modifier.alpha(if (isShuffleOn) 1f else 0.6f)
+                modifier = Modifier.alpha(if (isShuffleOn) 1f else 0.6f),
             ) {
                 Icon(
                     imageVector = Icons.Default.Shuffle,
                     contentDescription = "Shuffle",
-                    tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             IconButton(onClick = onRepeatToggle) {
                 Icon(
-                    imageVector = when (repeatMode) {
-                        1 -> Icons.Default.RepeatOne
-                        2 -> Icons.Default.Repeat
-                        else -> Icons.Default.Repeat
-                    },
+                    imageVector =
+                        when (repeatMode) {
+                            1 -> Icons.Default.RepeatOne
+                            2 -> Icons.Default.Repeat
+                            else -> Icons.Default.Repeat
+                        },
                     contentDescription = "Repeat",
-                    tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -453,7 +463,7 @@ private fun QueueControlsSection(
                 text = "Queue",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Spacer(modifier = Modifier.weight(1f))
@@ -471,79 +481,84 @@ private fun QueueItemRow(
     onSelectionToggle: (Boolean) -> Unit,
     onLongPress: () -> Unit,
     onPlay: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val scale by animateFloatAsState(
         targetValue = if (item.isActive) 1.02f else 1f,
         animationSpec = tween(300),
-        label = "itemScale"
+        label = "itemScale",
     )
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .scale(scale)
-            .combinedClickable(
-                onClick = {
-                    if (inSelectMode) {
-                        onSelectionToggle(!isSelected)
-                    } else {
-                        onPlay()
-                    }
-                },
-                onLongClick = onLongPress
-            ),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .scale(scale)
+                .combinedClickable(
+                    onClick = {
+                        if (inSelectMode) {
+                            onSelectionToggle(!isSelected)
+                        } else {
+                            onPlay()
+                        }
+                    },
+                    onLongClick = onLongPress,
+                ),
         shape = RoundedCornerShape(12.dp),
-        color = if (item.isActive) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        shadowElevation = if (item.isActive) 4.dp else 0.dp
+        color =
+            if (item.isActive) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            },
+        shadowElevation = if (item.isActive) 4.dp else 0.dp,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (inSelectMode) {
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = onSelectionToggle,
-                    modifier = Modifier.padding(end = 8.dp)
+                    modifier = Modifier.padding(end = 8.dp),
                 )
             }
 
             // Album art
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
                     model = item.thumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
                 )
 
                 if (item.isActive) {
                     Surface(
                         modifier = Modifier.size(24.dp),
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
                     ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Playing",
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(4.dp)
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(4.dp),
                         )
                     }
                 }
@@ -553,7 +568,7 @@ private fun QueueItemRow(
 
             // Song info
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(
                     text = item.title,
@@ -562,14 +577,14 @@ private fun QueueItemRow(
                     color = if (item.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if (item.title.length > 25) Modifier.basicMarquee() else Modifier
+                    modifier = if (item.title.length > 25) Modifier.basicMarquee() else Modifier,
                 )
                 Text(
                     text = item.artist,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -578,29 +593,29 @@ private fun QueueItemRow(
                 text = formatDuration(item.duration),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp)
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
 
             // Actions
             if (!inSelectMode) {
                 IconButton(
-                    onClick = { /* Show menu */ }
+                    onClick = { /* Show menu */ },
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
                 if (!isLocked) {
                     IconButton(
-                        onClick = { /* Handle drag */ }
+                        onClick = { /* Handle drag */ },
                     ) {
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = "Drag to reorder",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -614,31 +629,32 @@ private fun QueueItemRow(
 private fun SleepTimerDialog(
     initialMinutes: Float,
     onDismiss: () -> Unit,
-    onConfirm: (Float) -> Unit
+    onConfirm: (Float) -> Unit,
 ) {
     var minutes by remember { mutableFloatStateOf(initialMinutes) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        dragHandle = null
+        dragHandle = null,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = "Sleep Timer",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 24.dp)
+                modifier = Modifier.padding(bottom = 24.dp),
             )
 
             Text(
                 text = "${minutes.roundToInt()} minutes",
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -648,25 +664,25 @@ private fun SleepTimerDialog(
                 onValueChange = { minutes = it },
                 valueRange = 5f..120f,
                 steps = 23, // 5-minute increments
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text("Cancel")
                 }
 
                 Button(
                     onClick = { onConfirm(minutes) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text("Start Timer")
                 }

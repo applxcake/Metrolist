@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.android.auth.AuthManagerViewModel
 import com.metrolist.shared.api.innertube.models.AccountInfo
@@ -68,89 +68,95 @@ fun LoginScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { webViewContext ->
                     WebView(webViewContext).apply {
                         webViewRef = this
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView, url: String?) {
-                                isLoading = false
+                        webViewClient =
+                            object : WebViewClient() {
+                                override fun onPageFinished(
+                                    view: WebView,
+                                    url: String?,
+                                ) {
+                                    isLoading = false
 
-                                if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
-                                    hasCompletedLogin = true
+                                    if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
+                                        hasCompletedLogin = true
 
-                                    val cookie = CookieManager.getInstance().getCookie(url)
+                                        val cookie = CookieManager.getInstance().getCookie(url)
 
-                                    val visitorDataDeferred = CompletableDeferred<String?>()
-                                    val dataSyncIdDeferred = CompletableDeferred<String?>()
+                                        val visitorDataDeferred = CompletableDeferred<String?>()
+                                        val dataSyncIdDeferred = CompletableDeferred<String?>()
 
-                                    jsInterface.onVisitorDataReceived = { vData ->
-                                        if (!visitorDataDeferred.isCompleted) {
-                                            visitorDataDeferred.complete(vData)
+                                        jsInterface.onVisitorDataReceived = { vData ->
+                                            if (!visitorDataDeferred.isCompleted) {
+                                                visitorDataDeferred.complete(vData)
+                                            }
                                         }
-                                    }
-                                    jsInterface.onDataSyncIdReceived = { dSyncId ->
-                                        if (!dataSyncIdDeferred.isCompleted) {
-                                            dataSyncIdDeferred.complete(dSyncId)
-                                        }
-                                    }
-
-                                    loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
-                                    loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
-
-                                    coroutineScope.launch {
-                                        val visitorData = visitorDataDeferred.await() ?: ""
-                                        val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
-
-                                        if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
-                                            errorMessage = "Failed to extract authentication data. Please try again."
-                                            hasCompletedLogin = false
-                                            return@launch
+                                        jsInterface.onDataSyncIdReceived = { dSyncId ->
+                                            if (!dataSyncIdDeferred.isCompleted) {
+                                                dataSyncIdDeferred.complete(dSyncId)
+                                            }
                                         }
 
-                                        try {
-                                            authManager.saveCredentials(
-                                                cookie = cookie,
-                                                visitorData = visitorData,
-                                                dataSyncId = dataSyncId,
-                                                accountInfo = AccountInfo("Loading...", null, null, null),
-                                            )
+                                        loadUrl("javascript:Android.onRetrieveVisitorData(window.yt.config_.VISITOR_DATA)")
+                                        loadUrl("javascript:Android.onRetrieveDataSyncId(window.yt.config_.DATASYNC_ID)")
 
-                                            authManager.fetchAndSaveAccountInfo()
+                                        coroutineScope.launch {
+                                            val visitorData = visitorDataDeferred.await() ?: ""
+                                            val dataSyncId = (dataSyncIdDeferred.await() ?: "").substringBefore("||")
 
-                                            delay(300)
-
-                                            webViewRef?.apply {
-                                                stopLoading()
-                                                clearHistory()
-                                                clearCache(true)
-                                                clearFormData()
+                                            if (cookie.isNullOrEmpty() || visitorData.isEmpty()) {
+                                                errorMessage = "Failed to extract authentication data. Please try again."
+                                                hasCompletedLogin = false
+                                                return@launch
                                             }
 
-                                            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                                            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                            context.startActivity(intent)
-                                            Runtime.getRuntime().exit(0)
-                                        } catch (e: Exception) {
-                                            errorMessage = "Login failed: ${e.message}"
-                                            hasCompletedLogin = false
+                                            try {
+                                                authManager.saveCredentials(
+                                                    cookie = cookie,
+                                                    visitorData = visitorData,
+                                                    dataSyncId = dataSyncId,
+                                                    accountInfo = AccountInfo("Loading...", null, null, null),
+                                                )
+
+                                                authManager.fetchAndSaveAccountInfo()
+
+                                                delay(300)
+
+                                                webViewRef?.apply {
+                                                    stopLoading()
+                                                    clearHistory()
+                                                    clearCache(true)
+                                                    clearFormData()
+                                                }
+
+                                                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                                                intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                                context.startActivity(intent)
+                                                Runtime.getRuntime().exit(0)
+                                            } catch (e: Exception) {
+                                                errorMessage = "Login failed: ${e.message}"
+                                                hasCompletedLogin = false
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
                         settings.apply {
                             javaScriptEnabled = true
                             setSupportZoom(true)
@@ -161,26 +167,27 @@ fun LoginScreen(
                         isLoading = true
                         loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
                     }
-                }
+                },
             )
 
             if (isLoading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
 
             errorMessage?.let { error ->
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = error,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                     Button(
                         onClick = {
@@ -188,7 +195,7 @@ fun LoginScreen(
                             hasCompletedLogin = false
                             webViewRef?.reload()
                         },
-                        modifier = Modifier.padding(top = 16.dp)
+                        modifier = Modifier.padding(top = 16.dp),
                     ) {
                         Text("Retry")
                     }
