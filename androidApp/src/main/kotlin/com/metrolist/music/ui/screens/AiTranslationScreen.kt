@@ -27,7 +27,6 @@ fun AiTranslationScreen(onNavigateBack: () -> Unit) {
             title = "AI Translation",
             items = listOf(
                 Material3SettingsItem(
-                    icon = Icons.Outlined.Translate,
                     title = { Text("AI-powered lyrics translation") },
                     description = { Text("AI translation features will be available in a future update") },
                     onClick = { /* Coming Soon */ }
