@@ -57,6 +57,22 @@ This project uses GitHub Secrets to securely store API keys for building release
 > [!WARNING]
 > The following contain notes that are used in the Android app, Desktop client may differ and not use the following.
 
+If you wanted to create a settings item you may use Material3SettingsGroup, like this:
+```
+Material3SettingsGroup(
+    title = "<insert the title of the group here>",
+    items = listOf(
+        // "title" is mandatory, other parameters are optional
+        // more parameters can be used, see Material3SettingsItem's class for more info.
+        Material3SettingsItem(
+            title = { Text("hello!")
+            icon = Icons.Outlined.Info
+        )
+    )
+)
+```
+You can also use Material3MenuGroup/Material3MenuItem if you want to make a menu, it acts almost identical as Material3SettingsGroup.
+
 If you want to make a preference when it's needed, you can edit PreferenceKeys.kt and add a preference, something like this:
 ```kotlin
 val dynamicThemeKey = booleanPreferencesKey("dynamicTheme")
