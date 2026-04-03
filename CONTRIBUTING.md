@@ -65,7 +65,7 @@ Material3SettingsGroup(
         // "title" is mandatory, other parameters are optional
         // more parameters can be used, see Material3SettingsItem's class for more info.
         Material3SettingsItem(
-            title = { Text("hello!") }
+            title = { Text("hello!") },
             icon = Icons.Outlined.Info
         )
     )
