@@ -1,4 +1,3 @@
-import org.gradle.api.GradleException
 import org.gradle.api.tasks.JavaExec
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.io.File
@@ -28,7 +27,7 @@ fun File.isCompressibleDesktopBinary(appRoot: File): Boolean {
             .relativize(toPath())
             .toString()
             .replace(File.separatorChar, '/')
-    if (relativePath.startsWith("runtime/") || relativePath.startsWith("jre/")) {
+    if (relativePath.contains("/runtime/") || relativePath.contains("/jre/")) {
         return false
     }
 
@@ -261,7 +260,7 @@ val compressDesktopPayload by tasks.registering {
             return@doLast
         }
 
-        val upxExecutable = providers.environmentVariable("UPX").orNull ?: "upx"
+        val upxExecutable = System.getenv("UPX") ?: "upx"
         val upxAvailable =
             try {
                 runCommand(listOf(upxExecutable, "--version")) == 0
@@ -284,10 +283,10 @@ val compressDesktopPayload by tasks.registering {
                     try {
                         val exitCode = runCommand(listOf(upxExecutable, "--best", "--lzma", binary.absolutePath))
                         if (exitCode != 0) {
-                            throw GradleException("UPX exited with code $exitCode for ${binary.absolutePath}")
+                            logger.warn("UPX compression failed for ${binary.relativeTo(appRoot)} with exit code $exitCode, skipping")
                         }
                     } catch (ex: Exception) {
-                        throw GradleException("Failed to compress ${binary.absolutePath} with UPX", ex)
+                        logger.warn("UPX compression failed for ${binary.relativeTo(appRoot)}: ${ex.message}, skipping")
                     }
                 }
         }
