@@ -72,7 +72,7 @@ fun MetrolistTheme(
     // Use MaterialExpressiveTheme
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = AppTypography,
+        typography = getAppTypography(),
         shapes = MetrolistShapes,
         motionScheme = MotionScheme.expressive(),
         content = content,

@@ -26,6 +26,9 @@ val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")
 
+// Font
+val useGoogleSans = booleanPreferencesKey("useGoogleSans")
+
 enum class LibrarySortOrder {
     NAME_ASC,
     NAME_DESC,

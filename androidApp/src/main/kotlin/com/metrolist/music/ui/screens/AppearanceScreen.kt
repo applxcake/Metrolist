@@ -6,6 +6,8 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -16,6 +18,7 @@ import com.metrolist.music.constants.*
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.utils.rememberPreference
+import com.metrolist.shared.constants.useGoogleSans
 
 @Composable
 fun AppearanceScreen(onNavigateBack: () -> Unit) {
@@ -26,6 +29,7 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
     var hidePlayerThumbnail by rememberPreference(HidePlayerThumbnailKey, false)
     var cropAlbumArt by rememberPreference(CropAlbumArtKey, false)
     var sliderStyle by rememberPreference(SliderStyleKey, "DEFAULT")
+    var useGoogleSans by rememberPreference(useGoogleSans, false)
 
     SettingsSubScreen(
         title = "Appearance",
@@ -34,6 +38,18 @@ fun AppearanceScreen(onNavigateBack: () -> Unit) {
         Material3SettingsGroup(
             title = "Display",
             items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.album),
+                    title = { Text("Use Google Sans") },
+                    description = { Text("Uses Google Sans instead of the system's default font") },
+                    trailingContent = {
+                        Switch(
+                            checked = useGoogleSans,
+                            onCheckedChange = { useGoogleSans = it }
+                        )
+                    },
+                    onClick = { useGoogleSans != useGoogleSans }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.speed),
                     title = { Text("Enable high refresh rate") },
