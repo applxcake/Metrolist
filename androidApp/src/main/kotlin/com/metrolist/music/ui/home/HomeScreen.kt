@@ -178,6 +178,7 @@ fun HomeScreen(
     LaunchedEffect(quickPicks) { quickPicksGridState.scrollToItem(0) }
     LaunchedEffect(forgottenFavorites) { forgottenFavoritesGridState.scrollToItem(0) }
 
+    /* TODO: figure out how to keep the topappbar when scrolling while also changing the background of both the appbar and the system status bar */
     Scaffold(
         topBar = {
             TopAppBar(
@@ -239,7 +240,7 @@ fun HomeScreen(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
             )
         },
