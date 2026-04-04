@@ -410,14 +410,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     scope: CoroutineScope,
 ) {
     if (speedDialItems.isNotEmpty()) {
-        item { SectionTitle(title = "Speed dial") }
         item {
             SpeedDialGrid(
                 items = speedDialItems,
-                onNavigateToAlbum = onNavigateToAlbum,
-                onNavigateToArtist = onNavigateToArtist,
-                onNavigateToPlaylist = onNavigateToPlaylist,
-                onNavigateToPodcast = onNavigateToPodcast,
+                playerConnection = playerConnection,
+                scope = scope
             )
         }
     }
@@ -547,6 +544,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                 },
             )
         }
+
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -738,46 +736,41 @@ private fun SectionTitle(
 @Composable
 private fun SpeedDialGrid(
     items: List<YTItem>,
-    onNavigateToAlbum: (String) -> Unit,
-    onNavigateToArtist: (String) -> Unit,
-    onNavigateToPlaylist: (String) -> Unit,
-    onNavigateToPodcast: (String) -> Unit,
+    playerConnection: PlayerConnection?,
+    scope: CoroutineScope
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
+
     Column {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 16.dp,
         ) { page ->
             val pageStartIndex = page * 9
             val pageItems = items.drop(pageStartIndex).take(9)
-            Column {
-                for (row in 0 until 3) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        for (col in 0 until 3) {
-                            val itemIndex = row * 3 + col
-                            if (itemIndex < pageItems.size) {
-                                val item = pageItems[itemIndex]
-                                SpeedDialGridItem(
-                                    item = item,
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .padding(4.dp),
-                                    onNavigateToAlbum = onNavigateToAlbum,
-                                    onNavigateToArtist = onNavigateToArtist,
-                                    onNavigateToPlaylist = onNavigateToPlaylist,
-                                    onNavigateToPodcast = onNavigateToPodcast,
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
+
+            LazyHorizontalGrid(
+                modifier = Modifier.height(350.dp),
+                rows = GridCells.Fixed(3),
+            ) {
+                pageItems.forEach { item ->
+                    item {
+                        SpeedDialGridItem(
+                            item = item,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .width(120.dp)
+                                    .padding(4.dp),
+                            playerConnection = playerConnection,
+                            scope = scope
+                        )
                     }
                 }
             }
         }
+
         if (pagerState.pageCount > 1) {
             Row(
                 modifier =
@@ -816,10 +809,8 @@ private fun SpeedDialGrid(
 private fun SpeedDialGridItem(
     item: YTItem,
     modifier: Modifier = Modifier,
-    onNavigateToAlbum: (String) -> Unit,
-    onNavigateToArtist: (String) -> Unit,
-    onNavigateToPlaylist: (String) -> Unit,
-    onNavigateToPodcast: (String) -> Unit,
+    playerConnection: PlayerConnection?,
+    scope: CoroutineScope
 ) {
     val shape =
         when (item) {
@@ -833,13 +824,8 @@ private fun SpeedDialGridItem(
                 .aspectRatio(1f)
                 .clip(shape)
                 .clickable {
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                    )
+                    /* TODO: open details screen on longclick somehow */
+                    playSong(item as SongItem, playerConnection, scope)
                 },
     ) {
         if (item.thumbnail != null) {
@@ -850,6 +836,7 @@ private fun SpeedDialGridItem(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+
         Box(
             modifier =
                 Modifier
@@ -865,6 +852,7 @@ private fun SpeedDialGridItem(
                         ),
                     ),
         )
+
         Text(
             text = item.title,
             style = MaterialTheme.typography.labelMedium,
@@ -887,6 +875,7 @@ private fun QuickPicksHorizontalGrid(
     onPlaySong: (SongItem) -> Unit,
 ) {
     val rows = 4
+
     Box(
         modifier =
             Modifier
@@ -941,7 +930,9 @@ private fun QuickPickSongItem(
                 contentScale = ContentScale.Crop,
             )
         }
+
         Spacer(modifier = Modifier.width(8.dp))
+
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
@@ -950,6 +941,7 @@ private fun QuickPickSongItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
             Text(
                 text = song.artists.joinToString { it.name },
                 style = MaterialTheme.typography.bodySmall,
@@ -964,7 +956,7 @@ private fun QuickPickSongItem(
 @Composable
 private fun ForgottenFavoritesHorizontalGrid(
     songs: List<SongItem>,
-    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    gridState: LazyGridState,
     onPlaySong: (SongItem) -> Unit,
 ) {
     val rows = minOf(4, songs.size)
@@ -1047,7 +1039,9 @@ private fun DailyDiscoverCard(
                     contentScale = ContentScale.Crop,
                 )
             }
+
             Spacer(modifier = Modifier.width(12.dp))
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = dailyDiscover.seed.title,
@@ -1056,13 +1050,16 @@ private fun DailyDiscoverCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+
                 Text(
                     text = "Because you liked this",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
+
                 Spacer(modifier = Modifier.height(8.dp))
+
                 if (dailyDiscover.recommendation.thumbnail != null) {
                     AsyncImage(
                         model = dailyDiscover.recommendation.thumbnail,
@@ -1074,6 +1071,7 @@ private fun DailyDiscoverCard(
                         contentScale = ContentScale.Crop,
                     )
                 }
+
                 Text(
                     text = dailyDiscover.recommendation.title,
                     style = MaterialTheme.typography.bodySmall,
@@ -1112,7 +1110,9 @@ private fun CommunityPlaylistCard(
                     contentScale = ContentScale.Crop,
                 )
             }
+
             Spacer(modifier = Modifier.height(8.dp))
+
             Text(
                 text = item.playlist.title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1120,6 +1120,7 @@ private fun CommunityPlaylistCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+
             Text(
                 text = item.playlist.author ?: "Community Playlist",
                 style = MaterialTheme.typography.bodySmall,
@@ -1159,13 +1160,16 @@ private fun YtGridItem(
                 contentScale = ContentScale.Crop,
             )
         }
+
         Spacer(modifier = Modifier.height(4.dp))
+
         Text(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+
         val subtitle =
             when (item) {
                 is SongItem -> item.artists.joinToString { it.name }
@@ -1175,6 +1179,7 @@ private fun YtGridItem(
                 is PodcastItem -> "Podcast"
                 is EpisodeItem -> "Episode"
             }
+
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
