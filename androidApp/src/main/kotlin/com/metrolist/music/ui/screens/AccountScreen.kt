@@ -54,7 +54,7 @@ fun AccountScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = { Text("Account") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -99,10 +99,6 @@ fun AccountScreen(
                         onSignInClick = onNavigateToLogin,
                     )
                 }
-            }
-
-            item {
-                PrivacyTermsCard()
             }
         }
     }
@@ -384,48 +380,6 @@ private fun SignInPromptCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Sign In")
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrivacyTermsCard(modifier: Modifier = Modifier) {
-    ElevatedCard(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Privacy & Legal",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            TextButton(
-                onClick = { },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Privacy Policy")
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                }
-            }
-
-            TextButton(
-                onClick = { },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Terms of Service")
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                }
             }
         }
     }
