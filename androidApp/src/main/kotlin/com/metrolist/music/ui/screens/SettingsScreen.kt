@@ -88,7 +88,7 @@ fun SettingsScreen(
                             Icons.Outlined.DirectionsCar,
                             title = { Text("Android Auto") },
                             description = { Text("Change the Android Auto interface") },
-                            onClick = onNavigateToAppearance
+                            onClick = { /* TODO: implement android auto */ }
                         )
                     )
                 )
