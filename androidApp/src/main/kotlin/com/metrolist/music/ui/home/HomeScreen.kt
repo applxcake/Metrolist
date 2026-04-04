@@ -34,9 +34,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
@@ -310,6 +310,7 @@ fun HomeScreen(
                                 }
                             }
                         }
+
                         homePageData?.sections?.forEach { section ->
                             item { SectionTitle(title = section.title, label = section.subtitle) }
                             item {
@@ -906,7 +907,7 @@ private fun Dice(
     ) {
         Icon(
             modifier = Modifier.size(80.dp),
-            imageVector = Icons.Default.Casino,
+            imageVector = Icons.Outlined.Casino,
             contentDescription = null,
         )
     }
