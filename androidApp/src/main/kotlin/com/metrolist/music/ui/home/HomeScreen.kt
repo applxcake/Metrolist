@@ -36,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,11 +65,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
+import com.metrolist.music.R
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.utils.playQueue
@@ -893,16 +894,17 @@ private fun Dice(
         modifier = modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(ThumbnailCornerRadius))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable {
                 playSong(items.random() as SongItem, playerConnection, scope)
             },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            modifier = Modifier.size(80.dp),
-            imageVector = Icons.Outlined.Casino,
+            painter = painterResource(R.drawable.dice),
+            modifier = Modifier.size(128.dp),
             contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer
         )
     }
 }
