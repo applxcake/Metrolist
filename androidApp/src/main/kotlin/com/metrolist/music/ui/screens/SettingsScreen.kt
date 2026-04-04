@@ -4,13 +4,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Translate
@@ -76,7 +81,13 @@ fun SettingsScreen(
                         Material3SettingsItem(
                             Icons.Outlined.Palette,
                             title = { Text("Appearance") },
-                            description = { Text("Theme, colors, and visual preferences") },
+                            description = { Text("Change the style of Metrolist") },
+                            onClick = onNavigateToAppearance
+                        ),
+                        Material3SettingsItem(
+                            Icons.Outlined.DirectionsCar,
+                            title = { Text("Android Auto") },
+                            description = { Text("Change the Android Auto interface") },
                             onClick = onNavigateToAppearance
                         )
                     )
@@ -88,23 +99,52 @@ fun SettingsScreen(
                     title = "Player & Content",
                     items = listOf(
                         Material3SettingsItem(
-                            Icons.Outlined.Headset,
-                            title = { Text("Player & Audio") },
+                            Icons.Outlined.PlayArrow,
+                            title = { Text("Player & audio") },
                             description = { Text("Playback settings and audio preferences") },
                             onClick = onNavigateToPlayerAudio
                         ),
                         Material3SettingsItem(
-                            Icons.Outlined.Tune,
-                            title = { Text("Content & Filters") },
+                            Icons.Outlined.Language,
+                            title = { Text("Content") },
                             description = { Text("Content filtering and display options") },
                             onClick = onNavigateToContentFilters
                         ),
                         Material3SettingsItem(
                             Icons.Outlined.Translate,
-                            title = { Text("AI & Translation") },
+                            title = { Text("AI Lyrics translation") },
                             description = { Text("AI-powered lyrics translation settings") },
                             onClick = onNavigateToAiTranslation
                         )
+                    )
+                )
+            }
+
+            item {
+                Material3SettingsGroup(
+                    title = "Integrations",
+                    items = listOf(
+                        Material3SettingsItem(
+                            Icons.Outlined.Link,
+                            title = { Text("Integrations") },
+                            description = { Text("Discord, Last.fm, and other services") },
+                            onClick = onNavigateToIntegrations
+                        )
+                    )
+                )
+            }
+
+            /* TODO: implement listen together!! */
+            item {
+                Material3SettingsGroup(
+                    title = "Listen together",
+                    items = listOf(
+                        Material3SettingsItem(
+                            Icons.Outlined.People,
+                            title = { Text("Listen together") },
+                            description = { Text("Listen music with friends in real-time") },
+                            onClick = {}
+                        ),
                     )
                 )
             }
@@ -131,7 +171,7 @@ fun SettingsScreen(
 
             item {
                 Material3SettingsGroup(
-                    title = "Data & Storage",
+                    title = "Storage & Data",
                     items = listOf(
                         Material3SettingsItem(
                             Icons.Outlined.Storage,
@@ -144,12 +184,6 @@ fun SettingsScreen(
                             title = { Text("Backup & Restore") },
                             description = { Text("Data backup and restore options") },
                             onClick = onNavigateToBackupRestore
-                        ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Link,
-                            title = { Text("Integrations") },
-                            description = { Text("Discord, Last.fm, and other services") },
-                            onClick = onNavigateToIntegrations
                         )
                     )
                 )
@@ -168,7 +202,6 @@ fun SettingsScreen(
                         Material3SettingsItem(
                             Icons.Outlined.Info,
                             title = { Text("About Metrolist") },
-                            description = { Text("Version 13.3.0 • Open source music player") },
                             onClick = onNavigateToAbout
                         )
                     )
