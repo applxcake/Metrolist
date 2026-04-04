@@ -749,18 +749,15 @@ private fun SpeedDialGrid(
             contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 16.dp,
         ) { page ->
-            var pageStartIndex = page * 9
-            var pageItems = items.drop(pageStartIndex).take(9)
+            val pageStartIndex = page * 9
+            val pageItems = items.drop(pageStartIndex).take(9)
 
             LazyHorizontalGrid(
                 modifier = Modifier.height(350.dp),
                 rows = GridCells.Fixed(3),
             ) {
-                if (page == 0) {
-                    pageStartIndex = 8
-                    pageItems = items.drop(pageStartIndex).take(8)
-
-                    item {
+                items(pageItems.size) { count ->
+                    if (count == 8 && page == 0) {
                         Dice(
                             items, modifier =
                                 Modifier
@@ -770,13 +767,9 @@ private fun SpeedDialGrid(
                             playerConnection = playerConnection,
                             scope = scope
                         )
-                    }
-                }
-
-                pageItems.forEach { item ->
-                    item {
+                    } else {
                         SpeedDialGridItem(
-                            item = item,
+                            item = pageItems[count],
                             modifier =
                                 Modifier
                                     .weight(1f)
