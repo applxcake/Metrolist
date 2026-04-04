@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Notifications
@@ -309,7 +310,7 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        homePageData?.sections?.forEachIndexed { index, section ->
+                        homePageData?.sections?.forEach { section ->
                             item { SectionTitle(title = section.title, label = section.subtitle) }
                             item {
                                 LazyRow(
@@ -522,7 +523,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    similarRecommendations?.forEachIndexed { index, rec ->
+    similarRecommendations?.forEach { rec ->
         item {
             SectionTitle(
                 title = rec.title.title,
@@ -577,7 +578,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    homePageSections.forEachIndexed { index, section ->
+    homePageSections.forEach { section ->
         item { SectionTitle(title = section.title, label = section.subtitle) }
         item {
             LazyRow(
@@ -747,13 +748,30 @@ private fun SpeedDialGrid(
             contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 16.dp,
         ) { page ->
-            val pageStartIndex = page * 9
-            val pageItems = items.drop(pageStartIndex).take(9)
+            var pageStartIndex = page * 9
+            var pageItems = items.drop(pageStartIndex).take(9)
 
             LazyHorizontalGrid(
                 modifier = Modifier.height(350.dp),
                 rows = GridCells.Fixed(3),
             ) {
+                if (page == 0) {
+                    pageStartIndex = 8
+                    pageItems = items.drop(pageStartIndex).take(8)
+
+                    item {
+                        Dice(
+                            items, modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .width(120.dp)
+                                    .padding(4.dp),
+                            playerConnection = playerConnection,
+                            scope = scope
+                        )
+                    }
+                }
+
                 pageItems.forEach { item ->
                     item {
                         SpeedDialGridItem(
@@ -802,6 +820,7 @@ private fun SpeedDialGrid(
                 }
             }
         }
+
     }
 }
 
@@ -824,7 +843,7 @@ private fun SpeedDialGridItem(
                 .aspectRatio(1f)
                 .clip(shape)
                 .clickable {
-                    /* TODO: open details screen on longclick somehow */
+                    /* TODO: open details screen onLongClick somehow */
                     playSong(item as SongItem, playerConnection, scope)
                 },
     ) {
@@ -864,6 +883,31 @@ private fun SpeedDialGridItem(
                 Modifier
                     .align(Alignment.BottomStart)
                     .padding(8.dp),
+        )
+    }
+}
+
+@Composable
+private fun Dice(
+    items: List<YTItem>,
+    modifier: Modifier = Modifier,
+    playerConnection: PlayerConnection?,
+    scope: CoroutineScope
+) {
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(ThumbnailCornerRadius))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable {
+                playSong(items.random() as SongItem, playerConnection, scope)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            modifier = Modifier.size(80.dp),
+            imageVector = Icons.Default.Casino,
+            contentDescription = null,
         )
     }
 }

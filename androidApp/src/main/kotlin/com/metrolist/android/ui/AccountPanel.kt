@@ -100,8 +100,10 @@ fun AccountPanel(
                     Text(
                         text = if (isLoggedIn) accountName else "Guest",
                         style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
+
                     if (isLoggedIn) {
                         Text(
                             text = "Signed in",
