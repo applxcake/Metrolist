@@ -3,7 +3,6 @@ package com.metrolist.android
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.music.ui.home.sections.UserPlaylist
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
