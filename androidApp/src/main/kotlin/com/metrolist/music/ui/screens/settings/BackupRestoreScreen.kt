@@ -1,4 +1,4 @@
-package com.metrolist.music.ui.screens
+package com.metrolist.music.ui.screens.settings
 
 import androidx.compose.runtime.Composable
 

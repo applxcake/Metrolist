@@ -1,32 +1,46 @@
 package com.metrolist.music.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Adb
+import androidx.compose.material.icons.outlined.AddLink
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Headset
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.*
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 
@@ -35,18 +49,35 @@ import com.metrolist.music.ui.component.Material3SettingsItem
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAppearance: () -> Unit,
+    onNavigateToAndroidAuto: () -> Unit,
     onNavigateToPlayerAudio: () -> Unit,
     onNavigateToContentFilters: () -> Unit,
     onNavigateToAiTranslation: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToStorage: () -> Unit,
     onNavigateToBackupRestore: () -> Unit,
-    onNavigateToAccount: () -> Unit,
-    onNavigateToIntegrations: () -> Unit,
     onNavigateToUpdates: () -> Unit,
-    onNavigateToAbout: () -> Unit
+    onNavigateToAbout: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val palette = MaterialTheme.colorScheme
+
+    val iconTones =
+        remember(palette) {
+            mapOf(
+                "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
+                "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
+                "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
+                "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
+                "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
+                "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
+                "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
+                "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
+                "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
+            )
+        }
+
+    fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -54,157 +85,166 @@ fun SettingsScreen(
             LargeTopAppBar(
                 title = { Text("Settings") },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                ),
-                scrollBehavior = scrollBehavior
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
             contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Material3SettingsGroup(
-                    title = "User Interface",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.Palette,
-                            title = { Text("Appearance") },
-                            description = { Text("Change the style of Metrolist") },
-                            onClick = onNavigateToAppearance
+                    title = "Interface",
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.Palette,
+                                title = { Text("Appearance") },
+                                description = { Text("Change the style of Metrolist") },
+                                iconContainerColor = tone("orange").second,
+                                iconTint = tone("orange").first,
+                                onClick = onNavigateToAppearance,
+                            ),
+                            // TODO: make this only appear if the user has `com.google.android.projection.gearhead` installed
+                            Material3SettingsItem(
+                                Icons.Outlined.DirectionsCar,
+                                title = { Text("Android Auto") },
+                                description = { Text("Change the Android Auto interface") },
+                                iconContainerColor = tone("orange").second,
+                                iconTint = tone("orange").first,
+                                onClick = onNavigateToAndroidAuto,
+                            ),
                         ),
-                        Material3SettingsItem(
-                            Icons.Outlined.DirectionsCar,
-                            title = { Text("Android Auto") },
-                            description = { Text("Change the Android Auto interface") },
-                            onClick = { /* TODO: implement android auto */ }
-                        )
-                    )
                 )
             }
 
             item {
                 Material3SettingsGroup(
-                    title = "Player & Content",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.PlayArrow,
-                            title = { Text("Player & audio") },
-                            description = { Text("Playback settings and audio preferences") },
-                            onClick = onNavigateToPlayerAudio
+                    title = "Playback",
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.PlayArrow,
+                                title = { Text("Player and audio") },
+                                description = { Text("Audio, crossfade, queue") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = onNavigateToPlayerAudio,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.Language,
+                                title = { Text("Content") },
+                                description = { Text("Language, feed, discovery") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = onNavigateToContentFilters,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.NightsStay,
+                                title = { Text("Sleep timer") },
+                                description = { Text("Starts sleep timer at a set time") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = {},
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.Lyrics,
+                                title = { Text("Lyrics") },
+                                description = { Text("Lyric fetching and translation") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = onNavigateToAiTranslation,
+                            ),
                         ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Language,
-                            title = { Text("Content") },
-                            description = { Text("Content filtering and display options") },
-                            onClick = onNavigateToContentFilters
-                        ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Translate,
-                            title = { Text("AI Lyrics translation") },
-                            description = { Text("AI-powered lyrics translation settings") },
-                            onClick = onNavigateToAiTranslation
-                        )
-                    )
                 )
             }
 
             item {
                 Material3SettingsGroup(
-                    title = "Integrations",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.Link,
-                            title = { Text("Integrations") },
-                            description = { Text("Discord, Last.fm, and other services") },
-                            onClick = onNavigateToIntegrations
-                        )
-                    )
-                )
-            }
-
-            /* TODO: implement listen together!! */
-            item {
-                Material3SettingsGroup(
-                    title = "Listen together",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.People,
-                            title = { Text("Listen together") },
-                            description = { Text("Listen music with friends in real-time") },
-                            onClick = {}
+                    title = "Privacy & Security",
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.Shield,
+                                title = { Text("Privacy") },
+                                description = { Text("History, screenshot restrictions") },
+                                iconContainerColor = tone("cyan").second,
+                                iconTint = tone("cyan").first,
+                                onClick = onNavigateToPrivacy,
+                            ),
                         ),
-                    )
-                )
-            }
-
-            item {
-                Material3SettingsGroup(
-                    title = "Privacy & Account",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.Lock,
-                            title = { Text("Privacy") },
-                            description = { Text("Listening history and data privacy controls") },
-                            onClick = onNavigateToPrivacy
-                        ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Person,
-                            title = { Text("Account") },
-                            description = { Text("Google account and authentication") },
-                            onClick = onNavigateToAccount
-                        )
-                    )
                 )
             }
 
             item {
                 Material3SettingsGroup(
                     title = "Storage & Data",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.Storage,
-                            title = { Text("Storage") },
-                            description = { Text("Cache management and storage settings") },
-                            onClick = onNavigateToStorage
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.Storage,
+                                title = { Text("Storage") },
+                                // TODO: Implement proper storage usage fetching
+                                description = { Text("0.56% used • 0.86 GB free") },
+                                iconContainerColor = tone("gold").second,
+                                iconTint = tone("gold").first,
+                                onClick = onNavigateToStorage,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.SettingsBackupRestore,
+                                title = { Text("Backup and restore") },
+                                description = { Text("Backup & restore, import playlists") },
+                                iconContainerColor = tone("gold").second,
+                                iconTint = tone("gold").first,
+                                onClick = onNavigateToBackupRestore,
+                            ),
                         ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Backup,
-                            title = { Text("Backup & Restore") },
-                            description = { Text("Data backup and restore options") },
-                            onClick = onNavigateToBackupRestore
-                        )
-                    )
                 )
             }
 
             item {
                 Material3SettingsGroup(
-                    title = "About",
-                    items = listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.SystemUpdate,
-                            title = { Text("Updates") },
-                            description = { Text("Check for app updates and changelog") },
-                            onClick = onNavigateToUpdates
+                    title = "Application & About",
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.AddLink,
+                                title = { Text("Open supported links") },
+                                description = { Text("Allow the application to open supported links") },
+                                iconContainerColor = tone("blue").second,
+                                iconTint = tone("blue").first,
+                                onClick = { /* TODO: implement supported links */ },
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.Adb,
+                                title = { Text("Updates") },
+                                description = { Text("Your Metrolist is up to date") },
+                                iconContainerColor = tone("neutral").second,
+                                iconTint = tone("neutral").first,
+                                onClick = onNavigateToUpdates,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.Info,
+                                title = { Text("About Metrolist") },
+                                iconContainerColor = tone("neutral").second,
+                                iconTint = tone("neutral").first,
+                                onClick = onNavigateToAbout,
+                            ),
                         ),
-                        Material3SettingsItem(
-                            Icons.Outlined.Info,
-                            title = { Text("About Metrolist") },
-                            onClick = onNavigateToAbout
-                        )
-                    )
                 )
             }
         }

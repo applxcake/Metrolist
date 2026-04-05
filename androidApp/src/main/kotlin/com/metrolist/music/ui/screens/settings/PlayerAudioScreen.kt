@@ -1,0 +1,163 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.music.ui.screens.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.metrolist.music.constants.*
+import com.metrolist.music.ui.component.Material3SettingsGroup
+import com.metrolist.music.ui.component.Material3SettingsItem
+
+@Composable
+fun PlayerAudioScreen(onNavigateBack: () -> Unit) {
+    val prefs = getPreferences()
+
+    SettingsSubScreen(
+        title = "Player & Audio",
+        onNavigateBack = onNavigateBack,
+    ) {
+        Material3SettingsGroup(
+            title = "Audio Quality",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Audio quality") },
+                        description = { Text("Current: ${prefs.audioQuality.value}") },
+                        onClick = { /* TODO: Show dialog */ },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Audio offload") },
+                        description = { Text("Reduces CPU usage during audio playback") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.audioOffload.value,
+                                onCheckedChange = { prefs.audioOffload.value = it },
+                            )
+                        },
+                        onClick = { prefs.audioOffload.value = !prefs.audioOffload.value },
+                    ),
+                ),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            title = "Playback Behavior",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Persistent queue") },
+                        description = { Text("Remembers queue between app sessions") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.persistentQueue.value,
+                                onCheckedChange = { prefs.persistentQueue.value = it },
+                            )
+                        },
+                        onClick = { prefs.persistentQueue.value = !prefs.persistentQueue.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Persistent shuffle across queues") },
+                        description = { Text("Maintains shuffle state when switching between queues") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.persistentShuffleAcrossQueues.value,
+                                onCheckedChange = { prefs.persistentShuffleAcrossQueues.value = it },
+                            )
+                        },
+                        onClick = { prefs.persistentShuffleAcrossQueues.value = !prefs.persistentShuffleAcrossQueues.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Remember shuffle and repeat") },
+                        description = { Text("Remembers shuffle and repeat mode between sessions") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.rememberShuffleAndRepeat.value,
+                                onCheckedChange = { prefs.rememberShuffleAndRepeat.value = it },
+                            )
+                        },
+                        onClick = { prefs.rememberShuffleAndRepeat.value = !prefs.rememberShuffleAndRepeat.value },
+                    ),
+                ),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            title = "Player Interface",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Hide player thumbnail") },
+                        description = { Text("Hides album artwork thumbnail in player") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.hidePlayerThumbnail.value,
+                                onCheckedChange = { prefs.hidePlayerThumbnail.value = it },
+                            )
+                        },
+                        onClick = { prefs.hidePlayerThumbnail.value = !prefs.hidePlayerThumbnail.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Crop album art") },
+                        description = { Text("Crops album artwork to fit player dimensions") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.cropAlbumArt.value,
+                                onCheckedChange = { prefs.cropAlbumArt.value = it },
+                            )
+                        },
+                        onClick = { prefs.cropAlbumArt.value = !prefs.cropAlbumArt.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Show lyrics") },
+                        description = { Text("Displays lyrics in the player when available") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.showLyrics.value,
+                                onCheckedChange = { prefs.showLyrics.value = it },
+                            )
+                        },
+                        onClick = { prefs.showLyrics.value = !prefs.showLyrics.value },
+                    ),
+                ),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            title = "Advanced",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Seek extra seconds") },
+                        description = { Text("Adds extra seconds when seeking forward/backward") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.seekExtraSeconds.value,
+                                onCheckedChange = { prefs.seekExtraSeconds.value = it },
+                            )
+                        },
+                        onClick = { prefs.seekExtraSeconds.value = !prefs.seekExtraSeconds.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Pause on mute") },
+                        description = { Text("Automatically pauses playback when volume is muted") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.pauseOnMute.value,
+                                onCheckedChange = { prefs.pauseOnMute.value = it },
+                            )
+                        },
+                        onClick = { prefs.pauseOnMute.value = !prefs.pauseOnMute.value },
+                    ),
+                ),
+        )
+    }
+}

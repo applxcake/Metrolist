@@ -345,11 +345,41 @@
     <string name="lyrics_offset">Lyrics Offset</string>
 
     <!-- Material 3 Settings Sections -->
+    <string name="settings_title">Settings</string>
     <string name="settings_section_ui">Interface</string>
     <string name="settings_section_privacy">Privacy &amp; Security</string>
     <string name="settings_section_player_content">Player &amp; Content</string>
+    <string name="settings_section_listen_together">Listen together</string>
     <string name="settings_section_storage">Storage &amp; Data</string>
+    <string name="settings_section_application_about">Application &amp; About</string>
     <string name="settings_section_system">System &amp; About</string>
+
+    <!-- Settings home items -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_android_auto">Android Auto</string>
+    <string name="settings_appearance_desc">Change the style of Metrolist</string>
+    <string name="settings_android_auto_desc">Change the Android Auto interface</string>
+    <string name="settings_player_audio">Player &amp; audio</string>
+    <string name="settings_player_audio_desc">Playback settings and audio preferences</string>
+    <string name="settings_sleep_timer">Sleep timer</string>
+    <string name="settings_sleep_timer_desc">Start a sleep timer at a set time</string>
+    <string name="settings_content">Content</string>
+    <string name="settings_content_desc">Language, feed, discovery</string>
+    <string name="settings_ai_lyrics_translation">AI Lyrics translation</string>
+    <string name="settings_ai_translation_desc">Translate lyrics</string>
+    <string name="settings_listen_together">Listen together</string>
+    <string name="settings_listen_together_desc">Listen music with friends in real-time</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_desc">History, screenshot</string>
+    <string name="settings_open_supported_links">Open supported link</string>
+    <string name="settings_storage_desc">Cache, backup, storage</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_backup_restore_desc">Backup &amp; restore, import playlists</string>
+    <string name="settings_backup_restore">Backup &amp; restore</string>
+    <string name="settings_open_supported_links_desc">Authorize the application to open supported links</string>
+    <string name="settings_app_update">App update</string>
+    <string name="settings_app_update_desc">Your Metrolist is up to date</string>
+    <string name="settings_about_metrolist">About Metrolist</string>
 
     <!-- Updater -->
     <string name="updater">Updater</string>

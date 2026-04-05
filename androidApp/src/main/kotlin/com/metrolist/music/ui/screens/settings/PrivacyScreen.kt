@@ -1,0 +1,168 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.music.ui.screens.settings
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.metrolist.music.constants.getPreferences
+import com.metrolist.music.ui.component.Material3SettingsGroup
+import com.metrolist.music.ui.component.Material3SettingsItem
+import com.metrolist.music.viewmodels.PrivacyViewModel
+
+@Composable
+fun PrivacyScreen(
+    onNavigateBack: () -> Unit,
+    viewModel: PrivacyViewModel = hiltViewModel(),
+) {
+    val prefs = getPreferences()
+    var showClearListenDialog by remember { mutableStateOf(false) }
+    var showClearSearchDialog by remember { mutableStateOf(false) }
+
+    SettingsSubScreen(
+        title = "Privacy",
+        onNavigateBack = onNavigateBack,
+    ) {
+        Material3SettingsGroup(
+            title = "History & Data",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Pause listen history") },
+                        description = { Text("Stops recording played songs to your local history") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.pauseListenHistory.value,
+                                onCheckedChange = { prefs.pauseListenHistory.value = it },
+                            )
+                        },
+                        onClick = { prefs.pauseListenHistory.value = !prefs.pauseListenHistory.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Clear listen history") },
+                        description = { Text("Permanently deletes all locally stored play history") },
+                        onClick = { showClearListenDialog = true },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Pause search history") },
+                        description = { Text("Stops saving your search queries") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.pauseSearchHistory.value,
+                                onCheckedChange = { prefs.pauseSearchHistory.value = it },
+                            )
+                        },
+                        onClick = { prefs.pauseSearchHistory.value = !prefs.pauseSearchHistory.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Clear search history") },
+                        description = { Text("Removes all saved search queries") },
+                        onClick = { showClearSearchDialog = true },
+                    ),
+                ),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            title = "Security",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Disable screenshots") },
+                        description = { Text("Prevent taking screenshots or screen recordings within the app") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.disableScreenshot.value,
+                                onCheckedChange = { prefs.disableScreenshot.value = it },
+                            )
+                        },
+                        onClick = { prefs.disableScreenshot.value = !prefs.disableScreenshot.value },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Developer mode") },
+                        description = { Text("Enable experimental features and additional logging") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.developerMode.value,
+                                onCheckedChange = { prefs.developerMode.value = it },
+                            )
+                        },
+                        onClick = { prefs.developerMode.value = !prefs.developerMode.value },
+                    ),
+                ),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            title = "Network",
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Proxy settings") },
+                        description = { Text("Configure network proxy for internet connections") },
+                        trailingContent = {
+                            Switch(
+                                checked = prefs.proxyEnabled.value,
+                                onCheckedChange = { prefs.proxyEnabled.value = it },
+                            )
+                        },
+                        onClick = { prefs.proxyEnabled.value = !prefs.proxyEnabled.value },
+                    ),
+                ),
+        )
+    }
+
+    if (showClearListenDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearListenDialog = false },
+            title = { Text("Clear listen history?") },
+            text = { Text("This will permanently delete all locally stored play history. This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearListenHistory()
+                        showClearListenDialog = false
+                    },
+                ) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearListenDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showClearSearchDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearSearchDialog = false },
+            title = { Text("Clear search history?") },
+            text = { Text("This will remove all saved search queries. This cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.clearSearchHistory()
+                        showClearSearchDialog = false
+                    },
+                ) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearSearchDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}

@@ -37,7 +37,11 @@ Metrolist is a 3rd party YouTube Music client written in Kotlin. It follows mate
 1. After making changes to the code, you should build the app to ensure that there are no compilation errors. Use the following command from the root directory of the project:
 
 ```bash
-./gradlew :app:assembleFossDebug
+./gradlew :androidApp:assembleDebug
+```
+OR
+```bash
+./gradlew :desktopApp:assembleDebug
 ```
 
 2. If the build is not successful, review the error messages, fix the issues in your code, and try building again.
