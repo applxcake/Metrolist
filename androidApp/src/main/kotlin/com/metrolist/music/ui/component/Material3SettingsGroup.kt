@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Android 16 style flat settings group component - the only design
+ * Android 16 style flat settings group component
  * @param title The title of the settings group
  * @param items List of settings items to display
  */

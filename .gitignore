@@ -3,6 +3,7 @@
 build/
 !gradle/wrapper/gradle-wrapper.jar
 .kotlin/
+gradle/gradle-daemon-jvm.properties
 
 # IntelliJ IDEA
 .idea/
@@ -35,3 +36,5 @@ Thumbs.db
 .kotlin/errors/
 external/
 stuff/
+*.log
+*.txt

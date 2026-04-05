@@ -32,15 +32,17 @@ import androidx.navigation.navArgument
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.screens.*
-import com.metrolist.music.ui.screens.settings.AboutScreen
-import com.metrolist.music.ui.screens.settings.AiTranslationScreen
-import com.metrolist.music.ui.screens.settings.AppearanceScreen
-import com.metrolist.music.ui.screens.settings.BackupRestoreScreen
-import com.metrolist.music.ui.screens.settings.ContentFiltersScreen
-import com.metrolist.music.ui.screens.settings.PlayerAudioScreen
-import com.metrolist.music.ui.screens.settings.PrivacyScreen
-import com.metrolist.music.ui.screens.settings.StorageScreen
-import com.metrolist.music.ui.screens.settings.UpdatesScreen
+import com.metrolist.music.ui.screens.settings.AboutSettingsScreen
+import com.metrolist.music.ui.screens.settings.AiTranslationSettingsScreen
+import com.metrolist.music.ui.screens.settings.AndroidAutoSettingsScreen
+import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
+import com.metrolist.music.ui.screens.settings.BackupRestoreSettingsScreen
+import com.metrolist.music.ui.screens.settings.ContentFiltersSettingsScreen
+import com.metrolist.music.ui.screens.settings.PlayerAudioSettingsScreen
+import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
+import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
+import com.metrolist.music.ui.screens.settings.UpdatesSettingsScreen
 import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 
 sealed class Screen(
@@ -245,7 +247,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AppearanceScreen(
+            AppearanceSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -257,9 +259,9 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            /*AndroidAutoScreen(
+            AndroidAutoSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
-            )*/
+            )
         }
 
         composable(
@@ -269,7 +271,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            PlayerAudioScreen(
+            PlayerAudioSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -281,7 +283,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            ContentFiltersScreen(
+            ContentFiltersSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -293,7 +295,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AiTranslationScreen(
+            AiTranslationSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -305,7 +307,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            PrivacyScreen(
+            PrivacySettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -317,7 +319,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            StorageScreen(
+            StorageSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -329,7 +331,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            BackupRestoreScreen(
+            BackupRestoreSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -353,7 +355,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            UpdatesScreen(
+            UpdatesSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -365,7 +367,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AboutScreen(
+            AboutSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
         }

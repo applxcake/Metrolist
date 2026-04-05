@@ -7,12 +7,12 @@ package com.metrolist.music.ui.screens
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import com.metrolist.music.ui.screens.settings.SettingsSubScreen
+import com.metrolist.music.ui.screens.settings.LegacySettingsSubScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IntegrationsScreen(onNavigateBack: () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    SettingsSubScreen(title = "Integrations", onNavigateBack = onNavigateBack)
+    LegacySettingsSubScreen(title = "Integrations", onNavigateBack = onNavigateBack)
 }
