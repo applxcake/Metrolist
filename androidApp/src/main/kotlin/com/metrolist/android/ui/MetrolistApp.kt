@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.media3.common.util.UnstableApi
 import androidx.navigation.compose.rememberNavController
 import com.metrolist.android.auth.AuthManagerViewModel
 import com.metrolist.music.playback.LocalPlayerConnection
@@ -44,7 +43,7 @@ import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
     val darkTheme = isSystemInDarkTheme()
