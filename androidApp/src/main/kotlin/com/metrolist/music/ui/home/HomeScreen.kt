@@ -239,6 +239,7 @@ fun HomeScreen(
                         }
                     }
 
+                    /* TODO: implement recap playlists and also new releases (it's already in the view model) */
                     !uiState.isLoading -> {
                         renderHomeSections(
                             uiState = uiState,
@@ -321,7 +322,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     quickPicks?.takeIf { it.isNotEmpty() }?.let { qp ->
         item {
             SectionTitle(
-                title = "More Quick picks",
+                title = "Quick picks",
                 onPlayAllClick = { playQueue(qp, 0, playerConnection) },
             )
         }
@@ -354,13 +355,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    dailyDiscover?.takeIf { it.isNotEmpty() }?.let { dd ->
-        item {
-            DailyDiscoverCarousel(items = dd, onPlaySong = { song ->
-                playSong(song, playerConnection, scope)
-            })
-        }
-    }
 
     keepListening?.takeIf { it.isNotEmpty() }?.let { kl ->
         item { SectionTitle(title = "Keep listening") }
@@ -406,6 +400,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
+    dailyDiscover?.takeIf { it.isNotEmpty() }?.let { dd ->
+        item {
+            DailyDiscoverCarousel(items = dd, onPlaySong = { song ->
+                playSong(song, playerConnection, scope)
+            })
+        }
+    }
+
     forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { ff ->
         item {
             SectionTitle(
@@ -421,6 +423,34 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                     playSong(song, playerConnection, scope)
                 },
             )
+        }
+    }
+
+    moodAndGenres?.takeIf { it.isNotEmpty() }?.let { mg ->
+        item { SectionTitle(title = "Mood and genres") }
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(mg) { _, item ->
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            handleItemClick(
+                                item,
+                                onNavigateToAlbum,
+                                onNavigateToArtist,
+                                onNavigateToPlaylist,
+                                onNavigateToPodcast,
+                                playerConnection,
+                                scope
+                            )
+                        },
+                        label = { Text(item.title) },
+                    )
+                }
+            }
         }
     }
 
@@ -470,55 +500,30 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     }
 
     homePageSections.forEach { section ->
-        item { SectionTitle(title = section.title, label = section.subtitle) }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(section.items) { _, item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = {
-                            handleItemClick(
-                                item,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
-
-    moodAndGenres?.takeIf { it.isNotEmpty() }?.let { mg ->
-        item { SectionTitle(title = "Mood and genres") }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(mg) { _, item ->
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            handleItemClick(
-                                item,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope
-                            )
-                        },
-                        label = { Text(item.title) },
-                    )
+        // Filter out certain sections in order to prevent duplicates (e.g. there might be 2 "Quick Picks" sections)
+        if (!section.title.contains("([Qq]uick\\s?picks?|made\\sfor\\syou|for\\syou)".toRegex())) {
+            item { SectionTitle(title = section.title, label = section.subtitle) }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(section.items) { _, item ->
+                        YtGridItem(
+                            item = item,
+                            onClick = {
+                                handleItemClick(
+                                    item,
+                                    onNavigateToAlbum,
+                                    onNavigateToArtist,
+                                    onNavigateToPlaylist,
+                                    onNavigateToPodcast,
+                                    playerConnection,
+                                    scope
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
