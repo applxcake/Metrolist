@@ -26,6 +26,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class UserPlaylist(
+    val id: String,
+    val name: String,
+    val thumbnailUrl: String?,
+    val songCount: Int?,
+    val author: String? = null,
+    val isAutoPlaylist: Boolean = false,
+)
+
 @HiltViewModel
 class HomeViewModel
     @Inject
@@ -63,7 +72,7 @@ class HomeViewModel
                             chips = homePageData.chips,
                             // Try to identify sections by their titles
                             trending = findSectionSongs(sections, listOf("trending", "trend", "hot", "popular")),
-                            quickPicks = findSectionSongs(sections, listOf("quick pick", "quickpick", "for you", "made for you")),
+                            quickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you")),
                             newReleases = findSectionAlbums(sections, listOf("new release", "new album", "just released")),
                             moodsAndGenres = findMoodsAndGenres(sections),
                             podcasts = findSectionPodcasts(sections, listOf("podcast", "episode")),
