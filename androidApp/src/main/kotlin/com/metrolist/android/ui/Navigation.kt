@@ -81,14 +81,8 @@ fun MetrolistNavHost(
                 onNavigateToPlaylist = { playlistId ->
                     navController.navigate("playlist/$playlistId")
                 },
-                onNavigateToSettings = {
-                    navController.navigate(Screen.Settings.route)
-                },
                 onNavigateToAccount = {
                     onToggleAccountPanel()
-                },
-                onNavigateToIntegrations = {
-                    navController.navigate("integrations")
                 },
                 onNavigateToPodcast = { podcastId ->
                     navController.navigate("podcast/$podcastId")
