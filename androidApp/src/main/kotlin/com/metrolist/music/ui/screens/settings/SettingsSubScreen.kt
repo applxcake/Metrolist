@@ -1,112 +1,238 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.music.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.music.R
+import androidx.compose.ui.unit.sp
 
 /**
- * New LazyColumn-based settings sub-screen for modern settings screens
+ * Settings sub-screen container that follows Material 3 Expressive design.
+ * Similar to the main settings screen but without icons on items.
+ *
+ * @param title The title displayed in the top app bar
+ * @param onNavigateBack Callback when user navigates back
+ * @param content The content of the sub-screen, use [SettingsSubScreenGroup] to organize items
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSubScreen(
     title: String,
     onNavigateBack: () -> Unit,
-    content: LazyListScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-    ) {
-        Spacer(Modifier.height(8.dp))
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-        IconButton(
-            onClick = onNavigateBack,
-            modifier = Modifier.size(40.dp).padding(start = 16.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-        }
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        )
-
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            MediumTopAppBar(
+                title = {
+                    Text(
+                        text = title,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFDEE3E6),
+                        lineHeight = 40.sp,
+                    )
+                },
+                navigationIcon = {
+                    FilledTonalIconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        navigationIconContentColor = Color.Unspecified,
+                        titleContentColor = Color.Unspecified,
+                        actionIconContentColor = Color.Unspecified,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
+        ) {
+            item {
+                content()
+            }
+        }
     }
 }
 
 /**
- * Legacy Column-based settings sub-screen for backward compatibility
- * TODO: Migrate legacy screens to use the LazyColumn version above
+ * A group of settings items within a sub-screen.
+ * Follows Material 3 Expressive design with rounded corners and grouped cards.
+ *
+ * @param title Optional group title displayed in primary color
+ * @param items List of settings items to display
  */
 @Composable
-fun LegacySettingsSubScreen(
-    title: String,
-    onNavigateBack: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit = {},
+fun SettingsSubScreenGroup(
+    title: String? = null,
+    items: List<SettingsSubScreenItem>,
 ) {
     Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Spacer(Modifier.height(8.dp))
-
-        IconButton(
-            onClick = onNavigateBack,
-            modifier = Modifier.size(40.dp).padding(start = 16.dp),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+        title?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier.padding(
+                        bottom = 12.dp,
+                        top = 8.dp,
+                        start = 24.dp,
+                        end = 24.dp,
+                    ),
+            )
         }
 
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        )
-
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-            content = content,
-        )
+        if (items.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items.forEachIndexed { index, item ->
+                    SettingsSubScreenItemRow(
+                        item = item,
+                        isFirst = index == 0,
+                        isLast = index == items.lastIndex,
+                    )
+                }
+            }
+        }
     }
 }
+
+/**
+ * Individual settings item row without icons
+ */
+@Composable
+private fun SettingsSubScreenItemRow(
+    item: SettingsSubScreenItem,
+    isFirst: Boolean = false,
+    isLast: Boolean = false,
+) {
+    val cornerRadius = 20.dp
+    val reducedRadius = 5.dp
+
+    val shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) cornerRadius else reducedRadius,
+            topEnd = if (isFirst) cornerRadius else reducedRadius,
+            bottomStart = if (isLast) cornerRadius else reducedRadius,
+            bottomEnd = if (isLast) cornerRadius else reducedRadius,
+        )
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = shape,
+                ).clickable(
+                    enabled = item.enabled && item.onClick != null,
+                    onClick = { item.onClick?.invoke() },
+                ).padding(
+                    horizontal = 16.dp,
+                    vertical = 16.dp,
+                ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = item.title,
+                style =
+                    MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.Normal,
+                        color =
+                            if (!item.enabled) {
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                    ),
+            )
+
+            item.description?.let { desc ->
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = desc,
+                    style =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            color =
+                                if (!item.enabled) {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        ),
+                )
+            }
+        }
+
+        item.trailingContent?.let { trailing ->
+            Spacer(modifier = Modifier.width(8.dp))
+            trailing()
+        }
+    }
+}
+
+/**
+ * Data class for settings sub-screen items (no icons)
+ */
+data class SettingsSubScreenItem(
+    val title: String,
+    val description: String? = null,
+    val trailingContent: (@Composable () -> Unit)? = null,
+    val enabled: Boolean = true,
+    val onClick: (() -> Unit)? = null,
+)

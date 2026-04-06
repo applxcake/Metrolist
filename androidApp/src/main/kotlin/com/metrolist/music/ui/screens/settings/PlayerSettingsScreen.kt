@@ -5,109 +5,120 @@
 
 package com.metrolist.music.ui.screens.settings
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.metrolist.music.ui.component.Material3SettingsGroup
-import com.metrolist.music.ui.component.Material3SettingsItem
+import com.metrolist.music.constants.AudioQuality
 
+/**
+ * Example Player Settings screen demonstrating the settings sub-screen components.
+ * This serves as a reference implementation for creating new settings sub-screens.
+ */
 @Composable
-fun PlayerSettingsScreen(onNavigateBack: () -> Unit) {
-    // Stubbed state variables for demonstration
-    var enableSkipSilence by remember { mutableStateOf(false) }
-    var enableAudioNormalization by remember { mutableStateOf(true) }
-    var enablePersistentQueue by remember { mutableStateOf(true) }
-    var enableAutoPlay by remember { mutableStateOf(false) }
-    var enableGaplessPlayback by remember { mutableStateOf(true) }
+fun PlayerSettingsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToPlayerStyle: () -> Unit = {},
+) {
+    // Example state - in a real implementation, these would come from Preferences
+    var hidePlayerThumbnail by remember { mutableStateOf(false) }
+    var enableSwipeToChangeTrack by remember { mutableStateOf(true) }
+    var swipeSensitivity by remember { mutableIntStateOf(73) }
+    var defaultOpenTab by remember { mutableStateOf(DefaultOpenTab.HOME) }
+    var defaultLibraryChip by remember { mutableStateOf(DefaultLibraryChip.LIBRARY) }
 
-    LegacySettingsSubScreen(
-        title = "Player Settings",
+    SettingsSubScreen(
+        title = "Player",
         onNavigateBack = onNavigateBack,
     ) {
-        Material3SettingsGroup(
-            title = "Playback",
+        // Player section
+        SettingsSubScreenGroup(
+            title = "Player",
             items =
                 listOf(
-                    Material3SettingsItem(
-                        title = { Text("Audio normalization") },
-                        description = { Text("Normalize volume across tracks") },
-                        trailingContent = {
-                            Switch(
-                                checked = enableAudioNormalization,
-                                onCheckedChange = { enableAudioNormalization = it },
-                            )
-                        },
-                        onClick = { enableAudioNormalization = !enableAudioNormalization },
+                    // Navigation item to sub-screen
+                    NavigationSettingsItem(
+                        title = "Player style",
+                        description = "Player, cover, background, slider, button colors",
+                        onClick = onNavigateToPlayerStyle,
                     ),
-                    Material3SettingsItem(
-                        title = { Text("Gapless playback") },
-                        description = { Text("Seamless transitions between tracks") },
-                        trailingContent = {
-                            Switch(
-                                checked = enableGaplessPlayback,
-                                onCheckedChange = { enableGaplessPlayback = it },
-                            )
-                        },
-                        onClick = { enableGaplessPlayback = !enableGaplessPlayback },
+                    // Switch items
+                    SwitchSettingsItem(
+                        title = "Hide player thumbnail",
+                        description = "Replace album artwork with app logo player",
+                        checked = hidePlayerThumbnail,
+                        onCheckedChange = { hidePlayerThumbnail = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = "Enable swipe to change track",
+                        checked = enableSwipeToChangeTrack,
+                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                    ),
+                    // Integer/Percentage chooser
+                    IntegerChooserSettingsItem(
+                        title = "Mini player swipe sensitivity",
+                        value = swipeSensitivity,
+                        valueRange = 0f..100f,
+                        steps = 99,
+                        isPercentage = true,
+                        onValueChange = { swipeSensitivity = it },
                     ),
                 ),
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-            title = "Queue",
+        // Misc section
+        SettingsSubScreenGroup(
+            title = "Misc",
             items =
                 listOf(
-                    Material3SettingsItem(
-                        title = { Text("Persistent queue") },
-                        description = { Text("Remember queue between app restarts") },
-                        trailingContent = {
-                            Switch(
-                                checked = enablePersistentQueue,
-                                onCheckedChange = { enablePersistentQueue = it },
-                            )
-                        },
-                        onClick = { enablePersistentQueue = !enablePersistentQueue },
+                    // List chooser with enum
+                    ListChooserSettingsItem(
+                        title = "Default open tab",
+                        options = DefaultOpenTab.entries,
+                        selectedOption = defaultOpenTab,
+                        optionToString = { it.displayName },
+                        onOptionSelected = { defaultOpenTab = it },
                     ),
-                    Material3SettingsItem(
-                        title = { Text("Skip silence") },
-                        description = { Text("Skip silent parts in tracks") },
-                        trailingContent = {
-                            Switch(
-                                checked = enableSkipSilence,
-                                onCheckedChange = { enableSkipSilence = it },
-                            )
-                        },
-                        onClick = { enableSkipSilence = !enableSkipSilence },
+                    ListChooserSettingsItem(
+                        title = "Change default library chip",
+                        options = DefaultLibraryChip.entries,
+                        selectedOption = defaultLibraryChip,
+                        optionToString = { it.displayName },
+                        onOptionSelected = { defaultLibraryChip = it },
                     ),
                 ),
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-            title = "Controls",
+        // Audio section with more examples
+        SettingsSubScreenGroup(
+            title = "Audio",
             items =
                 listOf(
-                    Material3SettingsItem(
-                        title = { Text("Auto play") },
-                        description = { Text("Automatically play similar songs when queue ends") },
-                        trailingContent = {
-                            Switch(
-                                checked = enableAutoPlay,
-                                onCheckedChange = { enableAutoPlay = it },
-                            )
+                    // Raw integer chooser (not percentage)
+                    IntegerChooserSettingsItem(
+                        title = "Crossfade duration",
+                        description = "Seconds of overlap between songs",
+                        value = 5,
+                        valueRange = 0f..15f,
+                        steps = 14,
+                        isPercentage = false,
+                        onValueChange = { /* Save to preferences */ },
+                    ),
+                    // List chooser with custom type
+                    ListChooserSettingsItem(
+                        title = "Audio quality",
+                        options = AudioQuality.entries,
+                        selectedOption = AudioQuality.AUTO,
+                        optionToString = {
+                            when (it) {
+                                AudioQuality.AUTO -> "Auto"
+                                AudioQuality.HIGH -> "High"
+                                AudioQuality.LOW -> "Low"
+                            }
                         },
-                        onClick = { enableAutoPlay = !enableAutoPlay },
+                        onOptionSelected = { /* Save to preferences */ },
                     ),
                 ),
         )

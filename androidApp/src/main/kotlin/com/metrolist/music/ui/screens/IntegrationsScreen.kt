@@ -5,161 +5,131 @@
 
 package com.metrolist.music.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.music.R
-import com.metrolist.music.constants.EnableDiscordRPCKey
-import com.metrolist.music.discord.DiscordLoginDialog
-import com.metrolist.music.discord.DiscordTokenManager
+import androidx.compose.ui.unit.sp
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.rememberPreference
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun IntegrationsScreen(onNavigateBack: () -> Unit) {
+fun IntegrationsScreen(
+    onNavigateBack: () -> Unit,
+    onNavigateToLastFM: () -> Unit,
+    onNavigateToDiscord: () -> Unit,
+    onNavigateToListenTogether: () -> Unit,
+) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val palette = MaterialTheme.colorScheme
 
-    var enableDiscordRpc by rememberPreference(EnableDiscordRPCKey, false)
-    var showLoginDialog by remember { mutableStateOf(false) }
-    var tokenConfigured by remember { mutableStateOf(false) }
-    var maskedToken by remember { mutableStateOf<String?>(null) }
-
-    val tokenManager = remember { DiscordTokenManager(context) }
-
-    LaunchedEffect(enableDiscordRpc, tokenManager) {
-        if (enableDiscordRpc) {
-            val token = tokenManager.getToken()
-            tokenConfigured = token != null
-            maskedToken = token?.let { DiscordTokenManager.maskToken(it) }
-        } else {
-            tokenConfigured = false
-            maskedToken = null
+    val iconTones =
+        remember(palette) {
+            mapOf(
+                "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
+                "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
+                "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
+                "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
+                "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
+                "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
+                "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
+                "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
+                "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
+            )
         }
-    }
+
+    fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text("Integrations") },
+            MediumTopAppBar(
+                title = {
+                    Text(
+                        text = "Integrations",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFFDEE3E6),
+                        lineHeight = 40.sp,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                ),
-                scrollBehavior = scrollBehavior
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        navigationIconContentColor = Color.Unspecified,
+                        titleContentColor = Color.Unspecified,
+                        actionIconContentColor = Color.Unspecified,
+                    ),
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .padding(top = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+        LazyColumn(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Material3SettingsGroup(
-                title = stringResource(R.string.discord_rpc_title),
-                items = listOf(
-                    Material3SettingsItem(
-                        icon = Icons.Default.Notifications,
-                        title = { Text(stringResource(R.string.discord_rpc_enable)) },
-                        description = { Text(stringResource(R.string.discord_rpc_description)) },
-                        trailingContent = {
-                            Switch(
-                                checked = enableDiscordRpc,
-                                onCheckedChange = { enabled ->
-                                    enableDiscordRpc = enabled
-                                }
-                            )
-                        }
-                    )
-                )
-            )
-
-            if (enableDiscordRpc) {
-                val discordItems = buildList {
-                    if (!tokenConfigured) {
-                        add(
-                            Material3SettingsItem(
-                                icon = Icons.Default.Notifications,
-                                title = { Text(stringResource(R.string.discord_rpc_login)) },
-                                onClick = { showLoginDialog = true }
-                            )
-                        )
-                    } else {
-                        add(
-                            Material3SettingsItem(
-                                icon = Icons.Default.Lock,
-                                title = { Text(stringResource(R.string.discord_rpc_token_configured)) },
-                                description = { maskedToken?.let { Text(it) } }
-                            )
-                        )
-                        add(
-                            Material3SettingsItem(
-                                icon = Icons.Default.Delete,
-                                title = { Text(stringResource(R.string.discord_rpc_remove_token)) },
-                                onClick = {
-                                    scope.launch {
-                                        tokenManager.clearToken()
-                                        tokenConfigured = false
-                                        maskedToken = null
-                                    }
-                                }
-                            )
-                        )
-                    }
-                }
-
+            item {
                 Material3SettingsGroup(
-                    items = discordItems
-                )
-
-                Text(
-                    text = stringResource(R.string.discord_rpc_tos_warning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                Icons.Outlined.AccountTree,
+                                title = { Text("Discord") },
+                                description = { Text("Display your current track in your Discord profile") },
+                                iconContainerColor = tone("orange").second,
+                                iconTint = tone("orange").first,
+                                onClick = onNavigateToDiscord,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.AccountTree,
+                                title = { Text("Last.fm") },
+                                description = { Text("Scrobble your current track in your Last.fm profile") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = onNavigateToLastFM,
+                            ),
+                            Material3SettingsItem(
+                                Icons.Outlined.PeopleOutline,
+                                title = { Text("Listen Together") },
+                                description = { Text("Listen music with friends in real-time") },
+                                iconContainerColor = tone("cyan").second,
+                                iconTint = tone("cyan").first,
+                                onClick = onNavigateToListenTogether,
+                            ),
+                        ),
                 )
             }
         }
-    }
-
-    if (showLoginDialog) {
-        DiscordLoginDialog(
-            onDismiss = { showLoginDialog = false },
-            onTokenCaptured = { token ->
-                scope.launch {
-                    val saved = tokenManager.saveToken(token)
-                    if (saved) {
-                        tokenConfigured = true
-                        maskedToken = DiscordTokenManager.maskToken(token)
-                    }
-                }
-                showLoginDialog = false
-            }
-        )
     }
 }

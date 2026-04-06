@@ -28,21 +28,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.metrolist.android.ui.AlbumScreen
 import com.metrolist.android.ui.ArtistScreen
-import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.screens.*
-import com.metrolist.music.ui.screens.settings.AboutSettingsScreen
-import com.metrolist.music.ui.screens.settings.AiTranslationSettingsScreen
-import com.metrolist.music.ui.screens.settings.AndroidAutoSettingsScreen
 import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
-import com.metrolist.music.ui.screens.settings.BackupRestoreSettingsScreen
-import com.metrolist.music.ui.screens.settings.ContentFiltersSettingsScreen
-import com.metrolist.music.ui.screens.settings.PlayerAudioSettingsScreen
+import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
-import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
-import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
-import com.metrolist.music.ui.screens.settings.UpdatesSettingsScreen
+import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 
 sealed class Screen(
     val route: String,
@@ -246,15 +238,33 @@ fun MetrolistNavHost(
 
         // Settings sub-screens
         composable(
-            route = "appearance",
+            route = "privacy",
             enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             exitTransition = { fadeOut(tween(90)) },
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AppearanceSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement PrivacySettingsScreen
+        }
+
+        composable(
+            route = "storage",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            // TODO: Implement StorageSettingsScreen
+        }
+
+        composable(
+            route = "backup_restore",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            // TODO: Implement
         }
 
         composable(
@@ -264,9 +274,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AndroidAutoSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -276,8 +284,9 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            PlayerAudioSettingsScreen(
+            PlayerSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToPlayerStyle = { /* TODO: Navigate to player style screen */ },
             )
         }
 
@@ -288,9 +297,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            ContentFiltersSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -300,9 +307,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AiTranslationSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -312,9 +317,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            PrivacySettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -324,9 +327,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            StorageSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -336,9 +337,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            BackupRestoreSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
 
         composable(
@@ -350,6 +349,9 @@ fun MetrolistNavHost(
         ) {
             IntegrationsScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToLastFM = { navController.navigate("integrations/lastfm") },
+                onNavigateToDiscord = { navController.navigate("integrations/discord") },
+                onNavigateToListenTogether = { navController.navigate("integrations/listentogether") },
             )
         }
 
@@ -360,9 +362,49 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            UpdatesSettingsScreen(
+            // TODO: Implement UpdatesSettingsScreen
+        }
+
+        composable(
+            route = "integrations/lastfm",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            // TODO: Implement
+        }
+
+        composable(
+            route = "integrations/discord",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            DiscordSettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
             )
+        }
+
+        composable(
+            route = "integrations/listentogether",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            // TODO: Implement
+        }
+
+        composable(
+            route = "updates",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            // TODO: Implement
         }
 
         composable(
@@ -372,9 +414,7 @@ fun MetrolistNavHost(
             popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             popExitTransition = { fadeOut(tween(90)) },
         ) {
-            AboutSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
-            )
+            // TODO: Implement
         }
     }
 }

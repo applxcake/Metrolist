@@ -90,8 +90,8 @@ private fun Material3SettingsItemRow(
     isLast: Boolean = false,
 ) {
     // Define corner radius based on position in group
-    val cornerRadius = 24.dp
-    val reducedRadius = 4.dp
+    val cornerRadius = 20.dp
+    val reducedRadius = 5.dp
 
     // Create shape based on position
     val shape =
