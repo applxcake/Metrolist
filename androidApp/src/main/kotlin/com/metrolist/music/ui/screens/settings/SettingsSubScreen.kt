@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -56,6 +57,12 @@ fun SettingsSubScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    // Calculate collapsed fraction (0.0 = expanded, 1.0 = collapsed)
+    val collapsedFraction = scrollBehavior.state.collapsedFraction
+
+    // Interpolate font size from 32.sp (expanded) to 24.sp (collapsed)
+    val titleFontSize = lerp(32.sp, 24.sp, collapsedFraction)
+
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -63,7 +70,7 @@ fun SettingsSubScreen(
                 title = {
                     Text(
                         text = title,
-                        fontSize = 32.sp,
+                        fontSize = titleFontSize,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFDEE3E6),
                         lineHeight = 40.sp,
@@ -78,9 +85,6 @@ fun SettingsSubScreen(
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                        navigationIconContentColor = Color.Unspecified,
-                        titleContentColor = Color.Unspecified,
-                        actionIconContentColor = Color.Unspecified,
                     ),
                 scrollBehavior = scrollBehavior,
             )
@@ -106,11 +110,13 @@ fun SettingsSubScreen(
  * Follows Material 3 Expressive design with rounded corners and grouped cards.
  *
  * @param title Optional group title displayed in primary color
+ * @param isBeta Whether this category is in BETA - shows [BETA] tag after title
  * @param items List of settings items to display
  */
 @Composable
 fun SettingsSubScreenGroup(
     title: String? = null,
+    isBeta: Boolean = false,
     items: List<SettingsSubScreenItem>,
 ) {
     Column(
@@ -118,13 +124,13 @@ fun SettingsSubScreenGroup(
     ) {
         title?.let {
             Text(
-                text = it,
+                text = if (isBeta) "$it [BETA]" else it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.primary,
                 modifier =
                     Modifier.padding(
                         bottom = 12.dp,
-                        top = 8.dp,
+                        top = 24.dp,
                         start = 24.dp,
                         end = 24.dp,
                     ),
@@ -189,7 +195,7 @@ private fun SettingsSubScreenItemRow(
             modifier = Modifier.weight(1f),
         ) {
             Text(
-                text = item.title,
+                text = if (item.isBeta) "${item.title} [BETA]" else item.title,
                 style =
                     MaterialTheme.typography.bodyLarge.copy(
                         fontWeight = FontWeight.Normal,
@@ -234,5 +240,6 @@ data class SettingsSubScreenItem(
     val description: String? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val enabled: Boolean = true,
+    val isBeta: Boolean = false,
     val onClick: (() -> Unit)? = null,
 )

@@ -9,12 +9,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.music.R
 import com.metrolist.music.constants.AudioQuality
-import com.metrolist.music.constants.DefaultLibraryChip
-import com.metrolist.music.constants.DefaultOpenTab
 import com.metrolist.music.constants.getPreferences
 
 /**
  * Player Settings screen with proper preferences integration.
+ * Matches the design with Player & Audio sections.
  */
 @Composable
 fun PlayerSettingsScreen(
@@ -27,90 +26,188 @@ fun PlayerSettingsScreen(
         title = stringResource(R.string.player_settings_title),
         onNavigateBack = onNavigateBack,
     ) {
-        // Player section
+        // Category section
         SettingsSubScreenGroup(
-            title = stringResource(R.string.player_settings_player_section),
+            title = stringResource(R.string.player_settings_category),
             items =
                 listOf(
-                    // Navigation item to sub-screen
-                    NavigationSettingsItem(
-                        title = stringResource(R.string.player_settings_player_style),
-                        description = stringResource(R.string.player_settings_player_style_description),
-                        onClick = onNavigateToPlayerStyle,
-                    ),
-                    // Switch items
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.player_settings_hide_thumbnail),
-                        description = stringResource(R.string.player_settings_hide_thumbnail_description),
-                        checked = prefs.hidePlayerThumbnail.value,
-                        onCheckedChange = { prefs.hidePlayerThumbnail.value = it },
-                    ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.player_settings_enable_swipe),
-                        checked = prefs.swipeThumbnail.value,
-                        onCheckedChange = { prefs.swipeThumbnail.value = it },
-                    ),
-                    // Integer/Percentage chooser
-                    IntegerChooserSettingsItem(
-                        title = stringResource(R.string.player_settings_swipe_sensitivity),
-                        value = prefs.swipeSensitivity.value.toInt(),
-                        valueRange = 0f..100f,
-                        steps = 99,
-                        isPercentage = true,
-                        onValueChange = { prefs.swipeSensitivity.value = it.toFloat() },
-                    ),
-                ),
-        )
-
-        // Misc section
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.player_settings_misc),
-            items =
-                listOf(
-                    // List chooser with enum
+                    // Audio quality chooser
                     ListChooserSettingsItem(
-                        title = stringResource(R.string.player_settings_default_open_tab),
-                        options = DefaultOpenTab.entries,
-                        selectedOption = DefaultOpenTab.valueOf(prefs.defaultOpenTab.value),
-                        optionToString = { it.displayName },
-                        onOptionSelected = { prefs.defaultOpenTab.value = it.name },
-                    ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.player_settings_default_library_chip),
-                        options = DefaultLibraryChip.entries,
-                        selectedOption = DefaultLibraryChip.valueOf(prefs.defaultLibraryChip.value),
-                        optionToString = { it.displayName },
-                        onOptionSelected = { prefs.defaultLibraryChip.value = it.name },
-                    ),
-                ),
-        )
-
-        // Audio section
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.player_settings_audio),
-            items =
-                listOf(
-                    IntegerChooserSettingsItem(
-                        title = stringResource(R.string.player_settings_crossfade_duration),
-                        description = stringResource(R.string.player_settings_crossfade_description),
-                        value = prefs.crossfadeDuration.value.toInt(),
-                        valueRange = 0f..15f,
-                        steps = 14,
-                        isPercentage = false,
-                        onValueChange = { prefs.crossfadeDuration.value = it.toFloat() },
-                    ),
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.player_settings_audio_quality),
+                        title = stringResource(R.string.audio_quality),
                         options = AudioQuality.entries,
                         selectedOption = AudioQuality.valueOf(prefs.audioQuality.value),
                         optionToString = {
                             when (it) {
-                                AudioQuality.AUTO -> stringResource(R.string.player_settings_audio_quality_auto)
-                                AudioQuality.HIGH -> stringResource(R.string.player_settings_audio_quality_high)
-                                AudioQuality.LOW -> stringResource(R.string.player_settings_audio_quality_low)
+                                AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
+                                AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)
+                                AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                             }
                         },
                         onOptionSelected = { prefs.audioQuality.value = it.name },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.audio_normalization),
+                        checked = prefs.audioNormalization.value,
+                        onCheckedChange = { prefs.audioNormalization.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.audio_offload),
+                        description = stringResource(R.string.audio_offload_description),
+                        checked = prefs.audioOffload.value,
+                        onCheckedChange = { prefs.audioOffload.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.seek_seconds_addup),
+                        description = stringResource(R.string.seek_seconds_addup_description),
+                        checked = prefs.seekExtraSeconds.value,
+                        onCheckedChange = { prefs.seekExtraSeconds.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.skip_silence),
+                        description = stringResource(R.string.skip_silence_desc),
+                        checked = prefs.skipSilence.value,
+                        onCheckedChange = { prefs.skipSilence.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.skip_silence_instant),
+                        description = stringResource(R.string.skip_silence_instant_desc),
+                        checked = prefs.skipSilenceInstant.value,
+                        onCheckedChange = { prefs.skipSilenceInstant.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.auto_skip_next_on_error),
+                        description = stringResource(R.string.auto_skip_next_on_error_desc),
+                        checked = prefs.autoSkipNextOnError.value,
+                        onCheckedChange = { prefs.autoSkipNextOnError.value = it },
+                    ),
+                    // TODO: make this only show if the build variant is google-cast enabled
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.google_cast),
+                        description = stringResource(R.string.google_cast_description),
+                        checked = prefs.enableGoogleCast.value,
+                        onCheckedChange = { prefs.enableGoogleCast.value = it },
+                    ),
+                ),
+        )
+
+        // Crossfade section
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.crossfade),
+            isBeta = true,
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.crossfade),
+                        description = stringResource(R.string.crossfade_desc),
+                        checked = prefs.crossfadeEnabled.value,
+                        onCheckedChange = { prefs.crossfadeEnabled.value = it },
+                        isBeta = true,
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.crossfade_gapless),
+                        description = stringResource(R.string.crossfade_gapless_desc),
+                        checked = prefs.crossfadeGapless.value,
+                        onCheckedChange = { prefs.crossfadeGapless.value = it },
+                        enabled = prefs.crossfadeEnabled.value,
+                    ),
+                    IntegerChooserSettingsItem(
+                        title = stringResource(R.string.crossfade_duration),
+                        value = prefs.crossfadeDuration.value.toInt(),
+                        valueRange = 1f..15f,
+                        steps = 13,
+                        isPercentage = false,
+                        onValueChange = { prefs.crossfadeDuration.value = it.toFloat() },
+                        enabled = prefs.crossfadeEnabled.value,
+                    ),
+                ),
+        )
+
+        // Queue section
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.player_settings_queue_section),
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.persistent_queue),
+                        description = stringResource(R.string.persistent_queue_desc),
+                        checked = prefs.persistentQueue.value,
+                        onCheckedChange = { prefs.persistentQueue.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.persistent_shuffle_title),
+                        description = stringResource(R.string.persistent_shuffle_desc),
+                        checked = prefs.persistentShuffleAcrossQueues.value,
+                        onCheckedChange = { prefs.persistentShuffleAcrossQueues.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.auto_load_more),
+                        description = stringResource(R.string.auto_load_more_desc),
+                        checked = prefs.autoLoadMore.value,
+                        onCheckedChange = { prefs.autoLoadMore.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.disable_load_more_when_repeat_all),
+                        description = stringResource(R.string.disable_load_more_when_repeat_all_desc),
+                        checked = prefs.disableLoadMoreWhenRepeatAll.value,
+                        onCheckedChange = { prefs.disableLoadMoreWhenRepeatAll.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.enable_similar_content),
+                        description = stringResource(R.string.similar_content_desc),
+                        checked = prefs.similarContent.value,
+                        onCheckedChange = { prefs.similarContent.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.remember_shuffle_and_repeat),
+                        description = stringResource(R.string.remember_shuffle_and_repeat_desc),
+                        checked = prefs.rememberShuffleAndRepeat.value,
+                        onCheckedChange = { prefs.rememberShuffleAndRepeat.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.shuffle_playlist_first),
+                        description = stringResource(R.string.shuffle_playlist_first_desc),
+                        checked = prefs.shufflePlaylistFirst.value,
+                        onCheckedChange = { prefs.shufflePlaylistFirst.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.prevent_duplicate_tracks_in_queue),
+                        description = stringResource(R.string.prevent_duplicate_tracks_in_queue_desc),
+                        checked = prefs.preventDuplicateTracksInQueue.value,
+                        onCheckedChange = { prefs.preventDuplicateTracksInQueue.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.auto_download_on_like),
+                        description = stringResource(R.string.auto_download_on_like_desc),
+                        checked = prefs.autoDownloadOnLike.value,
+                        onCheckedChange = { prefs.autoDownloadOnLike.value = it },
+                    ),
+                ),
+        )
+
+        // Queue behavior section
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.player_settings_queue_section),
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.stop_music_on_task_clear),
+                        checked = prefs.stopMusicOnTaskClear.value,
+                        onCheckedChange = { prefs.stopMusicOnTaskClear.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.pause_music_when_media_is_muted),
+                        checked = prefs.pauseOnMute.value,
+                        onCheckedChange = { prefs.pauseOnMute.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.resume_on_bluetooth_connect),
+                        checked = prefs.resumeOnBluetoothConnect.value,
+                        onCheckedChange = { prefs.resumeOnBluetoothConnect.value = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.keep_screen_on_when_player_is_expanded),
+                        checked = prefs.keepScreenOn.value,
+                        onCheckedChange = { prefs.keepScreenOn.value = it },
                     ),
                 ),
         )

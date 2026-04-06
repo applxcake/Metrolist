@@ -35,6 +35,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
@@ -56,6 +57,13 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    // Calculate collapsed fraction (0.0 = expanded, 1.0 = collapsed)
+    val collapsedFraction = scrollBehavior.state.collapsedFraction
+
+    // Interpolate font size from 32.sp (expanded) to 24.sp (collapsed)
+    val titleFontSize = lerp(32.sp, 24.sp, collapsedFraction)
+
     val palette = MaterialTheme.colorScheme
 
     val iconTones =
@@ -82,7 +90,7 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = "Settings",
-                        fontSize = 32.sp,
+                        fontSize = titleFontSize,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFDEE3E6),
                         lineHeight = 40.sp,

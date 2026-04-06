@@ -66,6 +66,7 @@ import androidx.compose.ui.window.Dialog
  * @param currentValue Current value to display
  * @param placeholder Placeholder text for the input field
  * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  * @param onValueChange Callback when value is confirmed
  */
 @Composable
@@ -78,6 +79,7 @@ fun TextInputSettingsItem(
     currentValue: String,
     placeholder: String? = null,
     enabled: Boolean = true,
+    isBeta: Boolean = false,
     onValueChange: (String) -> Unit,
 ): SettingsSubScreenItem {
     var showDialog by remember { mutableStateOf(false) }
@@ -101,6 +103,7 @@ fun TextInputSettingsItem(
         title = title,
         description = description ?: currentValue.takeIf { it.isNotBlank() },
         enabled = enabled,
+        isBeta = isBeta,
         onClick =
             if (enabled) {
                 { showDialog = true }
@@ -212,6 +215,7 @@ private fun TextInputDialog(
  * @param description Optional description text
  * @param currentValue Optional current value to display below the description
  * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  * @param onClick Callback when the item is clicked
  */
 @Composable
@@ -220,6 +224,7 @@ fun NavigationSettingsItem(
     description: String? = null,
     currentValue: String? = null,
     enabled: Boolean = true,
+    isBeta: Boolean = false,
     onClick: () -> Unit,
 ): SettingsSubScreenItem {
     val fullDescription =
@@ -235,6 +240,7 @@ fun NavigationSettingsItem(
         title = title,
         description = fullDescription,
         enabled = enabled,
+        isBeta = isBeta,
         trailingContent = {
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
@@ -256,6 +262,7 @@ fun NavigationSettingsItem(
  * @param checked Current state of the switch
  * @param onCheckedChange Callback when switch state changes
  * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  */
 @Composable
 fun SwitchSettingsItem(
@@ -264,11 +271,13 @@ fun SwitchSettingsItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    isBeta: Boolean = false,
 ): SettingsSubScreenItem =
     SettingsSubScreenItem(
         title = title,
         description = description,
         enabled = enabled,
+        isBeta = isBeta,
         trailingContent = {
             ExpressiveSwitch(
                 checked = checked,
@@ -331,6 +340,7 @@ private fun ExpressiveSwitch(
  * @param steps Number of steps in the slider (default 99 for integer values)
  * @param isPercentage Whether to display value as percentage
  * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  * @param onValueChange Callback when value changes (called after dialog confirmation)
  */
 @Composable
@@ -342,6 +352,7 @@ fun IntegerChooserSettingsItem(
     steps: Int = 99,
     isPercentage: Boolean = true,
     enabled: Boolean = true,
+    isBeta: Boolean = false,
     onValueChange: (Int) -> Unit,
 ): SettingsSubScreenItem {
     var showDialog by remember { mutableStateOf(false) }
@@ -372,6 +383,7 @@ fun IntegerChooserSettingsItem(
         title = title,
         description = description ?: displayValue,
         enabled = enabled,
+        isBeta = isBeta,
         onClick =
             if (enabled) {
                 { showDialog = true }
@@ -480,6 +492,7 @@ private fun IntegerChooserDialog(
  * @param options List of options to choose from
  * @param selectedOption Currently selected option
  * @param enabled Whether the item is interactive
+ * @param isBeta Whether this item is in BETA - shows [BETA] tag after title
  * @param onOptionSelected Callback when an option is selected
  */
 @Composable
@@ -490,6 +503,7 @@ fun <T> ListChooserSettingsItem(
     selectedOption: T,
     optionToString: @Composable (T) -> String = { it.toString() },
     enabled: Boolean = true,
+    isBeta: Boolean = false,
     onOptionSelected: (T) -> Unit,
 ): SettingsSubScreenItem {
     var showDialog by remember { mutableStateOf(false) }
@@ -512,6 +526,7 @@ fun <T> ListChooserSettingsItem(
         title = title,
         description = description ?: optionToString(selectedOption),
         enabled = enabled,
+        isBeta = isBeta,
         onClick =
             if (enabled) {
                 { showDialog = true }

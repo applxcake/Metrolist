@@ -306,11 +306,14 @@
     <string name="alarm_battery_optimization_desc">Disable battery optimization for better alarm reliability in the background.</string>
 
     <!-- Player Settings -->
-    <string name="disable_load_more_when_repeat_all">Disable load more when repeat all</string>
-    <string name="disable_load_more_when_repeat_all_desc">Don\'t auto load more songs and similar content when repeat all mode is enabled</string>
+    <string name="player_settings_category">Category</string>
+    <string name="player_settings_queue_section">Queue</string>
+    <string name="disable_load_more_when_repeat_all">Disable auto-load in repeat all mode</string>
+    <string name="disable_load_more_when_repeat_all_desc">Don\'t automatically load more songs or similar content when repeat all is enabled</string>
     <string name="pause_music_when_media_is_muted">Pause music when media is muted</string>
     <string name="resume_on_bluetooth_connect">Resume on Bluetooth connect</string>
     <string name="keep_screen_on_when_player_is_expanded">Keep screen on when player is expanded</string>
+    <string name="beta_tag">[BETA]</string>
 
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_desc">Crossfade between songs</string>

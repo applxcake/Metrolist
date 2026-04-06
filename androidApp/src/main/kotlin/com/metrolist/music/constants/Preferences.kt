@@ -31,6 +31,7 @@ data class Preferences(
     val maxSongCacheSize: MutableState<Int>,
     val maxImageCacheSize: MutableState<Int>,
     val audioQuality: MutableState<String>,
+    val audioNormalization: MutableState<Boolean>,
     val audioOffload: MutableState<Boolean>,
     val persistentQueue: MutableState<Boolean>,
     val persistentShuffleAcrossQueues: MutableState<Boolean>,
@@ -56,8 +57,23 @@ data class Preferences(
     val showTopPlaylist: MutableState<Boolean>,
     val showCachedPlaylist: MutableState<Boolean>,
     val showUploadedPlaylist: MutableState<Boolean>,
-    // Player settings
     val crossfadeDuration: MutableState<Float>,
+    // Additional player settings
+    val skipSilence: MutableState<Boolean>,
+    val skipSilenceInstant: MutableState<Boolean>,
+    val autoSkipNextOnError: MutableState<Boolean>,
+    val enableGoogleCast: MutableState<Boolean>,
+    val crossfadeEnabled: MutableState<Boolean>,
+    val crossfadeGapless: MutableState<Boolean>,
+    val autoLoadMore: MutableState<Boolean>,
+    val disableLoadMoreWhenRepeatAll: MutableState<Boolean>,
+    val similarContent: MutableState<Boolean>,
+    val shufflePlaylistFirst: MutableState<Boolean>,
+    val preventDuplicateTracksInQueue: MutableState<Boolean>,
+    val autoDownloadOnLike: MutableState<Boolean>,
+    val stopMusicOnTaskClear: MutableState<Boolean>,
+    val resumeOnBluetoothConnect: MutableState<Boolean>,
+    val keepScreenOn: MutableState<Boolean>,
 )
 
 // TODO: some of the options here including the screens that use it don't really work
@@ -89,6 +105,7 @@ fun getPreferences(): Preferences =
         rememberPreference(MaxSongCacheSizeKey, 1024),
         rememberPreference(MaxImageCacheSizeKey, 512),
         rememberPreference(AudioQualityKey, "AUTO"),
+        rememberPreference(AudioNormalizationKey, false),
         rememberPreference(AudioOffload, false),
         rememberPreference(PersistentQueueKey, true),
         rememberPreference(PersistentShuffleAcrossQueuesKey, false),
@@ -116,4 +133,20 @@ fun getPreferences(): Preferences =
         rememberPreference(ShowUploadedPlaylistKey, true),
         // Player settings
         rememberPreference(CrossfadeDurationKey, 0f),
+        // Additional player settings
+        rememberPreference(SkipSilenceKey, false),
+        rememberPreference(SkipSilenceInstantKey, false),
+        rememberPreference(AutoSkipNextOnErrorKey, false),
+        rememberPreference(EnableGoogleCastKey, false),
+        rememberPreference(CrossfadeEnabledKey, false),
+        rememberPreference(CrossfadeGaplessKey, true),
+        rememberPreference(AutoLoadMoreKey, true),
+        rememberPreference(DisableLoadMoreWhenRepeatAllKey, false),
+        rememberPreference(SimilarContent, true),
+        rememberPreference(ShufflePlaylistFirstKey, false),
+        rememberPreference(PreventDuplicateTracksInQueueKey, false),
+        rememberPreference(AutoDownloadOnLikeKey, false),
+        rememberPreference(StopMusicOnTaskClearKey, false),
+        rememberPreference(ResumeOnBluetoothConnectKey, false),
+        rememberPreference(KeepScreenOn, false),
     )
