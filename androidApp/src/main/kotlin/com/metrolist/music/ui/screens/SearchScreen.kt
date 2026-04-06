@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ fun SearchScreen(
     val query by searchViewModel.query.collectAsState()
     val searchMode by searchViewModel.searchMode.collectAsState()
     val isSearching by searchViewModel.isSearching.collectAsState()
+    val isQuerySubmitted by searchViewModel.isQuerySubmitted.collectAsState()
     val songs by searchViewModel.songs.collectAsState()
     val albums by searchViewModel.albums.collectAsState()
     val artists by searchViewModel.artists.collectAsState()
@@ -77,7 +79,6 @@ fun SearchScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            /* TODO: stop spamming the youtube api and only search when user presses enter key */
             OutlinedTextField(
                 value = query,
                 onValueChange = searchViewModel::onQueryChange,
@@ -119,6 +120,8 @@ fun SearchScreen(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                 ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { (searchViewModel::searchQuery)(query) })
             )
 
             when {
@@ -129,7 +132,7 @@ fun SearchScreen(
                     )
                 }
 
-                query.isEmpty() -> {
+                !isQuerySubmitted -> {
                     // Empty state with search history
                     SearchEmptyState(
                         searchHistory = searchHistory,
@@ -162,7 +165,7 @@ fun SearchScreen(
                                 if (song.id == currentSong?.id) {
                                     playerViewModel.togglePlayPause()
                                 } else {
-                                    // TODO: Integrate with PlayerConnection to play song
+                                    // TODO: Integrate with PlayerConnection to play song (and also figure out why its not working?)
                                     // For now, just toggle the current song
                                     playerViewModel.togglePlayPause()
                                 }

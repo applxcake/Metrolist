@@ -5,6 +5,7 @@
 
 package com.metrolist.music.viewmodels
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.AlbumItem
@@ -34,6 +35,9 @@ class SearchViewModel @Inject constructor() : ViewModel() {
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching
 
+    private val _isQuerySubmitted = MutableStateFlow(false)
+    val isQuerySubmitted: StateFlow<Boolean> = _isQuerySubmitted
+
     private val _songs = MutableStateFlow<List<SongItem>>(emptyList())
     val songs: StateFlow<List<SongItem>> = _songs
 
@@ -54,7 +58,11 @@ class SearchViewModel @Inject constructor() : ViewModel() {
 
     fun onQueryChange(newQuery: String) {
         _query.value = newQuery
+    }
+
+    fun searchQuery(newQuery: String) {
         if (newQuery.isNotEmpty() && newQuery.length > 2) {
+            _isQuerySubmitted.value = true
             search()
         } else if (newQuery.isEmpty()) {
             clearResults()
