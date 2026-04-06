@@ -107,6 +107,7 @@ fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
                                 paddingValues.calculateEndPadding(
                                     LocalLayoutDirection.current,
                                 ),
+                            /* TODO: somehow fix the random space that keeps leaking outside of the navbar */
                             bottom = paddingValues.calculateBottomPadding(),
                         ),
                     playerConnection = playerConnection,
