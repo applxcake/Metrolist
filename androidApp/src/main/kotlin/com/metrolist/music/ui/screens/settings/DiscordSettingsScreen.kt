@@ -94,7 +94,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     var discordAdvancedMode by rememberPreference(DiscordAdvancedModeKey, false)
     var discordStatus by rememberPreference(DiscordStatusKey, DiscordStatus.ONLINE.name)
     var discordActivityType by rememberPreference(DiscordActivityTypeKey, DiscordActivityType.LISTENING.name)
-    var discordActivityName by rememberPreference(DiscordActivityNameKey, "")
+    var discordActivityName by rememberPreference(DiscordActivityNameKey, "Metrolist")
     var discordButton1Visible by rememberPreference(DiscordButton1VisibleKey, false)
     var discordButton2Visible by rememberPreference(DiscordButton2VisibleKey, false)
     var discordButton1Text by rememberPreference(DiscordButton1TextKey, "Listen on YouTube Music")
@@ -188,7 +188,10 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                             title = stringResource(R.string.discord_activity_name),
                             label = "Activity name",
                             currentValue = discordActivityName,
-                            placeholder = "Listening to Metrolist",
+                            placeholder = "Metrolist",
+                            dialogDescription =
+                                stringResource(R.string.discord_activity_name_description) + "\n\n" +
+                                    stringResource(R.string.discord_activity_name_variables),
                             onValueChange = { discordActivityName = it },
                         ),
                     ),

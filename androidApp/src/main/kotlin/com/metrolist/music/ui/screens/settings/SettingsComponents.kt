@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +61,7 @@ import androidx.compose.ui.window.Dialog
  * @param title The main title text
  * @param description Optional description text
  * @param dialogTitle Title shown in the dialog
+ * @param dialogDescription Description text shown in the dialog (below the text field)
  * @param label Label for the text field
  * @param currentValue Current value to display
  * @param placeholder Placeholder text for the input field
@@ -71,6 +73,7 @@ fun TextInputSettingsItem(
     title: String,
     description: String? = null,
     dialogTitle: String = title,
+    dialogDescription: String? = null,
     label: String,
     currentValue: String,
     placeholder: String? = null,
@@ -85,6 +88,7 @@ fun TextInputSettingsItem(
             label = label,
             currentValue = currentValue,
             placeholder = placeholder,
+            dialogDescription = dialogDescription,
             onDismiss = { showDialog = false },
             onConfirm = { newValue ->
                 onValueChange(newValue)
@@ -115,6 +119,7 @@ private fun TextInputDialog(
     label: String,
     currentValue: String,
     placeholder: String? = null,
+    dialogDescription: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -151,6 +156,29 @@ private fun TextInputDialog(
                     ),
             )
 
+            // Dialog description with info icon
+            if (dialogDescription != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = dialogDescription,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             // Buttons
@@ -169,7 +197,7 @@ private fun TextInputDialog(
                     onClick = { onConfirm(textValue) },
                     shape = RoundedCornerShape(20.dp),
                 ) {
-                    Text("OK")
+                    Text("Save")
                 }
             }
         }
