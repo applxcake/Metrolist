@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ class PlayerConnection(
     private var service: MusicService? = null
     private var binder: MusicService.MusicBinder? = null
     private var isBound = false
+    private var stateCollectionJobs: List<Job> = emptyList()
 
     val isConnected = MutableStateFlow(false)
 
@@ -84,6 +86,8 @@ class PlayerConnection(
     }
 
     override fun onServiceDisconnected(name: ComponentName?) {
+        stateCollectionJobs.forEach { it.cancel() }
+        stateCollectionJobs = emptyList()
         service = null
         binder = null
         isConnected.value = false
@@ -92,19 +96,13 @@ class PlayerConnection(
 
     private fun startCollectingPlayerState() {
         val player = service?.player ?: return
-        
-        scope.launch {
-            player.isPlaying.collect { _isPlaying.value = it }
-        }
-        scope.launch {
-            player.currentSong.collect { _currentSong.value = it }
-        }
-        scope.launch {
-            player.currentPosition.collect { _currentPosition.value = it }
-        }
-        scope.launch {
-            player.duration.collect { _duration.value = it }
-        }
+
+        stateCollectionJobs = listOf(
+            scope.launch { player.isPlaying.collect { _isPlaying.value = it } },
+            scope.launch { player.currentSong.collect { _currentSong.value = it } },
+            scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
+            scope.launch { player.duration.collect { _duration.value = it } },
+        )
     }
 
     private fun setupPlayerListeners() {

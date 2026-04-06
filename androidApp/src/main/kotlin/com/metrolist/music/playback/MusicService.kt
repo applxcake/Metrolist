@@ -1,21 +1,19 @@
 package com.metrolist.music.playback
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Binder
-import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
-import com.metrolist.music.R
 import com.metrolist.music.constants.EnableDiscordRPCKey
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
@@ -39,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @UnstableApi
-class MusicService : Service() {
+class MusicService : MediaSessionService() {
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -47,8 +45,7 @@ class MusicService : Service() {
     lateinit var player: ExoMusicPlayer
         private set
     private var mediaSession: MediaSession? = null
-    private val notificationId = 1
-    private val channelId = "music_playback"
+    private var mediaController: MediaController? = null
 
     private var discordClient: DiscordGatewayClient? = null
     private var discordTokenManager: DiscordTokenManager? = null
@@ -62,18 +59,34 @@ class MusicService : Service() {
         fun getService(): MusicService = this@MusicService
     }
 
+    override fun onBind(intent: Intent): IBinder? {
+        return if (intent.getBooleanExtra("internal_bind", false)) {
+            binder
+        } else {
+            super.onBind(intent)
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+        return mediaSession
+    }
+
     override fun onCreate() {
         super.onCreate()
         player = ExoMusicPlayer()
         player.initialize(this)
-        createNotificationChannel()
         setupMediaSession()
-        startPlaybackObserver()
-        initializeDiscord()
-    }
 
-    override fun onBind(intent: Intent): IBinder {
-        return binder
+        val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
+        val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
+        controllerFuture.addListener(
+            {
+                mediaController = controllerFuture.get()
+            },
+            MoreExecutors.directExecutor(),
+        )
+
+        initializeDiscord()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -86,56 +99,30 @@ class MusicService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId,
-                "Music Playback",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Shows currently playing music"
-                setShowBadge(false)
-            }
-
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager.createNotificationChannel(channel)
-        }
-    }
-
     private fun setupMediaSession() {
         val exoPlayer = player.exoPlayerInstance ?: return
 
+        val sessionActivityPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         mediaSession = MediaSession.Builder(this, exoPlayer)
+            .setSessionActivity(sessionActivityPendingIntent)
             .setCallback(object : MediaSession.Callback {
             })
             .build()
     }
 
-    private var isForeground = false
-
-    private fun startPlaybackObserver() {
-        serviceScope.launch {
-            player.isPlaying.collectLatest { isPlaying ->
-                if (isPlaying && !isForeground) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        startForeground(notificationId, buildNotification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-                    } else {
-                        startForeground(notificationId, buildNotification())
-                    }
-                    isForeground = true
-                } else if (!isPlaying && isForeground) {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                    isForeground = false
-                    updateNotification()
-                }
-            }
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (!player.isPlaying.value) {
+            stopSelf()
         }
-
-        serviceScope.launch {
-            player.currentSong.collectLatest { song ->
-                song?.let { updateNotification() }
-            }
-        }
+        super.onTaskRemoved(rootIntent)
     }
 
     private fun startDiscordPresenceObserver() {
@@ -183,74 +170,6 @@ class MusicService : Service() {
                 Log.e("DiscordRPC", "Failed to update presence", e)
             }
         }
-    }
-
-    private fun buildNotification(): Notification {
-        val song = player.currentSong.value
-
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val playPauseAction = if (player.isPlaying.value) {
-            NotificationCompat.Action(
-                R.drawable.ic_widget_pause,
-                "Pause",
-                createServiceActionIntent(ACTION_PAUSE)
-            )
-        } else {
-            NotificationCompat.Action(
-                R.drawable.ic_widget_play,
-                "Play",
-                createServiceActionIntent(ACTION_PLAY)
-            )
-        }
-
-        return NotificationCompat.Builder(this, channelId)
-            .setContentTitle(song?.title ?: "Unknown")
-            .setContentText(song?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist")
-            .setSmallIcon(R.drawable.ic_dynamic_icon)
-            .setContentIntent(pendingIntent)
-            .setOngoing(player.isPlaying.value)
-            .addAction(
-                NotificationCompat.Action(
-                    R.drawable.ic_widget_skip_previous,
-                    "Previous",
-                    createServiceActionIntent(ACTION_PREVIOUS)
-                )
-            )
-            .addAction(playPauseAction)
-            .addAction(
-                NotificationCompat.Action(
-                    R.drawable.media3_icon_skip_forward,
-                    "Next",
-                    createServiceActionIntent(ACTION_NEXT)
-                )
-            )
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(song?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist")
-            )
-            .build()
-    }
-
-    private fun updateNotification() {
-        val notificationManager = getSystemService(NotificationManager::class.java)
-        notificationManager.notify(notificationId, buildNotification())
-    }
-
-    private fun createServiceActionIntent(action: String): PendingIntent {
-        val intent = Intent(this, MusicService::class.java).apply {
-            this.action = action
-        }
-        return PendingIntent.getService(
-            this, action.hashCode(), intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
     }
 
     private fun startDiscordPreferenceWatcher() {
@@ -379,7 +298,10 @@ class MusicService : Service() {
         cleanupDiscord()
         discordScope.cancel()
         serviceScope.cancel()
+        mediaController?.release()
+        mediaController = null
         mediaSession?.release()
+        mediaSession = null
         player.release()
     }
 
