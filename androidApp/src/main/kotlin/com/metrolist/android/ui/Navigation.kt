@@ -6,16 +6,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -29,6 +26,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.metrolist.android.ui.AlbumScreen
+import com.metrolist.android.ui.ArtistScreen
+import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.screens.*
@@ -43,7 +43,6 @@ import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.music.ui.screens.settings.UpdatesSettingsScreen
-import com.metrolist.android.ui.PlaylistScreen as RealPlaylistScreen
 
 sealed class Screen(
     val route: String,
@@ -52,7 +51,7 @@ sealed class Screen(
 ) {
     object Home : Screen("home", "Home", Icons.Default.Home)
 
-    object Library : Screen("library", "Library", Icons.Default.LibraryMusic)
+    object Library : Screen("library", "Library", Icons.AutoMirrored.Filled.List)
 
     object Search : Screen("search", "Search", Icons.Default.Search)
 
@@ -90,8 +89,14 @@ fun MetrolistNavHost(
                 onNavigateToPlaylist = { playlistId ->
                     navController.navigate("playlist/$playlistId")
                 },
+                onNavigateToSettings = {
+                    navController.navigate(Screen.Settings.route)
+                },
                 onNavigateToAccount = {
                     onToggleAccountPanel()
+                },
+                onNavigateToIntegrations = {
+                    navController.navigate("integrations")
                 },
                 onNavigateToPodcast = { podcastId ->
                     navController.navigate("podcast/$podcastId")

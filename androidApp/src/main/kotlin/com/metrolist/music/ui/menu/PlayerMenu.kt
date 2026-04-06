@@ -15,14 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -123,7 +119,7 @@ fun PlayerMenu(
                 Material3CardsGroup(
                     items = listOf(
                         Material3CardItem(
-                            icon = Icons.Outlined.LibraryAdd,
+                            icon = Icons.Outlined.Album,
                             title = { Text("Add to Library") },
                             description = { Text("Save to your library")},
                             onClick = { /* TODO: Add to library */ }
@@ -144,7 +140,7 @@ fun PlayerMenu(
                 Material3CardsGroup(
                     items = listOf(
                         Material3CardItem(
-                            icon = Icons.Outlined.Group,
+                            icon = Icons.Outlined.Person,
                             title = { Text("Listen together") },
                             onClick = { /* TODO: Add support for Listen Together */ }
                         ),
@@ -158,13 +154,13 @@ fun PlayerMenu(
                 Material3CardsGroup(
                     items = listOf(
                         Material3CardItem(
-                            icon = Icons.Outlined.Equalizer,
+                            icon = Icons.Outlined.Album,
                             title = { Text("Equalizer") },
                             description = { Text("Equalizer and audio effects")},
                             onClick = { /* TODO: Audio Settings */ }
                         ),
                         Material3CardItem(
-                            icon = Icons.Outlined.Tune,
+                            icon = Icons.Outlined.Album,
                             title = { Text("Tempo & pitch") },
                             description = { Text("Change the song's tempo and pitch")},
                             onClick = { /* TODO: Tempo/pitch */ }

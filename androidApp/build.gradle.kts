@@ -103,5 +103,8 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.kotlinx.serialization.json)
 
+    // OkHttp (WebSocket)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
     coreLibraryDesugaring(libs.desugaring)
 }

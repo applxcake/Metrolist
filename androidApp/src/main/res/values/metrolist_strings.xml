@@ -919,4 +919,13 @@
     <string name="time_transfer_listen_time_label">Listen time: </string>
     <string name="time_transfer_convert">Convert</string>
     <string name="song_dropdown_more_results">Type more to narrow results (%d more)</string>
+
+    <!-- Discord Rich Presence (Gateway) -->
+    <string name="discord_rpc_title">Discord Rich Presence</string>
+    <string name="discord_rpc_enable">Enable Discord Rich Presence</string>
+    <string name="discord_rpc_description">Share what you\'re listening to on Discord</string>
+    <string name="discord_rpc_login">Login to Discord</string>
+    <string name="discord_rpc_token_configured">Token configured</string>
+    <string name="discord_rpc_remove_token">Remove Token</string>
+    <string name="discord_rpc_tos_warning">This feature uses your Discord account token and may violate Discord\'s Terms of Service. Use at your own risk. Your token is encrypted and stored locally.</string>
 </resources>

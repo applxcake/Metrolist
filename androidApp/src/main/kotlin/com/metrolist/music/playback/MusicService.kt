@@ -9,19 +9,32 @@ import android.content.Intent
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.metrolist.android.MainActivity
 import com.metrolist.music.R
+import com.metrolist.music.constants.EnableDiscordRPCKey
+import com.metrolist.music.discord.DiscordGatewayClient
+import com.metrolist.music.discord.DiscordPresenceMapper
+import com.metrolist.music.discord.DiscordTokenManager
+import com.metrolist.music.utils.dataStore
+import com.metrolist.music.utils.get
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -29,12 +42,21 @@ import kotlinx.coroutines.withContext
 class MusicService : Service() {
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     lateinit var player: ExoMusicPlayer
         private set
     private var mediaSession: MediaSession? = null
     private val notificationId = 1
     private val channelId = "music_playback"
+
+    private var discordClient: DiscordGatewayClient? = null
+    private var discordTokenManager: DiscordTokenManager? = null
+    private var pauseToleranceJob: Job? = null
+    private var discordUpdateJob: Job? = null
+    private var discordPreferenceJob: Job? = null
+    private var discordPresenceObserverJob: Job? = null
+    private val PAUSE_TOLERANCE_MS = 30_000L
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -47,6 +69,7 @@ class MusicService : Service() {
         createNotificationChannel()
         setupMediaSession()
         startPlaybackObserver()
+        initializeDiscord()
     }
 
     override fun onBind(intent: Intent): IBinder {
@@ -60,7 +83,7 @@ class MusicService : Service() {
             ACTION_NEXT -> player.skipToNext()
             ACTION_PREVIOUS -> player.skipToPrevious()
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun createNotificationChannel() {
@@ -73,7 +96,7 @@ class MusicService : Service() {
                 description = "Shows currently playing music"
                 setShowBadge(false)
             }
-            
+
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager.createNotificationChannel(channel)
         }
@@ -81,21 +104,28 @@ class MusicService : Service() {
 
     private fun setupMediaSession() {
         val exoPlayer = player.exoPlayerInstance ?: return
-        
+
         mediaSession = MediaSession.Builder(this, exoPlayer)
             .setCallback(object : MediaSession.Callback {
-                // Handle media button events
             })
             .build()
     }
 
+    private var isForeground = false
+
     private fun startPlaybackObserver() {
         serviceScope.launch {
             player.isPlaying.collectLatest { isPlaying ->
-                if (isPlaying) {
-                    startForeground(notificationId, buildNotification())
-                } else {
+                if (isPlaying && !isForeground) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        startForeground(notificationId, buildNotification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                    } else {
+                        startForeground(notificationId, buildNotification())
+                    }
+                    isForeground = true
+                } else if (!isPlaying && isForeground) {
                     stopForeground(STOP_FOREGROUND_DETACH)
+                    isForeground = false
                     updateNotification()
                 }
             }
@@ -103,16 +133,61 @@ class MusicService : Service() {
 
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
-                song?.let {
-                    updateNotification()
+                song?.let { updateNotification() }
+            }
+        }
+    }
+
+    private fun startDiscordPresenceObserver() {
+        discordPresenceObserverJob?.cancel()
+        discordPresenceObserverJob = discordScope.launch {
+            combine(
+                player.currentSong.filterNotNull(),
+                player.isPlaying,
+                player.duration
+            ) { song, isPlaying, duration ->
+                Triple(song, isPlaying, duration)
+            }.distinctUntilChanged().collectLatest { (song, isPlaying, duration) ->
+                if (!isPlaying) {
+                    pauseToleranceJob?.cancel()
+                    sendPresenceUpdate(song, duration, paused = true)
+                    pauseToleranceJob = discordScope.launch {
+                        delay(PAUSE_TOLERANCE_MS)
+                        discordClient?.clearPresence()
+                    }
+                } else {
+                    pauseToleranceJob?.cancel()
+                    sendPresenceUpdate(song, duration, paused = false)
                 }
+            }
+        }
+    }
+
+    private fun sendPresenceUpdate(song: SongItem, duration: Long, paused: Boolean) {
+        val client = discordClient ?: return
+
+        discordUpdateJob?.cancel()
+        discordUpdateJob = discordScope.launch {
+            try {
+                val currentPosition = player.currentPosition.value
+                Log.d("DiscordRPC", "Updating presence: ${song.title} by ${song.artists.joinToString(", ") { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)")
+
+                val activity = DiscordPresenceMapper.mapToActivity(
+                    song = song,
+                    currentPositionMs = currentPosition,
+                    durationMs = duration,
+                    paused = paused
+                )
+                client.updatePresence(activity)
+            } catch (e: Exception) {
+                Log.e("DiscordRPC", "Failed to update presence", e)
             }
         }
     }
 
     private fun buildNotification(): Notification {
         val song = player.currentSong.value
-        
+
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
@@ -178,17 +253,138 @@ class MusicService : Service() {
         )
     }
 
+    private fun startDiscordPreferenceWatcher() {
+        discordPreferenceJob?.cancel()
+        discordPreferenceJob = discordScope.launch {
+            dataStore.data
+                .filterNotNull()
+                .map { it[EnableDiscordRPCKey] ?: false }
+                .distinctUntilChanged()
+                .collectLatest { enabled ->
+                    if (enabled && discordClient == null) {
+                        waitForTokenAndConnect()
+                    } else if (!enabled) {
+                        disconnectDiscordClient()
+                    }
+                }
+        }
+    }
+
+    private suspend fun waitForTokenAndConnect() {
+        val tokenManager = DiscordTokenManager(this@MusicService)
+        var waitedMs = 0L
+        val maxWaitMs = 5 * 60 * 1000L
+        while (discordClient == null && waitedMs < maxWaitMs) {
+            if (tokenManager.hasToken()) {
+                connectDiscordClient()
+                return
+            }
+            delay(2000)
+            waitedMs += 2000
+        }
+    }
+
+    private suspend fun connectDiscordClient() {
+        if (discordClient != null) return
+
+        try {
+            val tokenManager = DiscordTokenManager(this@MusicService)
+            if (!tokenManager.hasToken()) return
+
+            val client = DiscordGatewayClient(this@MusicService, tokenManager)
+            client.registerNetworkCallback()
+            client.connect()
+            Log.d("DiscordRPC", "Discord client connected")
+
+            discordTokenManager = tokenManager
+            discordClient = client
+
+            startDiscordPresenceObserver()
+
+            player.currentSong.value?.let { song ->
+                if (player.isPlaying.value) {
+                    sendPresenceUpdate(song, player.duration.value, paused = false)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("DiscordRPC", "Failed to connect Discord client", e)
+            discordClient = null
+            discordTokenManager = null
+            scheduleReconnect()
+        }
+    }
+
+    private fun scheduleReconnect() {
+        discordScope.launch {
+            delay(10_000)
+            if (discordClient == null && (dataStore[EnableDiscordRPCKey] ?: false)) {
+                connectDiscordClient()
+            }
+        }
+    }
+
+    private fun disconnectDiscordClient() {
+        pauseToleranceJob?.cancel()
+        discordUpdateJob?.cancel()
+        discordPresenceObserverJob?.cancel()
+        val client = discordClient
+        if (client != null) {
+            client.clearPresence()
+            client.disconnect()
+            discordClient = null
+        }
+        discordTokenManager = null
+        Log.d("DiscordRPC", "Discord client disconnected")
+    }
+
+    private fun initializeDiscord() {
+        discordScope.launch {
+            try {
+                val enabled = dataStore[EnableDiscordRPCKey] ?: false
+                if (enabled) {
+                    val tokenManager = DiscordTokenManager(this@MusicService)
+                    if (tokenManager.hasToken()) {
+                        discordTokenManager = tokenManager
+                        val client = DiscordGatewayClient(this@MusicService, tokenManager)
+                        client.registerNetworkCallback()
+                        client.connect()
+                        discordClient = client
+                        Log.d("DiscordRPC", "Discord client initialized and connected")
+                        startDiscordPresenceObserver()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("DiscordRPC", "Failed to initialize Discord", e)
+            }
+            startDiscordPreferenceWatcher()
+        }
+    }
+
+    private fun cleanupDiscord() {
+        pauseToleranceJob?.cancel()
+        discordUpdateJob?.cancel()
+        discordPreferenceJob?.cancel()
+        discordPresenceObserverJob?.cancel()
+        try {
+            discordClient?.disconnect()
+        } catch (_: Exception) {
+        }
+        discordClient = null
+        discordTokenManager?.cleanup()
+        discordTokenManager = null
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        cleanupDiscord()
+        discordScope.cancel()
         serviceScope.cancel()
         mediaSession?.release()
         player.release()
     }
 
-    // Public methods for playback control
     fun playSong(song: SongItem, url: String) {
         if (url.isBlank()) {
-            // Fetch URL if not provided
             serviceScope.launch {
                 val streamUrl = fetchStreamUrl(song.id)
                 if (streamUrl.isNotBlank()) {
@@ -204,8 +400,7 @@ class MusicService : Service() {
         serviceScope.launch {
             val mediaItems = mutableListOf<MediaItem>()
             val validSongs = mutableListOf<SongItem>()
-            
-            // Fetch URLs for all songs
+
             songs.forEach { song ->
                 val streamUrl = fetchStreamUrl(song.id)
                 if (streamUrl.isNotBlank()) {
@@ -226,7 +421,7 @@ class MusicService : Service() {
                     )
                 }
             }
-            
+
             if (mediaItems.isNotEmpty()) {
                 val validStartIndex = startIndex.coerceIn(0, mediaItems.size - 1)
                 player.playQueueItems(mediaItems, validSongs, validStartIndex)
@@ -235,12 +430,10 @@ class MusicService : Service() {
     }
 
     private suspend fun fetchStreamUrl(videoId: String): String = withContext(Dispatchers.IO) {
-        return@withContext try {
-            // Use the YouTubeRepository to get the stream URL
-            val response = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-            response ?: ""
+        try {
+            GlobalYouTubeRepository.instance.getStreamUrl(videoId) ?: ""
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("MusicService", "Failed to fetch stream URL for $videoId", e)
             ""
         }
     }
