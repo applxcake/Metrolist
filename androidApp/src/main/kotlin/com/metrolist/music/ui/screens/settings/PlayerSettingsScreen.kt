@@ -6,119 +6,111 @@
 package com.metrolist.music.ui.screens.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.metrolist.music.R
 import com.metrolist.music.constants.AudioQuality
+import com.metrolist.music.constants.DefaultLibraryChip
+import com.metrolist.music.constants.DefaultOpenTab
+import com.metrolist.music.constants.getPreferences
 
 /**
- * Example Player Settings screen demonstrating the settings sub-screen components.
- * This serves as a reference implementation for creating new settings sub-screens.
+ * Player Settings screen with proper preferences integration.
  */
 @Composable
 fun PlayerSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit = {},
 ) {
-    // Example state - in a real implementation, these would come from Preferences
-    var hidePlayerThumbnail by remember { mutableStateOf(false) }
-    var enableSwipeToChangeTrack by remember { mutableStateOf(true) }
-    var swipeSensitivity by remember { mutableIntStateOf(73) }
-    var defaultOpenTab by remember { mutableStateOf(DefaultOpenTab.HOME) }
-    var defaultLibraryChip by remember { mutableStateOf(DefaultLibraryChip.LIBRARY) }
+    val prefs = getPreferences()
 
     SettingsSubScreen(
-        title = "Player",
+        title = stringResource(R.string.player_settings_title),
         onNavigateBack = onNavigateBack,
     ) {
         // Player section
         SettingsSubScreenGroup(
-            title = "Player",
+            title = stringResource(R.string.player_settings_player_section),
             items =
                 listOf(
                     // Navigation item to sub-screen
                     NavigationSettingsItem(
-                        title = "Player style",
-                        description = "Player, cover, background, slider, button colors",
+                        title = stringResource(R.string.player_settings_player_style),
+                        description = stringResource(R.string.player_settings_player_style_description),
                         onClick = onNavigateToPlayerStyle,
                     ),
                     // Switch items
                     SwitchSettingsItem(
-                        title = "Hide player thumbnail",
-                        description = "Replace album artwork with app logo player",
-                        checked = hidePlayerThumbnail,
-                        onCheckedChange = { hidePlayerThumbnail = it },
+                        title = stringResource(R.string.player_settings_hide_thumbnail),
+                        description = stringResource(R.string.player_settings_hide_thumbnail_description),
+                        checked = prefs.hidePlayerThumbnail.value,
+                        onCheckedChange = { prefs.hidePlayerThumbnail.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Enable swipe to change track",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.player_settings_enable_swipe),
+                        checked = prefs.swipeThumbnail.value,
+                        onCheckedChange = { prefs.swipeThumbnail.value = it },
                     ),
                     // Integer/Percentage chooser
                     IntegerChooserSettingsItem(
-                        title = "Mini player swipe sensitivity",
-                        value = swipeSensitivity,
+                        title = stringResource(R.string.player_settings_swipe_sensitivity),
+                        value = prefs.swipeSensitivity.value.toInt(),
                         valueRange = 0f..100f,
                         steps = 99,
                         isPercentage = true,
-                        onValueChange = { swipeSensitivity = it },
+                        onValueChange = { prefs.swipeSensitivity.value = it.toFloat() },
                     ),
                 ),
         )
 
         // Misc section
         SettingsSubScreenGroup(
-            title = "Misc",
+            title = stringResource(R.string.player_settings_misc),
             items =
                 listOf(
                     // List chooser with enum
                     ListChooserSettingsItem(
-                        title = "Default open tab",
+                        title = stringResource(R.string.player_settings_default_open_tab),
                         options = DefaultOpenTab.entries,
-                        selectedOption = defaultOpenTab,
+                        selectedOption = DefaultOpenTab.valueOf(prefs.defaultOpenTab.value),
                         optionToString = { it.displayName },
-                        onOptionSelected = { defaultOpenTab = it },
+                        onOptionSelected = { prefs.defaultOpenTab.value = it.name },
                     ),
                     ListChooserSettingsItem(
-                        title = "Change default library chip",
+                        title = stringResource(R.string.player_settings_default_library_chip),
                         options = DefaultLibraryChip.entries,
-                        selectedOption = defaultLibraryChip,
+                        selectedOption = DefaultLibraryChip.valueOf(prefs.defaultLibraryChip.value),
                         optionToString = { it.displayName },
-                        onOptionSelected = { defaultLibraryChip = it },
+                        onOptionSelected = { prefs.defaultLibraryChip.value = it.name },
                     ),
                 ),
         )
 
-        // Audio section with more examples
+        // Audio section
         SettingsSubScreenGroup(
-            title = "Audio",
+            title = stringResource(R.string.player_settings_audio),
             items =
                 listOf(
-                    // Raw integer chooser (not percentage)
                     IntegerChooserSettingsItem(
-                        title = "Crossfade duration",
-                        description = "Seconds of overlap between songs",
-                        value = 5,
+                        title = stringResource(R.string.player_settings_crossfade_duration),
+                        description = stringResource(R.string.player_settings_crossfade_description),
+                        value = prefs.crossfadeDuration.value.toInt(),
                         valueRange = 0f..15f,
                         steps = 14,
                         isPercentage = false,
-                        onValueChange = { /* Save to preferences */ },
+                        onValueChange = { prefs.crossfadeDuration.value = it.toFloat() },
                     ),
-                    // List chooser with custom type
                     ListChooserSettingsItem(
-                        title = "Audio quality",
+                        title = stringResource(R.string.player_settings_audio_quality),
                         options = AudioQuality.entries,
-                        selectedOption = AudioQuality.AUTO,
+                        selectedOption = AudioQuality.valueOf(prefs.audioQuality.value),
                         optionToString = {
                             when (it) {
-                                AudioQuality.AUTO -> "Auto"
-                                AudioQuality.HIGH -> "High"
-                                AudioQuality.LOW -> "Low"
+                                AudioQuality.AUTO -> stringResource(R.string.player_settings_audio_quality_auto)
+                                AudioQuality.HIGH -> stringResource(R.string.player_settings_audio_quality_high)
+                                AudioQuality.LOW -> stringResource(R.string.player_settings_audio_quality_low)
                             }
                         },
-                        onOptionSelected = { /* Save to preferences */ },
+                        onOptionSelected = { prefs.audioQuality.value = it.name },
                     ),
                 ),
         )

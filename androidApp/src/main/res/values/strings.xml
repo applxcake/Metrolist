@@ -346,4 +346,123 @@
     <string name="new_version_available">New version available</string>
     <string name="translation_models">Translation Models</string>
     <string name="clear_translation_models">Clear translation models</string>
+
+    <!-- Discord Settings -->
+    <string name="discord_account">Account</string>
+    <string name="discord_login">Log in</string>
+    <string name="discord_login_description">Connect your Discord account</string>
+    <string name="discord_login_with_token">Log in with token</string>
+    <string name="discord_login_with_token_description">Connect your Discord account with a token</string>
+    <string name="discord_rich_presence">Rich presence</string>
+    <string name="discord_show_title">Show title</string>
+    <string name="discord_show_title_description">Show the title of the track instead of the artist name in your Discord status</string>
+    <string name="discord_activity_name_label">Activity name</string>
+    <string name="discord_activity_name_placeholder">Metrolist</string>
+    <string name="discord_profile">Discord profile</string>
+    <string name="discord_presence_preview">Rich Presence Preview</string>
+    <string name="discord_token_dialog_title">Log in with token</string>
+    <string name="discord_token_dialog_description">Enter your Discord token</string>
+    <string name="discord_token_label">Discord token</string>
+    <string name="discord_token_placeholder">Paste your token here</string>
+    <string name="discord_token_empty_error">Token cannot be empty</string>
+    <string name="discord_token_invalid_error">Invalid token format</string>
+    <string name="discord_token_invalid_rejected">Invalid token (rejected by Discord)</string>
+    <string name="discord_token_rate_limited">Rate limited. Try again in a moment.</string>
+    <string name="discord_token_no_internet">No internet connection</string>
+    <string name="discord_token_verification_failed">Verification failed (code: %1$d)</string>
+    <string name="discord_button1_text_default">Listen on YouTube Music</string>
+    <string name="discord_button2_text_default">Visit Metrolist</string>
+
+    <!-- Integrations Screen -->
+    <string name="integrations">Integrations</string>
+    <string name="discord_integration_title">Discord</string>
+    <string name="discord_integration_description">Display your current track in your Discord profile</string>
+    <string name="lastfm_integration_title">Last.fm</string>
+    <string name="lastfm_integration_description">Scrobble your current track in your Last.fm profile</string>
+    <string name="listen_together_integration_title">Listen Together</string>
+    <string name="listen_together_integration_description">Listen music with friends in real-time</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_interface">Interface</string>
+    <string name="settings_appearance_title">Appearance</string>
+    <string name="settings_appearance_description">Change the style of Metrolist</string>
+    <string name="settings_android_auto_title">Android Auto</string>
+    <string name="settings_android_auto_description">Change the Android Auto interface</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_player_audio_title">Player and audio</string>
+    <string name="settings_player_audio_description">Audio, crossfade, queue</string>
+    <string name="settings_content_title">Content</string>
+    <string name="settings_content_description">Language, feed, discovery</string>
+    <string name="settings_sleep_timer_title">Sleep timer</string>
+    <string name="settings_sleep_timer_description">Starts sleep timer at a set time</string>
+    <string name="settings_lyrics_title">Lyrics</string>
+    <string name="settings_lyrics_description">Lyric fetching and translation</string>
+    <string name="settings_privacy_security">Privacy &amp; Security</string>
+    <string name="settings_privacy_title">Privacy</string>
+    <string name="settings_privacy_description">History, screenshot restrictions</string>
+    <string name="settings_storage_data">Storage &amp; Data</string>
+    <string name="settings_storage_title">Storage</string>
+    <string name="settings_storage_description">0.56%% used • 0.86 GB free</string>
+    <string name="settings_backup_restore_title">Backup and restore</string>
+    <string name="settings_backup_restore_description">Backup &amp; restore, import playlists</string>
+    <string name="settings_application_about">Application &amp; About</string>
+    <string name="settings_open_supported_links_title">Open supported links</string>
+    <string name="settings_open_supported_links_description">Allow the application to open supported links</string>
+    <string name="settings_updates_title">Updates</string>
+    <string name="settings_updates_description">Your Metrolist is up to date</string>
+    <string name="settings_about_title">About Metrolist</string>
+    <string name="back">Back</string>
+
+    <!-- Appearance Settings -->
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_style">Style</string>
+    <string name="appearance_style_description">App theme, colors</string>
+    <string name="appearance_enable_dynamic_icon">Enable dynamic icon</string>
+    <string name="appearance_mini_player">Mini player</string>
+    <string name="appearance_pure_black_mini_player">Pure black mini player</string>
+    <string name="appearance_player">Player</string>
+    <string name="appearance_player_style">Player style</string>
+    <string name="appearance_player_style_description">Player, cover, backgrounds, slider, button colors</string>
+    <string name="appearance_hide_player_thumbnail">Hide player thumbnail</string>
+    <string name="appearance_enable_swipe_to_change_track">Enable swipe to change track</string>
+    <string name="appearance_mini_player_swipe_sensitivity">Mini player swipe sensitivity</string>
+    <string name="appearance_misc">Misc</string>
+    <string name="appearance_default_open_tab">Default open tab</string>
+    <string name="appearance_change_default_library_chip">Change default library chip</string>
+    <string name="appearance_slim_bottom_nav">Slim bottom navigation bar</string>
+    <string name="appearance_slim_bottom_nav_description">Remove labels from the navigation bar</string>
+    <string name="appearance_swipe_song_gesture">Swipe song gesture</string>
+    <string name="appearance_swipe_song_gesture_description">Swipe on a song to the left to add it to the queue, or to the right to play it next</string>
+    <string name="appearance_swipe_song_gesture_playlists">Swipe song gesture in playlists</string>
+    <string name="appearance_swipe_song_gesture_playlists_description">Swipe on a song to remove it from a playlist</string>
+    <string name="appearance_enable_high_refresh_rate">Enable high refresh rate</string>
+    <string name="appearance_enable_high_refresh_rate_description">Forces the display to run at its highest supported refresh rate (e.g. 120Hz instead of 60Hz)</string>
+    <string name="appearance_auto_playlists">Auto playlists</string>
+    <string name="appearance_show_liked_playlist">Show "Liked" playlist</string>
+    <string name="appearance_show_downloaded_playlist">Show "Downloaded" playlist</string>
+    <string name="appearance_show_top_playlist">Show "Top" playlist</string>
+    <string name="appearance_show_uploaded_playlist">Show "Uploaded" playlist</string>
+    <string name="appearance_show_cached_playlist">Show "Cached" playlist</string>
+
+    <!-- Player Settings -->
+    <string name="player_settings_title">Player</string>
+    <string name="player_settings_player_section">Player</string>
+    <string name="player_settings_player_style">Player style</string>
+    <string name="player_settings_player_style_description">Player, cover, background, slider, button colors</string>
+    <string name="player_settings_hide_thumbnail">Hide player thumbnail</string>
+    <string name="player_settings_hide_thumbnail_description">Replace album artwork with app logo player</string>
+    <string name="player_settings_enable_swipe">Enable swipe to change track</string>
+    <string name="player_settings_swipe_sensitivity">Mini player swipe sensitivity</string>
+    <string name="player_settings_misc">Misc</string>
+    <string name="player_settings_default_open_tab">Default open tab</string>
+    <string name="player_settings_default_library_chip">Change default library chip</string>
+    <string name="player_settings_audio">Audio</string>
+    <string name="player_settings_crossfade_duration">Crossfade duration</string>
+    <string name="player_settings_crossfade_description">Seconds of overlap between songs</string>
+    <string name="player_settings_audio_quality">Audio quality</string>
+    <string name="player_settings_audio_quality_auto">Auto</string>
+    <string name="player_settings_audio_quality_high">High</string>
+    <string name="player_settings_audio_quality_low">Low</string>
 </resources>

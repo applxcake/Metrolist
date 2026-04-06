@@ -345,7 +345,6 @@
     <string name="lyrics_offset">Lyrics Offset</string>
 
     <!-- Material 3 Settings Sections -->
-    <string name="settings_title">Settings</string>
     <string name="settings_section_ui">Interface</string>
     <string name="settings_section_privacy">Privacy &amp; Security</string>
     <string name="settings_section_player_content">Player &amp; Content</string>
@@ -401,7 +400,6 @@
     <string name="lyrics_romanize_macedonian">Romanize Macedonian lyrics</string>
     <string name="lyrics_romanize_as_main">Show romanized lyrics as main</string>
 
-    <string name="integrations">Integrations</string>
     <string name="username">Username</string>
     <string name="password">Password</string>
 

@@ -44,6 +44,7 @@ enum class DensityScale(
 }
 
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
+val DefaultLibraryChipKey = stringPreferencesKey("defaultLibraryChip")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val GridItemsSizeKey = stringPreferencesKey("gridItemSize")
 val SliderStyleKey = stringPreferencesKey("sliderStyle")
@@ -679,3 +680,22 @@ val CountryCodeToName =
         "YE" to "Yemen",
         "ZW" to "Zimbabwe",
     )
+
+enum class DefaultOpenTab(
+    val displayName: String,
+) {
+    HOME("Home"),
+    SONGS("Songs"),
+    ARTISTS("Artists"),
+    ALBUMS("Albums"),
+    PLAYLISTS("Playlists"),
+}
+
+enum class DefaultLibraryChip(
+    val displayName: String,
+) {
+    LIBRARY("Library"),
+    LIKED("Liked"),
+    DOWNLOADED("Downloaded"),
+    CACHED("Cached"),
+}

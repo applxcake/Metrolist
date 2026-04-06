@@ -6,179 +6,156 @@
 package com.metrolist.music.ui.screens.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.metrolist.music.constants.AudioQuality
+import androidx.compose.ui.res.stringResource
+import com.metrolist.music.R
+import com.metrolist.music.constants.DefaultLibraryChip
+import com.metrolist.music.constants.DefaultOpenTab
+import com.metrolist.music.constants.getPreferences
 
 @Composable
 fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit = {},
 ) {
-    // Example state - in a real implementation, these would come from Preferences
-    var hidePlayerThumbnail by remember { mutableStateOf(false) }
-    var enableSwipeToChangeTrack by remember { mutableStateOf(true) }
-    var swipeSensitivity by remember { mutableIntStateOf(73) }
-    var defaultOpenTab by remember { mutableStateOf(DefaultOpenTab.HOME) }
-    var defaultLibraryChip by remember { mutableStateOf(DefaultLibraryChip.LIBRARY) }
+    val prefs = getPreferences()
 
     SettingsSubScreen(
-        title = "Appearance",
+        title = stringResource(R.string.appearance_title),
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = "Theme",
+            title = stringResource(R.string.appearance_theme),
             items =
                 listOf(
                     NavigationSettingsItem(
-                        title = "Style",
-                        description = "App theme, colors",
+                        title = stringResource(R.string.appearance_style),
+                        description = stringResource(R.string.appearance_style_description),
                         onClick = onNavigateToPlayerStyle,
                     ),
                     SwitchSettingsItem(
-                        title = "Enable dynamic icon",
-                        checked = hidePlayerThumbnail,
-                        onCheckedChange = { hidePlayerThumbnail = it },
+                        title = stringResource(R.string.appearance_enable_dynamic_icon),
+                        checked = prefs.enableDynamicIcon.value,
+                        onCheckedChange = { prefs.enableDynamicIcon.value = it },
                     ),
                 ),
         )
 
         SettingsSubScreenGroup(
-            title = "Mini player",
+            title = stringResource(R.string.appearance_mini_player),
             items =
                 listOf(
                     SwitchSettingsItem(
-                        title = "Pure black mini player",
-                        checked = hidePlayerThumbnail,
-                        onCheckedChange = { hidePlayerThumbnail = it },
+                        title = stringResource(R.string.appearance_pure_black_mini_player),
+                        checked = prefs.pureBlackMiniPlayer.value,
+                        onCheckedChange = { prefs.pureBlackMiniPlayer.value = it },
                     ),
                 ),
         )
 
         SettingsSubScreenGroup(
-            title = "Player",
+            title = stringResource(R.string.appearance_player),
             items =
                 listOf(
                     NavigationSettingsItem(
-                        title = "Player style",
-                        description = "Player, cover, backgrounds, slider, button colors",
+                        title = stringResource(R.string.appearance_player_style),
+                        description = stringResource(R.string.appearance_player_style_description),
                         onClick = onNavigateToPlayerStyle,
                     ),
                     SwitchSettingsItem(
-                        title = "Hide player thumbnail",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_hide_player_thumbnail),
+                        checked = prefs.hidePlayerThumbnail.value,
+                        onCheckedChange = { prefs.hidePlayerThumbnail.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Enable swipe to change track",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_enable_swipe_to_change_track),
+                        checked = prefs.swipeThumbnail.value,
+                        onCheckedChange = { prefs.swipeThumbnail.value = it },
                     ),
                     IntegerChooserSettingsItem(
-                        title = "Mini player swipe sensitivity",
-                        value = swipeSensitivity,
+                        title = stringResource(R.string.appearance_mini_player_swipe_sensitivity),
+                        value = prefs.swipeSensitivity.value.toInt(),
                         valueRange = 0f..100f,
                         steps = 99,
                         isPercentage = true,
-                        onValueChange = { swipeSensitivity = it },
-                    )
+                        onValueChange = { prefs.swipeSensitivity.value = it.toFloat() },
+                    ),
                 ),
         )
 
         SettingsSubScreenGroup(
-            title = "Misc",
+            title = stringResource(R.string.appearance_misc),
             items =
                 listOf(
                     ListChooserSettingsItem(
-                        title = "Default open tab",
+                        title = stringResource(R.string.appearance_default_open_tab),
                         options = DefaultOpenTab.entries,
-                        selectedOption = defaultOpenTab,
+                        selectedOption = DefaultOpenTab.valueOf(prefs.defaultOpenTab.value),
                         optionToString = { it.displayName },
-                        onOptionSelected = { defaultOpenTab = it },
+                        onOptionSelected = { prefs.defaultOpenTab.value = it.name },
                     ),
                     ListChooserSettingsItem(
-                        title = "Change default library chip",
+                        title = stringResource(R.string.appearance_change_default_library_chip),
                         options = DefaultLibraryChip.entries,
-                        selectedOption = defaultLibraryChip,
+                        selectedOption = DefaultLibraryChip.valueOf(prefs.defaultLibraryChip.value),
                         optionToString = { it.displayName },
-                        onOptionSelected = { defaultLibraryChip = it },
+                        onOptionSelected = { prefs.defaultLibraryChip.value = it.name },
                     ),
                     SwitchSettingsItem(
-                        title = "Slim bottom navigation bar",
-                        description = "Remove labels from the navigation bar",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_slim_bottom_nav),
+                        description = stringResource(R.string.appearance_slim_bottom_nav_description),
+                        checked = prefs.slimNavBar.value,
+                        onCheckedChange = { prefs.slimNavBar.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Swipe song gesture",
-                        description = "Swipe on a song to the left to add it to the queue, or to the right to play it next",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_swipe_song_gesture),
+                        description = stringResource(R.string.appearance_swipe_song_gesture_description),
+                        checked = prefs.swipeToSong.value,
+                        onCheckedChange = { prefs.swipeToSong.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Swipe song gesture in playlists",
-                        description = "Swipe on a song to remove it from a playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_swipe_song_gesture_playlists),
+                        description = stringResource(R.string.appearance_swipe_song_gesture_playlists_description),
+                        checked = prefs.swipeToRemoveSong.value,
+                        onCheckedChange = { prefs.swipeToRemoveSong.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Enable high refresh rate",
-                        description = "Forces the display to run at its highest supported refresh rate (e.g. 120Hz instead of 60Hz)",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_enable_high_refresh_rate),
+                        description = stringResource(R.string.appearance_enable_high_refresh_rate_description),
+                        checked = prefs.enableHighRefreshRate.value,
+                        onCheckedChange = { prefs.enableHighRefreshRate.value = it },
                     ),
                 ),
         )
         SettingsSubScreenGroup(
-            title = "Auto playlists",
+            title = stringResource(R.string.appearance_auto_playlists),
             items =
                 listOf(
                     SwitchSettingsItem(
-                        title = "Show \"Liked\" playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_show_liked_playlist),
+                        checked = prefs.showLikedPlaylist.value,
+                        onCheckedChange = { prefs.showLikedPlaylist.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Show \"Downloaded\" playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_show_downloaded_playlist),
+                        checked = prefs.showDownloadedPlaylist.value,
+                        onCheckedChange = { prefs.showDownloadedPlaylist.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Show \"Top\" playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_show_top_playlist),
+                        checked = prefs.showTopPlaylist.value,
+                        onCheckedChange = { prefs.showTopPlaylist.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Show \"Uploaded\" playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_show_uploaded_playlist),
+                        checked = prefs.showUploadedPlaylist.value,
+                        onCheckedChange = { prefs.showUploadedPlaylist.value = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Show \"Cached\" playlist",
-                        checked = enableSwipeToChangeTrack,
-                        onCheckedChange = { enableSwipeToChangeTrack = it },
+                        title = stringResource(R.string.appearance_show_cached_playlist),
+                        checked = prefs.showCachedPlaylist.value,
+                        onCheckedChange = { prefs.showCachedPlaylist.value = it },
                     ),
                 ),
         )
     }
-}
-
-enum class DefaultOpenTab(
-    val displayName: String,
-) {
-    HOME("Home"),
-    SEARCH("Search"),
-    LIBRARY("Library"),
-}
-
-enum class DefaultLibraryChip(
-    val displayName: String,
-) {
-    LIBRARY("Library"),
-    LIKED("Liked"),
-    DOWNLOADED("Downloaded"),
-    CACHED("Cached"),
 }

@@ -488,7 +488,7 @@ fun <T> ListChooserSettingsItem(
     description: String? = null,
     options: List<T>,
     selectedOption: T,
-    optionToString: (T) -> String = { it.toString() },
+    optionToString: @Composable (T) -> String = { it.toString() },
     enabled: Boolean = true,
     onOptionSelected: (T) -> Unit,
 ): SettingsSubScreenItem {
@@ -529,7 +529,7 @@ private fun <T> ListChooserDialog(
     title: String,
     options: List<T>,
     selectedOption: T,
-    optionToString: (T) -> String,
+    optionToString: @Composable (T) -> String,
     onDismiss: () -> Unit,
     onOptionSelected: (T) -> Unit,
 ) {

@@ -27,9 +27,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 
@@ -67,7 +69,7 @@ fun IntegrationsScreen(
             MediumTopAppBar(
                 title = {
                     Text(
-                        text = "Integrations",
+                        text = stringResource(R.string.integrations),
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFFDEE3E6),
@@ -76,7 +78,7 @@ fun IntegrationsScreen(
                 },
                 navigationIcon = {
                     FilledTonalIconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 colors =
@@ -105,24 +107,24 @@ fun IntegrationsScreen(
                         listOf(
                             Material3SettingsItem(
                                 Icons.Outlined.AccountTree,
-                                title = { Text("Discord") },
-                                description = { Text("Display your current track in your Discord profile") },
+                                title = { Text(stringResource(R.string.discord_integration_title)) },
+                                description = { Text(stringResource(R.string.discord_integration_description)) },
                                 iconContainerColor = tone("orange").second,
                                 iconTint = tone("orange").first,
                                 onClick = onNavigateToDiscord,
                             ),
                             Material3SettingsItem(
                                 Icons.Outlined.AccountTree,
-                                title = { Text("Last.fm") },
-                                description = { Text("Scrobble your current track in your Last.fm profile") },
+                                title = { Text(stringResource(R.string.lastfm_integration_title)) },
+                                description = { Text(stringResource(R.string.lastfm_integration_description)) },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToLastFM,
                             ),
                             Material3SettingsItem(
                                 Icons.Outlined.PeopleOutline,
-                                title = { Text("Listen Together") },
-                                description = { Text("Listen music with friends in real-time") },
+                                title = { Text(stringResource(R.string.listen_together_integration_title)) },
+                                description = { Text(stringResource(R.string.listen_together_integration_description)) },
                                 iconContainerColor = tone("cyan").second,
                                 iconTint = tone("cyan").first,
                                 onClick = onNavigateToListenTogether,

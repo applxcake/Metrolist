@@ -262,6 +262,18 @@ fun MetrolistNavHost(
         }
 
         composable(
+            route = "appearance",
+            enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { fadeIn(tween(220, delayMillis = 90)) },
+            popExitTransition = { fadeOut(tween(90)) },
+        ) {
+            AppearanceSettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+
+        composable(
             route = "android_auto",
             enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
             exitTransition = { fadeOut(tween(90)) },

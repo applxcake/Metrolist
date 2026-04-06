@@ -91,14 +91,13 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
     var enableDiscordRpc by rememberPreference(EnableDiscordRPCKey, false)
     var discordInfoDismissed by rememberPreference(DiscordInfoDismissedKey, false)
     var discordUseDetails by rememberPreference(DiscordUseDetailsKey, false)
-    var discordAdvancedMode by rememberPreference(DiscordAdvancedModeKey, false)
     var discordStatus by rememberPreference(DiscordStatusKey, DiscordStatus.ONLINE.name)
     var discordActivityType by rememberPreference(DiscordActivityTypeKey, DiscordActivityType.LISTENING.name)
     var discordActivityName by rememberPreference(DiscordActivityNameKey, "Metrolist")
     var discordButton1Visible by rememberPreference(DiscordButton1VisibleKey, false)
     var discordButton2Visible by rememberPreference(DiscordButton2VisibleKey, false)
-    var discordButton1Text by rememberPreference(DiscordButton1TextKey, "Listen on YouTube Music")
-    var discordButton2Text by rememberPreference(DiscordButton2TextKey, "Visit Metrolist")
+    var discordButton1Text by rememberPreference(DiscordButton1TextKey, stringResource(R.string.discord_button1_text_default))
+    var discordButton2Text by rememberPreference(DiscordButton2TextKey, stringResource(R.string.discord_button2_text_default))
 
     // State
     var showLoginDialog by remember { mutableStateOf(false) }
@@ -143,17 +142,17 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
         if (enableDiscordRpc) {
             // Account section
             SettingsSubScreenGroup(
-                title = "Account",
+                title = stringResource(R.string.discord_account),
                 items =
                     listOf(
                         NavigationSettingsItem(
-                            title = "Log in",
-                            description = "Connect your Discord account",
+                            title = stringResource(R.string.discord_login),
+                            description = stringResource(R.string.discord_login_description),
                             onClick = { showLoginDialog = true },
                         ),
                         NavigationSettingsItem(
-                            title = "Log in with token",
-                            description = "Connect your Discord account with a token",
+                            title = stringResource(R.string.discord_login_with_token),
+                            description = stringResource(R.string.discord_login_with_token_description),
                             onClick = { showTokenInputDialog = true },
                         ),
                     ),
@@ -161,12 +160,12 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
             // Rich presence section
             SettingsSubScreenGroup(
-                title = "Rich presence",
+                title = stringResource(R.string.discord_rich_presence),
                 items =
                     listOf(
                         SwitchSettingsItem(
-                            title = "Show title",
-                            description = "Show the title of the track instead of the artist name in your Discord status",
+                            title = stringResource(R.string.discord_show_title),
+                            description = stringResource(R.string.discord_show_title_description),
                             checked = discordUseDetails,
                             onCheckedChange = { discordUseDetails = it },
                         ),
@@ -186,9 +185,9 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
                         ),
                         TextInputSettingsItem(
                             title = stringResource(R.string.discord_activity_name),
-                            label = "Activity name",
+                            label = stringResource(R.string.discord_activity_name_label),
                             currentValue = discordActivityName,
-                            placeholder = "Metrolist",
+                            placeholder = stringResource(R.string.discord_activity_name_placeholder),
                             dialogDescription =
                                 stringResource(R.string.discord_activity_name_description) + "\n\n" +
                                     stringResource(R.string.discord_activity_name_variables),
@@ -220,7 +219,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
             // Discord Profile Preview
             if (tokenConfigured) {
                 SettingsSubScreenGroup(
-                    title = "Discord profile",
+                    title = stringResource(R.string.discord_profile),
                     items = emptyList(),
                 )
                 DiscordProfilePreview()
@@ -228,7 +227,7 @@ fun DiscordSettingsScreen(onNavigateBack: () -> Unit) {
 
             // Rich Presence Preview
             SettingsSubScreenGroup(
-                title = stringResource(R.string.discord_rpc_preview),
+                title = stringResource(R.string.discord_presence_preview),
                 items = emptyList(),
             )
             RichPresencePreview(
@@ -368,7 +367,7 @@ private fun TokenInputDialog(
                     .padding(24.dp),
         ) {
             Text(
-                text = "Log in with token",
+                text = stringResource(R.string.discord_token_dialog_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -376,7 +375,7 @@ private fun TokenInputDialog(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Enter your Discord token",
+                text = stringResource(R.string.discord_token_dialog_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -389,8 +388,8 @@ private fun TokenInputDialog(
                     token = it
                     errorMessage = null
                 },
-                label = { Text("Discord token") },
-                placeholder = { Text("Paste your token here") },
+                label = { Text(stringResource(R.string.discord_token_label)) },
+                placeholder = { Text(stringResource(R.string.discord_token_placeholder)) },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 isError = errorMessage != null,
@@ -408,18 +407,18 @@ private fun TokenInputDialog(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(20.dp),
                 ) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 androidx.compose.material3.Button(
                     onClick = {
                         val cleaned = token.trim().removeSurrounding("\"")
                         if (cleaned.isBlank()) {
-                            errorMessage = "Token cannot be empty"
+                            errorMessage = context.getString(R.string.discord_token_empty_error)
                             return@Button
                         }
                         if (!DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
-                            errorMessage = "Invalid token format"
+                            errorMessage = context.getString(R.string.discord_token_invalid_error)
                             return@Button
                         }
                         isVerifying = true
@@ -434,25 +433,25 @@ private fun TokenInputDialog(
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.Invalid -> {
-                                        errorMessage = "Invalid token (rejected by Discord)"
+                                        errorMessage = context.getString(R.string.discord_token_invalid_rejected)
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.RateLimited -> {
-                                        errorMessage = "Rate limited. Try again in a moment."
+                                        errorMessage = context.getString(R.string.discord_token_rate_limited)
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.NoInternet -> {
-                                        errorMessage = "No internet connection"
+                                        errorMessage = context.getString(R.string.discord_token_no_internet)
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.UnknownError -> {
                                         errorMessage =
-                                            "Verification failed (code: ${result.code})" +
+                                            context.getString(R.string.discord_token_verification_failed, result.code) +
                                             result.message?.let { " - $it" }.orEmpty()
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.InvalidFormat -> {
-                                        errorMessage = "Invalid token format"
+                                        errorMessage = context.getString(R.string.discord_token_invalid_error)
                                     }
                                 }
                             }
@@ -467,7 +466,7 @@ private fun TokenInputDialog(
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text("Save")
+                        Text(stringResource(R.string.save))
                     }
                 }
             }
@@ -518,7 +517,7 @@ private fun WarningBanner(
                 modifier = Modifier.align(Alignment.End),
             ) {
                 Text(
-                    text = "Dismiss",
+                    text = stringResource(R.string.dismiss),
                     color = Color.White,
                 )
             }

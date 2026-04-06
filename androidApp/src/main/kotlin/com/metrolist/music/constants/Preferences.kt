@@ -41,6 +41,23 @@ data class Preferences(
     val androidAutoYouTubePlaylists: MutableState<Boolean>,
     val androidAutoSectionsOrder: MutableState<String>,
     val androidAutoTargetPlaylist: MutableState<String>,
+    // Appearance settings
+    val enableDynamicIcon: MutableState<Boolean>,
+    val swipeThumbnail: MutableState<Boolean>,
+    val swipeSensitivity: MutableState<Float>,
+    val defaultOpenTab: MutableState<String>,
+    val defaultLibraryChip: MutableState<String>,
+    val slimNavBar: MutableState<Boolean>,
+    val swipeToSong: MutableState<Boolean>,
+    val swipeToRemoveSong: MutableState<Boolean>,
+    // Auto playlists visibility
+    val showLikedPlaylist: MutableState<Boolean>,
+    val showDownloadedPlaylist: MutableState<Boolean>,
+    val showTopPlaylist: MutableState<Boolean>,
+    val showCachedPlaylist: MutableState<Boolean>,
+    val showUploadedPlaylist: MutableState<Boolean>,
+    // Player settings
+    val crossfadeDuration: MutableState<Float>,
 )
 
 // TODO: some of the options here including the screens that use it don't really work
@@ -82,4 +99,21 @@ fun getPreferences(): Preferences =
         rememberPreference(AndroidAutoYouTubePlaylistsKey, false),
         rememberPreference(AndroidAutoSectionsOrderKey, ""),
         rememberPreference(AndroidAutoTargetPlaylistKey, ""),
+        // Appearance settings
+        rememberPreference(EnableDynamicIconKey, false),
+        rememberPreference(SwipeThumbnailKey, false),
+        rememberPreference(SwipeSensitivityKey, 73f),
+        rememberPreference(DefaultOpenTabKey, "HOME"),
+        rememberPreference(DefaultLibraryChipKey, "LIBRARY"),
+        rememberPreference(SlimNavBarKey, false),
+        rememberPreference(SwipeToSongKey, false),
+        rememberPreference(SwipeToRemoveSongKey, false),
+        // Auto playlists visibility
+        rememberPreference(ShowLikedPlaylistKey, true),
+        rememberPreference(ShowDownloadedPlaylistKey, true),
+        rememberPreference(ShowTopPlaylistKey, true),
+        rememberPreference(ShowCachedPlaylistKey, true),
+        rememberPreference(ShowUploadedPlaylistKey, true),
+        // Player settings
+        rememberPreference(CrossfadeDurationKey, 0f),
     )
