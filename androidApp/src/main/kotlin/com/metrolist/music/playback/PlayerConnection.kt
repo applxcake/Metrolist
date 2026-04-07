@@ -70,7 +70,9 @@ class PlayerConnection(
     }
 
     private fun bindService() {
-        val intent = Intent(context, MusicService::class.java)
+        val intent = Intent(context, MusicService::class.java).apply {
+            putExtra("internal_bind", true)
+        }
         context.startService(intent)
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
     }
