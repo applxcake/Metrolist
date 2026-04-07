@@ -4,93 +4,6 @@ import java.io.File
 import java.nio.file.Files
 import java.util.Properties
 
-fun runCommand(
-    command: List<String>,
-    workingDir: File? = null,
-): Int {
-    val processBuilder = ProcessBuilder(command)
-    if (workingDir != null) {
-        processBuilder.directory(workingDir)
-    }
-
-    return processBuilder
-        .redirectErrorStream(true)
-        .inheritIO()
-        .start()
-        .waitFor()
-}
-
-fun File.isCompressibleDesktopBinary(appRoot: File): Boolean {
-    val relativePath =
-        appRoot
-            .toPath()
-            .relativize(toPath())
-            .toString()
-            .replace(File.separatorChar, '/')
-    if (relativePath.contains("/runtime/") || relativePath.contains("/jre/")) {
-        return false
-    }
-
-    val lowerName = name.lowercase()
-    val excludedExtensions =
-        setOf(
-            "jar",
-            "zip",
-            "png",
-            "jpg",
-            "jpeg",
-            "gif",
-            "svg",
-            "ico",
-            "icns",
-            "txt",
-            "md",
-            "properties",
-            "xml",
-            "json",
-            "yml",
-            "yaml",
-            "bat",
-            "cmd",
-            "sh",
-            "ps1",
-        )
-    val extension = lowerName.substringAfterLast('.', "")
-    if (extension in excludedExtensions) {
-        return false
-    }
-
-    return when {
-        lowerName.endsWith(".exe") -> {
-            true
-        }
-
-        lowerName.endsWith(".dll") -> {
-            true
-        }
-
-        lowerName.contains(".so") -> {
-            true
-        }
-
-        lowerName.contains(".dylib") -> {
-            true
-        }
-
-        !lowerName.contains('.') && Files.isExecutable(toPath()) -> {
-            if (relativePath.startsWith("bin/") || relativePath.contains("/bin/")) {
-                false
-            } else {
-                true
-            }
-        }
-
-        else -> {
-            false
-        }
-    }
-}
-
 val javafxVersion = "21"
 val platform =
     org.gradle.internal.os.OperatingSystem.current().let {
@@ -128,11 +41,13 @@ java {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
-    implementation(compose.materialIconsExtended)
-    implementation(compose.material3)
-    implementation(compose.ui)
-    implementation(compose.foundation)
-    implementation(compose.runtime)
+
+    // Explicit compose dependencies (replacing deprecated shorthand properties)
+    implementation("org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3")
+    implementation("org.jetbrains.compose.material3:material3-desktop:1.7.3")
+    implementation("org.jetbrains.compose.ui:ui-desktop:1.7.3")
+    implementation("org.jetbrains.compose.foundation:foundation-desktop:1.7.3")
+    implementation("org.jetbrains.compose.runtime:runtime-desktop:1.7.3")
 
     implementation("com.materialkolor:material-kolor:1.7.1")
 
@@ -232,69 +147,6 @@ val syncExternalResources by tasks.registering(Sync::class) {
         include("*.dylib")
         into("macos")
     }
-}
-
-// Compress the staged desktop payload before native installers are packaged.
-val compressDesktopPayload by tasks.registering {
-    dependsOn(tasks.named("createDistributable"))
-
-    doLast {
-        val binariesRoot =
-            layout.buildDirectory
-                .dir("compose/binaries/main")
-                .get()
-                .asFile
-        if (!binariesRoot.exists()) {
-            logger.lifecycle("Skipping UPX compression; no Compose binaries found")
-            return@doLast
-        }
-
-        val appRoots =
-            binariesRoot
-                .walkTopDown()
-                .filter { it.isDirectory && it.name == "app" }
-                .toList()
-
-        if (appRoots.isEmpty()) {
-            logger.lifecycle("Skipping UPX compression; no app image found under ${binariesRoot.relativeTo(project.projectDir)}")
-            return@doLast
-        }
-
-        val upxExecutable = System.getenv("UPX") ?: "upx"
-        val upxAvailable =
-            try {
-                runCommand(listOf(upxExecutable, "--version")) == 0
-            } catch (_: Exception) {
-                false
-            }
-
-        if (!upxAvailable) {
-            logger.lifecycle("Skipping UPX compression; $upxExecutable is not available")
-            return@doLast
-        }
-
-        appRoots.forEach { appRoot ->
-            appRoot
-                .walkTopDown()
-                .filter(File::isFile)
-                .filter { it.isCompressibleDesktopBinary(appRoot) }
-                .forEach { binary ->
-                    logger.lifecycle("UPX compressing ${binary.relativeTo(appRoot)}")
-                    try {
-                        val exitCode = runCommand(listOf(upxExecutable, "--best", "--lzma", binary.absolutePath))
-                        if (exitCode != 0) {
-                            logger.warn("UPX compression failed for ${binary.relativeTo(appRoot)} with exit code $exitCode, skipping")
-                        }
-                    } catch (ex: Exception) {
-                        logger.warn("UPX compression failed for ${binary.relativeTo(appRoot)}: ${ex.message}, skipping")
-                    }
-                }
-        }
-    }
-}
-
-tasks.matching { it.name.startsWith("package") }.configureEach {
-    dependsOn(compressDesktopPayload)
 }
 
 tasks.withType<JavaExec>().configureEach {

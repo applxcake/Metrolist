@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, blacksmith-4vcpu-windows-2025, macos-latest]
+        os: [blacksmith-2vcpu-ubuntu-2404, blacksmith-2vcpu-windows-2025] # macos-latest is currently not working
 
     steps:
       - name: Checkout code
@@ -71,26 +71,16 @@ jobs:
           mkdir -p external
           find /usr/lib/x86_64-linux-gnu -name "libmpv.so*" -exec cp {} external/libmpv.so \; || true
 
-      - name: Install UPX (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y upx-ucl || sudo apt-get install -y upx
-
-      - name: Prepare external libraries (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install mpv
-          mkdir -p external
-          if [ -f /opt/homebrew/lib/libmpv.dylib ]; then
-            cp /opt/homebrew/lib/libmpv.dylib external/
-          elif [ -f /usr/local/lib/libmpv.dylib ]; then
-            cp /usr/local/lib/libmpv.dylib external/
-          fi
-
-      - name: Install UPX (macOS)
-        if: runner.os == 'macOS'
-        run: brew install upx
+      #- name: Prepare external libraries (macOS)
+      #  if: runner.os == 'macOS'
+      #  run: |
+      #    brew install mpv
+      #    mkdir -p external
+      #    if [ -f /opt/homebrew/lib/libmpv.dylib ]; then
+      #      cp /opt/homebrew/lib/libmpv.dylib external/
+      #    elif [ -f /usr/local/lib/libmpv.dylib ]; then
+      #      cp /usr/local/lib/libmpv.dylib external/
+      #    fi
 
       - name: Prepare external libraries (Windows)
         if: runner.os == 'Windows'
@@ -104,13 +94,6 @@ jobs:
           Write-Host "Downloading from $url"
           Invoke-WebRequest -Uri $url -OutFile mpv-dev.7z
           7z.exe e mpv-dev.7z -oexternal *.dll -r
-
-      - name: Install UPX (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install upx -y --no-progress
-          "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Grant execute permission for gradlew
         if: runner.os != 'Windows'
@@ -129,17 +112,10 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            ./gradlew \
-              -PLASTFM_API_KEY="$LASTFM_API_KEY" \
-              -PLASTFM_SECRET="$LASTFM_SECRET" \
-              :desktopApp:compressDesktopPayload
-          else
-            ./gradlew \
-              -PLASTFM_API_KEY="$LASTFM_API_KEY" \
-              -PLASTFM_SECRET="$LASTFM_SECRET" \
-              :desktopApp:packageDistributionForCurrentOS
-          fi
+          ./gradlew \
+            -PLASTFM_API_KEY="$LASTFM_API_KEY" \
+            -PLASTFM_SECRET="$LASTFM_SECRET" \
+            :desktopApp:packageDistributionForCurrentOS
 
       - name: Create Linux portable zip
         if: runner.os == 'Linux'
@@ -148,12 +124,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/portable_out"
           zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
 
-      - name: Upload artifacts (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Windows-MSI
-          path: desktopApp/build/compose/binaries/main/msi/*.msi
+      #- name: Upload artifacts (Windows)
+      #  if: runner.os == 'Windows'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Windows-MSI
+      #    path: desktopApp/build/compose/binaries/main/msi/*.msi
 
       - name: Upload artifacts (Windows EXE)
         if: runner.os == 'Windows'
@@ -162,12 +138,12 @@ jobs:
           name: Metrolist-Windows-EXE
           path: desktopApp/build/compose/binaries/main/exe/*.exe
 
-      - name: Upload artifacts (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-macOS
-          path: desktopApp/build/compose/binaries/main/dmg/*.dmg
+      #- name: Upload artifacts (macOS)
+      #  if: runner.os == 'macOS'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-macOS
+      #    path: desktopApp/build/compose/binaries/main/dmg/*.dmg
 
       - name: Upload artifacts (Linux portable zip)
         if: runner.os == 'Linux'
