@@ -34,14 +34,18 @@ import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +63,8 @@ import com.metrolist.desktop.utils.DownloadedFile
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.shared.model.SongItem
 import com.metrolist.desktop.utils.DownloadManager
+import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.desktop.utils.CachedSongEntry
 
 // ───────────────────────────────────────────────────────────────── Router ──
 
@@ -77,19 +83,8 @@ fun LocalPlaylistScreen(type: String, colorScheme: ColorScheme) {
 
 @Composable
 private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
-    val likedIds = AppState.likedSongIds.toList()
-    val songs = likedIds.mapNotNull { songId ->
-        val song = AppState.queue.items.value.find { it.id == songId }
-            ?: if (AppState.currentTrack?.id == songId) AppState.currentTrack else null
-        song ?: SongItem(
-            id = songId,
-            title = "Liked Song",
-            artists = listOf(),
-            thumbnail = "https://img.youtube.com/vi/$songId/maxresdefault.jpg",
-            duration = null,
-            album = null
-        )
-    }
+    // Use the enhanced liked songs system with full metadata
+    val songs = AppState.likedSongs
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
@@ -250,7 +245,7 @@ private fun LikedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorSch
                 contentPadding = PaddingValues(top = 84.dp, bottom = 32.dp) // Align with artwork
             ) {
                 itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                    PlaylistTrackRowDesktop(index, song, songs, colorScheme)
+                    PlaylistTrackRowDesktop(index, song, songs, colorScheme, songs.size)
                 }
             }
         }
@@ -334,25 +329,51 @@ private fun LikedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: ColorS
             }
         } else {
             itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                PlaylistTrackRowCompact(index, song, songs, colorScheme)
+                PlaylistTrackRowCompact(index, song, songs, colorScheme, songs.size)
             }
         }
     }
 }
 
 @Composable
-private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme, totalCount: Int) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val useAlternateBackground = index % 2 == 1
+    
+    // Determine card position for connected layout
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val isSingle = totalCount == 1
+    
+    // Determine card shape based on position
+    val cardShape = when {
+        isSingle -> RoundedCornerShape(8.dp)
+        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+    }
 
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playTrack(song, songs) }
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
+            .clickable { AppState.playTrack(song, songs) },
+        shape = cardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (useAlternateBackground) 
+                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+            else 
+                colorScheme.surface // Keep surface for regular cards
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         // Track number or playing indicator
         Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
             if (isCurrentTrack) {
@@ -401,22 +422,49 @@ private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<Song
                 modifier = Modifier.width(48.dp)
             )
         }
+        }
     }
 }
 
 @Composable
-private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme, totalCount: Int) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val useAlternateBackground = index % 2 == 1
+    
+    // Determine card position for connected layout
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val isSingle = totalCount == 1
+    
+    // Determine card shape based on position
+    val cardShape = when {
+        isSingle -> RoundedCornerShape(8.dp)
+        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+    }
 
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playTrack(song, songs) }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
+            .clickable { AppState.playTrack(song, songs) },
+        shape = cardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (useAlternateBackground) 
+                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+            else 
+                colorScheme.surface // Keep surface for regular cards
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         // Track number or playing indicator
         Box(modifier = Modifier.width(40.dp), contentAlignment = Alignment.Center) {
             if (isCurrentTrack) {
@@ -463,6 +511,7 @@ private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<Song
                 textAlign = TextAlign.End
             )
         }
+        }
     }
 }
 
@@ -470,6 +519,31 @@ private fun formatDuration(seconds: Long): String {
     val mins = seconds / 60
     val secs = seconds % 60
     return "%d:%02d".format(mins, secs)
+}
+
+private fun formatFileSize(bytes: Long?): String {
+    return try {
+        val safeBytes = bytes ?: 0L
+        when {
+            safeBytes <= 0 -> "0 B"
+            safeBytes < 1024 -> "$safeBytes B"
+            safeBytes < 1024 * 1024 -> {
+                val kb = safeBytes.toDouble() / 1024.0
+                "%.1f KB".format(kb)
+            }
+            safeBytes < 1024 * 1024 * 1024 -> {
+                val mb = safeBytes.toDouble() / (1024.0 * 1024.0)
+                "%.1f MB".format(mb)
+            }
+            else -> {
+                val gb = safeBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+                "%.1f GB".format(gb)
+            }
+        }
+    } catch (e: Exception) {
+        println("Error formatting file size: ${e.message}")
+        "Unknown"
+    }
 }
 
 // ──────────────────────────────────────────────────────────── My Top 50 ──
@@ -602,11 +676,10 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
                     contentPadding = PaddingValues(bottom = 32.dp)
                 ) {
                     item {
-                        Spacer(Modifier.height(52.dp)) // align with top of art
-                        TopPlaylistTableHeader(colorScheme)
+                        Spacer(Modifier.height(52.dp))
                     }
                     itemsIndexed(stats, key = { _, stat -> stat.songId }) { idx, stat ->
-                        TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs)
+                        TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs, useAlternateBackground = idx % 2 == 1, totalCount = stats.size, index = idx)
                     }
                 }
             }
@@ -656,10 +729,6 @@ private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongIt
                     }
                 }
             }
-
-            if (songs.isNotEmpty()) {
-                TopPlaylistTableHeader(colorScheme)
-            }
         }
 
         if (songs.isEmpty()) {
@@ -673,7 +742,7 @@ private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongIt
             }
         } else {
             itemsIndexed(stats, key = { _, stat -> stat.songId }) { idx, stat ->
-                TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs)
+                TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs, useAlternateBackground = idx % 2 == 1, totalCount = stats.size, index = idx)
             }
         }
     }
@@ -816,10 +885,9 @@ private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: Col
             ) {
                 item {
                     Spacer(Modifier.height(52.dp))
-                    PlaylistTableHeader(colorScheme)
                 }
                 itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
-                    DownloadedSongRow(idx + 1, song, colorScheme)
+                    DownloadedSongRow(idx + 1, song, colorScheme, idx % 2 == 1, songs.size, idx)
                 }
             }
         }
@@ -879,88 +947,448 @@ private fun DownloadedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: C
                 )
             }
         } else {
-            itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
-                DownloadedSongRow(idx + 1, song, colorScheme)
+        itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
+            DownloadedSongRow(idx + 1, song, colorScheme, idx % 2 == 1, songs.size, idx)
             }
         }
     }
 }
 
 @Composable
-private fun DownloadedSongRow(rank: Int, song: SongItem, colorScheme: ColorScheme) {
-    Row(
+private fun DownloadedSongRow(rank: Int, song: SongItem, colorScheme: ColorScheme, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+    // Determine card position for connected layout
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val isSingle = totalCount == 1
+    
+    // Determine card shape based on position
+    val cardShape = when {
+        isSingle -> RoundedCornerShape(8.dp)
+        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+    }
+
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = if (isSingle) 2.dp else 0.dp)
+            .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) },
+        colors = CardDefaults.cardColors(
+            containerColor = if (useAlternateBackground) 
+                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+            else 
+                colorScheme.surface // Keep surface for regular cards
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = cardShape
     ) {
-        Text(
-            "$rank",
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.width(28.dp),
-            fontWeight = FontWeight.Bold
-        )
-        AsyncImage(
-            url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                song.title,
+                "$rank",
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                song.artists.joinToString { it.name },
-                style = MaterialTheme.typography.bodySmall,
                 color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.width(32.dp)
+            )
+            AsyncImage(
+                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                shape = RoundedCornerShape(4.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (song.artists.isNotEmpty()) {
+                    Text(
+                        song.artists.joinToString(", ") { it.name },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(
+                Icons.Outlined.Download,
+                contentDescription = "Downloaded",
+                tint = colorScheme.primary,
+                modifier = Modifier.size(16.dp)
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            Icons.Outlined.Download,
-            contentDescription = "Downloaded",
-            tint = colorScheme.primary,
-            modifier = Modifier.size(16.dp)
-        )
     }
 }
 
 // ────────────────────────────────────────────────────────────────── Cached ──
 
+// Helper function to safely convert CachedSongEntry to SongItem with proper thumbnail handling
+private fun CachedSongEntry.toSafeSongItem(): SongItem {
+    val safeThumbnail = try {
+        thumbnailPath?.let { path ->
+            println("Processing thumbnail path: $path")
+            val file = java.io.File(path)
+            when {
+                file.exists() && file.length() > 0 -> {
+                    // Convert to URI safely
+                    try {
+                        val uri = file.toURI().toString()
+                        println("Successfully converted thumbnail to URI: $uri")
+                        uri
+                    } catch (e: Exception) {
+                        println("Error converting thumbnail path to URI: ${e.message}")
+                        null
+                    }
+                }
+                else -> {
+                    println("Thumbnail file doesn't exist or is empty: $path (exists: ${file.exists()}, size: ${if (file.exists()) file.length() else "N/A"})")
+                    null
+                }
+            }
+        }
+    } catch (e: Exception) {
+        println("Error processing thumbnail for ${this.songId}: ${e.message}")
+        null
+    }
+    
+    println("Final thumbnail URL for ${this.songId}: $safeThumbnail")
+    
+    return SongItem(
+        id = songId,
+        title = title,
+        artists = listOf(com.metrolist.shared.model.ArtistTiny(id = null, name = artist)),
+        thumbnail = safeThumbnail,
+        duration = null,
+        album = null
+    )
+}
+
+// Helper function to safely get cached songs with better error handling
+private fun getSafeCachedSongs(): List<CachedSongEntry> {
+    return try {
+        println("Attempting to get cached songs...")
+        SongCacheManager.getCachedSongs()
+    } catch (e: Exception) {
+        println("Failed to get cached songs, error: ${e.message}")
+        when (e.message?.contains("Long")) {
+            true -> {
+                println("Long type conversion error detected. This might be due to corrupted cache data.")
+                // Return empty list to prevent crash
+                emptyList()
+            }
+            else -> {
+                println("General error in cache loading: ${e.javaClass.simpleName}")
+                e.printStackTrace()
+                emptyList()
+            }
+        }
+    }
+}
+
 @Composable
 private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
+    val cachedEntries = remember { getSafeCachedSongs() }
+    val songs = cachedEntries.mapIndexedNotNull { index, entry ->
+        try {
+            println("Converting entry $index: ${entry.songId} - ${entry.title}")
+            println("Entry details - fileSize: ${entry.fileSize}, cachedAt: ${entry.cachedAt}, thumbnailPath: ${entry.thumbnailPath}")
+            val songItem = entry.toSafeSongItem()
+            println("Successfully converted entry $index")
+            songItem
+        } catch (e: Exception) {
+            println("Error converting cached entry $index (${entry.songId}): ${e.message}")
+            e.printStackTrace()
+            null
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
-            EmptyPlaylistNarrowLayout(
-                title = "Cached",
-                subtitle = "Songs cached while streaming",
-                icon = Icons.Outlined.OfflinePin,
-                iconTint = colorScheme.onTertiaryContainer,
-                iconBackground = colorScheme.tertiaryContainer,
-                emptyMessage = "No cached songs",
-                emptyHint = "Songs cached as a side effect of playback will appear here.\nCache browsing support is coming soon.",
-                colorScheme = colorScheme
-            )
+            if (songs.isEmpty()) {
+                EmptyPlaylistNarrowLayout(
+                    title = "Cached",
+                    subtitle = "Songs cached while streaming",
+                    icon = Icons.Outlined.OfflinePin,
+                    iconTint = colorScheme.onTertiaryContainer,
+                    iconBackground = colorScheme.tertiaryContainer,
+                    emptyMessage = "No cached songs",
+                    emptyHint = "Songs cached as a side effect of playback will appear here.",
+                    colorScheme = colorScheme
+                )
+            } else {
+                CachedPlaylistNarrowLayout(cachedEntries, songs, colorScheme)
+            }
         } else {
-            EmptyPlaylistWideLayout(
-                title = "Cached",
-                subtitle = "Songs cached while streaming",
-                icon = Icons.Outlined.OfflinePin,
-                iconTint = colorScheme.onTertiaryContainer,
-                iconBackground = colorScheme.tertiaryContainer,
-                emptyMessage = "No cached songs",
-                emptyHint = "Songs cached as a side effect of playback will appear here.\nCache browsing support is coming soon.",
-                colorScheme = colorScheme
+            if (songs.isEmpty()) {
+                EmptyPlaylistWideLayout(
+                    title = "Cached",
+                    subtitle = "Songs cached while streaming",
+                    icon = Icons.Outlined.OfflinePin,
+                    iconTint = colorScheme.onTertiaryContainer,
+                    iconBackground = colorScheme.tertiaryContainer,
+                    emptyMessage = "No cached songs",
+                    emptyHint = "Songs cached as a side effect of playback will appear here.",
+                    colorScheme = colorScheme
+                )
+            } else {
+                CachedPlaylistWideLayout(cachedEntries, songs, colorScheme)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CachedPlaylistWideLayout(cachedEntries: List<CachedSongEntry>, songs: List<SongItem>, colorScheme: ColorScheme) {
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 1360.dp)
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(56.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(220.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                }
+                Spacer(Modifier.height(20.dp))
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .shadow(24.dp, RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.tertiaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.OfflinePin, null,
+                        modifier = Modifier.size(64.dp),
+                        tint = colorScheme.onTertiaryContainer
+                    )
+                }
+                Spacer(Modifier.height(20.dp))
+
+                Text(
+                    "PLAYLIST",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    letterSpacing = androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp)
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Cached Songs",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB())
+                Text(
+                    "${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB cached",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(20.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                        modifier = Modifier.height(36.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 20.dp)
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Play", style = MaterialTheme.typography.labelLarge)
+                    }
+                    OutlinedButton(
+                        onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } },
+                        modifier = Modifier.height(36.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 14.dp)
+                    ) {
+                        Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                contentPadding = PaddingValues(bottom = 32.dp)
+            ) {
+                item {
+                    Spacer(Modifier.height(52.dp))
+                }
+                itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
+                    CachedSongRow(idx + 1, cachedEntries[idx], song, colorScheme, idx % 2 == 1, songs.size, idx)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CachedPlaylistNarrowLayout(cachedEntries: List<CachedSongEntry>, songs: List<SongItem>, colorScheme: ColorScheme) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
+        item {
+            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
+                Box(
+                    modifier = Modifier
+                        .size(160.dp)
+                        .shadow(16.dp, RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colorScheme.tertiaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Outlined.OfflinePin, null,
+                        modifier = Modifier.size(48.dp),
+                        tint = colorScheme.onTertiaryContainer
+                    )
+                }
+                Spacer(Modifier.width(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Cached Songs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB())
+                    Text("${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                            Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Play", style = MaterialTheme.typography.labelLarge)
+                        }
+                        OutlinedButton(onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                            Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+        itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
+            CachedSongRow(idx + 1, cachedEntries[idx], song, colorScheme, idx % 2 == 1, songs.size, idx)
+        }
+    }
+}
+
+@Composable
+private fun CachedSongRow(rank: Int, cachedEntry: CachedSongEntry, song: SongItem, colorScheme: ColorScheme, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+    // Determine card position for connected layout
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val isSingle = totalCount == 1
+    
+    // Determine card shape based on position
+    val cardShape = when {
+        isSingle -> RoundedCornerShape(8.dp)
+        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = if (isSingle) 2.dp else 0.dp)
+            .clickable { 
+                try {
+                    val cachedSongs = getSafeCachedSongs()
+                    val songItems = cachedSongs.mapNotNull { 
+                        try { 
+                            it.toSafeSongItem() 
+                        } catch (e: Exception) { 
+                            null 
+                        } 
+                    }
+                    AppState.playTrack(song, songItems)
+                } catch (e: Exception) {
+                    println("Error playing cached track: ${e.message}")
+                }
+            },
+        colors = CardDefaults.cardColors(
+            containerColor = if (useAlternateBackground) 
+                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+            else 
+                colorScheme.surface // Keep surface for regular cards
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = cardShape
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "$rank",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(32.dp)
+            )
+            AsyncImage(
+                url = song.thumbnail?.takeIf { it.isNotBlank() } ?: "",
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                shape = RoundedCornerShape(4.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    song.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (song.artists.isNotEmpty()) {
+                    Text(
+                        song.artists.joinToString(", ") { it.name },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Text(
+                try {
+                    formatFileSize(cachedEntry.fileSize)
+                } catch (e: Exception) {
+                    println("Error displaying file size for ${cachedEntry.songId}: ${e.message}")
+                    "Unknown size"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1138,62 +1566,6 @@ private fun EmptyPlaylistNarrowLayout(
 }
 
 @Composable
-private fun PlaylistTableHeader(colorScheme: ColorScheme) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "#",
-            modifier = Modifier.width(28.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-        )
-        Text(
-            "Title",
-            modifier = Modifier.weight(1f).padding(start = 60.dp), // aligns with text after thumbnail
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-        )
-        Text(
-            "Duration",
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.padding(end = 40.dp)
-        )
-    }
-    HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.07f))
-}
-
-@Composable
-private fun TopPlaylistTableHeader(colorScheme: ColorScheme) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            "#",
-            modifier = Modifier.width(28.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-        )
-        Text(
-            "Title",
-            modifier = Modifier.weight(1f).padding(start = 60.dp), // aligns with text after thumbnail
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-        )
-        Text(
-            "Plays",
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-            modifier = Modifier.padding(end = 40.dp)
-        )
-    }
-    HorizontalDivider(color = colorScheme.onSurface.copy(alpha = 0.07f))
-}
-
-@Composable
 private fun EmptyState(
     icon: ImageVector,
     message: String,
@@ -1229,50 +1601,75 @@ private fun EmptyState(
 }
 
 @Composable
-private fun TopSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme, songs: List<SongItem>) {
-    Row(
+private fun TopSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme, songs: List<SongItem>, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+    // Determine card position for connected layout
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val isSingle = totalCount == 1
+    
+    // Determine card shape based on position
+    val cardShape = when {
+        isSingle -> RoundedCornerShape(8.dp)
+        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+    }
+
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playTrack(songs[rank - 1], songs) }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(vertical = if (isSingle) 2.dp else 0.dp)
+            .clickable { AppState.playTrack(songs[rank - 1], songs) },
+        colors = CardDefaults.cardColors(
+            containerColor = if (useAlternateBackground) 
+                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+            else 
+                colorScheme.surface // Keep surface for regular cards
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = cardShape
     ) {
-        Text(
-            "$rank",
-            style = MaterialTheme.typography.labelMedium,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-            modifier = Modifier.width(28.dp),
-            fontWeight = FontWeight.Bold
-        )
-        AsyncImage(
-            url = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
-            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp))
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                stat.title,
+                "$rank",
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                stat.artists,
-                style = MaterialTheme.typography.bodySmall,
                 color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                modifier = Modifier.width(32.dp)
+            )
+            AsyncImage(
+                url = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                shape = RoundedCornerShape(4.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    stat.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stat.artists,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                "${stat.playCount}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "${stat.playCount}",
-            style = MaterialTheme.typography.labelSmall,
-            color = colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-            modifier = Modifier.padding(end = 32.dp)
-        )
     }
 }

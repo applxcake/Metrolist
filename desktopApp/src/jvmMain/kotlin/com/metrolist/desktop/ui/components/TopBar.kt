@@ -636,7 +636,7 @@ private fun AccountMenuPanel(
                     Column {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { onDismiss(); AppState.showIntegrations = true; AppState.showSettings = false; AppState.showSignIn = false; AppState.isExpanded = false }
+                                .clickable { onDismiss(); AppState.showIntegrationsSettings = true; AppState.showSettings = false; AppState.showSignIn = false; AppState.isExpanded = false }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)

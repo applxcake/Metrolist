@@ -73,7 +73,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.DefaultThemeColor
 import com.metrolist.desktop.state.AppLayout
-import com.metrolist.desktop.state.BackgroundVisualStyle
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ThemeMode
 import com.metrolist.desktop.ui.components.EnumDialog
@@ -132,64 +131,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
         }
 
         Spacer(Modifier.height(16.dp))
-
-        var showBackgroundStyleDialog by remember { mutableStateOf(false) }
-        SettingsGroup(
-            title = "Window & background",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("mica", "acrylic", "gradient", "glass", "backdrop", "material", "expressive", "tabbed")
-        ) {
-            SettingsNavigationWithIcon(
-                title = "Window backdrop",
-                subtitle = when (AppState.backgroundVisualStyle) {
-                    BackgroundVisualStyle.NONE ->
-                        "No backdrop"
-                    BackgroundVisualStyle.MICA ->
-                        "Windows Mica backdrop"
-                    BackgroundVisualStyle.TABBED ->
-                        "Windows Tabbed backdrop"
-                    BackgroundVisualStyle.ACRYLIC ->
-                        "Acrylic backdrop"
-                },
-                icon = Icons.Outlined.Wallpaper,
-                colorScheme = colorScheme,
-                onClick = { showBackgroundStyleDialog = true }
-            )
-        }
-
-        if (showBackgroundStyleDialog) {
-            EnumDialog(
-                onDismiss = { showBackgroundStyleDialog = false },
-                onSelect = {
-                    AppState.updateBackgroundVisualStyle(it)
-                    showBackgroundStyleDialog = false
-                },
-                title = "Window backdrop",
-                current = AppState.backgroundVisualStyle,
-                values = BackgroundVisualStyle.entries.toList(),
-                valueText = { style ->
-                    when (style) {
-                        BackgroundVisualStyle.NONE -> "None"
-                        BackgroundVisualStyle.MICA -> "Mica"
-                        BackgroundVisualStyle.TABBED -> "Tabbed"
-                        BackgroundVisualStyle.ACRYLIC -> "Acrylic"
-                    }
-                },
-                valueDescription = { style ->
-                    when (style) {
-                        BackgroundVisualStyle.NONE ->
-                            "No window backdrop effect"
-                        BackgroundVisualStyle.MICA ->
-                            "Mica backdrop"
-                        BackgroundVisualStyle.TABBED ->
-                            "Tabbed backdrop"
-                        BackgroundVisualStyle.ACRYLIC ->
-                            "Acrylic backdrop"
-                    }
-                },
-                colorScheme = colorScheme
-            )
-        }
 
         Spacer(Modifier.height(16.dp))
 

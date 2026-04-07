@@ -38,7 +38,7 @@ fun SongContextMenu(
     onDismiss: () -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val isLiked = song.id in AppState.likedSongIds
+        val isLiked = AppState.isLiked(song.id)
 
         val isDownloaded = AppState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED
         val isDownloading = AppState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING

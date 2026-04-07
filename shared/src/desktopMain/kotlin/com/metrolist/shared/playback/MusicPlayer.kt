@@ -88,7 +88,13 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
-        // Required by expect declaration
+        // Desktop implementation doesn't use native queue management
+        // Queue management is handled at the AppState level using MusicQueue
+        println("[MusicPlayer] setQueue called with ${songs.size} songs (handled by AppState.queue)")
+        if (startPlaying && songs.isNotEmpty()) {
+            // This would typically start playing the first song, but we handle this elsewhere
+            println("[MusicPlayer] setQueue with startPlaying=true, but playback handled by AppState")
+        }
     }
 
     actual fun release() {

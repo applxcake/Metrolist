@@ -321,7 +321,7 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
                 }
                 // Compact player action buttons
                 if (width > 450.dp) {
-                    val isMiniLiked = AppState.currentTrack?.id in AppState.likedSongIds
+                    val isMiniLiked = AppState.currentTrack?.let { AppState.isLiked(it.id) } == true
                     MetrolistIconButton(
                         if (isMiniLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         { AppState.currentTrack?.let { AppState.toggleLike(it) } },
@@ -1595,7 +1595,7 @@ fun ShareHeartPill(colorScheme: ColorScheme) {
     val favShape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp)
     val pillBg = colorScheme.onSurface.copy(alpha = 0.08f)
 
-    val isLiked = AppState.currentTrack?.id in AppState.likedSongIds
+    val isLiked = AppState.currentTrack?.let { AppState.isLiked(it.id) } == true
     var copyFeedback by remember { mutableStateOf(false) }
     LaunchedEffect(copyFeedback) {
         if (copyFeedback) { delay(1500); copyFeedback = false }
@@ -2033,7 +2033,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         modifier = Modifier.height(40.dp)
                     ) {
                         // Heart button - only color changes when pressed
-                        val isCurrentLiked = AppState.currentTrack?.id in AppState.likedSongIds
+                        val isCurrentLiked = AppState.currentTrack?.let { AppState.isLiked(it.id) } == true
                         IconButton(
                             onClick = { AppState.currentTrack?.let { AppState.toggleLike(it) } },
                             modifier = Modifier.size(32.dp)

@@ -37,14 +37,6 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 
-/**
- * Simplified layout system that eliminates code duplication identified by agents
- * Uses shared utilities and components to reduce file size dramatically
- */
-
-/**
- * Common layout data class to reduce parameter sprawl
- */
 data class LayoutState(
     val searchText: String,
     val onSearchChange: (String) -> Unit,
@@ -59,9 +51,6 @@ data class LayoutState(
     val onSidebarWidthChange: (Float) -> Unit
 )
 
-/**
- * Express Layout - Clean foundation with toggleable sidebar
- */
 @Composable
 fun WindowScope.ExpressLayout(
     onClose: () -> Unit,
@@ -71,7 +60,6 @@ fun WindowScope.ExpressLayout(
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
 
-    // Shared state using utilities
     var searchText by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
     var selectedNavIndex by remember { mutableIntStateOf(
@@ -81,7 +69,6 @@ fun WindowScope.ExpressLayout(
     var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
     var showAccountPanel by remember { mutableStateOf(false) }
 
-    // Optimized derived states
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val currentTitle by LayoutUtils.rememberCurrentTitle(visibleItems, selectedNavIndex)
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
@@ -128,9 +115,6 @@ fun WindowScope.ExpressLayout(
     )
 }
 
-/**
- * Comfortable Layout - Sidebar takes priority, search in top left
- */
 @Composable
 fun WindowScope.ComfortableLayout(
     onClose: () -> Unit,
@@ -140,9 +124,6 @@ fun WindowScope.ComfortableLayout(
     SidebarPriorityLayout(onClose, onMinimize, onMaximize)
 }
 
-/**
- * Focused Layout - Player in top bar, search in sidebar
- */
 @Composable
 fun WindowScope.FocusedLayout(
     onClose: () -> Unit,
@@ -152,9 +133,6 @@ fun WindowScope.FocusedLayout(
     TopBarPlayerLayout(onClose, onMinimize, onMaximize)
 }
 
-/**
- * Dynamic Layout - Player in top bar, sidebar takes priority
- */
 @Composable
 fun WindowScope.DynamicLayout(
     onClose: () -> Unit,
@@ -164,10 +142,6 @@ fun WindowScope.DynamicLayout(
     TopBarPlayerLayout(onClose, onMinimize, onMaximize)
 }
 
-/**
- * Layout with sidebar taking priority (top bar starts after sidebar)
- * Used by Comfortable and Dynamic layouts
- */
 @Composable
 private fun WindowScope.SidebarPriorityLayout(
     onClose: () -> Unit,
@@ -176,7 +150,6 @@ private fun WindowScope.SidebarPriorityLayout(
 ) {
     val focusManager = LocalFocusManager.current
 
-    // Shared state
     var searchText by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
     var selectedNavIndex by remember { mutableIntStateOf(LayoutUtils.getDefaultNavIndex()) }
@@ -674,13 +647,6 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     }
 }
 
-// ==================================================
-// PRIVATE LAYOUT BUILDING BLOCKS
-// ==================================================
-
-/**
- * Shared layout state factory to reduce duplication
- */
 @Composable
 private fun rememberLayoutState(): LayoutState {
     val focusManager = LocalFocusManager.current
@@ -713,9 +679,6 @@ private fun rememberLayoutState(): LayoutState {
     )
 }
 
-/**
- * Standard layout with sidebar (used by Express)
- */
 @Composable
 private fun WindowScope.StandardLayoutWithSidebar(
     layoutState: LayoutState,

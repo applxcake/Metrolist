@@ -171,7 +171,7 @@ fun PlayerMenuPanel(
                             }
 
                             // Add/Remove from Library (Like)
-                            val isLiked = AppState.likedSongIds.contains(track.id)
+                            val isLiked = AppState.isLiked(track.id)
                             MenuActionRow(
                                 icon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 title = if (isLiked) "Remove from Library" else "Add to Library",

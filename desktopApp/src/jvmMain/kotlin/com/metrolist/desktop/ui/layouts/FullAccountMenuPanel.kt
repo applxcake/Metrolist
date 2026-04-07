@@ -25,9 +25,6 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AsyncImage
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
-/**
- * Full account menu panel (replicating TopBar functionality)
- */
 @Composable
 fun FullAccountMenuPanel(
     colorScheme: ColorScheme,
@@ -55,7 +52,6 @@ fun FullAccountMenuPanel(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -72,7 +68,6 @@ fun FullAccountMenuPanel(
                     }
                 }
 
-                // Account card
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -136,7 +131,6 @@ fun FullAccountMenuPanel(
                     }
                 }
 
-                // Token + toggles card
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
@@ -209,12 +203,11 @@ fun FullAccountMenuPanel(
                     }
                 }
 
-                // Navigation card
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { onDismiss(); AppState.showIntegrations = true; AppState.showSettings = false; AppState.showSignIn = false; AppState.isExpanded = false }
+                                .clickable { onDismiss(); AppState.showIntegrationsSettings = true; AppState.showSettings = false; AppState.showSignIn = false; AppState.isExpanded = false }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)

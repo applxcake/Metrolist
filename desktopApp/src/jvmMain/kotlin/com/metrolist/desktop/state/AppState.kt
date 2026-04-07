@@ -58,33 +58,6 @@ enum class AppLayout {
     DYNAMIC, // Player in top bar, search in top left corner
 }
 
-/**
- * Window / shell visual treatment. Default is stock Material 3 Expressive (solid surfaces, dynamic seed color).
- * Optional styles add system backdrops (Windows) and/or animated gradient + glass chrome.
- */
-enum class BackgroundVisualStyle {
-    /** Solid M3 surfaces; dynamic theme from artwork; no animated gradient; no system backdrop effects. */
-    NONE,
-
-    /** Windows 11 Mica behind the window; subtle shell translucency; no animated gradient layer. */
-    MICA,
-
-    /** Windows 11 Tabbed backdrop (for tabbed apps). */
-    TABBED,
-
-    /** Album-driven animated gradient + frosted chrome + Windows acrylic-style backdrop when available. */
-    ACRYLIC,
-
-    ;
-
-    // Legacy aliases for migration
-    companion object {
-        val MATERIAL_EXPRESSIVE = NONE
-        val NATIVE_MICA = MICA
-        val GRADIENT_ACRYLIC = ACRYLIC
-    }
-}
-
 data class NavItem(
     val id: String,
     val label: String,
@@ -565,7 +538,18 @@ object AppState {
     var useRoundedRectPlayButton by mutableStateOf(prefs.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
     var discordRpcButton1Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
     var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
-    var shuffleEnabled by mutableStateOf(false)
+    var shuffleEnabled by mutableStateOf(prefs.getBoolean("SHUFFLE_ENABLED", false))
+    
+    fun toggleShuffle() {
+        shuffleEnabled = !shuffleEnabled
+        queue.toggleShuffle()
+        // Save preference
+        prefs.putBoolean("SHUFFLE_ENABLED", shuffleEnabled)
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
+    }
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     fun cycleRepeatMode() {
@@ -599,63 +583,14 @@ object AppState {
         }
     }
 
-    private fun loadBackgroundVisualStyle(): BackgroundVisualStyle {
-        val saved = prefs.get("BACKGROUND_VISUAL_STYLE", null)
-        if (saved != null) {
-            return runCatching { BackgroundVisualStyle.valueOf(saved) }
-                .getOrDefault(BackgroundVisualStyle.ACRYLIC)
-        }
-        // Migrate legacy boolean
-        val legacyGradient = prefs.getBoolean("FULL_GRADIENT_BACKGROUND", false)
-        return if (legacyGradient) {
-            BackgroundVisualStyle.ACRYLIC
-        } else {
-            BackgroundVisualStyle.ACRYLIC // Default to ACRYLIC for Cider-like look
-        }
-    }
+    /** Animated album-color gradient layer (Compose) - disabled for now. */
+    val useAnimatedAlbumGradient: Boolean = false
 
-    var backgroundVisualStyle by mutableStateOf(loadBackgroundVisualStyle())
+    /** Frosted / translucent chrome on sidebars & panels - disabled for now. */
+    val useFrostedGlassChrome: Boolean = false
 
-    fun updateBackgroundVisualStyle(style: BackgroundVisualStyle) {
-        backgroundVisualStyle = style
-        prefs.put("BACKGROUND_VISUAL_STYLE", style.name)
-        prefs.putBoolean("FULL_GRADIENT_BACKGROUND", style == BackgroundVisualStyle.ACRYLIC)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-    }
-
-    /** Animated album-color gradient layer (Compose) — ACRYLIC only. */
-    val useAnimatedAlbumGradient: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
-
-    /** Frosted / translucent chrome on sidebars & panels — ACRYLIC only. */
-    val useFrostedGlassChrome: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
-
-    /** Root shell [Surface] alpha over optional gradient / system backdrop. */
-    fun mainShellContentAlpha(): Float =
-        when (backgroundVisualStyle) {
-            BackgroundVisualStyle.NONE -> 1f
-            BackgroundVisualStyle.ACRYLIC -> 0.62f
-            BackgroundVisualStyle.MICA -> 0.88f
-            BackgroundVisualStyle.TABBED -> 0.88f
-        }
-
-    @Deprecated("Use backgroundVisualStyle / useAnimatedAlbumGradient", ReplaceWith("AppState.useAnimatedAlbumGradient"))
-    val fullGradientBackground: Boolean
-        get() = backgroundVisualStyle == BackgroundVisualStyle.ACRYLIC
-
-    @Deprecated(
-        "Use updateBackgroundVisualStyle",
-        ReplaceWith("AppState.updateBackgroundVisualStyle(if (enabled) BackgroundVisualStyle.ACRYLIC else BackgroundVisualStyle.NONE)"),
-    )
-    fun toggleFullGradientBackground(enabled: Boolean) {
-        updateBackgroundVisualStyle(
-            if (enabled) BackgroundVisualStyle.GRADIENT_ACRYLIC else BackgroundVisualStyle.MATERIAL_EXPRESSIVE,
-        )
-    }
+    /** Root shell [Surface] alpha - always solid without backdrop. */
+    fun mainShellContentAlpha(): Float = 1f
 
     // Persistent side drawer toggle
     var persistentSideDrawer by mutableStateOf(prefs.getBoolean("PERSISTENT_SIDE_DRAWER", false))
@@ -692,6 +627,13 @@ object AppState {
     var discordRpcAppIdPref by mutableStateOf(prefs.get("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
     var discordRpcButton1Url by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON1_URL", "https://music.youtube.com/watch?v={video_id}"))
     var discordRpcButton2Url by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON2_URL", "https://github.com/MetrolistGroup/Metrolist"))
+    var discordRpcShowArtistIcon by mutableStateOf(prefs.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
+
+    fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
+        discordRpcShowArtistIcon = enabled
+        prefs.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
+        try { prefs.flush() } catch (_: Exception) {}
+    }
 
     // Sidebar Navigation items
     var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
@@ -709,14 +651,51 @@ object AppState {
     var miniplayerNightMode by mutableStateOf(prefs.getBoolean("MINIPLAYER_NIGHT_MODE", false))
     var miniplayerFocusMode by mutableStateOf(prefs.getBoolean("MINIPLAYER_FOCUS_MODE", false))
 
-    // Like / Queue / Playlist
-    var likedSongIds by mutableStateOf(
-        prefs
-            .get("LIKED_SONG_IDS", "")
-            .split(",")
-            .filter { it.isNotBlank() }
-            .toMutableSet(),
-    )
+    // Like / Queue / Playlist - Enhanced liked songs system
+    // Store full song data in JSON format for better persistence
+    private fun loadLikedSongs(): List<SongItem> {
+        val jsonString = prefs.get("LIKED_SONGS_JSON", "[]")
+        return try {
+            Json.decodeFromString<List<SongItem>>(jsonString)
+        } catch (_: Exception) {
+            // Fallback to old ID-based system if JSON parsing fails
+            val oldIds = prefs.get("LIKED_SONG_IDS", "")
+                .split(",")
+                .filter { it.isNotBlank() }
+            // Convert old IDs to basic song items
+            oldIds.map { id ->
+                SongItem(
+                    id = id,
+                    title = "Liked Song",
+                    artists = listOf(),
+                    thumbnail = "https://img.youtube.com/vi/$id/maxresdefault.jpg",
+                    duration = null,
+                    album = null
+                )
+            }
+        }
+    }
+    
+    var likedSongs by mutableStateOf(loadLikedSongs())
+        private set
+    
+    private fun saveLikedSongs() {
+        try {
+            val jsonString = Json.encodeToString(likedSongs)
+            prefs.put("LIKED_SONGS_JSON", jsonString)
+            prefs.flush()
+        } catch (_: Exception) {
+            // Fallback to ID-based storage
+            val ids = likedSongs.map { it.id }.joinToString(",")
+            prefs.put("LIKED_SONG_IDS", ids)
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
+        }
+    }
+    
+    fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
@@ -1569,6 +1548,17 @@ object AppState {
         list: List<SongItem>? = null,
     ) {
         scope.launch {
+            // Set up queue if list is provided (like Android app)
+            if (list != null && list.isNotEmpty()) {
+                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
+                queue.setQueue(list, startIndex)
+                println("[AppState] Set up queue with ${list.size} songs, starting at index $startIndex")
+            } else if (list == null) {
+                // Playing a single song - set up a queue with just that song
+                queue.setQueue(listOf(track), 0)
+                println("[AppState] Set up single-song queue for: ${track.title}")
+            }
+            
             // Check for downloaded local file first, otherwise stream
             val localPath = DownloadManager.getLocalAudioPath(track.id)
             val url =
@@ -1580,6 +1570,7 @@ object AppState {
 
             if (url != null) {
                 player.play(track, url)
+                println("[AppState] Started playing: ${track.title}")
             }
         }
     }
@@ -1594,6 +1585,21 @@ object AppState {
         list: List<SongItem>? = null,
     ) {
         withContext(Dispatchers.IO) {
+            // Set up queue if list is provided (like Android app)
+            if (list != null && list.isNotEmpty()) {
+                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
+                withContext(Dispatchers.Main) {
+                    queue.setQueue(list, startIndex)
+                    println("[AppState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
+                }
+            } else if (list == null) {
+                // Playing a single song - set up a queue with just that song
+                withContext(Dispatchers.Main) {
+                    queue.setQueue(listOf(track), 0)
+                    println("[AppState] Set up single-song queue for: ${track.title} (suspend)")
+                }
+            }
+            
             val localPath = DownloadManager.getLocalAudioPath(track.id)
             val url =
                 if (localPath != null) {
@@ -1605,6 +1611,7 @@ object AppState {
             if (url != null) {
                 withContext(Dispatchers.Main) {
                     player.play(track, url)
+                    println("[AppState] Started playing: ${track.title} (suspend)")
                 }
             }
 
@@ -1636,6 +1643,18 @@ object AppState {
         }
         scope.launch {
             crossfadeOutTriggered = false // reset for incoming track
+            
+            // Handle repeat one mode: replay current song when it ends naturally
+            if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
+                val url = GlobalYouTubeRepository.instance.getStreamUrl(currentTrack!!.id)
+                if (url != null) {
+                    if (crossfadeEnabled) player.setVolume(0)
+                    player.play(currentTrack!!, url)
+                    if (crossfadeEnabled) triggerCrossfadeIn()
+                }
+                return@launch
+            }
+            
             val next = queue.getNext()
             if (next != null) {
                 val url = GlobalYouTubeRepository.instance.getStreamUrl(next.id)
@@ -1773,7 +1792,7 @@ object AppState {
 
     fun toggleLike(song: SongItem) {
         scope.launch {
-            val isLiked = song.id in likedSongIds
+            val isLiked = isLiked(song.id)
             var addToken = song.libraryAddToken
             var removeToken = song.libraryRemoveToken
 
@@ -1789,17 +1808,19 @@ object AppState {
             if (token != null) {
                 GlobalYouTubeRepository.instance.sendFeedback(listOf(token))
             }
-            // Always update local liked state so the UI responds immediately.
-            val newSet = likedSongIds.toMutableSet()
-            if (isLiked) newSet.remove(song.id) else newSet.add(song.id)
-            likedSongIds = newSet
-
-            // Persist to preferences
-            prefs.put("LIKED_SONG_IDS", likedSongIds.joinToString(","))
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
+            
+            // Update local liked songs list
+            val newLikedSongs = likedSongs.toMutableList()
+            if (isLiked) {
+                newLikedSongs.removeAll { it.id == song.id }
+            } else {
+                // Add the song with complete metadata
+                newLikedSongs.add(song)
             }
+            likedSongs = newLikedSongs
+            
+            // Persist the updated list
+            saveLikedSongs()
         }
     }
 

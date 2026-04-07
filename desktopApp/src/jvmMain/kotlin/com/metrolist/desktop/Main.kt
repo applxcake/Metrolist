@@ -56,7 +56,6 @@ import com.metrolist.desktop.constants.*
 import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.state.AppLayout
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.state.BackgroundVisualStyle
 import com.metrolist.desktop.state.NavItem
 import com.metrolist.desktop.ui.components.*
 import com.metrolist.desktop.ui.layouts.AppLayoutManager
@@ -110,8 +109,6 @@ fun WindowScope.App(
             } else {
                 Color.Transparent
             }
-
-        // Clip everything at the top level to ensure no background bleeds through corners
         Box(
             modifier =
                 Modifier
@@ -119,26 +116,9 @@ fun WindowScope.App(
                     .padding(if (AppState.isMaximized) 0.dp else 1.dp)
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
-            // For backdrop styles that need transparency to show the system backdrop
-            val needsTransparency = AppState.backgroundVisualStyle != BackgroundVisualStyle.NONE
-            val bgAlpha =
-                when (AppState.backgroundVisualStyle) {
-                    BackgroundVisualStyle.NONE -> 1f
-                    BackgroundVisualStyle.MICA -> 0.85f
-                    BackgroundVisualStyle.TABBED -> 0.85f
-                    BackgroundVisualStyle.ACRYLIC -> 0.85f
-                }
-
-            // Use Surface with proper background color and ensure perfect clipping
-            // For MICA/ACRYLIC/TABBED: use background color with alpha to let backdrop show through
-            // For NONE: use opaque background
-            val surfaceColor =
-                if (needsTransparency) {
-                    colorScheme.background.copy(alpha = bgAlpha)
-                } else {
-                    colorScheme.background
-                }
-
+            if (AppState.showIntegrationsSettings) {
+                IntegrationsOverlay(colorScheme)
+            }
             Surface(
                 modifier =
                     Modifier
@@ -217,7 +197,7 @@ fun WindowScope.App(
                                 false
                             }
                         },
-                color = surfaceColor,
+                color = colorScheme.background,
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -996,11 +976,6 @@ fun MainContentArea(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-
-                "integrations" -> {
-                    IntegrationsScreen(colorScheme)
-                }
-
                 "artist" -> {
                     val artistId = AppState.selectedArtistId
                     if (artistId != null) {
@@ -1078,7 +1053,6 @@ fun MainContentAreaWithFloatingControls(
 fun main() {
     val isLinux = System.getProperty("os.name").contains("Linux", ignoreCase = true)
 
-    // Write uncaught exceptions to a log file — installer builds have no visible console.
     val logDir = java.io.File(System.getProperty("user.home"), ".metrolist")
     logDir.mkdirs()
     val logFile = java.io.File(logDir, "crash.log")
@@ -1086,8 +1060,6 @@ fun main() {
         logFile.appendText("[${java.time.Instant.now()}] Thread '${t.name}':\n${e.stackTraceToString()}\n\n")
     }
 
-    // Set implicitExit=false in the startup callback (runs on the JFX thread) so JavaFX
-    // never auto-shuts-down just because there are no open Stage windows.
     Platform.startup { Platform.setImplicitExit(false) }
 
     LastFM.initialize(
@@ -1225,22 +1197,11 @@ fun main() {
                 onDispose { window.removeWindowListener(listener) }
             }
 
-            // Initialize modern tray menu
             LaunchedEffect(window) {
                 TrayManager.initialize(window)
                 WindowsMediaTransportControls.initialize(window)
-                // Apply window backdrop effect
-                com.metrolist.desktop.utils.WindowsBackdrop
-                    .applyForStyle(window, AppState.backgroundVisualStyle)
             }
 
-            // Re-apply backdrop when visual style changes
-            LaunchedEffect(window, AppState.backgroundVisualStyle) {
-                com.metrolist.desktop.utils.WindowsBackdrop
-                    .applyForStyle(window, AppState.backgroundVisualStyle)
-            }
-
-            // Update tray icon when playback state changes
             LaunchedEffect(AppState.isPlaying, AppState.currentTrack) {
                 TrayManager.updateTrayIcon()
                 WindowsMediaTransportControls.updateMediaState()
@@ -1248,7 +1209,6 @@ fun main() {
 
             DisposableEffect(Unit) {
                 onDispose {
-                    // ModernTrayManager cleanup logic if needed
                     WindowsMediaTransportControls.cleanup()
                 }
             }

@@ -353,7 +353,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Liked icon
-                    if (AppState.likedSongIds.contains(item.id)) {
+                    if (AppState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = "Liked",
@@ -378,7 +378,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     }
 
                     // Library icon
-                    if (AppState.likedSongIds.contains(item.id)) {
+                    if (AppState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Outlined.LibraryAddCheck,
                             contentDescription = "In Library",
@@ -564,7 +564,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         // Liked icon - matches Android behavior
-                        if (AppState.likedSongIds.contains(item.id)) {
+                        if (AppState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
                                 contentDescription = "Liked",
@@ -592,7 +592,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         // Library icon - show for songs that are in user's library
                         // TODO: Add actual library state checking when library system is enhanced
                         // For now, treat liked songs as library songs
-                        if (AppState.likedSongIds.contains(item.id)) {
+                        if (AppState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Outlined.LibraryAddCheck,
                                 contentDescription = "In Library",

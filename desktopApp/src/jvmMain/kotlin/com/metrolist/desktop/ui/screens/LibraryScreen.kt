@@ -852,7 +852,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
             AutoPlaylist(
                 type = "liked",
                 title = "Liked Songs",
-                subtitle = "${AppState.likedSongIds.size} songs",
+                subtitle = "${AppState.likedSongs.size} songs",
                 icon = Icons.Filled.Favorite,
                 iconTint = { Color.White },
                 iconBackground = { colorScheme.error },
