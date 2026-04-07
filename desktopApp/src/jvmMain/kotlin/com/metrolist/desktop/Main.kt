@@ -229,6 +229,10 @@ fun WindowScope.App(
                                     println("DEBUG: Minimize button clicked")
                                     onMinimize()
                                 },
+                                onMaximize = {
+                                    println("DEBUG: Maximize button clicked")
+                                    onMaximize()
+                                },
                                 onFocus = {
                                     println("DEBUG: Focus button clicked")
                                     // Just bring window to front without accessing windowState

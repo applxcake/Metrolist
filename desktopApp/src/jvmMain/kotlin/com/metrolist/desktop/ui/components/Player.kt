@@ -398,6 +398,7 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
 @Composable
 fun ExpandedPlayerView(
     onMinimize: (() -> Unit)? = null,
+    onMaximize: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null
 ) {
     val seedColor = AppState.seedColor
@@ -445,30 +446,6 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.5f))
         )
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-        ) {
-            // Close/Exit fullscreen button
-            IconButton(
-                onClick = { AppState.isExpanded = false },
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        Color.Black.copy(alpha = 0.3f),
-                        CircleShape
-                    )
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Exit fullscreen",
-                    tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
 
         // ========================================
         // MAIN CONTENT LAYOUT
@@ -867,6 +844,21 @@ BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             }
         }
     }
+    
+    // Overlay window controls - positioned on top of all content
+    OverlayWindowControls(
+        onClose = { 
+            onFocus?.invoke() // Bring to front before closing if callback provided
+            AppState.isExpanded = false // Exit fullscreen when closing
+        },
+        onMinimize = { 
+            onMinimize?.invoke() // Just minimize, stay in fullscreen
+        },
+        onMaximize = {
+            onMaximize?.invoke() // Just maximize/restore, stay in fullscreen
+        },
+        modifier = Modifier.align(Alignment.TopEnd)
+    )
     } // End of full-screen Box
     
     // Player Menu Panel for expanded view

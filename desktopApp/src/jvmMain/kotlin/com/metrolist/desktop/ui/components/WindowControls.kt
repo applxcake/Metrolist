@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 package com.metrolist.desktop.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +42,7 @@ fun WindowControls(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Outlined.Minimize,
+                    Icons.Outlined.Remove,
                     "Minimize",
                     modifier = Modifier.size(18.dp),
                     tint = colorScheme.onSurface
@@ -105,7 +106,7 @@ fun FloatingWindowControls(
             onClick = onMinimize
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Minimize, "Minimize", modifier = Modifier.size(14.dp), tint = colorScheme.onSurface)
+                Icon(Icons.Outlined.Remove, "Minimize", modifier = Modifier.size(14.dp), tint = colorScheme.onSurface)
             }
         }
         Surface(
@@ -177,6 +178,76 @@ fun FloatingSidebarControls(
                         tint = colorScheme.onSurface
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Overlay window controls that appear in fullscreen/expanded mode
+ * Semi-transparent buttons positioned at top-right corner
+ */
+@Composable
+fun OverlayWindowControls(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .padding(16.dp)
+            .background(
+                Color.Black.copy(alpha = 0.3f),
+                RoundedCornerShape(20.dp)
+            )
+            .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.15f),
+            onClick = onMinimize
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.Remove,
+                    "Minimize",
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White.copy(alpha = 0.9f)
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.15f),
+            onClick = onMaximize
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    if (AppState.isMaximized) Icons.Outlined.FilterNone else Icons.Outlined.CropSquare,
+                    if (AppState.isMaximized) "Restore" else "Maximize",
+                    modifier = Modifier.size(14.dp),
+                    tint = Color.White.copy(alpha = 0.9f)
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.size(32.dp),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.15f),
+            onClick = onClose
+        ) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.Close,
+                    "Close",
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White.copy(alpha = 0.9f)
+                )
             }
         }
     }
