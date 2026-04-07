@@ -124,6 +124,86 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/portable_out"
           zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
 
+      - name: Upload Windows EXE to Pixeldrain
+        if: runner.os == 'Windows'
+        id: upload-windows
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        shell: pwsh
+        run: |
+          $exeFile = Get-ChildItem -Path "desktopApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          if (-not $exeFile) {
+            Write-Error "No EXE file found"
+            exit 1
+          }
+          Write-Host "Uploading $($exeFile.FullName) to Pixeldrain..."
+          $headers = @{
+            "Authorization" = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":" + $env:PIXELDRAIN_API_KEY))
+          }
+          $response = Invoke-RestMethod -Uri "https://pixeldrain.com/api/file" -Method Post -Headers $headers -InFile $exeFile.FullName
+          $fileId = $response.id
+          if (-not $fileId) {
+            Write-Error "Upload failed: $response"
+            exit 1
+          }
+          Write-Host "✓ Uploaded successfully!"
+          Write-Host "Download URL: https://pixeldrain.com/u/$fileId"
+          "pixeldrain_url=https://pixeldrain.com/u/$fileId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Upload Linux portable to Pixeldrain
+        if: runner.os == 'Linux'
+        id: upload-linux
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        run: |
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE/portable_out" -name "*.zip" | head -1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found"
+            exit 1
+          fi
+          echo "Uploading $ZIP_FILE to Pixeldrain..."
+          RESPONSE=$(curl -s -X POST \
+            -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+            -F "file=@$ZIP_FILE" \
+            "https://pixeldrain.com/api/file")
+          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          if [ -z "$FILE_ID" ]; then
+            echo "Upload failed: $RESPONSE"
+            exit 1
+          fi
+          echo "✓ Uploaded successfully!"
+          echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
+          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+
+      - name: Comment PR with download links
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const windowsUrl = process.env.WINDOWS_URL || '';
+            const linuxUrl = process.env.LINUX_URL || '';
+            let body = '🖥️ **Desktop builds completed successfully!**\n\n';
+            if (windowsUrl) {
+              body += `**Windows:** ${windowsUrl}\n`;
+            }
+            if (linuxUrl) {
+              body += `**Linux:** ${linuxUrl}\n`;
+            }
+            body += '\n*Note: These links will expire in 5 days.*';
+            
+            if (windowsUrl || linuxUrl) {
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: body
+              });
+            }
+        env:
+          WINDOWS_URL: ${{ steps.upload-windows.outputs.pixeldrain_url }}
+          LINUX_URL: ${{ steps.upload-linux.outputs.pixeldrain_url }}
+
+      #
       #- name: Upload artifacts (Windows)
       #  if: runner.os == 'Windows'
       #  uses: actions/upload-artifact@v4
@@ -131,12 +211,12 @@ jobs:
       #    name: Metrolist-Windows-MSI
       #    path: desktopApp/build/compose/binaries/main/msi/*.msi
 
-      - name: Upload artifacts (Windows EXE)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Windows-EXE
-          path: desktopApp/build/compose/binaries/main/exe/*.exe
+      #- name: Upload artifacts (Windows EXE)
+      #  if: runner.os == 'Windows'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Windows-EXE
+      #    path: desktopApp/build/compose/binaries/main/exe/*.exe
 
       #- name: Upload artifacts (macOS)
       #  if: runner.os == 'macOS'
@@ -145,9 +225,9 @@ jobs:
       #    name: Metrolist-macOS
       #    path: desktopApp/build/compose/binaries/main/dmg/*.dmg
 
-      - name: Upload artifacts (Linux portable zip)
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Linux-portable
-          path: portable_out/*.zip
+      #- name: Upload artifacts (Linux portable zip)
+      #  if: runner.os == 'Linux'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Linux-portable
+      #    path: portable_out/*.zip
