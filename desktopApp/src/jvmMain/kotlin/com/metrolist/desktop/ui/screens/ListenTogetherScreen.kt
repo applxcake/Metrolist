@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -168,8 +169,6 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
             listOf("Room", "Users")
         }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
-
     LaunchedEffect(Unit) {
         if (savedUsername.isBlank()) {
             val defaultName = "User_${(System.currentTimeMillis() % 10000).toString().padStart(4, '0')}"
@@ -191,26 +190,29 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (isInRoom) {
-                            "Listen Together"
-                        } else {
-                            "Listen Together"
-                        },
-                    )
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                    ),
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    if (isInRoom) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Custom header to replace TopAppBar and avoid WindowInsets issues
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color.Transparent,
+            shadowElevation = 4.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (isInRoom) "Listen Together" else "Listen Together",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Medium
+                )
+                
+                if (isInRoom) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (pendingJoinRequests.isNotEmpty()) {
                             BadgedBox(
                                 badge = {
@@ -227,16 +229,11 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Leave Room")
                         }
                     }
-                },
-            )
-        },
-    ) { paddingValues ->
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-        ) {
+                }
+            }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = isInRoom,
                 transitionSpec = {
@@ -308,10 +305,11 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
 
                                 2 -> {
                                     if (isHost) RequestsTab(manager = manager) else RoomTab(manager, isHost)
-                                }
-                            }
-                        }
-                    }
+                }
+            }
+        }
+    }
+}
                 }
             }
 
@@ -378,7 +376,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                         delay(3000)
                         toastVisible = false
                     }
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = toastVisible,
                         enter =
                             slideInVertically { it } + fadeIn() +
@@ -415,7 +413,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
             }
         }
     }
-}
+
 
 @Composable
 private fun ListenTogetherWelcomeScreen(

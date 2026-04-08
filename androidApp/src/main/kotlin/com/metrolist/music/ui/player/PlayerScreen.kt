@@ -6,6 +6,8 @@
 package com.metrolist.music.ui.player
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -99,11 +101,14 @@ enum class PlayerBackgroundStyle {
     BLUR,
 }
 
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun PlayerScreen(
     viewModel: PlayerViewModel = koinViewModel(),
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
@@ -245,7 +250,15 @@ fun PlayerScreen(
                         modifier =
                             Modifier
                                 .size(300.dp)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(12.dp))
+                                .then(
+                                    with(sharedTransitionScope) {
+                                        Modifier.sharedElement(
+                                            sharedContentState = rememberSharedContentState(key = "album_art"),
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                        )
+                                    }
+                                ),
                         contentScale = ContentScale.Crop,
                     )
                 }
@@ -271,7 +284,16 @@ fun PlayerScreen(
                             color = textBackgroundColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(),
+                            modifier = Modifier
+                                .basicMarquee()
+                                .then(
+                                    with(sharedTransitionScope) {
+                                        Modifier.sharedElement(
+                                            sharedContentState = rememberSharedContentState(key = "song_title"),
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                        )
+                                    }
+                                ),
                         )
                     }
                     Text(
@@ -280,6 +302,12 @@ fun PlayerScreen(
                         color = textBackgroundColor.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = with(sharedTransitionScope) {
+                            Modifier.sharedElement(
+                                sharedContentState = rememberSharedContentState(key = "artist_name"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
+                        },
                     )
                 }
 

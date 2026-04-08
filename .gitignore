@@ -36,5 +36,6 @@ Thumbs.db
 .kotlin/errors/
 external/
 stuff/
+.stuff/
 *.log
 *.txt

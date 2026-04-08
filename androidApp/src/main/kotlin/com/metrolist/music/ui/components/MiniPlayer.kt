@@ -1,11 +1,14 @@
 package com.metrolist.music.ui.components
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,7 +28,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.only
@@ -66,10 +74,13 @@ import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 @UnstableApi
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun MiniPlayer(
     playerConnection: PlayerConnection?,
-    onExpand: () -> Unit = {}
+    onExpand: () -> Unit = {},
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     if (playerConnection == null) return
 
@@ -150,8 +161,13 @@ fun MiniPlayer(
                     onClick = onExpand
                 ),
             shape = RoundedCornerShape(32.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp), // Add elevation for floating effect
             colors = CardDefaults.cardColors(
                 containerColor = backgroundColor
+            ),
+            border = androidx.compose.foundation.BorderStroke( // Add subtle border
+                width = 1.dp, 
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
             )
         ) {
             Row(
@@ -167,10 +183,12 @@ fun MiniPlayer(
                     primaryColor = primaryColor,
                     outlineColor = outlineColor,
                     onClick = { playerConnection.togglePlayPause() },
-                    arcAlpha = arcAlpha
+                    arcAlpha = arcAlpha,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -183,7 +201,16 @@ fun MiniPlayer(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                        modifier = Modifier
+                            .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                            .then(
+                                with(sharedTransitionScope) {
+                                    Modifier.sharedElement(
+                                        sharedContentState = rememberSharedContentState(key = "song_title"),
+                                        animatedVisibilityScope = animatedVisibilityScope,
+                                    )
+                                }
+                            )
                     )
 
                     if (currentSong?.artists?.isNotEmpty() == true) {
@@ -193,15 +220,55 @@ fun MiniPlayer(
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                            modifier = Modifier
+                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                                .then(
+                                    with(sharedTransitionScope) {
+                                        Modifier.sharedElement(
+                                            sharedContentState = rememberSharedContentState(key = "artist_name"),
+                                            animatedVisibilityScope = animatedVisibilityScope,
+                                        )
+                                    }
+                                )
                         )
                     }
+                }
+                
+                Spacer(modifier = Modifier.width(12.dp))
+                
+                // Subscribe button (from stuff/app/)
+                IconButton(
+                    onClick = { /* TODO: Subscribe functionality */ },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add, // Placeholder for subscription state
+                        contentDescription = "Subscribe",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                
+                Spacer(modifier = Modifier.width(8.dp))
+                
+                // Favorite button (from stuff/app/)
+                IconButton(
+                    onClick = { /* TODO: Favorite functionality */ },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FavoriteBorder, // Will be filled when liked
+                        contentDescription = "Add to favorites",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PlayButtonWithProgress(
     isPlaying: Boolean,
@@ -210,7 +277,9 @@ private fun PlayButtonWithProgress(
     primaryColor: Color,
     outlineColor: Color,
     onClick: () -> Unit,
-    arcAlpha: Float = 1f
+    arcAlpha: Float = 1f,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val trackColor = outlineColor.copy(alpha = 0.05f)
     val strokeWidth = 3.dp
@@ -258,7 +327,16 @@ private fun PlayButtonWithProgress(
                 model = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        with(sharedTransitionScope) {
+                            Modifier.sharedElement(
+                                sharedContentState = rememberSharedContentState(key = "album_art"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
+                        }
+                    ),
             )
 
             if (!isPlaying) {
