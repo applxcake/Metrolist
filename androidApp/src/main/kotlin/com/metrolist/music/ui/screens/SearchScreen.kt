@@ -36,9 +36,7 @@ import com.metrolist.shared.model.*
 import com.metrolist.music.ui.component.*
 import com.metrolist.music.viewmodels.SearchViewModel
 import com.metrolist.music.viewmodels.SearchMode
-import com.metrolist.music.ui.utils.playSong
 import com.metrolist.music.viewmodels.PlayerViewModel
-import com.metrolist.music.playback.LocalPlayerConnection
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,8 +60,6 @@ fun SearchScreen(
     val playerUiState by playerViewModel.uiState.collectAsState()
     val currentSong = playerUiState.currentSong
     val isPlaying = playerUiState.isPlaying
-    val playerConnection = LocalPlayerConnection.current
-    val scope = rememberCoroutineScope()
 
     var selectedFilter by remember { mutableStateOf("ALL") }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
@@ -166,7 +162,13 @@ fun SearchScreen(
                             hasSearched = hasSearched,
                             query = query,
                             onSongClick = { song ->
-                                playSong(song, playerConnection, scope)
+                                if (song.id == currentSong?.id) {
+                                    playerViewModel.togglePlayPause()
+                                } else {
+                                    // TODO: Integrate with PlayerConnection to play song (and also figure out why its not working?)
+                                    // For now, just toggle the current song
+                                    playerViewModel.togglePlayPause()
+                                }
                             },
                             onSongMenuClick = { showSongMenu = it },
                             onAlbumClick = { album ->

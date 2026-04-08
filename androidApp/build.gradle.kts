@@ -14,8 +14,8 @@ android {
         applicationId = "com.metrolist.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 145
-        versionName = "14.0.0"
+        versionCode = 143
+        versionName = "13.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -67,8 +67,8 @@ dependencies {
     implementation(libs.viewmodel.compose)
     implementation(libs.navigation.compose)
     implementation(libs.material3)
-    implementation(libs.material.icons.core)
-    implementation(libs.material.icons.extended)
+    implementation("androidx.compose.material:material-icons-core:1.7.8")
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     // Dependency Injection
     implementation(libs.hilt)
@@ -104,7 +104,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     // OkHttp (WebSocket)
-    implementation(libs.okhttp)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     coreLibraryDesugaring(libs.desugaring)
 }

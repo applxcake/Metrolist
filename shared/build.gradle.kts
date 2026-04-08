@@ -14,9 +14,9 @@ kotlin {
         compileSdk = 36
         minSdk = 26
     }
-
+    
     jvm("desktop")
-
+    
     jvmToolchain(21)
 
     sourceSets {
@@ -26,22 +26,21 @@ kotlin {
         }
         val commonMain by getting {
             dependencies {
-                // Explicit compose dependencies (replacing deprecated shorthand properties)
-                implementation("org.jetbrains.compose.runtime:runtime:1.7.3")
-                implementation("org.jetbrains.compose.foundation:foundation:1.7.3")
-                implementation("org.jetbrains.compose.material:material:1.7.3")
-                implementation("org.jetbrains.compose.material3:material3:1.7.3")
-
+                implementation(compose.runtime)
+                implementation(compose.foundation)
+                implementation(compose.material)
+                implementation(compose.material3)
+                
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.json)
-
+                
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.datetime)
-
+                
                 implementation(libs.datastore)
-
+                
                 // Room KMP
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.bundled)
@@ -63,7 +62,7 @@ kotlin {
             }
         }
     }
-
+    
     targets.all {
         compilations.all {
             compileTaskProvider.configure {
@@ -82,5 +81,5 @@ dependencies {
 }
 
 ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.schemaLocation", "${projectDir}/schemas")
 }
