@@ -61,7 +61,6 @@ fun SpeedDialItem.toYTItem(): YTItem =
         else -> SongItem(id = id, title = title, thumbnail = thumbnailUrl, artists = emptyList(), album = null)
     }
 
-@KoinViewModel
 @UnstableApi
 class HomeViewModel
     constructor(

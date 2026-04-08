@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-@KoinViewModel
 class HistoryViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(HistoryUiState())

@@ -12,7 +12,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
 
-@KoinViewModel
 class ArtistViewModel  constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {

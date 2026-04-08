@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.annotation.InjectedParam
 
-@KoinViewModel
 class PlayerViewModel
     constructor(
         private val playerConnection: PlayerConnection,

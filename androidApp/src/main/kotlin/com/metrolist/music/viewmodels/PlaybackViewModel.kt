@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 @UnstableApi
-@KoinViewModel
 class PlaybackViewModel  constructor(
     context: Context,
 ) : ViewModel() {

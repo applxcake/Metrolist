@@ -30,7 +30,6 @@ data class UserPlaylist(
     val isAutoPlaylist: Boolean = false,
 )
 
-@KoinViewModel
 class HomeViewModel
     constructor(
         private val database: MusicDatabase,

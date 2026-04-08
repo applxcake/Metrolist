@@ -22,7 +22,6 @@ enum class SearchMode {
     ONLINE, LOCAL
 }
 
-@KoinViewModel
 class SearchViewModel : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query

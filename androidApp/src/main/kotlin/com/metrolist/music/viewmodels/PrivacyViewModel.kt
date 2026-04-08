@@ -13,7 +13,6 @@ import kotlinx.coroutines.launch
 import com.metrolist.music.di.ApplicationScope
 import org.koin.core.annotation.InjectedParam
 
-@KoinViewModel
 class PrivacyViewModel constructor(
     private val dao: DatabaseDao,
     @param:ApplicationScope private val scope: CoroutineScope

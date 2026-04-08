@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-@KoinViewModel
 class AccountViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountUiState())

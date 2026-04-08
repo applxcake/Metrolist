@@ -17,7 +17,6 @@ import java.io.InputStream
  * ViewModel for EQ Screen
  * Manages EQ profiles and applies them to the EqualizerService
  */
-@KoinViewModel
 class EQViewModel constructor(
     private val eqProfileRepository: EQProfileRepository,
     private val equalizerService: EqualizerService
