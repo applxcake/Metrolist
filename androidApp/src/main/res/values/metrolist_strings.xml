@@ -216,6 +216,7 @@
     <string name="github_releases_url">https://github.com/MetrolistGroup/Metrolist/releases</string>
     <string name="list_bullet">•</string>
     <string name="view_on_github">View on GitHub</string>
+    <string name="listen_on_youtube_music">Listen on YouTube Music</string>
     <string name="current_version">Current version</string>
     <string name="version_format">Version: %s</string>
     <string name="update_settings">Update settings</string>
@@ -517,6 +518,8 @@
     <string name="casting_to">Casting to %s</string>
     <string name="progress_percent">Progress %s%%</string>
     <string name="listening_to_metrolist">Listening to Metrolist</string>
+    <string name="discord_guest">Guest</string>
+    <string name="discord_no_track_playing">No track playing</string>
     <string name="open">Open</string>
     <string name="failed_to_create_image">Failed to create image: %s</string>
     <string name="copied_title">Copied Title</string>
@@ -923,6 +926,7 @@
     <string name="song_dropdown_more_results">Type more to narrow results (%d more)</string>
 
     <!-- Discord Rich Presence (Gateway) -->
+    <string name="discord_screen_title">Discord</string>
     <string name="discord_rpc_title">Discord Rich Presence</string>
     <string name="discord_rpc_enable">Enable Discord Rich Presence</string>
     <string name="discord_rpc_description">Share what you\'re listening to on Discord</string>
@@ -930,4 +934,5 @@
     <string name="discord_rpc_token_configured">Token configured</string>
     <string name="discord_rpc_remove_token">Remove Token</string>
     <string name="discord_rpc_tos_warning">This feature uses your Discord account token and may violate Discord\'s Terms of Service. Use at your own risk. Your token is encrypted and stored locally.</string>
+    <string name="discord_logout">Logout</string>
 </resources>

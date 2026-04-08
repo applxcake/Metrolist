@@ -5,8 +5,20 @@
 
 package com.metrolist.music.ui.component
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +29,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
@@ -26,6 +40,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,17 +79,31 @@ fun Material3SettingsGroup(
         }
 
         // Android 16 style - grouped cards with dynamic rounding and spacing
-        if (items.isNotEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items.forEachIndexed { index, item ->
-                    Material3SettingsItemRow(
-                        item = item,
-                        isFirst = index == 0,
-                        isLast = index == items.lastIndex,
-                    )
+        AnimatedContent(
+            targetState = items,
+            transitionSpec = {
+                fadeIn(tween(300)) togetherWith fadeOut(tween(300))
+            },
+            label = "itemsTransition"
+        ) { currentItems ->
+            if (currentItems.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    currentItems.forEachIndexed { index, item ->
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                            exit = fadeOut(tween(300)) + shrinkVertically(tween(300)),
+                        ) {
+                            Material3SettingsItemRow(
+                                item = item,
+                                isFirst = index == 0,
+                                isLast = index == currentItems.lastIndex,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -93,30 +123,47 @@ private fun Material3SettingsItemRow(
     val cornerRadius = 20.dp
     val reducedRadius = 5.dp
 
+    val animatedCornerRadius by animateFloatAsState(
+        targetValue = if (isFirst || isLast) cornerRadius.value else reducedRadius.value,
+        animationSpec = tween(300),
+        label = "cornerRadius"
+    )
+
     // Create shape based on position
     val shape =
         RoundedCornerShape(
-            topStart = if (isFirst) cornerRadius else reducedRadius,
-            topEnd = if (isFirst) cornerRadius else reducedRadius,
-            bottomStart = if (isLast) cornerRadius else reducedRadius,
-            bottomEnd = if (isLast) cornerRadius else reducedRadius,
+            topStart = if (isFirst) animatedCornerRadius.dp else reducedRadius,
+            topEnd = if (isFirst) animatedCornerRadius.dp else reducedRadius,
+            bottomStart = if (isLast) animatedCornerRadius.dp else reducedRadius,
+            bottomEnd = if (isLast) animatedCornerRadius.dp else reducedRadius,
         )
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val backgroundColor by animateColorAsState(
+        targetValue = if (isPressed) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        label = "backgroundColor"
+    )
 
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    shape = shape,
-                ).clickable(
+                .clip(shape)
+                .background(color = backgroundColor)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
                     enabled = item.enabled && item.onClick != null,
                     onClick = { item.onClick?.invoke() },
-                ).padding(
-                    horizontal = 16.dp,
-                    vertical = 16.dp,
-                ),
+                )
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.leadingContent != null) {
