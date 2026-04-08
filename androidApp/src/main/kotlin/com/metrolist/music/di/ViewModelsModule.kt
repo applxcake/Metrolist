@@ -12,24 +12,27 @@ import com.metrolist.music.viewmodels.PrivacyViewModel
 import com.metrolist.music.viewmodels.SearchViewModel
 import com.metrolist.music.viewmodels.SettingsViewModel
 import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
-import org.koin.plugin.module.dsl.viewModel
 
 val viewModelsModule = module {
     // List of view models
-    viewModel<AlbumViewModel>()
-    viewModel<ArtistViewModel>()
-    viewModel<PlaybackViewModel>()
-    viewModel<AccountViewModel>()
-    viewModel<HistoryViewModel>()
+    viewModelOf(::AlbumViewModel)
+    viewModelOf(::ArtistViewModel)
+    viewModelOf(::PlaybackViewModel)
+    viewModelOf(::AccountViewModel)
+    viewModelOf(::HistoryViewModel)
+
     viewModel {
         HomeViewModel(
             get()
         )
     }
-    viewModel<SearchViewModel>()
-    viewModel<SettingsViewModel>()
-    viewModel<PlaylistViewModel>()
+
+    viewModelOf(::SearchViewModel)
+    viewModelOf(::SettingsViewModel)
+    viewModelOf(::PlaylistViewModel)
+
     viewModel {
         com.metrolist.music.viewmodels.HomeViewModel(
             get(),
