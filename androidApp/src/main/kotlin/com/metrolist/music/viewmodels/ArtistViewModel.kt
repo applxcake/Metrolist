@@ -9,7 +9,6 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
 
 class ArtistViewModel(

@@ -18,7 +18,6 @@ import coil3.toBitmap
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
-import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

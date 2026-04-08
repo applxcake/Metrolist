@@ -9,11 +9,10 @@ import androidx.lifecycle.ViewModel
 import com.metrolist.shared.db.daos.DatabaseDao
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.metrolist.music.di.ApplicationScope
 
 class PrivacyViewModel(
     private val dao: DatabaseDao,
-    @param:ApplicationScope private val scope: CoroutineScope
+    private val scope: CoroutineScope
 ) : ViewModel() {
 
     fun clearListenHistory() {

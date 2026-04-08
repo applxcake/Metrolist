@@ -17,7 +17,8 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val viewModelsModule = module {
-    // List of view models
+    // List of viewmodels
+    // There's two HomeViewModels for some reason :|
     viewModelOf(::AlbumViewModel)
     viewModelOf(::ArtistViewModel)
     viewModelOf(::PlaybackViewModel)
