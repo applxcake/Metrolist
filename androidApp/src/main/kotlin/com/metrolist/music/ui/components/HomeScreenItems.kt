@@ -213,7 +213,11 @@ fun SectionTitle(
 fun SpeedDialGrid(
     items: List<YTItem>,
     playerConnection: PlayerConnection?,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    onNavigateToAlbum: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
@@ -239,7 +243,11 @@ fun SpeedDialGrid(
                                     .width(120.dp)
                                     .padding(4.dp),
                             playerConnection = playerConnection,
-                            scope = scope
+                            scope = scope,
+                            onNavigateToAlbum = onNavigateToAlbum,
+                            onNavigateToArtist = onNavigateToArtist,
+                            onNavigateToPlaylist = onNavigateToPlaylist,
+                            onNavigateToPodcast = onNavigateToPodcast,
                         )
                     } else {
                         SpeedDialGridItem(
@@ -250,7 +258,11 @@ fun SpeedDialGrid(
                                     .width(120.dp)
                                     .padding(4.dp),
                             playerConnection = playerConnection,
-                            scope = scope
+                            scope = scope,
+                            onNavigateToAlbum = onNavigateToAlbum,
+                            onNavigateToArtist = onNavigateToArtist,
+                            onNavigateToPlaylist = onNavigateToPlaylist,
+                            onNavigateToPodcast = onNavigateToPodcast,
                         )
                     }
                 }
@@ -297,7 +309,11 @@ fun SpeedDialGridItem(
     item: YTItem,
     modifier: Modifier = Modifier,
     playerConnection: PlayerConnection?,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    onNavigateToAlbum: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
 ) {
     val shape =
         when (item) {
@@ -311,8 +327,15 @@ fun SpeedDialGridItem(
                 .aspectRatio(1f)
                 .clip(shape)
                 .clickable {
-                    /* TODO: open details screen onLongClick somehow */
-                    playSong(item as SongItem, playerConnection, scope)
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope
+                    )
                 },
     ) {
         if (item.thumbnail != null) {
@@ -360,7 +383,11 @@ fun Dice(
     items: List<YTItem>,
     modifier: Modifier = Modifier,
     playerConnection: PlayerConnection?,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    onNavigateToAlbum: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -368,7 +395,16 @@ fun Dice(
             .clip(RoundedCornerShape(ThumbnailCornerRadius))
             .background(MaterialTheme.colorScheme.secondaryContainer)
             .clickable {
-                playSong(items.random() as SongItem, playerConnection, scope)
+                val randomItem = items.random()
+                handleItemClick(
+                    randomItem,
+                    onNavigateToAlbum,
+                    onNavigateToArtist,
+                    onNavigateToPlaylist,
+                    onNavigateToPodcast,
+                    playerConnection,
+                    scope
+                )
             },
         contentAlignment = Alignment.Center
     ) {
