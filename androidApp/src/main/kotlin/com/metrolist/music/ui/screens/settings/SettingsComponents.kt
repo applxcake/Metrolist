@@ -117,7 +117,7 @@ fun TextInputSettingsItem(
  * Dialog for text input with Material 3 Expressive styling.
  */
 @Composable
-private fun TextInputDialog(
+fun TextInputDialog(
     title: String,
     label: String,
     currentValue: String,
@@ -540,7 +540,7 @@ fun <T> ListChooserSettingsItem(
  * Dialog for choosing from a list of options with radio buttons.
  */
 @Composable
-private fun <T> ListChooserDialog(
+fun <T> ListChooserDialog(
     title: String,
     options: List<T>,
     selectedOption: T,

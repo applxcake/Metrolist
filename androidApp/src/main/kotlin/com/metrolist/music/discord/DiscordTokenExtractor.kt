@@ -44,10 +44,6 @@ fun DiscordLoginDialog(
     onDismiss: () -> Unit,
     onTokenCaptured: (String) -> Unit
 ) {
-    var manualToken by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    var showInstructions by remember { mutableStateOf(false) }
-    var isVerifying by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val tokenManager = remember { DiscordTokenManager(context) }
     val scope = rememberCoroutineScope()
@@ -57,14 +53,11 @@ fun DiscordLoginDialog(
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnBackPress = true,
-            dismissOnClickOutside = true
+            dismissOnClickOutside = false
         )
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+            modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -72,32 +65,24 @@ fun DiscordLoginDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Login to Discord",
                         style = MaterialTheme.typography.headlineSmall
                     )
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
-                    }
                 }
-
-                Text(
-                    text = "If the page stays blank, use the manual input below.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
 
                 var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
                 AndroidView(
                     factory = { ctx ->
-                        val webView = createDiscordWebView(ctx, onTokenCaptured) { error ->
-                            errorMessage = error
-                        }
+                        val webView = createDiscordWebView(
+                            ctx,
+                            onTokenCaptured,
+                            { _ -> }
+                        )
                         webViewRef = webView
                         webView
                     },
@@ -128,154 +113,22 @@ fun DiscordLoginDialog(
                 HorizontalDivider()
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
+                    modifier = Modifier.navigationBarsPadding().padding(16.dp),
                 ) {
                     Text(
-                        text = "Or paste your token manually",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-
-                    Spacer(Modifier.height(4.dp))
-
-                    Text(
-                        text = "Open Discord Desktop → Ctrl+Shift+I → Application → Local Storage → token",
+                        text = "If the page stays blank, cancel and use the token input option in settings instead.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                    OutlinedTextField(
-                        value = manualToken,
-                        onValueChange = { manualToken = it },
-                        label = { Text("Paste token here") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        isError = errorMessage != null,
-                        supportingText = {
-                            errorMessage?.let { Text(it) }
-                        },
-                        trailingIcon = {
-                            TextButton(onClick = {
-                                try {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val text = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-                                    if (!text.isNullOrBlank()) {
-                                        manualToken = text
-                                    }
-                                } catch (_: Exception) {
-                                }
-                            }) {
-                                Text("Paste")
-                            }
-                        }
-                    )
-
-                    Spacer(Modifier.height(8.dp))
-
-                    TextButton(onClick = { showInstructions = !showInstructions }) {
-                        Text(
-                            text = if (showInstructions) "Hide detailed instructions" else "How to get my token?",
-                            textDecoration = TextDecoration.Underline
-                        )
-                    }
-
-                    if (showInstructions) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            )
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                listOf(
-                                    "1. Open Discord on desktop and log in",
-                                    "2. Press Ctrl+Shift+I (or Cmd+Option+I on Mac)",
-                                    "3. Click the 'Application' tab in DevTools",
-                                    "4. Expand 'Local Storage' → 'https://discord.com'",
-                                    "5. Find the 'token' key and copy its value",
-                                    "6. Paste it in the field above"
-                                ).forEach { step ->
-                                    Text(
-                                        text = step,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(vertical = 1.dp)
-                                    )
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                OutlinedButton(
-                                    onClick = {
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.com/login"))
-                                        context.startActivity(intent)
-                                    },
-                                    modifier = Modifier.align(Alignment.End)
-                                ) {
-                                    Text("Open Discord in Browser")
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Button(
-                        onClick = {
-                            val cleaned = manualToken.trim().removeSurrounding("\"")
-                            if (cleaned.isBlank()) {
-                                errorMessage = "Token cannot be empty"
-                                return@Button
-                            }
-                            if (!DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
-                                errorMessage = "Invalid token format"
-                                return@Button
-                            }
-                            isVerifying = true
-                            errorMessage = null
-                            scope.launch(Dispatchers.IO) {
-                                val result = tokenManager.verifyToken(cleaned)
-                                withContext(Dispatchers.Main) {
-                                    isVerifying = false
-                                    when (result) {
-                                        is TokenValidationResult.Valid -> {
-                                            onTokenCaptured(cleaned)
-                                        }
-                                        is TokenValidationResult.Invalid -> {
-                                            errorMessage = "Invalid token (rejected by Discord)"
-                                        }
-                                        is TokenValidationResult.RateLimited -> {
-                                            errorMessage = "Rate limited. Try again in a moment."
-                                        }
-                                        is TokenValidationResult.NoInternet -> {
-                                            errorMessage = "No internet connection"
-                                        }
-                                        is TokenValidationResult.UnknownError -> {
-                                            errorMessage = "Verification failed (code: ${result.code})" +
-                                                result.message?.let { " - $it" }.orEmpty()
-                                        }
-                                        is TokenValidationResult.InvalidFormat -> {
-                                            errorMessage = "Invalid token format"
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = manualToken.isNotBlank() && !isVerifying
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.align(Alignment.End)
                     ) {
-                        if (isVerifying) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Text("Save Token")
-                        }
+                        Text("Cancel")
                     }
-
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -319,7 +172,6 @@ private fun createDiscordWebView(
                 @android.webkit.JavascriptInterface
                 fun onTokenCaptured(token: String) {
                     val cleaned = token.trim().removeSurrounding("\"")
-                    Log.d(TAG, "Token captured via JS, length: ${cleaned.length}")
                     if (DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
                         post { onTokenCaptured(cleaned) }
                     } else {

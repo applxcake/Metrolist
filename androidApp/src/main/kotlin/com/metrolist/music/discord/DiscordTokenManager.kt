@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -75,11 +78,38 @@ class DiscordTokenManager(context: Context) {
     }
 
     fun clearToken() {
-        prefs.edit().remove(KEY_TOKEN).apply()
+        prefs.edit()
+            .remove(KEY_TOKEN)
+            .remove(KEY_CACHED_USER)
+            .apply()
     }
 
     fun hasToken(): Boolean {
         return getToken() != null
+    }
+
+    fun getCachedUser(): DiscordUser? {
+        val json = prefs.getString(KEY_CACHED_USER, null) ?: return null
+        val timestamp = prefs.getLong(KEY_CACHED_TIMESTAMP, 0)
+        
+        // Check if cache is expired
+        if (System.currentTimeMillis() - timestamp > CACHE_EXPIRY_MS) {
+            return null
+        }
+        
+        return try {
+            kotlinx.serialization.json.Json.decodeFromString<DiscordUser>(json)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun saveCachedUser(user: DiscordUser) {
+        val json = kotlinx.serialization.json.Json.encodeToString(user)
+        prefs.edit()
+            .putString(KEY_CACHED_USER, json)
+            .putLong(KEY_CACHED_TIMESTAMP, System.currentTimeMillis())
+            .apply()
     }
 
     fun cleanup() {
@@ -89,8 +119,8 @@ class DiscordTokenManager(context: Context) {
     suspend fun verifyToken(token: String): TokenValidationResult {
         if (!hasBasicTokenStructure(token)) return TokenValidationResult.InvalidFormat
         return try {
-            val masked = token.take(4) + "..." + token.takeLast(4)
-            android.util.Log.d("DiscordTokenManager", "Verifying token: $masked (length=${token.length})")
+            val masked = maskToken(token)
+            android.util.Log.d(TAG, "Verifying token: $masked")
             val request = Request.Builder()
                 .url("https://discord.com/api/v10/users/@me")
                 .header("Authorization", token)
@@ -147,9 +177,53 @@ class DiscordTokenManager(context: Context) {
         return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
     }
 
+    suspend fun getUserInfo(): DiscordUser? {
+        val token = getToken() ?: return null
+        return try {
+            val request = Request.Builder()
+                .url("https://discord.com/api/v10/users/@me")
+                .header("Authorization", token)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "*/*")
+                .header("Content-Type", "application/json")
+                .build()
+
+            verifyClient.newCall(request).execute().use { response ->
+                if (response.code == 200) {
+                    val body = response.body?.string() ?: return null
+                    val json = Json { ignoreUnknownKeys = true; isLenient = true }
+                    val parsed = json.parseToJsonElement(body).jsonObject
+                    
+                    val id = parsed["id"]?.jsonPrimitive?.content
+                    val username = parsed["username"]?.jsonPrimitive?.content
+                    
+                    // Validate required fields
+                    if (id.isNullOrBlank() || username.isNullOrBlank()) {
+                        return null
+                    }
+                    
+                    DiscordUser(
+                        id = id,
+                        username = username,
+                        globalName = parsed["global_name"]?.jsonPrimitive?.content,
+                        avatar = parsed["avatar"]?.jsonPrimitive?.content,
+                        discriminator = parsed["discriminator"]?.jsonPrimitive?.content
+                    )
+                } else null
+            }
+        } catch (e: Exception) {
+            android.util.Log.e(TAG, "Failed to get user info", e)
+            null
+        }
+    }
+
     companion object {
+        private const val TAG = "DiscordTokenManager"
         private const val PREFS_NAME = "discord_token_prefs"
         private const val KEY_TOKEN = "discord_token_encrypted"
+        private const val KEY_CACHED_USER = "discord_cached_user"
+        private const val KEY_CACHED_TIMESTAMP = "discord_cached_timestamp"
+        private const val CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000L // 24 hours
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "discord_token_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -181,4 +255,21 @@ sealed class TokenValidationResult {
     object RateLimited : TokenValidationResult()
     object NoInternet : TokenValidationResult()
     data class UnknownError(val code: Int, val message: String? = null) : TokenValidationResult()
+}
+
+@kotlinx.serialization.Serializable
+data class DiscordUser(
+    val id: String,
+    val username: String,
+    val globalName: String?,
+    val avatar: String?,
+    val discriminator: String?
+) {
+    fun getDisplayName(): String = globalName ?: username
+
+    fun getAvatarUrl(size: Int = 128): String? {
+        val avatar = avatar ?: return null
+        val format = if (avatar.startsWith("a_")) "gif" else "png"
+        return "https://cdn.discordapp.com/avatars/$id/$avatar.$format?size=$size"
+    }
 }
