@@ -314,7 +314,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
             SpeedDialGrid(
                 items = speedDialItems,
                 playerConnection = playerConnection,
-                scope = scope
+                scope = scope,
+                onNavigateToAlbum = onNavigateToAlbum,
+                onNavigateToArtist = onNavigateToArtist,
+                onNavigateToPlaylist = onNavigateToPlaylist,
+                onNavigateToPodcast = onNavigateToPodcast,
             )
         }
     }

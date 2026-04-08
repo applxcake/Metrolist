@@ -1,5 +1,6 @@
 package com.metrolist.android.ui
 
+import android.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -99,6 +100,7 @@ fun AccountPanel(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isLoggedIn) accountName else "Guest",
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )

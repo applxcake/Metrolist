@@ -29,7 +29,7 @@ on:
 jobs:
   build:
     name: Build Android debug APK
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404
 
     steps:
       - name: Checkout code
@@ -52,9 +52,50 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew :androidApp:assembleDebug
+      
+      #- name: Upload debug APK
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Android-debug
+      #    path: androidApp/build/outputs/apk/debug/*.apk
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+      - name: Upload to Pixeldrain
+        id: upload
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        run: |
+          APK_FILE=$(find androidApp/build/outputs/apk/debug -name "*.apk" | head -1)
+          if [ -z "$APK_FILE" ]; then
+            echo "No APK file found"
+            exit 1
+          fi
+          echo "Uploading $APK_FILE to Pixeldrain..."
+          RESPONSE=$(curl -s -X POST \
+            -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+            -F "file=@$APK_FILE" \
+            "https://pixeldrain.com/api/file")
+          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          if [ -z "$FILE_ID" ]; then
+            echo "Upload failed: $RESPONSE"
+            exit 1
+          fi
+          echo "✓ Uploaded successfully!"
+          echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
+          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+
+      - name: Comment PR with download link
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
         with:
-          name: Metrolist-Android-debug
-          path: androidApp/build/outputs/apk/debug/*.apk
+          script: |
+            const pixeldrainUrl = process.env.PIXELDRAIN_URL;
+            if (pixeldrainUrl) {
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: `📱 **Android Debug APK built successfully!**\n\nDownload: ${pixeldrainUrl}\n\n*Note: This link will expire in 5 days.*`
+              });
+            }
+        env:
+          PIXELDRAIN_URL: ${{ steps.upload.outputs.pixeldrain_url }}

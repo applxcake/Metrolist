@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [blacksmith-2vcpu-ubuntu-2404, blacksmith-2vcpu-windows-2025] # macos-latest is currently not working
 
     steps:
       - name: Checkout code
@@ -71,26 +71,16 @@ jobs:
           mkdir -p external
           find /usr/lib/x86_64-linux-gnu -name "libmpv.so*" -exec cp {} external/libmpv.so \; || true
 
-      - name: Install UPX (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y upx-ucl || sudo apt-get install -y upx
-
-      - name: Prepare external libraries (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install mpv
-          mkdir -p external
-          if [ -f /opt/homebrew/lib/libmpv.dylib ]; then
-            cp /opt/homebrew/lib/libmpv.dylib external/
-          elif [ -f /usr/local/lib/libmpv.dylib ]; then
-            cp /usr/local/lib/libmpv.dylib external/
-          fi
-
-      - name: Install UPX (macOS)
-        if: runner.os == 'macOS'
-        run: brew install upx
+      #- name: Prepare external libraries (macOS)
+      #  if: runner.os == 'macOS'
+      #  run: |
+      #    brew install mpv
+      #    mkdir -p external
+      #    if [ -f /opt/homebrew/lib/libmpv.dylib ]; then
+      #      cp /opt/homebrew/lib/libmpv.dylib external/
+      #    elif [ -f /usr/local/lib/libmpv.dylib ]; then
+      #      cp /usr/local/lib/libmpv.dylib external/
+      #    fi
 
       - name: Prepare external libraries (Windows)
         if: runner.os == 'Windows'
@@ -104,13 +94,6 @@ jobs:
           Write-Host "Downloading from $url"
           Invoke-WebRequest -Uri $url -OutFile mpv-dev.7z
           7z.exe e mpv-dev.7z -oexternal *.dll -r
-
-      - name: Install UPX (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          choco install upx -y --no-progress
-          "$env:ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Grant execute permission for gradlew
         if: runner.os != 'Windows'
@@ -129,17 +112,10 @@ jobs:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
-          if [ "$RUNNER_OS" = "Linux" ]; then
-            ./gradlew \
-              -PLASTFM_API_KEY="$LASTFM_API_KEY" \
-              -PLASTFM_SECRET="$LASTFM_SECRET" \
-              :desktopApp:compressDesktopPayload
-          else
-            ./gradlew \
-              -PLASTFM_API_KEY="$LASTFM_API_KEY" \
-              -PLASTFM_SECRET="$LASTFM_SECRET" \
-              :desktopApp:packageDistributionForCurrentOS
-          fi
+          ./gradlew \
+            -PLASTFM_API_KEY="$LASTFM_API_KEY" \
+            -PLASTFM_SECRET="$LASTFM_SECRET" \
+            :desktopApp:packageDistributionForCurrentOS
 
       - name: Create Linux portable zip
         if: runner.os == 'Linux'
@@ -148,30 +124,110 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/portable_out"
           zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
 
-      - name: Upload artifacts (Windows)
+      - name: Upload Windows EXE to Pixeldrain
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Windows-MSI
-          path: desktopApp/build/compose/binaries/main/msi/*.msi
+        id: upload-windows
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        shell: pwsh
+        run: |
+          $exeFile = Get-ChildItem -Path "desktopApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
+          if (-not $exeFile) {
+            Write-Error "No EXE file found"
+            exit 1
+          }
+          Write-Host "Uploading $($exeFile.FullName) to Pixeldrain..."
+          $headers = @{
+            "Authorization" = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":" + $env:PIXELDRAIN_API_KEY))
+          }
+          $response = Invoke-RestMethod -Uri "https://pixeldrain.com/api/file" -Method Post -Headers $headers -InFile $exeFile.FullName
+          $fileId = $response.id
+          if (-not $fileId) {
+            Write-Error "Upload failed: $response"
+            exit 1
+          }
+          Write-Host "✓ Uploaded successfully!"
+          Write-Host "Download URL: https://pixeldrain.com/u/$fileId"
+          "pixeldrain_url=https://pixeldrain.com/u/$fileId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-      - name: Upload artifacts (Windows EXE)
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-Windows-EXE
-          path: desktopApp/build/compose/binaries/main/exe/*.exe
-
-      - name: Upload artifacts (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Metrolist-macOS
-          path: desktopApp/build/compose/binaries/main/dmg/*.dmg
-
-      - name: Upload artifacts (Linux portable zip)
+      - name: Upload Linux portable to Pixeldrain
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+        id: upload-linux
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        run: |
+          ZIP_FILE=$(find "$GITHUB_WORKSPACE/portable_out" -name "*.zip" | head -1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found"
+            exit 1
+          fi
+          echo "Uploading $ZIP_FILE to Pixeldrain..."
+          RESPONSE=$(curl -s -X POST \
+            -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+            -F "file=@$ZIP_FILE" \
+            "https://pixeldrain.com/api/file")
+          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          if [ -z "$FILE_ID" ]; then
+            echo "Upload failed: $RESPONSE"
+            exit 1
+          fi
+          echo "✓ Uploaded successfully!"
+          echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
+          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+
+      - name: Comment PR with download links
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
         with:
-          name: Metrolist-Linux-portable
-          path: portable_out/*.zip
+          script: |
+            const windowsUrl = process.env.WINDOWS_URL || '';
+            const linuxUrl = process.env.LINUX_URL || '';
+            let body = '🖥️ **Desktop builds completed successfully!**\n\n';
+            if (windowsUrl) {
+              body += `**Windows:** ${windowsUrl}\n`;
+            }
+            if (linuxUrl) {
+              body += `**Linux:** ${linuxUrl}\n`;
+            }
+            body += '\n*Note: These links will expire in 5 days.*';
+            
+            if (windowsUrl || linuxUrl) {
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: body
+              });
+            }
+        env:
+          WINDOWS_URL: ${{ steps.upload-windows.outputs.pixeldrain_url }}
+          LINUX_URL: ${{ steps.upload-linux.outputs.pixeldrain_url }}
+
+      #
+      #- name: Upload artifacts (Windows)
+      #  if: runner.os == 'Windows'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Windows-MSI
+      #    path: desktopApp/build/compose/binaries/main/msi/*.msi
+
+      #- name: Upload artifacts (Windows EXE)
+      #  if: runner.os == 'Windows'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Windows-EXE
+      #    path: desktopApp/build/compose/binaries/main/exe/*.exe
+
+      #- name: Upload artifacts (macOS)
+      #  if: runner.os == 'macOS'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-macOS
+      #    path: desktopApp/build/compose/binaries/main/dmg/*.dmg
+
+      #- name: Upload artifacts (Linux portable zip)
+      #  if: runner.os == 'Linux'
+      #  uses: actions/upload-artifact@v4
+      #  with:
+      #    name: Metrolist-Linux-portable
+      #    path: portable_out/*.zip
