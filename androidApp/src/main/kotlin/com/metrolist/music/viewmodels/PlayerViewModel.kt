@@ -16,6 +16,8 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.music.playback.PlayerConnection
+import com.metrolist.music.ui.theme.DefaultThemeColor
+import com.metrolist.music.ui.theme.extractGradientColors
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import kotlinx.coroutines.Dispatchers
@@ -112,50 +114,21 @@ class PlayerViewModel(
                                     .maximumColorCount(8)
                                     .generate()
                             }
-                        val fallbackColor = android.graphics.Color.rgb(78, 205, 196)
-                        val gradientColors = extractGradientColors(palette, fallbackColor)
+                        
+                        val primaryColorInt = palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb ?: palette.mutedSwatch?.rgb
+                        val primaryColor = primaryColorInt?.let { Color(it) } ?: DefaultThemeColor
+                        
+                        val gradientColors = bitmap.extractGradientColors(primaryColor)
                         _uiState.value =
                             _uiState.value.copy(
-                                dominantColor = gradientColors.first(),
+                                dominantColor = primaryColor,
                                 gradientColors = gradientColors,
                             )
                     }
                 } catch (e: Exception) {
-                    _uiState.value = _uiState.value.copy(dominantColor = Color(0xFF4ECDC4))
+                    _uiState.value = _uiState.value.copy(dominantColor = DefaultThemeColor)
                 }
             }
-        }
-
-        private fun extractGradientColors(
-            palette: Palette,
-            fallbackColor: Int,
-        ): List<Color> {
-            val colors = mutableListOf<Color>()
-
-            palette.vibrantSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.darkVibrantSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.mutedSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.darkMutedSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.lightVibrantSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.lightMutedSwatch?.let { colors.add(Color(it.rgb)) }
-            palette.dominantSwatch?.let { colors.add(Color(it.rgb)) }
-
-            // Deduplicate similar colors
-            val distinctColors =
-                colors
-                    .distinctBy {
-                        val rgb = it.value.toInt() and 0xFFFFFF
-                        Triple((rgb shr 16) and 0x1F, (rgb shr 8) and 0x1F, rgb and 0x1F)
-                    }.take(5)
-
-            // Ensure we have at least 3 colors
-            val fallback = Color(fallbackColor)
-            val result = distinctColors.toMutableList()
-            while (result.size < 3) {
-                result.add(fallback)
-            }
-
-            return result.take(5)
         }
 
         fun togglePlayPause() {

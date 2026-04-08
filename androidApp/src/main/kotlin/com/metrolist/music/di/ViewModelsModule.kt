@@ -21,7 +21,12 @@ val viewModelsModule = module {
     // There's two HomeViewModels for some reason :|
     viewModelOf(::AlbumViewModel)
     viewModelOf(::ArtistViewModel)
-    viewModelOf(::PlaybackViewModel)
+    viewModel {
+        PlaybackViewModel(
+            androidContext(),
+            get()
+        )
+    }
     viewModelOf(::AccountViewModel)
     viewModelOf(::HistoryViewModel)
 

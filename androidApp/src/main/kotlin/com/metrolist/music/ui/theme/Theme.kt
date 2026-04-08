@@ -80,36 +80,28 @@ fun MetrolistTheme(
 }
 
 fun Bitmap.extractThemeColor(): Color {
-    val colorsToPopulation =
-        Palette
-            .from(this)
-            .maximumColorCount(8)
-            .generate()
-            .swatches
-            .associate { it.rgb to it.population }
+    val swatches = Palette.from(this).maximumColorCount(8).generate().swatches
+    if (swatches.isEmpty()) return DefaultThemeColor
+    
+    val colorsToPopulation = swatches.associate { it.rgb to it.population }
     val rankedColors = Score.score(colorsToPopulation)
-    return Color(rankedColors.first())
+    return if (rankedColors.isNotEmpty()) Color(rankedColors.first()) else DefaultThemeColor
 }
 
-fun Bitmap.extractGradientColors(): List<Color> {
-    val extractedColors =
-        Palette
-            .from(this)
-            .maximumColorCount(64)
-            .generate()
-            .swatches
-            .associate { it.rgb to it.population }
+fun Bitmap.extractGradientColors(fallback: Color = DefaultThemeColor): List<Color> {
+    val palette = Palette.from(this).maximumColorCount(16).generate()
+    val colors = mutableListOf<Color>()
 
-    val orderedColors =
-        Score
-            .score(extractedColors, 2, 0xff4285f4.toInt(), true)
-            .sortedByDescending { Color(it).luminance() }
+    palette.vibrantSwatch?.let { colors.add(Color(it.rgb)) }
+    palette.darkVibrantSwatch?.let { colors.add(Color(it.rgb)) }
+    palette.mutedSwatch?.let { colors.add(Color(it.rgb)) }
+    palette.dominantSwatch?.let { colors.add(Color(it.rgb)) }
 
-    return if (orderedColors.size >= 2) {
-        listOf(Color(orderedColors[0]), Color(orderedColors[1]))
-    } else {
-        listOf(Color(0xFF595959), Color(0xFF0D0D0D))
+    val result = colors.distinct().take(3).toMutableList()
+    while (result.size < 3) {
+        result.add(fallback)
     }
+    return result
 }
 
 fun ColorScheme.pureBlack(apply: Boolean) =
@@ -117,6 +109,9 @@ fun ColorScheme.pureBlack(apply: Boolean) =
         copy(
             surface = Color.Black,
             background = Color.Black,
+            surfaceContainer = Color.Black,
+            surfaceContainerHigh = Color.Black,
+            surfaceContainerLow = Color.Black,
         )
     } else {
         this

@@ -37,6 +37,11 @@ fun AppearanceSettingsScreen(
                         checked = prefs.enableDynamicIcon.value,
                         onCheckedChange = { prefs.enableDynamicIcon.value = it },
                     ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.enable_dynamic_theme),
+                        checked = prefs.dynamicTheme.value,
+                        onCheckedChange = { prefs.dynamicTheme.value = it },
+                    ),
                 ),
         )
 
