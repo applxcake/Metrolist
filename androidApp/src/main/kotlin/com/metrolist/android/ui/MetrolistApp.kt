@@ -8,7 +8,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,17 +24,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.rememberNavController
+import coil3.ImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
 import com.metrolist.music.ui.player.PlayerScreen
+import com.metrolist.music.ui.theme.ColorSaver
+import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.music.ui.theme.extractThemeColor
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -46,15 +54,22 @@ fun MetrolistApp() {
     val darkTheme = isSystemInDarkTheme()
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
-    val authManager = AuthManager(context)
+    val authManager = remember { AuthManager(context) }
+    val imageLoader = remember { ImageLoader(context) }
 
     LaunchedEffect(Unit) {
         authManager.restoreSession()
     }
 
+    var themeColor by rememberSaveable(stateSaver = ColorSaver) {
+        mutableStateOf(DefaultThemeColor)
+    }
+    var hasExtractedThemeColor by remember { mutableStateOf(false) }
+
     MetrolistTheme(
         darkTheme = darkTheme,
-        dynamicColor = dynamicColor,
+        dynamicColor = !hasExtractedThemeColor && dynamicColor,
+        themeColor = themeColor,
     ) {
         val navController = rememberNavController()
         val playbackViewModel: PlaybackViewModel = koinViewModel()
@@ -70,6 +85,26 @@ fun MetrolistApp() {
         var isPlayerExpanded by remember { mutableStateOf(false) }
 
         val coroutineScope = rememberCoroutineScope()
+
+        LaunchedEffect(currentSong?.thumbnail) {
+            val thumbnailUrl = currentSong?.thumbnail
+            if (thumbnailUrl != null) {
+                try {
+                    val request = ImageRequest.Builder(context)
+                        .data(thumbnailUrl)
+                        .build()
+                    val result = imageLoader.execute(request)
+                    if (result is SuccessResult) {
+                        val bitmap = result.image.toBitmap()
+                        themeColor = bitmap.extractThemeColor()
+                        hasExtractedThemeColor = true
+                    }
+                } catch (e: Exception) {
+                }
+            } else {
+                hasExtractedThemeColor = false
+            }
+        }
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
@@ -91,7 +126,6 @@ fun MetrolistApp() {
                         )
                     }
 
-                    // Floating MiniPlayer positioned above navigation bar with proper spacing
                     AnimatedVisibility(
                         visible = hasMedia && !isPlayerExpanded,
                         enter = slideInVertically { it },
@@ -111,8 +145,8 @@ fun MetrolistApp() {
 
                     AnimatedVisibility(
                         visible = isPlayerExpanded,
-                        enter = slideInVertically { -it },
-                        exit = slideOutVertically { -it },
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
                     ) {
                         PlayerScreen(
                             viewModel = koinViewModel(),
