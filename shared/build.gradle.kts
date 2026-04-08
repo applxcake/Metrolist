@@ -45,6 +45,9 @@ kotlin {
                 // Room KMP
                 implementation(libs.room.runtime)
                 implementation(libs.sqlite.bundled)
+
+                // QuickJS for cipher deobfuscation
+                implementation(libs.quickjs.kt)
             }
         }
         val androidMain by getting {

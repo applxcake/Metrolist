@@ -1,0 +1,144 @@
+package com.metrolist.shared.api.innertube.cipher
+
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.binding.asyncFunction
+import com.dokar.quickjs.binding.define
+import com.dokar.quickjs.binding.function
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Wrapper around the QuickJS engine for executing JavaScript code.
+ * This is used to run the YouTube player cipher deobfuscation logic.
+ *
+ * Based on yt-dlp's QuickJS integration approach.
+ */
+class QuickJsEngine {
+    private val mutex = Mutex()
+    private var quickJs: QuickJs? = null
+
+    /**
+     * Initialize the QuickJS runtime.
+     */
+    suspend fun initialize() =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                if (quickJs == null) {
+                    quickJs = QuickJs.create(Dispatchers.Default)
+                }
+            }
+        }
+
+    /**
+     * Execute JavaScript code and return the result.
+     *
+     * @param code The JavaScript code to execute
+     * @return The result of the execution as a string
+     */
+    suspend fun evaluate(code: String): String =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
+                runtime.evaluate(code).toString()
+            }
+        }
+
+    /**
+     * Execute a JavaScript function with parameters.
+     *
+     * @param functionName The name of the function to call
+     * @param params The parameters to pass to the function
+     * @return The result of the function call
+     */
+    suspend fun callFunction(
+        functionName: String,
+        vararg params: Any?,
+    ): Any? =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
+                val paramsStr =
+                    params.joinToString(", ") { param ->
+                        when (param) {
+                            is String -> """"$param"""
+                            is Number -> param.toString()
+                            null -> "null"
+                            else -> param.toString()
+                        }
+                    }
+                runtime.evaluate("$functionName($paramsStr)")
+            }
+        }
+
+    /**
+     * Set up the global environment for YouTube player execution.
+     * This creates necessary globals like XMLHttpRequest, URL, location, etc.
+     */
+    suspend fun setupYoutubeGlobals() =
+        withContext(Dispatchers.Default) {
+            val setupCode =
+                """
+                if (typeof globalThis.XMLHttpRequest === "undefined") {
+                    globalThis.XMLHttpRequest = { prototype: {} };
+                }
+                if (typeof URL === "undefined") {
+                    globalThis.location = {
+                        hash: "",
+                        host: "www.youtube.com",
+                        hostname: "www.youtube.com",
+                        href: "https://www.youtube.com/watch?v=yt-dlp-wins",
+                        origin: "https://www.youtube.com",
+                        password: "",
+                        pathname: "/watch",
+                        port: "",
+                        protocol: "https:",
+                        search: "?v=yt-dlp-wins",
+                        username: "",
+                    };
+                } else {
+                    globalThis.location = new URL("https://www.youtube.com/watch?v=yt-dlp-wins");
+                }
+                if (typeof globalThis.document === "undefined") {
+                    globalThis.document = Object.create(null);
+                }
+                if (typeof globalThis.navigator === "undefined") {
+                    globalThis.navigator = Object.create(null);
+                }
+                if (typeof globalThis.self === "undefined") {
+                    globalThis.self = globalThis;
+                }
+                if (typeof globalThis.window === "undefined") {
+                    globalThis.window = globalThis;
+                }
+                """.trimIndent()
+
+            evaluate(setupCode)
+        }
+
+    /**
+     * Load the YouTube player JavaScript code into the engine.
+     *
+     * @param playerCode The YouTube player JavaScript code
+     */
+    suspend fun loadPlayerScript(playerCode: String) =
+        withContext(Dispatchers.Default) {
+            // First setup globals
+            setupYoutubeGlobals()
+
+            // Then load the player code
+            evaluate(playerCode)
+        }
+
+    /**
+     * Clean up and release resources.
+     */
+    suspend fun dispose() =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                quickJs?.close()
+                quickJs = null
+            }
+        }
+}
