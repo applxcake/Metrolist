@@ -9,6 +9,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(

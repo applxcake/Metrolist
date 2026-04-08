@@ -7,12 +7,14 @@ import androidx.media3.common.util.UnstableApi
 import com.metrolist.music.eq.audio.CustomEqualizerAudioProcessor
 import com.metrolist.music.eq.data.ParametricEQ
 import com.metrolist.music.eq.data.SavedEQProfile
+import org.koin.core.annotation.Singleton
 import timber.log.Timber
 
 /**
  * Service for managing custom EQ using ExoPlayer's AudioProcessor
  * Supports 10+ band Parametric EQ format (APO)
  */
+@Singleton
 class EqualizerService {
 
     @SuppressLint("UnsafeOptInUsageError")
