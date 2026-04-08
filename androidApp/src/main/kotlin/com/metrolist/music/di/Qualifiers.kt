@@ -5,12 +5,17 @@
 
 package com.metrolist.music.di
 
+import org.koin.core.annotation.Qualifier
 
+
+@Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class PlayerCache
 
+@Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class DownloadCache
 
+@Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
