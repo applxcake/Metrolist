@@ -13,19 +13,8 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
-import com.metrolist.android.HomeViewModel
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.utils.dataStore
-import com.metrolist.music.viewmodels.AccountViewModel
-import com.metrolist.music.viewmodels.AlbumViewModel
-import com.metrolist.music.viewmodels.ArtistViewModel
-import com.metrolist.music.viewmodels.HistoryViewModel
-import com.metrolist.music.viewmodels.PlaybackViewModel
-import com.metrolist.music.viewmodels.PlayerViewModel
-import com.metrolist.music.viewmodels.PlaylistViewModel
-import com.metrolist.music.viewmodels.PrivacyViewModel
-import com.metrolist.music.viewmodels.SearchViewModel
-import com.metrolist.music.viewmodels.SettingsViewModel
 import com.metrolist.shared.constants.MaxSongCacheSizeKey
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
@@ -37,7 +26,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toPath
 import org.koin.android.ext.koin.androidContext
-import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
@@ -94,4 +82,6 @@ val appModule = module {
     single<PlayerConnection> {
         PlayerConnection(androidContext(), scope = get())
     }
+
+    includes(viewModelsModule)
 }

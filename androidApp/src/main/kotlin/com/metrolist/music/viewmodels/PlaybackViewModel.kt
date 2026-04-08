@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 @UnstableApi
-class PlaybackViewModel constructor(
+class PlaybackViewModel(
     context: Context,
 ) : ViewModel() {
     val playerConnection = PlayerConnection(context, viewModelScope)

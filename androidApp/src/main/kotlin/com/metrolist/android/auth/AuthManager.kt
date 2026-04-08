@@ -26,11 +26,7 @@ import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Singleton
 
 @Singleton
-class AuthManager
-     
-    constructor(
-        private val context: Context,
-    ) {
+class AuthManager(private val context: Context) {
         val isLoggedIn: Flow<Boolean> =
             context.dataStore.data
                 .map { prefs ->

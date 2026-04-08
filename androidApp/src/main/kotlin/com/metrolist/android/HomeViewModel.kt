@@ -30,10 +30,7 @@ data class UserPlaylist(
     val isAutoPlaylist: Boolean = false,
 )
 
-class HomeViewModel
-    constructor(
-        private val database: MusicDatabase,
-    ) : ViewModel() {
+class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState())
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 

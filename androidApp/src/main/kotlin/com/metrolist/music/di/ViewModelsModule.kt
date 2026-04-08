@@ -11,6 +11,7 @@ import com.metrolist.music.viewmodels.PlaylistViewModel
 import com.metrolist.music.viewmodels.PrivacyViewModel
 import com.metrolist.music.viewmodels.SearchViewModel
 import com.metrolist.music.viewmodels.SettingsViewModel
+import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
@@ -44,7 +45,7 @@ val viewModelsModule = module {
         PlayerViewModel(
             get(),
             get(),
-            get()
+            androidContext()
         )
     }
 

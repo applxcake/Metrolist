@@ -48,7 +48,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
         startKoin {
             androidContext(this@App)
-            modules(appModule, viewModelsModule, module { scope })
+            modules(appModule, module { scope })
         }
 
         Timber.plant(Timber.DebugTree())

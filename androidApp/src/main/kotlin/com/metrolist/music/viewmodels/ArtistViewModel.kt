@@ -12,7 +12,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
 
-class ArtistViewModel  constructor(
+class ArtistViewModel(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val artistId: String = checkNotNull(savedStateHandle["artistId"])

@@ -29,14 +29,12 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.koin.core.annotation.InjectedParam
 
-class PlayerViewModel
-    constructor(
-        private val playerConnection: PlayerConnection,
-        private val imageLoader: ImageLoader,
-        private val context: Context,
-    ) : ViewModel() {
+class PlayerViewModel(
+    private val playerConnection: PlayerConnection,
+    private val imageLoader: ImageLoader,
+    private val context: Context,
+) : ViewModel() {
         private val _uiState = MutableStateFlow(PlayerUiState())
         val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 

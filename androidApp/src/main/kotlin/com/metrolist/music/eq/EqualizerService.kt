@@ -15,7 +15,7 @@ import timber.log.Timber
  * Supports 10+ band Parametric EQ format (APO)
  */
 @Singleton
-class EqualizerService   constructor() {
+class EqualizerService {
 
     @SuppressLint("UnsafeOptInUsageError")
     private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()

@@ -7,13 +7,11 @@ package com.metrolist.music.viewmodels
 
 import androidx.lifecycle.ViewModel
 import com.metrolist.shared.db.daos.DatabaseDao
-import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.metrolist.music.di.ApplicationScope
-import org.koin.core.annotation.InjectedParam
 
-class PrivacyViewModel constructor(
+class PrivacyViewModel(
     private val dao: DatabaseDao,
     @param:ApplicationScope private val scope: CoroutineScope
 ) : ViewModel() {

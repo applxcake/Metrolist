@@ -32,11 +32,7 @@ data class SavedEQProfile(
  * Repository for managing EQ profiles
  * Handles saving, loading, and activating EQ profiles
  */
-class EQProfileRepository
-     
-    constructor(
-        private val context: Context,
-    ) {
+class EQProfileRepository(context: Context) {
         private val prefs: SharedPreferences =
             context.getSharedPreferences(
                 "nanosonic_eq_profiles",

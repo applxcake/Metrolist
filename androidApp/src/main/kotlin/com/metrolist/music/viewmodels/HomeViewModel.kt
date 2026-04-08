@@ -62,11 +62,7 @@ fun SpeedDialItem.toYTItem(): YTItem =
     }
 
 @UnstableApi
-class HomeViewModel
-    constructor(
-        private val playerConnection: PlayerConnection,
-        private val database: MusicDatabase,
-    ) : ViewModel() {
+class HomeViewModel(private val playerConnection: PlayerConnection, private val database: MusicDatabase, ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState())
         val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
