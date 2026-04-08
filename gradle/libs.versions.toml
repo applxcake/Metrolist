@@ -28,7 +28,7 @@ kotlinxCoroutines = "1.10.2"
 kotlinxDatetime = "0.7.1"
 jna = "5.18.1"
 koin = "4.2.0"
-koin-plugin = "0.4.1"
+koin-plugin = "0.6.2"
 
 [libraries]
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }

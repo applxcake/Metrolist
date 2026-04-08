@@ -95,40 +95,4 @@ val appModule = module {
     single<PlayerConnection> {
         PlayerConnection(androidContext(), scope = get())
     }
-
-    // List of view models
-    viewModel<AlbumViewModel>()
-    viewModel<ArtistViewModel>()
-    viewModel<PlaybackViewModel>()
-    viewModel<AccountViewModel>()
-    viewModel<HistoryViewModel>()
-    viewModel {
-        HomeViewModel(
-            get()
-        )
-    }
-    viewModel<SearchViewModel>()
-    viewModel<SettingsViewModel>()
-    viewModel<PlaylistViewModel>()
-    viewModel {
-        com.metrolist.music.viewmodels.HomeViewModel(
-            get(),
-            get()
-        )
-    }
-
-    viewModel {
-        PlayerViewModel(
-            get(),
-            get(),
-            get()
-        )
-    }
-
-    viewModel {
-        PrivacyViewModel(
-            get(),
-            get()
-        )
-    }
 }

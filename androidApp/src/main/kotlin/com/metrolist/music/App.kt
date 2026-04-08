@@ -18,6 +18,7 @@ import coil3.memory.MemoryCache
 import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.metrolist.music.di.appModule
+import com.metrolist.music.di.viewModelsModule
 import com.metrolist.music.utils.CrashHandler
 import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
@@ -47,7 +48,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
         startKoin {
             androidContext(this@App)
-            modules(appModule, module { scope })
+            modules(appModule, viewModelsModule, module { scope })
         }
 
         Timber.plant(Timber.DebugTree())
