@@ -33,9 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.compose.rememberNavController
-import com.metrolist.android.auth.AuthManagerViewModel
+import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
 import com.metrolist.music.ui.player.PlayerScreen
@@ -45,11 +45,11 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
+fun MetrolistApp() {
     val darkTheme = isSystemInDarkTheme()
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
-    val authManager = authManagerViewModel.authManager
+    val authManager = AuthManager(context)
 
     LaunchedEffect(Unit) {
         authManager.restoreSession()
@@ -60,7 +60,7 @@ fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
         dynamicColor = dynamicColor,
     ) {
         val navController = rememberNavController()
-        val playbackViewModel: PlaybackViewModel = hiltViewModel()
+        val playbackViewModel: PlaybackViewModel = koinViewModel()
         val playerConnection = playbackViewModel.playerConnection
 
         val accountName by authManager.accountName.collectAsState(initial = "")
@@ -123,7 +123,7 @@ fun MetrolistApp(authManagerViewModel: AuthManagerViewModel = hiltViewModel()) {
                 exit = fadeOut(animationSpec = tween(300)),
             ) {
                 PlayerScreen(
-                    viewModel = hiltViewModel(),
+                    viewModel = koinViewModel(),
                     onClose = { isPlayerExpanded = false },
                 )
             }

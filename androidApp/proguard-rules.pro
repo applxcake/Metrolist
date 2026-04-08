@@ -20,10 +20,6 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Keep all classes that are used by Hilt
--keep class dagger.hilt.** { *; }
--keep @dagger.hilt.** class * { *; }
-
 # Keep Media3 classes
 -keep class androidx.media3.** { *; }
 

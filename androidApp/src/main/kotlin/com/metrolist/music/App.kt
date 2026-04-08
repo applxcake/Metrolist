@@ -17,28 +17,27 @@ import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.request.allowHardware
 import coil3.request.crossfade
-import com.metrolist.music.di.ApplicationScope
+import com.metrolist.music.di.appModule
 import com.metrolist.music.utils.CrashHandler
 import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.constants.*
 import com.metrolist.shared.state.GlobalYouTube
-import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.koin.android.ext.koin.androidContext
 import timber.log.Timber
 import java.util.Locale
-import javax.inject.Inject
+import org.koin.core.context.startKoin
+import org.koin.dsl.module
 
-@HiltAndroidApp
 class App : Application(), SingletonImageLoader.Factory {
-    @Inject
-    @ApplicationScope
-    lateinit var applicationScope: CoroutineScope
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onCreate() {
         super.onCreate()
@@ -46,9 +45,14 @@ class App : Application(), SingletonImageLoader.Factory {
         // Install crash handler first
         CrashHandler.install(this)
 
+        startKoin {
+            androidContext(this@App)
+            modules(appModule, module { scope })
+        }
+
         Timber.plant(Timber.DebugTree())
 
-        applicationScope.launch {
+        scope.launch {
             initializeSettings()
             observeSettingsChanges()
         }
@@ -76,7 +80,7 @@ class App : Application(), SingletonImageLoader.Factory {
     }
 
     private fun observeSettingsChanges() {
-        applicationScope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             dataStore.data
                 .map { it[InnerTubeCookieKey] }
                 .distinctUntilChanged()

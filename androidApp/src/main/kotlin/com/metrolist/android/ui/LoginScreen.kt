@@ -34,22 +34,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import com.metrolist.android.auth.AuthManager
-import com.metrolist.android.auth.AuthManagerViewModel
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
     onNavigateBack: () -> Unit,
-    authManager: AuthManager = hiltViewModel<AuthManagerViewModel>().authManager,
 ) {
     val context = LocalContext.current
+    val authManager = AuthManager(context)
     val coroutineScope = rememberCoroutineScope()
     var hasCompletedLogin by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }

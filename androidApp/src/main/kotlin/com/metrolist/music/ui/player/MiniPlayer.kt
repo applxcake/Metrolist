@@ -66,7 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
@@ -77,7 +77,7 @@ import kotlin.math.roundToInt
 fun MiniPlayer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: PlayerViewModel = hiltViewModel(),
+    viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong

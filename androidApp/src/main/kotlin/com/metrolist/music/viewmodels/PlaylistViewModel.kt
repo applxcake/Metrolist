@@ -9,12 +9,11 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltViewModel
-class PlaylistViewModel @Inject constructor(
+@KoinViewModel
+class PlaylistViewModel  constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val playlistId: String = checkNotNull(savedStateHandle["playlistId"])

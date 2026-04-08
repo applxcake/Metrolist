@@ -3,7 +3,6 @@ package com.metrolist.music.eq.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,8 +12,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * Saved EQ Profile with metadata
@@ -35,11 +32,10 @@ data class SavedEQProfile(
  * Repository for managing EQ profiles
  * Handles saving, loading, and activating EQ profiles
  */
-@Singleton
 class EQProfileRepository
-    @Inject
+     
     constructor(
-        @param:ApplicationContext private val context: Context,
+        private val context: Context,
     ) {
         private val prefs: SharedPreferences =
             context.getSharedPreferences(

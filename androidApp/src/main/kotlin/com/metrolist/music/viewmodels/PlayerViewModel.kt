@@ -18,8 +18,7 @@ import coil3.toBitmap
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,15 +29,14 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
+import org.koin.core.annotation.InjectedParam
 
-@HiltViewModel
+@KoinViewModel
 class PlayerViewModel
-    @Inject
     constructor(
         private val playerConnection: PlayerConnection,
         private val imageLoader: ImageLoader,
-        @param:ApplicationContext private val context: Context,
+        private val context: Context,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(PlayerUiState())
         val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()

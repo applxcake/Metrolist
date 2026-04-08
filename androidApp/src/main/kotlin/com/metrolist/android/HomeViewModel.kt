@@ -1,6 +1,5 @@
 package com.metrolist.android
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.db.MusicDatabase
@@ -12,8 +11,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import org.koin.core.annotation.InjectedParam
 
 data class UserPlaylist(
     val id: String,
@@ -32,11 +30,9 @@ data class UserPlaylist(
     val isAutoPlaylist: Boolean = false,
 )
 
-@HiltViewModel
+@KoinViewModel
 class HomeViewModel
-    @Inject
     constructor(
-        @param:ApplicationContext private val context: Context,
         private val database: MusicDatabase,
     ) : ViewModel() {
         private val _uiState = MutableStateFlow(HomeUiState())

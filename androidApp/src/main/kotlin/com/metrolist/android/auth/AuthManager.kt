@@ -15,7 +15,6 @@ import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -24,14 +23,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
-import javax.inject.Singleton
+import org.koin.core.annotation.Singleton
 
 @Singleton
 class AuthManager
-    @Inject
+     
     constructor(
-        @param:ApplicationContext private val context: Context,
+        private val context: Context,
     ) {
         val isLoggedIn: Flow<Boolean> =
             context.dataStore.data

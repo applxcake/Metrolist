@@ -48,7 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.ArtistViewModel
@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ArtistScreen(
     artistId: String,
-    viewModel: ArtistViewModel = hiltViewModel(),
+    viewModel: ArtistViewModel = koinViewModel(),
     onBackClick: () -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
 ) {

@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.metrolist.android.auth.AuthManager
 import com.metrolist.android.ui.AlbumScreen
 import com.metrolist.android.ui.ArtistScreen
 import com.metrolist.music.playback.PlayerConnection
@@ -61,7 +62,7 @@ fun MetrolistNavHost(
     playerConnection: PlayerConnection? = null,
     accountName: String? = null,
     accountThumbnail: String? = null,
-    onToggleAccountPanel: () -> Unit = {},
+    onToggleAccountPanel: () -> Unit = {}
 ) {
     NavHost(navController, startDestination = Screen.Home.route, modifier = modifier) {
         composable(

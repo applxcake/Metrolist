@@ -40,7 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
@@ -51,7 +51,7 @@ import com.metrolist.shared.model.SongItem
 @UnstableApi
 @Composable
 fun PlaylistScreen(
-    viewModel: PlaylistViewModel = hiltViewModel(),
+    viewModel: PlaylistViewModel = koinViewModel(),
     onBackClick: () -> Unit = {},
 ) {
     val playlistInfo by viewModel.playlistInfo

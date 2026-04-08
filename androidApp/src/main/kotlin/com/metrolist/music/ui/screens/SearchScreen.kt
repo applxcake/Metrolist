@@ -29,7 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.metrolist.shared.model.*
@@ -44,8 +44,8 @@ import com.metrolist.music.playback.LocalPlayerConnection
 @Composable
 fun SearchScreen(
     navController: NavController = rememberNavController(),
-    searchViewModel: SearchViewModel = hiltViewModel(),
-    playerViewModel: PlayerViewModel = hiltViewModel()
+    searchViewModel: SearchViewModel = koinViewModel(),
+    playerViewModel: PlayerViewModel = koinViewModel()
 ) {
     val query by searchViewModel.query.collectAsState()
     val searchMode by searchViewModel.searchMode.collectAsState()

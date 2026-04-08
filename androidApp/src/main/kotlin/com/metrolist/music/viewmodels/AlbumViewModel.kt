@@ -6,15 +6,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import dagger.hilt.android.lifecycle.HiltViewModel
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltViewModel
-class AlbumViewModel @Inject constructor(
+@KoinViewModel
+class AlbumViewModel constructor(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val albumId: String = checkNotNull(savedStateHandle["albumId"])

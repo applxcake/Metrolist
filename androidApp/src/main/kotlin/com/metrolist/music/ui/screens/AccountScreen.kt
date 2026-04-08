@@ -25,23 +25,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
-import com.metrolist.android.auth.AuthManagerViewModel
+import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.viewmodels.AccountViewModel
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    viewModel: AccountViewModel = hiltViewModel(),
-    authManagerViewModel: AuthManagerViewModel = hiltViewModel(),
+    viewModel: AccountViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    val authManager = AuthManager(context)
     val coroutineScope = rememberCoroutineScope()
-    val authManager = authManagerViewModel.authManager
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }

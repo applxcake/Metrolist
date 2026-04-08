@@ -1,10 +1,9 @@
 package com.metrolist.music.viewmodels
 
 import androidx.lifecycle.ViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
+import org.koin.core.annotation.KoinViewModel
 
-@HiltViewModel
-class SettingsViewModel @Inject constructor() : ViewModel() {
+@KoinViewModel
+class SettingsViewModel : ViewModel() {
     // Stub settings viewmodel
 }

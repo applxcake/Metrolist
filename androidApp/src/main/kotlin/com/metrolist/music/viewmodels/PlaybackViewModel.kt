@@ -7,18 +7,16 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.shared.model.SongItem
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
+import org.koin.core.annotation.KoinViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
 @UnstableApi
-@HiltViewModel
-class PlaybackViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+@KoinViewModel
+class PlaybackViewModel  constructor(
+    context: Context,
 ) : ViewModel() {
     val playerConnection = PlayerConnection(context, viewModelScope)
 
