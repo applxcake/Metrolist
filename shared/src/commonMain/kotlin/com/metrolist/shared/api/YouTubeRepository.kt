@@ -1389,41 +1389,6 @@ class YouTubeRepository(
             innerTube.fetchFreshVisitorData()
         }
 
-        suspend fun tryPlayer(client: YouTubeClient): PlayerResponse? {
-            return try {
-                val resp = innerTube.player(client, videoId).body<PlayerResponse>()
-                if (resp.playabilityStatus.status == "OK" && resp.streamingData != null) resp else null
-            } catch (_: Exception) {
-                null
-            }
-        }
-
-        val response = tryPlayer(YouTubeClient.ANDROID_VR_1_61_48)
-            ?: tryPlayer(YouTubeClient.ANDROID_VR_1_43_32)
-            ?: tryPlayer(YouTubeClient.WEB_REMIX)
-
-        if (response == null) return null
-
-        // Initialize cipher service if needed
-        cipherService.initialize()
-
-        // Process formats through cipher deobfuscation
-        val allFormats = (response.streamingData?.formats ?: emptyList()) +
-            (response.streamingData?.adaptiveFormats ?: emptyList())
-
-        val processedFormats = cipherService.processFormats(
-            playerUrl = "https://www.youtube.com/s/player/${response.playerVersion ?: "default"}/player_ias.vflset/en_US/base.js",
-            formats = allFormats
-        )
-
-        val audioFormat = processedFormats.filter { it.isAudio }
-            .sortedByDescending { it.bitrate }
-            .firstOrNull { it.mimeType.contains("audio/webm") }
-            ?: processedFormats.filter { it.isAudio }.maxByOrNull { it.bitrate }
-
-        return audioFormat?.url
-    }
-
         suspend fun tryPlayer(client: YouTubeClient): PlayerResponse? =
             try {
                 val resp = innerTube.player(client, videoId).body<PlayerResponse>()
@@ -1440,13 +1405,29 @@ class YouTubeRepository(
 
         if (response == null) return null
 
-        val formats = response.streamingData?.adaptiveFormats ?: emptyList()
+        // Initialize cipher service if needed
+        cipherService.initialize()
+
+        // Process formats through cipher deobfuscation
+        val allFormats =
+            (response.streamingData?.formats ?: emptyList()) +
+                (response.streamingData?.adaptiveFormats ?: emptyList())
+
+        // Get player version from response headers or use fallback
+        // In practice, YouTube returns player JS at a versioned URL
+        val playerUrl = "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
+        val processedFormats =
+            cipherService.processFormats(
+                playerUrl = playerUrl,
+                formats = allFormats,
+            )
+
         val audioFormat =
-            formats
+            processedFormats
                 .filter { it.isAudio }
                 .sortedByDescending { it.bitrate }
                 .firstOrNull { it.mimeType.contains("audio/webm") }
-                ?: formats.filter { it.isAudio }.maxByOrNull { it.bitrate }
+                ?: processedFormats.filter { it.isAudio }.maxByOrNull { it.bitrate }
 
         return audioFormat?.url
     }

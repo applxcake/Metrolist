@@ -41,7 +41,8 @@ class QuickJsEngine {
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
-                runtime.evaluate(code).toString()
+                val result: Any? = runtime.evaluate<Any?>(code)
+                result?.toString() ?: ""
             }
         }
 
