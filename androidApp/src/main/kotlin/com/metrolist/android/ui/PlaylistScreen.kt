@@ -19,10 +19,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,7 +51,7 @@ import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @UnstableApi
 @Composable
 fun PlaylistScreen(
@@ -91,7 +95,7 @@ fun PlaylistScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator()
+                        CircularWavyProgressIndicator()
                     }
                 }
 
@@ -232,8 +236,9 @@ private fun PlaylistHeader(
                 onClick = onPlayAll,
                 modifier = Modifier.size(56.dp),
             ) {
-                Text(
-                    text = "PLAY",
+                Icon(
+                    Icons.Outlined.PlayArrow,
+                    contentDescription = null
                 )
             }
 
@@ -241,9 +246,9 @@ private fun PlaylistHeader(
                 onClick = onShuffle,
                 modifier = Modifier.size(56.dp),
             ) {
-                Text(
-                    text = "SHUF",
-                    modifier = Modifier.size(28.dp),
+                Icon(
+                    Icons.Outlined.Shuffle,
+                    contentDescription = null
                 )
             }
         }

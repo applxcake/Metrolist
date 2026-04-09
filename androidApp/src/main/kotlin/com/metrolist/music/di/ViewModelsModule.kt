@@ -41,13 +41,6 @@ val viewModelsModule = module {
     viewModelOf(::PlaylistViewModel)
 
     viewModel {
-        com.metrolist.music.viewmodels.HomeViewModel(
-            get(),
-            get()
-        )
-    }
-
-    viewModel {
         PlayerViewModel(
             get(),
             get(),

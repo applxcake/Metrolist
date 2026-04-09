@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,13 +51,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.koin.compose.viewmodel.koinViewModel
 import coil3.compose.AsyncImage
+import com.metrolist.android.CommunityPlaylistItem
+import com.metrolist.android.HomeViewModel
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
 import com.metrolist.music.ui.components.CommunityPlaylistCard
-import com.metrolist.music.ui.components.DailyDiscoverCarousel
 import com.metrolist.music.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.music.ui.components.QuickPicksHorizontalGrid
 import com.metrolist.music.ui.components.SectionTitle
@@ -68,22 +66,14 @@ import com.metrolist.music.ui.components.YtGridItem
 import com.metrolist.music.ui.components.handleItemClick
 import com.metrolist.music.ui.utils.playQueue
 import com.metrolist.music.ui.utils.playSong
-import com.metrolist.music.viewmodels.CommunityPlaylistItem
-import com.metrolist.music.viewmodels.DailyDiscoverItem
-import com.metrolist.music.viewmodels.HomeViewModel
-import com.metrolist.music.viewmodels.SimilarRecommendation
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.Chip
-import com.metrolist.shared.model.HomePageData
-import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CoroutineScope
+import org.koin.compose.viewmodel.koinViewModel
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
+@OptIn(
+    ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
     ExperimentalMaterial3ExpressiveApi::class
 )
 @Composable
@@ -98,16 +88,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val quickPicks by viewModel.quickPicks.collectAsState()
-    val dailyDiscover by viewModel.dailyDiscover.collectAsState()
-    val forgottenFavorites by viewModel.forgottenFavorites.collectAsState()
-    val keepListening by viewModel.keepListening.collectAsState()
-    val similarRecommendations by viewModel.similarRecommendations.collectAsState()
-    val accountPlaylists by viewModel.accountPlaylists.collectAsState()
-    val communityPlaylists by viewModel.communityPlaylists.collectAsState()
-    val homePageData by viewModel.homePageData.collectAsState()
-    val moodAndGenres by viewModel.moodAndGenres.collectAsState()
-    val allSpeedDialItems by viewModel.allSpeedDialItems.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
 
@@ -129,8 +109,8 @@ fun HomeScreen(
 
     val selectedChip = uiState.selectedChip
 
-    LaunchedEffect(quickPicks) { quickPicksGridState.scrollToItem(0) }
-    LaunchedEffect(forgottenFavorites) { forgottenFavoritesGridState.scrollToItem(0) }
+    LaunchedEffect(uiState.quickPicks) { quickPicksGridState.scrollToItem(0) }
+    LaunchedEffect(uiState.forgottenFavorites) { forgottenFavoritesGridState.scrollToItem(0) }
 
     Scaffold(
         topBar = {
@@ -204,7 +184,7 @@ fun HomeScreen(
             isRefreshing = isRefreshing,
             onRefresh = {
                 isRefreshing = true
-                viewModel.refreshContent { isRefreshing = false }
+                viewModel.refresh { isRefreshing = false }
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -237,19 +217,8 @@ fun HomeScreen(
                     !uiState.isLoading -> {
                         renderHomeSections(
                             uiState = uiState,
-                            homePageData = homePageData,
                             selectedChip = selectedChip,
                             viewModel = viewModel,
-                            speedDialItems = allSpeedDialItems,
-                            quickPicks = quickPicks,
-                            communityPlaylists = communityPlaylists,
-                            dailyDiscover = dailyDiscover,
-                            keepListening = keepListening,
-                            accountPlaylists = accountPlaylists,
-                            forgottenFavorites = forgottenFavorites,
-                            similarRecommendations = similarRecommendations,
-                            homePageSections = homePageData?.sections ?: emptyList(),
-                            moodAndGenres = moodAndGenres,
                             onNavigateToAlbum = onNavigateToAlbum,
                             onNavigateToArtist = onNavigateToArtist,
                             onNavigateToPlaylist = onNavigateToPlaylist,
@@ -269,19 +238,8 @@ fun HomeScreen(
 @OptIn(ExperimentalFoundationApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     uiState: HomeViewModel.HomeUiState,
-    homePageData: HomePageData?,
     selectedChip: Chip?,
     viewModel: HomeViewModel,
-    speedDialItems: List<YTItem>,
-    quickPicks: List<SongItem>?,
-    communityPlaylists: List<CommunityPlaylistItem>?,
-    dailyDiscover: List<DailyDiscoverItem>?,
-    keepListening: List<YTItem>?,
-    accountPlaylists: List<PlaylistItem>?,
-    forgottenFavorites: List<SongItem>?,
-    similarRecommendations: List<SimilarRecommendation>?,
-    homePageSections: List<HomeSection>,
-    moodAndGenres: List<YTItem>?,
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToPlaylist: (String) -> Unit,
@@ -291,22 +249,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
 ) {
-    if (uiState.filters.isNotEmpty()) {
-        item {
-            ChipsRow(
-                chips = homePageData?.chips ?: emptyList(),
-                currentValue = selectedChip,
-                onValueUpdate = { chip -> viewModel.selectChip(chip) },
-            )
-        }
+    item {
+        ChipsRow(
+            chips = uiState.chips,
+            currentValue = selectedChip,
+            onValueUpdate = { chip -> viewModel.toggleChip(chip) },
+        )
     }
 
-    if (speedDialItems.isNotEmpty()) {
+    if (uiState.quickPicks.isNotEmpty()) {
         item { SectionTitle(title = "Speed dial") }
 
         item {
             SpeedDialGrid(
-                items = speedDialItems,
+                items = uiState.quickPicks,
                 playerConnection = playerConnection,
                 scope = scope,
                 onNavigateToAlbum = onNavigateToAlbum,
@@ -317,44 +273,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    quickPicks?.takeIf { it.isNotEmpty() }?.let { qp ->
-        item {
-            SectionTitle(
-                title = "Quick picks",
-                onPlayAllClick = { playQueue(qp, 0, playerConnection) },
-            )
-        }
-
-        item {
-            QuickPicksHorizontalGrid(
-                songs = qp,
-                gridState = quickPicksGridState,
-                onPlaySong = { song ->
-                    playSong(song, playerConnection, scope)
-                },
-            )
-        }
-    }
-
-    communityPlaylists?.takeIf { it.isNotEmpty() }?.let { cp ->
-        item { SectionTitle(title = "From the community") }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                itemsIndexed(cp) { _, cpi ->
-                    CommunityPlaylistCard(
-                        item = cpi,
-                        onClick = { onNavigateToPlaylist(cpi.playlist.id) },
-                    )
-                }
-            }
-        }
-    }
-
-
-    keepListening?.takeIf { it.isNotEmpty() }?.let { kl ->
+    uiState.keepListening.takeIf { it.isNotEmpty() }?.let { kl ->
         item { SectionTitle(title = "Keep listening") }
         item {
             LazyRow(
@@ -381,16 +300,46 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    accountPlaylists?.takeIf { it.isNotEmpty() }?.let { ap ->
-        item { SectionTitle(title = "Your YouTube Playlists", label = "Account") }
+    uiState.quickPicks.takeIf { it.isNotEmpty() }?.let { qp ->
+        item {
+            SectionTitle(
+                title = "Quick picks",
+                onPlayAllClick = { playQueue(qp, 0, playerConnection) },
+            )
+        }
+
+        item {
+            QuickPicksHorizontalGrid(
+                songs = qp,
+                gridState = quickPicksGridState,
+                onPlaySong = { song ->
+                    playSong(song, playerConnection, scope)
+                },
+            )
+        }
+    }
+
+    /* TODO: make this a carousel */
+    uiState.userPlaylists.takeIf { it.isNotEmpty() }?.let { ap ->
+        item { SectionTitle(title = "Your YouTube library") }
+
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                itemsIndexed(ap.distinctBy { it.id }) { _, item ->
+                itemsIndexed(ap.distinctBy { it.id }) { index, item ->
+                    // Prevent duplicate "Liked Music" playlists
+                    if (index == 0 && item.name == "Liked Music" && item.thumbnailUrl.isNullOrBlank()) return@itemsIndexed
+
                     YtGridItem(
-                        item = item,
+                        item = PlaylistItem(
+                            title = item.name,
+                            thumbnail = item.thumbnailUrl,
+                            id = item.id,
+                            author = item.author,
+                            songCount = item.songCount.toString()
+                        ),
                         onClick = { onNavigateToPlaylist(item.id) },
                     )
                 }
@@ -398,15 +347,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    dailyDiscover?.takeIf { it.isNotEmpty() }?.let { dd ->
-        item {
-            DailyDiscoverCarousel(items = dd, onPlaySong = { song ->
-                playSong(song, playerConnection, scope)
-            })
-        }
-    }
+    /* TODO: add a new releases section as shown on the figma riight here */
 
-    forgottenFavorites?.takeIf { it.isNotEmpty() }?.let { ff ->
+    uiState.forgottenFavorites.takeIf { it.isNotEmpty() }?.let { ff ->
         item {
             SectionTitle(
                 title = "Forgotten favorites",
@@ -424,7 +367,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    moodAndGenres?.takeIf { it.isNotEmpty() }?.let { mg ->
+    uiState.moodsAndGenres.takeIf { it.isNotEmpty() }?.let { mg ->
         item { SectionTitle(title = "Mood and genres") }
         item {
             LazyRow(
@@ -436,7 +379,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                         selected = false,
                         onClick = {
                             handleItemClick(
-                                item,
+                                PlaylistItem(
+                                    id = item.id,
+                                    thumbnail = item.thumbnail,
+                                    title = item.name
+                                ),
                                 onNavigateToAlbum,
                                 onNavigateToArtist,
                                 onNavigateToPlaylist,
@@ -445,32 +392,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                                 scope
                             )
                         },
-                        label = { Text(item.title) },
+                        label = { Text(item.name) },
                     )
                 }
             }
         }
     }
 
-    similarRecommendations?.forEach { rec ->
+    uiState.similarRecommendations.forEach { (artist, song) ->
         item {
             SectionTitle(
-                title = rec.title.title,
+                title = artist.title,
                 label = "Similar to",
-                thumbnailUrl = rec.title.thumbnail,
-                isArtistEndpoint = rec.title is ArtistItem,
+                thumbnailUrl = artist.thumbnail,
+                isArtistEndpoint = true,
                 onClick = {
-                    when (rec.title) {
-                        is AlbumItem -> {
-                            onNavigateToAlbum(rec.title.id)
-                        }
-
-                        is ArtistItem -> {
-                            onNavigateToArtist(rec.title.id)
-                        }
-
-                        else -> {}
-                    }
+                    onNavigateToArtist(artist.id)
                 },
             )
         }
@@ -480,7 +417,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                itemsIndexed(rec.items) { _, item ->
+                itemsIndexed(song) { _, item ->
                     YtGridItem(item = item, onClick = {
                         handleItemClick(
                             item,
@@ -497,7 +434,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    homePageSections.forEach { section ->
+    uiState.communityPlaylist.takeIf { it.isNotEmpty() }?.let { cp ->
+        item { SectionTitle(title = "From the community") }
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                itemsIndexed(cp) { _, cpi ->
+                    CommunityPlaylistCard(
+                        item = CommunityPlaylistItem(
+                            cpi
+                        ),
+                        onClick = { onNavigateToPlaylist(cpi.id) },
+                    )
+                }
+            }
+        }
+    }
+
+    /* TODO: not sure what to do with this, this causes duplicate sections but at the same time it adds duplicate sections,
+        maybe we can use really only use this when the user is logged out when theres little to no sections */
+    /* homePageSections.forEach { section ->
         // Filter out certain sections in order to prevent duplicates (e.g. there might be 2 "Quick Picks" sections)
         if (!section.title.contains("([Qq]uick\\s?picks?|made\\sfor\\syou|for\\syou)".toRegex())) {
             item { SectionTitle(title = section.title, label = section.subtitle) }
@@ -525,5 +483,5 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                 }
             }
         }
-    }
+    } */
 }

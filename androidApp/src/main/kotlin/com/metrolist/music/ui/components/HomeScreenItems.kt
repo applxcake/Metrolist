@@ -48,11 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.metrolist.android.CommunityPlaylistItem
 import com.metrolist.music.R
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.utils.playSong
-import com.metrolist.music.viewmodels.CommunityPlaylistItem
-import com.metrolist.music.viewmodels.DailyDiscoverItem
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.Chip
@@ -535,102 +534,6 @@ fun ForgottenFavoritesHorizontalGrid(
                 QuickPickSongItem(
                     song = distinctSongs[index],
                     onPlaySong = onPlaySong,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun DailyDiscoverCarousel(
-    items: List<DailyDiscoverItem>,
-    onPlaySong: (SongItem) -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(340.dp)
-                .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column {
-            items.forEach { item ->
-                DailyDiscoverCard(
-                    dailyDiscover = item,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    onPlaySong = onPlaySong,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun DailyDiscoverCard(
-    dailyDiscover: DailyDiscoverItem,
-    modifier: Modifier = Modifier,
-    onPlaySong: (SongItem) -> Unit,
-) {
-    Surface(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable { onPlaySong(dailyDiscover.seed) },
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (dailyDiscover.seed.thumbnail != null) {
-                AsyncImage(
-                    model = dailyDiscover.seed.thumbnail,
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .size(80.dp)
-                            .clip(RoundedCornerShape(ThumbnailCornerRadius)),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = dailyDiscover.seed.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Text(
-                    text = "Because you liked this",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (dailyDiscover.recommendation.thumbnail != null) {
-                    AsyncImage(
-                        model = dailyDiscover.recommendation.thumbnail,
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(ThumbnailCornerRadius)),
-                        contentScale = ContentScale.Crop,
-                    )
-                }
-
-                Text(
-                    text = dailyDiscover.recommendation.title,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
