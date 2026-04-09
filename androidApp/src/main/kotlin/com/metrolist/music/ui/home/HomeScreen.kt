@@ -114,7 +114,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var isRefreshing by remember { mutableStateOf(false) }
 
     val greeting =
@@ -135,12 +135,6 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                windowInsets = TopAppBarDefaults.windowInsets.add(
-                    WindowInsets(
-                        top = 8.dp,
-                        bottom = 8.dp
-                    )
-                ),
                 title = {
                     Column {
                         Text(
@@ -201,7 +195,7 @@ fun HomeScreen(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
             )
         },
