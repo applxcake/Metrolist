@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
 import java.io.File
+import java.util.logging.Logger
+
+private val logger = LoggerFactory.getLogger("mpv explosion")
 
 interface MpvLib : Library {
     fun mpv_create(): Pointer?
@@ -33,7 +37,10 @@ interface MpvLib : Library {
 
         fun load(): MpvLib? {
             val currentLib = loadedLib
-            if (currentLib != null) return currentLib
+            if (currentLib != null) {
+                logger.info("returning stupit currentlub") /* TOOD: make this better */
+                return currentLib
+            }
             
             val userDir = System.getProperty("user.dir")
             val appDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
@@ -49,8 +56,8 @@ interface MpvLib : Library {
             if (osName.contains("win")) {
                 searchPaths.add("C:\\mpv")
             } else if (osName.contains("linux")) {
-                searchPaths.add("/usr/lib/x86_64-linux-gnu")
-                searchPaths.add("/usr/local/lib")
+                searchPaths.add("/usr/lib64/")
+                searchPaths.add("/usr/lib/")
             }
 
             val combinedPath = searchPaths.joinToString(File.pathSeparator)
@@ -59,7 +66,7 @@ interface MpvLib : Library {
             val names = when {
                 osName.contains("win") -> listOf("libmpv-2", "mpv-2", "mpv")
                 osName.contains("mac") -> listOf("libmpv.2", "libmpv", "mpv")
-                osName.contains("linux") -> listOf("mpv", "mpv.so.2", "mpv.so.1")
+                osName.contains("linux") -> listOf("libmpv.so", "libmpv.so.2", "libmpv.so.2.5.0", "mpv", "mpv.so.2", "mpv.so.1")
                 else -> listOf("mpv")
             }
             
@@ -69,7 +76,7 @@ interface MpvLib : Library {
                     loadedLib = lib
                     return lib
                 } catch (_: UnsatisfiedLinkError) {
-                    // silent
+                    logger.info("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA") /* TOOD: make this better */
                 }
             }
             return null
