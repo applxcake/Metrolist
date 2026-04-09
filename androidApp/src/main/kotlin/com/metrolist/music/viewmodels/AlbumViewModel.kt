@@ -10,7 +10,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
-class AlbumViewModel constructor(
+class AlbumViewModel(
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val albumId: String = checkNotNull(savedStateHandle["albumId"])
