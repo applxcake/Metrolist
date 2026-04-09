@@ -611,12 +611,13 @@ class YouTubeRepository(private val innerTube: InnerTube) {
             return try {
                 val resp = innerTube.player(client, videoId).body<PlayerResponse>()
                 if (resp.playabilityStatus.status == "OK" && resp.streamingData != null) resp else null
-            } catch (_: Exception) { null }
+            } catch (_: Exception) {
+                null
+            }
         }
 
-        val response = tryPlayer(YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER)
-            ?: tryPlayer(YouTubeClient.ANDROID_VR_1_61_48)
-            ?: tryPlayer(YouTubeClient.MOBILE)
+        val response = tryPlayer(YouTubeClient.ANDROID_VR_1_61_48)
+            ?: tryPlayer(YouTubeClient.ANDROID_VR_1_43_32)
             ?: tryPlayer(YouTubeClient.WEB_REMIX)
 
         if (response == null) return null

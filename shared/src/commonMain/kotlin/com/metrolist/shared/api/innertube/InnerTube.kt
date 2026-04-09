@@ -30,6 +30,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
+import io.ktor.http.userAgent
 import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -161,6 +162,7 @@ class InnerTube(
                         },
                 ),
             )
+            userAgent(client.userAgent)
         }
     }
 
