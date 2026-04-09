@@ -2,6 +2,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +63,12 @@ actual class MusicPlayer actual constructor() {
         println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
         _currentSong.value = song
         mpvPlayer.play(url)
+    }
+
+    actual fun play(song: SongItem, resource: PlaybackResource) {
+        println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
+        _currentSong.value = song
+        mpvPlayer.play(resource)
     }
 
     actual fun pause() {

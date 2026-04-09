@@ -10,6 +10,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.metrolist.music.di.appModule
 import com.metrolist.music.utils.CrashHandler
+import com.metrolist.shared.state.coreModule
+import com.metrolist.shared.youtube.di.sharedModule
+import com.metrolist.shared.youtube.playback.AndroidContextProvider
 import org.koin.android.ext.koin.androidContext
 import timber.log.Timber
 import org.koin.core.context.startKoin
@@ -22,9 +25,11 @@ class App : Application() {
         CrashHandler.install(this)
         Timber.plant(Timber.DebugTree())
 
+        AndroidContextProvider.applicationContext = applicationContext
+
         startKoin {
             androidContext(this@App)
-            modules(appModule)
+            modules(coreModule, sharedModule, appModule)
         }
 
         val channel = NotificationChannel(

@@ -4,6 +4,13 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.network.createHttpClient
+import com.metrolist.shared.youtube.playback.StreamResolver
+import org.koin.dsl.module
+
+val coreModule = module {
+    single { GlobalYouTube.client }
+    single { GlobalYouTube.innerTube }
+}
 
 object GlobalYouTube {
     val client = createHttpClient()
@@ -26,4 +33,9 @@ object GlobalInnerTube {
 
 object GlobalYouTubeRepository {
     val instance get() = GlobalYouTube.repository
+    val streamResolver: StreamResolver? get() = try {
+        org.koin.core.context.GlobalContext.get().get()
+    } catch (_: Exception) {
+        null
+    }
 }

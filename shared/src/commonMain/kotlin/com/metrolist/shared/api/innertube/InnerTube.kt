@@ -18,6 +18,7 @@ import com.metrolist.shared.api.innertube.models.body.SearchBody
 import com.metrolist.shared.api.innertube.models.body.SubscribeBody
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.api.innertube.utils.sha1
+import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
@@ -39,6 +40,21 @@ import kotlin.time.Clock
 class InnerTube(
     val httpClient: HttpClient,
 ) {
+    companion object {
+        private const val TAG = "InnerTube"
+        private const val ORIGIN_WWW = "https://www.youtube.com"
+        private const val REFERER_WWW = "$ORIGIN_WWW/"
+        private const val API_BASE_WWW = "$ORIGIN_WWW/youtubei/v1"
+
+        private const val ORIGIN_MUSIC = "https://music.youtube.com"
+        private const val REFERER_MUSIC = "$ORIGIN_MUSIC/"
+        private const val API_BASE_MUSIC = "$ORIGIN_MUSIC/youtubei/v1"
+
+        private const val ORIGIN_STUDIO = "https://studio.youtube.com"
+        private const val REFERER_STUDIO = "$ORIGIN_STUDIO/"
+        private const val API_BASE_STUDIO = "$ORIGIN_STUDIO/youtubei/v1"
+    }
+
     var locale = YouTubeLocale(gl = "US", hl = "en")
     var visitorData: String? = null
     var dataSyncId: String? = null
@@ -55,32 +71,32 @@ class InnerTube(
         client: YouTubeClient,
         setLogin: Boolean = false,
     ) {
+        val (apiBase, origin, referer) =
+            when (client.clientName) {
+                "WEB_REMIX" -> Triple(API_BASE_MUSIC, ORIGIN_MUSIC, REFERER_MUSIC)
+                "WEB_CREATOR" -> Triple(API_BASE_STUDIO, ORIGIN_STUDIO, REFERER_STUDIO)
+                else -> Triple(API_BASE_WWW, ORIGIN_WWW, REFERER_WWW)
+            }
+
         contentType(ContentType.Application.Json)
         headers {
             append("X-Goog-Api-Format-Version", "1")
             append("X-YouTube-Client-Name", client.clientId)
             append("X-YouTube-Client-Version", client.clientVersion)
-            append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE_MUSIC)
-            append("Referer", YouTubeClient.REFERER_YOUTUBE_MUSIC)
+            append("X-Origin", origin)
+            append("Referer", referer)
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookieValue ->
                     append("cookie", cookieValue)
                     if ("SAPISID" in cookieMap) {
                         val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
-                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} ${YouTubeClient.ORIGIN_YOUTUBE_MUSIC}")
+                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
                         append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                     }
                 }
             }
         }
-
-        val apiBase =
-            if (client.clientName == "ANDROID" || client.clientName == "IOS") {
-                "https://youtubei.googleapis.com/youtubei/v1"
-            } else {
-                "https://music.youtube.com/youtubei/v1"
-            }
 
         val endpoint = url.encodedPath.removePrefix("/")
         url("$apiBase/$endpoint")
@@ -89,6 +105,7 @@ class InnerTube(
     }
 
     private suspend fun <T> withRetry(
+        operation: String = "request",
         maxAttempts: Int = 3,
         initialDelay: Long = 500L,
         factor: Double = 2.0,
@@ -98,10 +115,18 @@ class InnerTube(
         var attempt = 0
         while (true) {
             try {
-                return block()
+                val result = block()
+                if (attempt > 0) {
+                    YtLogger.w(TAG, "$operation succeeded on retry ${attempt + 1}/$maxAttempts")
+                }
+                return result
             } catch (e: Exception) {
                 attempt++
-                if (attempt >= maxAttempts) throw e
+                if (attempt >= maxAttempts) {
+                    YtLogger.e(TAG, "$operation failed after $maxAttempts attempts", e)
+                    throw e
+                }
+                YtLogger.w(TAG, "$operation failed on attempt $attempt/$maxAttempts, retrying in ${currentDelay}ms: ${e.message}")
                 delay(currentDelay)
                 currentDelay = (currentDelay * factor).toLong()
             }
@@ -139,8 +164,13 @@ class InnerTube(
         playlistId: String? = null,
         signatureTimestamp: Int? = null,
         poToken: String? = null,
-    ) = withRetry {
-        httpClient.post("player") {
+    ) = withRetry(operation = "player:${client.clientName}:$videoId") {
+        val startTime = Clock.System.now().toEpochMilliseconds()
+        YtLogger.d(
+            TAG,
+            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null}",
+        )
+        val response = httpClient.post("player") {
             ytClient(client, setLogin = true)
             setBody(
                 PlayerBody(
@@ -165,6 +195,9 @@ class InnerTube(
             )
             userAgent(client.userAgent)
         }
+        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+        YtLogger.d(TAG, "player response client=${client.clientName} videoId=$videoId elapsed=${elapsed}ms")
+        response
     }
 
     suspend fun next(
@@ -387,6 +420,8 @@ class InnerTube(
 
     suspend fun fetchFreshVisitorData(): String? =
         try {
+            val startTime = Clock.System.now().toEpochMilliseconds()
+            YtLogger.d(TAG, "fetchFreshVisitorData start")
             val response =
                 httpClient.post("https://music.youtube.com/youtubei/v1/browse") {
                     contentType(ContentType.Application.Json)
@@ -402,8 +437,11 @@ class InnerTube(
             val match = Regex(""""visitorData"\s*:\s*"([^"]+)"""").find(responseText)
             val data = match?.groupValues?.get(1)
             visitorData = data
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.d(TAG, "fetchFreshVisitorData success hasVisitorData=${!data.isNullOrBlank()} elapsed=${elapsed}ms")
             data
         } catch (e: Exception) {
+            YtLogger.e(TAG, "fetchFreshVisitorData failed", e)
             null
         }
 }

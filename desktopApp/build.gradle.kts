@@ -74,6 +74,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.9.3")
+    implementation(libs.koin.core)
 
     // Protobuf dependencies for Listen Together
     implementation("com.google.protobuf:protobuf-java:4.34.1")

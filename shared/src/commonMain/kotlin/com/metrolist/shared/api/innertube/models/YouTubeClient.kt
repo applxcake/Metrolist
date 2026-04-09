@@ -55,6 +55,19 @@ data class YouTubeClient(
             userAgent = USER_AGENT_WEB,
         )
 
+        /**
+         * Mirrors yt-dlp web_safari profile.
+         * Often returns pre-merged formats and works better as a fallback than WEB_REMIX.
+         */
+        val WEB_SAFARI = YouTubeClient(
+            clientName = "WEB",
+            clientVersion = "2.20260114.08.00",
+            clientId = "1",
+            userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.5 Safari/605.1.15,gzip(gfe)",
+            loginSupported = true,
+            useSignatureTimestamp = true,
+        )
+
         val WEB_REMIX = YouTubeClient(
             clientName = "WEB_REMIX",
             clientVersion = "1.20260213.01.00",
@@ -84,6 +97,20 @@ data class YouTubeClient(
             loginRequired = true,
             useSignatureTimestamp = true,
             useWebPoTokens = true,
+        )
+
+        /**
+         * Mirrors yt-dlp tv_downgraded profile.
+         * Useful authenticated fallback when modern mobile clients fail.
+         */
+        val TVHTML5_DOWNGRADED = YouTubeClient(
+            clientName = "TVHTML5",
+            clientVersion = "5.20260114",
+            clientId = "7",
+            userAgent = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+            loginSupported = true,
+            loginRequired = true,
+            useSignatureTimestamp = false,
         )
 
         /**

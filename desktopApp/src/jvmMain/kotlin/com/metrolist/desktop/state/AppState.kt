@@ -27,6 +27,7 @@ import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import kotlinx.coroutines.CoroutineScope
@@ -1539,6 +1540,41 @@ object AppState {
         playTrackInternal(track, list)
     }
 
+    private suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        return fetchPlaybackResource(song.id, song.toContentHints())
+    }
+
+    private suspend fun fetchPlaybackResource(videoId: String): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        val queuedSong = queue.items.value.firstOrNull { it.id == videoId }
+        val hints = queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models.ContentHints()
+        return fetchPlaybackResource(videoId, hints)
+    }
+
+    private suspend fun fetchPlaybackResource(
+        videoId: String,
+        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        return try {
+            val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+            if (resolver != null) {
+                resolver.resolve(videoId, hints)
+            } else {
+                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                url?.let {
+                    com.metrolist.shared.youtube.playback.PlaybackResource(
+                        videoId = videoId,
+                        url = it,
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * Internal method to play a track without guest checks.
      * Used by ListenTogetherManager for sync operations.
@@ -1561,16 +1597,15 @@ object AppState {
             
             // Check for downloaded local file first, otherwise stream
             val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val url =
-                if (localPath != null) {
-                    localPath // Use local file if downloaded
-                } else {
-                    GlobalYouTubeRepository.instance.getStreamUrl(track.id) // Otherwise stream from internet
+            if (localPath != null) {
+                player.play(track, localPath)
+                println("[AppState] Started playing local file: ${track.title}")
+            } else {
+                val resource = fetchPlaybackResource(track)
+                if (resource != null) {
+                    player.play(track, resource)
+                    println("[AppState] Started playing: ${track.title}")
                 }
-
-            if (url != null) {
-                player.play(track, url)
-                println("[AppState] Started playing: ${track.title}")
             }
         }
     }
@@ -1601,17 +1636,18 @@ object AppState {
             }
             
             val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val url =
-                if (localPath != null) {
-                    localPath
-                } else {
-                    GlobalYouTubeRepository.instance.getStreamUrl(track.id)
-                }
-
-            if (url != null) {
+            if (localPath != null) {
                 withContext(Dispatchers.Main) {
-                    player.play(track, url)
-                    println("[AppState] Started playing: ${track.title} (suspend)")
+                    player.play(track, localPath)
+                    println("[AppState] Started playing local file: ${track.title} (suspend)")
+                }
+            } else {
+                val resource = fetchPlaybackResource(track)
+                if (resource != null) {
+                    withContext(Dispatchers.Main) {
+                        player.play(track, resource)
+                        println("[AppState] Started playing: ${track.title} (suspend)")
+                    }
                 }
             }
 
@@ -1646,31 +1682,31 @@ object AppState {
             
             // Handle repeat one mode: replay current song when it ends naturally
             if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(currentTrack!!.id)
-                if (url != null) {
+                val resource = fetchPlaybackResource(currentTrack!!)
+                if (resource != null) {
                     if (crossfadeEnabled) player.setVolume(0)
-                    player.play(currentTrack!!, url)
+                    player.play(currentTrack!!, resource)
                     if (crossfadeEnabled) triggerCrossfadeIn()
                 }
                 return@launch
             }
-            
+
             val next = queue.getNext()
             if (next != null) {
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(next.id)
-                if (url != null) {
+                val resource = fetchPlaybackResource(next)
+                if (resource != null) {
                     if (crossfadeEnabled && fromEOF) player.setVolume(0)
-                    player.play(next, url)
+                    player.play(next, resource)
                     if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                 }
             } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
                 queue.setQueue(queue.items.value, 0)
                 val first = queue.currentItem()
                 if (first != null) {
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(first.id)
-                    if (url != null) {
+                    val resource = fetchPlaybackResource(first)
+                    if (resource != null) {
                         if (crossfadeEnabled && fromEOF) player.setVolume(0)
-                        player.play(first, url)
+                        player.play(first, resource)
                         if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                     }
                 }
@@ -1693,9 +1729,9 @@ object AppState {
             } else {
                 val prev = queue.getPrevious()
                 if (prev != null) {
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(prev.id)
-                    if (url != null) {
-                        player.play(prev, url)
+                    val resource = fetchPlaybackResource(prev)
+                    if (resource != null) {
+                        player.play(prev, resource)
                     }
                 } else {
                     player.seekTo(0)
@@ -1832,8 +1868,8 @@ object AppState {
             val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
             if (radioSongs.isNotEmpty()) {
                 queue.setQueue(radioSongs, 0)
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(radioSongs[0].id)
-                if (url != null) player.play(radioSongs[0], url)
+                val resource = fetchPlaybackResource(radioSongs[0])
+                if (resource != null) player.play(radioSongs[0], resource)
             }
         }
     }
@@ -1844,8 +1880,8 @@ object AppState {
                 val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
                 if (songs.isNotEmpty()) {
                     queue.setQueue(songs, 0)
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(songs[0].id)
-                    if (url != null) player.play(songs[0], url)
+                    val resource = fetchPlaybackResource(songs[0])
+                    if (resource != null) player.play(songs[0], resource)
                 }
             } catch (_: Exception) {
             }
@@ -3070,8 +3106,8 @@ object AppState {
                 val radioSongs = GlobalYouTubeRepository.instance.startArtistRadio(artistInfo.id)
                 if (radioSongs.isNotEmpty()) {
                     queue.setQueue(radioSongs, 0)
-                    val url = GlobalYouTubeRepository.instance.getStreamUrl(radioSongs[0].id)
-                    if (url != null) player.play(radioSongs[0], url)
+                    val resource = fetchPlaybackResource(radioSongs[0])
+                    if (resource != null) player.play(radioSongs[0], resource)
                 }
             } catch (_: Exception) {
             }
@@ -3091,8 +3127,8 @@ object AppState {
         val shuffled = songs.shuffled()
         scope.launch {
             queue.setQueue(shuffled, 0)
-            val url = GlobalYouTubeRepository.instance.getStreamUrl(shuffled[0].id)
-            if (url != null) player.play(shuffled[0], url)
+            val resource = fetchPlaybackResource(shuffled[0])
+            if (resource != null) player.play(shuffled[0], resource)
         }
     }
 

@@ -32,6 +32,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.serialization.json.JsonArray
@@ -75,6 +76,10 @@ data class LyricsWithProvider(
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
+    companion object {
+        private const val TAG = "YouTubeRepository"
+    }
+
     private val betterLyricsProvider = BetterLyricsProvider(innerTube.httpClient)
     private val cipherService = YouTubeCipherService(innerTube.httpClient)
     private val lyricsProvider = LrcLibLyricsProvider(innerTube.httpClient)
@@ -1385,6 +1390,25 @@ class YouTubeRepository(
         }
 
     suspend fun getStreamUrl(videoId: String): String? {
+        val startTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        YtLogger.d(TAG, "getStreamUrl start videoId=$videoId")
+        // Phase 1: delegate to new StreamResolver if available
+        val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+        if (resolver != null) {
+            return try {
+                val resource = resolver.resolve(videoId, com.metrolist.shared.youtube.extraction.models.ContentHints())
+                YtLogger.d(
+                    TAG,
+                    "getStreamUrl resolved via StreamResolver videoId=$videoId elapsed=${kotlin.time.Clock.System.now().toEpochMilliseconds() - startTime}ms",
+                )
+                resource.url
+            } catch (_: Exception) {
+                YtLogger.w(TAG, "getStreamUrl resolver failed, returning null videoId=$videoId")
+                null
+            }
+        }
+
+        // Legacy fallback path
         if (innerTube.visitorData == null) {
             innerTube.fetchFreshVisitorData()
         }
@@ -1403,7 +1427,10 @@ class YouTubeRepository(
                 ?: tryPlayer(YouTubeClient.MOBILE)
                 ?: tryPlayer(YouTubeClient.WEB_REMIX)
 
-        if (response == null) return null
+        if (response == null) {
+            YtLogger.w(TAG, "getStreamUrl legacy path failed videoId=$videoId")
+            return null
+        }
 
         // Initialize cipher service if needed
         cipherService.initialize()
@@ -1429,7 +1456,12 @@ class YouTubeRepository(
                 .firstOrNull { it.mimeType.contains("audio/webm") }
                 ?: processedFormats.filter { it.isAudio }.maxByOrNull { it.bitrate }
 
-        return audioFormat?.url
+        val resolvedUrl = audioFormat?.url
+        YtLogger.d(
+            TAG,
+            "getStreamUrl legacy success videoId=$videoId hasUrl=${resolvedUrl != null} elapsed=${kotlin.time.Clock.System.now().toEpochMilliseconds() - startTime}ms",
+        )
+        return resolvedUrl
     }
 
     suspend fun getLyrics(

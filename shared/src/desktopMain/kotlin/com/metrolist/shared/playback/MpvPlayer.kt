@@ -2,6 +2,7 @@
 @file:Suppress("FunctionName")
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -154,6 +155,44 @@ class MpvPlayer {
             return
         }
         val result = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
+        if (result != 0) {
+            println("[MpvPlayer] ERROR: mpv_command failed with code $result")
+        }
+        _isPlaying.value = true
+    }
+
+    fun play(resource: PlaybackResource) {
+        println("[MpvPlayer] play() called with resource url: ${resource.url}")
+        val lib = MpvLib.load()
+        if (lib == null) {
+            println("[MpvPlayer] ERROR: MpvLib not loaded")
+            return
+        }
+        val h = handle
+        if (h == null) {
+            println("[MpvPlayer] ERROR: handle is null")
+            return
+        }
+
+        // Set HTTP headers if present
+        if (resource.headers.isNotEmpty()) {
+            val headerString = resource.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+            lib.mpv_set_property_string(h, "http-header-fields", headerString)
+        } else {
+            lib.mpv_set_property_string(h, "http-header-fields", "")
+        }
+
+        // Loudness normalization via volume gain (applied after load so duration is known)
+        resource.loudnessDb?.let { db ->
+            val gainDb = -db
+            // Use replaygain instead of raw volume if available, otherwise af=volume
+            lib.mpv_set_property_string(h, "replaygain", "track")
+            lib.mpv_set_property_string(h, "replaygain-preamp", gainDb.toString())
+        } ?: run {
+            lib.mpv_set_property_string(h, "replaygain", "no")
+        }
+
+        val result = lib.mpv_command(h, arrayOf("loadfile", resource.url, "replace"))
         if (result != 0) {
             println("[MpvPlayer] ERROR: mpv_command failed with code $result")
         }

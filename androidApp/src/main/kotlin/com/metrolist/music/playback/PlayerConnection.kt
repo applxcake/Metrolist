@@ -12,6 +12,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -148,6 +149,10 @@ class PlayerConnection(
     }
 
     // Playback controls
+    fun playSong(song: SongItem, resource: PlaybackResource) {
+        service?.playSong(song, resource)
+    }
+
     fun playSong(song: SongItem, url: String) {
         service?.playSong(song, url)
     }

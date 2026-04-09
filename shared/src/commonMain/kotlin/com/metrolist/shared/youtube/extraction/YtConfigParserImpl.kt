@@ -1,0 +1,71 @@
+package com.metrolist.shared.youtube.extraction
+
+import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.logging.YtLogger
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
+import kotlin.time.Clock
+
+class YtConfigParserImpl(
+    private val httpClient: HttpClient,
+) : YtConfigParser {
+    companion object {
+        private const val TAG = "YtConfigParser"
+    }
+
+    override suspend fun fetchConfig(videoId: String): PlayerConfig {
+        val startTime = Clock.System.now().toEpochMilliseconds()
+        val watchUrl = "https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1"
+        YtLogger.d(TAG, "fetchConfig start videoId=$videoId")
+        val html = httpClient.get(watchUrl).bodyAsText()
+
+        val playerUrl = extractPlayerUrl(html)
+        val sts = extractSignatureTimestamp(html)
+        val visitorData = extractVisitorData(html)
+
+        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+        YtLogger.d(
+            TAG,
+            "fetchConfig parsed videoId=$videoId htmlSize=${html.length} hasSts=${sts != null} hasVisitorData=${!visitorData.isNullOrBlank()} elapsed=${elapsed}ms",
+        )
+
+        return PlayerConfig(
+            playerUrl = playerUrl,
+            signatureTimestamp = sts,
+            visitorData = visitorData,
+            clientVersion = null,
+        )
+    }
+
+    private fun extractPlayerUrl(html: String): String {
+        val patterns = listOf(
+            Regex("\"PLAYER_JS_URL\":\"([^\"]+)\""),
+            Regex("player\\.\\/([^\"]+base\\.js[^\"]*)"),
+            Regex("\"jsUrl\":\"([^\"]+)\""),
+        )
+        for (pattern in patterns) {
+            pattern.find(html)?.groups?.get(1)?.value?.let { path ->
+                return if (path.startsWith("http")) path else "https://www.youtube.com$path"
+            }
+        }
+        YtLogger.w(TAG, "extractPlayerUrl fallback to default player URL")
+        return "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
+    }
+
+    private fun extractSignatureTimestamp(html: String): Int? {
+        val patterns = listOf(
+            Regex("(?:signatureTimestamp|sts)\\s*:\\s*([0-9]{5})"),
+            Regex("\"STS\":\\s*([0-9]{5})"),
+        )
+        for (pattern in patterns) {
+            pattern.find(html)?.groups?.get(1)?.value?.toIntOrNull()?.let { return it }
+        }
+        return null
+    }
+
+    private fun extractVisitorData(html: String): String? {
+        Regex("\"visitorData\"\\s*:\\s*\"([^\"]+)\"").find(html)?.groups?.get(1)?.value?.let { return it }
+        return null
+    }
+}

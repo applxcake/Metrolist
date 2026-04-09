@@ -1,0 +1,216 @@
+package com.metrolist.shared.youtube.extraction
+
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.models.YouTubeClient
+import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.youtube.extraction.models.ClientResult
+import com.metrolist.shared.youtube.extraction.models.ContentHints
+import com.metrolist.shared.youtube.extraction.models.PlayerConfig
+import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.TokenProvider
+import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
+import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
+
+class PlayerClientDirector(
+    val innerTube: InnerTube,
+    private val fallbackStrategy: ClientFallbackStrategy,
+    private val tokenProvider: TokenProvider,
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    companion object {
+        private const val TAG = "PlayerClientDirector"
+        private const val PO_TOKEN_FETCH_TIMEOUT_MS = 2_500L
+    }
+
+    suspend fun fetchPlayerResponses(
+        videoId: String,
+        playerConfig: PlayerConfig,
+        hints: ContentHints,
+    ): List<ClientResult> {
+        val startTime = Clock.System.now().toEpochMilliseconds()
+        ensureVisitorData(playerConfig)
+        val clients = fallbackStrategy.resolveClients(hints)
+        YtLogger.d(
+            TAG,
+            "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString { it.clientName }} hints=$hints",
+        )
+        var firstPlayable: ClientResult? = null
+        for (client in clients) {
+            val attempt = tryPlayer(client, videoId, playerConfig)
+            if (attempt != null) {
+                val result = ClientResult(client.clientName, attempt.response, usedPoToken = attempt.usedPoToken)
+                if (firstPlayable == null) {
+                    firstPlayable = result
+                }
+
+                if (hasDirectAudioUrl(attempt.response)) {
+                    YtLogger.d(
+                        TAG,
+                        "client=${client.clientName} yielded playable response with direct audio URL poTokenUsed=${attempt.usedPoToken}",
+                    )
+                    val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                    YtLogger.d(
+                        TAG,
+                        "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
+                    )
+                    return listOf(result)
+                }
+
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} playable but no direct audio URL, trying next fallback",
+                )
+            } else {
+                YtLogger.w(TAG, "client=${client.clientName} returned no playable response")
+            }
+        }
+
+        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+        if (firstPlayable != null) {
+            YtLogger.d(
+                TAG,
+                "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${firstPlayable.clientName} elapsed=${elapsed}ms",
+            )
+            return listOf(firstPlayable)
+        }
+
+        YtLogger.d(TAG, "fetchPlayerResponses done videoId=$videoId playableClients=0/${clients.size} elapsed=${elapsed}ms")
+        return emptyList()
+    }
+
+    private suspend fun ensureVisitorData(playerConfig: PlayerConfig) {
+        if (!playerConfig.visitorData.isNullOrBlank()) {
+            innerTube.visitorData = playerConfig.visitorData
+            YtLogger.d(TAG, "Applied visitorData from parsed player config")
+        }
+        if (innerTube.visitorData == null) {
+            YtLogger.w(TAG, "visitorData missing, fetching fresh visitorData")
+            innerTube.fetchFreshVisitorData()
+        }
+    }
+
+    private suspend fun tryPlayer(
+        client: YouTubeClient,
+        videoId: String,
+        playerConfig: PlayerConfig,
+    ): ClientAttempt? =
+        try {
+            // Fast path: try once without PO token first.
+            val initialResponse = requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = null)
+                ?: return null
+            if (isPlayable(initialResponse)) return ClientAttempt(initialResponse, usedPoToken = false)
+
+            if (!client.useWebPoTokens) return null
+            if (initialResponse.playabilityStatus.status == "LOGIN_REQUIRED") {
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} skipping poToken fetch because status=LOGIN_REQUIRED",
+                )
+                return null
+            }
+
+            val tokenStart = Clock.System.now().toEpochMilliseconds()
+            val token = withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS) {
+                tokenProvider.getPoToken(videoId)
+            }
+            val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
+            YtLogger.d(
+                TAG,
+                "client=${client.clientName} poTokenRequired=true tokenAvailable=${!token.isNullOrBlank()} tokenFetchElapsed=${tokenElapsed}ms",
+            )
+            if (token.isNullOrBlank()) return null
+
+            val tokenizedResponse = requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = token)
+                ?: return null
+            if (isPlayable(tokenizedResponse)) {
+                ClientAttempt(tokenizedResponse, usedPoToken = true)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "client=${client.clientName} request failed: ${e.message}", e)
+            null
+        }
+
+    private suspend fun requestPlayer(
+        client: YouTubeClient,
+        videoId: String,
+        signatureTimestamp: Int?,
+        poToken: String?,
+    ): PlayerResponse? {
+        val startTime = Clock.System.now().toEpochMilliseconds()
+        val httpResponse = innerTube.player(
+            client = client,
+            videoId = videoId,
+            signatureTimestamp = signatureTimestamp,
+            poToken = poToken,
+        )
+        val payload = httpResponse.bodyAsText()
+
+        val root = runCatching { json.parseToJsonElement(payload).jsonObject }.getOrNull()
+        if (root == null) {
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.w(
+                TAG,
+                "client=${client.clientName} invalid JSON payload http=${httpResponse.status.value} poTokenUsed=${!poToken.isNullOrBlank()} elapsed=${elapsed}ms",
+            )
+            return null
+        }
+
+        if ("playabilityStatus" !in root) {
+            val errorMessage =
+                root["error"]
+                    ?.jsonObject
+                    ?.get("message")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.w(
+                TAG,
+                "client=${client.clientName} missing playabilityStatus http=${httpResponse.status.value} poTokenUsed=${!poToken.isNullOrBlank()} error=${errorMessage ?: "unknown"} elapsed=${elapsed}ms",
+            )
+            return null
+        }
+
+        val response = runCatching { json.decodeFromJsonElement<PlayerResponse>(root) }.getOrNull()
+        if (response == null) {
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.w(
+                TAG,
+                "client=${client.clientName} failed to decode PlayerResponse http=${httpResponse.status.value} poTokenUsed=${!poToken.isNullOrBlank()} elapsed=${elapsed}ms",
+            )
+            return null
+        }
+
+        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+        val formatCount = (response.streamingData?.formats?.size ?: 0) + response.streamingData?.adaptiveFormats.orEmpty().size
+        YtLogger.d(
+            TAG,
+            "client=${client.clientName} status=${response.playabilityStatus.status} hasStreaming=${response.streamingData != null} formats=$formatCount poTokenUsed=${!poToken.isNullOrBlank()} elapsed=${elapsed}ms",
+        )
+        return response
+    }
+
+    private fun isPlayable(response: PlayerResponse): Boolean {
+        return response.playabilityStatus.status == "OK" && response.streamingData != null
+    }
+
+    private fun hasDirectAudioUrl(response: PlayerResponse): Boolean {
+        val streamingData = response.streamingData ?: return false
+        val allFormats = (streamingData.formats ?: emptyList()) + streamingData.adaptiveFormats
+        return allFormats.any { it.width == null && !it.url.isNullOrBlank() }
+    }
+
+    private data class ClientAttempt(
+        val response: PlayerResponse,
+        val usedPoToken: Boolean,
+    )
+}

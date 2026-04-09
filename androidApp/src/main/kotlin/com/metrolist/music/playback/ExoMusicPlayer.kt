@@ -5,11 +5,15 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,9 +27,16 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import timber.log.Timber
+import kotlin.math.pow
 
 @UnstableApi
 class ExoMusicPlayer {
+    companion object {
+        private const val TAG = "ExoMusicPlayer"
+        private const val DEFAULT_RANGE_CHUNK_SIZE_BYTES = 64L * 1024L
+    }
+
     private var exoPlayer: ExoPlayer? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
@@ -44,19 +55,64 @@ class ExoMusicPlayer {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
-    private var currentUrl: String? = null
-    
+    private var currentResource: PlaybackResource? = null
+
     // Store song mapping for queue playback
     private var songQueue: List<SongItem> = emptyList()
 
+    var onStreamExpired: ((videoId: String) -> Unit)? = null
+
     fun initialize(context: Context) {
         if (exoPlayer != null) return
+
+        Timber.tag(TAG).d("initialize player")
 
         val okHttpDataSourceFactory = OkHttpDataSource.Factory(
             okhttp3.OkHttpClient.Builder()
                 .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
+        )
+
+        val resolvingDataSourceFactory = ResolvingDataSource.Factory(
+            okHttpDataSourceFactory,
+            object : ResolvingDataSource.Resolver {
+                override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
+                    val res = currentResource
+                    val uriString = dataSpec.uri.toString()
+                    return if (res != null && uriString == "metrolist://${res.videoId}") {
+                        val requestHeaders = linkedMapOf<String, String>()
+                        requestHeaders.putAll(dataSpec.httpRequestHeaders)
+                        requestHeaders.putAll(res.headers)
+
+                        val start = dataSpec.position.coerceAtLeast(0L)
+                        val end =
+                            if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
+                                start + dataSpec.length - 1L
+                            } else {
+                                // googlevideo often rejects open-ended ranges such as bytes=0-
+                                start + DEFAULT_RANGE_CHUNK_SIZE_BYTES - 1L
+                            }
+                        requestHeaders["Range"] = "bytes=$start-$end"
+
+                        Timber.tag(TAG).d(
+                            "resolveDataSpec videoId=%s urlHost=%s headers=%d range=%s position=%d length=%d",
+                            res.videoId,
+                            kotlin.runCatching { android.net.Uri.parse(res.url).host }.getOrNull() ?: "unknown",
+                            requestHeaders.size,
+                            requestHeaders["Range"] ?: "none",
+                            dataSpec.position,
+                            dataSpec.length,
+                        )
+                        dataSpec.buildUpon()
+                            .setUri(res.url)
+                            .setHttpRequestHeaders(requestHeaders)
+                            .build()
+                    } else {
+                        dataSpec
+                    }
+                }
+            }
         )
 
         exoPlayer = ExoPlayer.Builder(context)
@@ -67,7 +123,7 @@ class ExoMusicPlayer {
                     .build(),
                 true
             )
-            .setMediaSourceFactory(DefaultMediaSourceFactory(okHttpDataSourceFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingDataSourceFactory))
             .build()
             .apply {
                 addListener(object : Player.Listener {
@@ -78,10 +134,23 @@ class ExoMusicPlayer {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         when (playbackState) {
                             Player.STATE_ENDED -> {
+                                Timber.tag(TAG).d("state=ENDED")
                                 _onEOF.tryEmit(Unit)
                             }
                             Player.STATE_READY -> {
+                                Timber.tag(TAG).d(
+                                    "state=READY mediaId=%s durationMs=%d",
+                                    currentMediaItem?.mediaId ?: "none",
+                                    duration.coerceAtLeast(0L),
+                                )
                                 _duration.value = duration.coerceAtLeast(0L)
+                            }
+                            Player.STATE_BUFFERING -> {
+                                Timber.tag(TAG).d(
+                                    "state=BUFFERING mediaId=%s bufferedMs=%d",
+                                    currentMediaItem?.mediaId ?: "none",
+                                    bufferedPosition.coerceAtLeast(0L),
+                                )
                             }
                             else -> {}
                         }
@@ -93,6 +162,19 @@ class ExoMusicPlayer {
                         reason: Int
                     ) {
                         _currentPosition.value = newPosition.positionMs.coerceAtLeast(0L)
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        Timber.tag(TAG).e(error, "player error code=%d message=%s", error.errorCode, error.message)
+                        if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+                            val cause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+                            if (cause != null && (cause.responseCode == 403 || cause.responseCode == 410)) {
+                                currentResource?.videoId?.let { videoId ->
+                                    Timber.tag(TAG).w("stream expired videoId=%s httpCode=%d", videoId, cause.responseCode)
+                                    onStreamExpired?.invoke(videoId)
+                                }
+                            }
+                        }
                     }
                 })
             }
@@ -111,15 +193,25 @@ class ExoMusicPlayer {
         }
     }
 
-    fun play(song: SongItem, url: String) {
-        currentUrl = url
+    fun play(song: SongItem, resource: PlaybackResource, startPositionMs: Long = 0) {
+        val startTime = android.os.SystemClock.elapsedRealtime()
+        currentResource = resource
         _currentSong.value = song
         songQueue = listOf(song)
-        
+
+        Timber.tag(TAG).d(
+            "play start songId=%s title=%s startPositionMs=%d clientHeaders=%d expiresAt=%s",
+            song.id,
+            song.title,
+            startPositionMs,
+            resource.headers.size,
+            resource.expiresAt?.toString() ?: "none",
+        )
+
         exoPlayer?.let { player ->
             val mediaItem = MediaItem.Builder()
                 .setMediaId(song.id)
-                .setUri(url)
+                .setUri("metrolist://${resource.videoId}")
                 .setMediaMetadata(
                     androidx.media3.common.MediaMetadata.Builder()
                         .setTitle(song.title)
@@ -129,13 +221,28 @@ class ExoMusicPlayer {
                         .build()
                 )
                 .build()
-            
-            player.setMediaItem(mediaItem)
+
+            player.setMediaItem(mediaItem, startPositionMs)
             player.prepare()
             player.play()
+
+            Timber.tag(TAG).d(
+                "play prepared songId=%s prepDispatchMs=%d",
+                song.id,
+                android.os.SystemClock.elapsedRealtime() - startTime,
+            )
+
+            // Loudness normalization
+            resource.loudnessDb?.let { db ->
+                val gain = 10f.pow(-db.toFloat() / 20f)
+                // Preserve user volume setting while applying normalization
+                val baseVolume = player.volume.coerceIn(0f, 1f)
+                player.volume = (baseVolume * gain).coerceIn(0f, 1f)
+                Timber.tag(TAG).d("applied loudness normalization db=%.2f gain=%.3f", db, gain)
+            }
         }
     }
-    
+
     fun playSongs(songs: List<SongItem>, startIndex: Int = 0) {
         if (songs.isEmpty()) return
         songQueue = songs
@@ -156,6 +263,7 @@ class ExoMusicPlayer {
         _isPlaying.value = false
         _currentPosition.value = 0L
         _duration.value = 0L
+        currentResource = null
     }
 
     fun seekTo(position: Long) {
@@ -172,6 +280,7 @@ class ExoMusicPlayer {
     }
 
     fun release() {
+        Timber.tag(TAG).d("release player")
         scope.cancel()
         exoPlayer?.release()
         exoPlayer = null
@@ -181,12 +290,12 @@ class ExoMusicPlayer {
     fun playQueueItems(items: List<MediaItem>, songs: List<SongItem>, startIndex: Int = 0, startPositionMs: Long = 0) {
         songQueue = songs
         _currentSong.value = songs.getOrNull(startIndex)
-        
+
         exoPlayer?.let { player ->
             player.setMediaItems(items, startIndex, startPositionMs)
             player.prepare()
             player.play()
-            
+
             // Add listener to update current song when transitioning
             player.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {

@@ -22,6 +22,9 @@ import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.get
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,12 +38,25 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
+
+import org.koin.android.ext.android.inject
+import org.koin.core.component.KoinComponent
 
 @UnstableApi
-class MusicService : MediaSessionService() {
+class MusicService : MediaSessionService(), KoinComponent {
+    companion object {
+        private const val TAG = "MusicService"
+        const val ACTION_PLAY = "action_play"
+        const val ACTION_PAUSE = "action_pause"
+        const val ACTION_NEXT = "action_next"
+        const val ACTION_PREVIOUS = "action_previous"
+    }
+
     private val binder = MusicBinder()
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val streamResolver: StreamResolver by inject()
 
     lateinit var player: ExoMusicPlayer
         private set
@@ -73,8 +89,34 @@ class MusicService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        Timber.tag(TAG).d("onCreate service init start")
         player = ExoMusicPlayer()
         player.initialize(this)
+        player.onStreamExpired = { videoId ->
+            serviceScope.launch {
+                try {
+                    val song = player.currentSong.value ?: return@launch
+                    val refreshStart = android.os.SystemClock.elapsedRealtime()
+                    Timber.tag(TAG).w(
+                        "stream expired, refreshing videoId=%s songId=%s",
+                        videoId,
+                        song.id,
+                    )
+                    val resource = streamResolver.refresh(videoId, song.toContentHints())
+                    val currentPos = player.currentPosition.value
+                    Timber.tag(TAG).d(
+                        "refresh success videoId=%s elapsed=%dms resumePosition=%d",
+                        videoId,
+                        android.os.SystemClock.elapsedRealtime() - refreshStart,
+                        currentPos,
+                    )
+                    player.play(song, resource, currentPos)
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "refresh failed videoId=%s", videoId)
+                    Log.e("MusicService", "Failed to refresh stream for $videoId", e)
+                }
+            }
+        }
         setupMediaSession()
 
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
@@ -87,9 +129,11 @@ class MusicService : MediaSessionService() {
         )
 
         initializeDiscord()
+        Timber.tag(TAG).d("onCreate service init complete")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> player.resume()
             ACTION_PAUSE -> player.pause()
@@ -305,32 +349,55 @@ class MusicService : MediaSessionService() {
         player.release()
     }
 
+    fun playSong(song: SongItem, resource: PlaybackResource) {
+        Timber.tag(TAG).d(
+            "playSong direct resource songId=%s title=%s hasHeaders=%s",
+            song.id,
+            song.title,
+            resource.headers.isNotEmpty(),
+        )
+        player.play(song, resource)
+    }
+
     fun playSong(song: SongItem, url: String) {
         if (url.isBlank()) {
+            Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
             serviceScope.launch {
-                val streamUrl = fetchStreamUrl(song.id)
-                if (streamUrl.isNotBlank()) {
-                    player.play(song, streamUrl)
+                val resource = fetchPlaybackResource(song)
+                if (resource != null) {
+                    player.play(song, resource)
+                } else {
+                    Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
                 }
             }
         } else {
-            player.play(song, url)
+            // Legacy path: wrap plain URL into a minimal PlaybackResource
+            Timber.tag(TAG).d("playSong legacy URL path songId=%s", song.id)
+            player.play(song, PlaybackResource(
+                videoId = song.id,
+                url = url,
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null
+            ))
         }
     }
 
     fun playQueue(songs: List<SongItem>, startIndex: Int = 0) {
+        Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
         serviceScope.launch {
             val mediaItems = mutableListOf<MediaItem>()
             val validSongs = mutableListOf<SongItem>()
+            val queueStart = android.os.SystemClock.elapsedRealtime()
 
             songs.forEach { song ->
-                val streamUrl = fetchStreamUrl(song.id)
-                if (streamUrl.isNotBlank()) {
+                val resource = fetchPlaybackResource(song)
+                if (resource != null) {
                     validSongs.add(song)
                     mediaItems.add(
                         MediaItem.Builder()
                             .setMediaId(song.id)
-                            .setUri(streamUrl)
+                            .setUri(resource.url)
                             .setMediaMetadata(
                                 androidx.media3.common.MediaMetadata.Builder()
                                     .setTitle(song.title)
@@ -346,24 +413,66 @@ class MusicService : MediaSessionService() {
 
             if (mediaItems.isNotEmpty()) {
                 val validStartIndex = startIndex.coerceIn(0, mediaItems.size - 1)
+                Timber.tag(TAG).d(
+                    "playQueue resolved valid=%d/%d elapsed=%dms",
+                    mediaItems.size,
+                    songs.size,
+                    android.os.SystemClock.elapsedRealtime() - queueStart,
+                )
                 player.playQueueItems(mediaItems, validSongs, validStartIndex)
+            } else {
+                Timber.tag(TAG).w("playQueue failed: no playable items")
             }
         }
     }
 
-    private suspend fun fetchStreamUrl(videoId: String): String = withContext(Dispatchers.IO) {
-        try {
-            GlobalYouTubeRepository.instance.getStreamUrl(videoId) ?: ""
-        } catch (e: Exception) {
-            Log.e("MusicService", "Failed to fetch stream URL for $videoId", e)
-            ""
-        }
+    private suspend fun fetchPlaybackResource(song: SongItem): PlaybackResource? {
+        return fetchPlaybackResource(song.id, song.toContentHints())
     }
 
-    companion object {
-        const val ACTION_PLAY = "action_play"
-        const val ACTION_PAUSE = "action_pause"
-        const val ACTION_NEXT = "action_next"
-        const val ACTION_PREVIOUS = "action_previous"
+    private suspend fun fetchPlaybackResource(videoId: String): PlaybackResource? {
+        val currentSong = player.currentSong.value
+        val hints = if (currentSong?.id == videoId) currentSong.toContentHints() else com.metrolist.shared.youtube.extraction.models.ContentHints()
+        return fetchPlaybackResource(videoId, hints)
+    }
+
+    private suspend fun fetchPlaybackResource(
+        videoId: String,
+        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+    ): PlaybackResource? = withContext(Dispatchers.IO) {
+        val startTime = android.os.SystemClock.elapsedRealtime()
+        try {
+            val resolver = GlobalYouTubeRepository.streamResolver
+            if (resolver != null) {
+                val resource = resolver.resolve(videoId, hints)
+                Timber.tag(TAG).d(
+                    "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
+                    videoId,
+                    android.os.SystemClock.elapsedRealtime() - startTime,
+                    resource.headers.size,
+                )
+                resource
+            } else {
+                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                url?.let {
+                    Timber.tag(TAG).d(
+                        "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
+                        videoId,
+                        android.os.SystemClock.elapsedRealtime() - startTime,
+                    )
+                    PlaybackResource(
+                        videoId = videoId,
+                        url = it,
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms", videoId, android.os.SystemClock.elapsedRealtime() - startTime)
+            Log.e("MusicService", "Failed to fetch playback resource for $videoId", e)
+            null
+        }
     }
 }

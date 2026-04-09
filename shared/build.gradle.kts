@@ -48,6 +48,9 @@ kotlin {
 
                 // QuickJS for cipher deobfuscation
                 implementation(libs.quickjs.kt)
+
+                // Koin DI
+                implementation(libs.koin.core)
             }
         }
         val androidMain by getting {
@@ -56,6 +59,8 @@ kotlin {
                 implementation(libs.appcompat)
                 implementation(libs.activity)
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.koin.android)
+                implementation(libs.timber)
             }
         }
         val desktopMain by getting {

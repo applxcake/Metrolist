@@ -53,7 +53,10 @@ import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.extraction.models.toContentHints
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,10 +85,25 @@ fun ArtistScreen(
     fun playSong(song: SongItem) {
         playerConnection?.let { pc ->
             scope.launch {
-                val url =
-                    com.metrolist.shared.state.GlobalYouTubeRepository.instance
-                        .getStreamUrl(song.id)
-                if (url != null) pc.playSong(song, url)
+                val resource = withContext(Dispatchers.IO) {
+                    val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+                    if (resolver != null) {
+                        try { resolver.resolve(song.id, song.toContentHints()) } catch (_: Exception) { null }
+                    } else {
+                        val url = com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                            .getStreamUrl(song.id)
+                        url?.let {
+                            com.metrolist.shared.youtube.playback.PlaybackResource(
+                                videoId = song.id,
+                                url = it,
+                                headers = emptyMap(),
+                                loudnessDb = null,
+                                expiresAt = null
+                            )
+                        }
+                    }
+                }
+                if (resource != null) pc.playSong(song, resource)
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,6 +26,11 @@ actual class MusicPlayer actual constructor() {
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
     actual fun play(song: SongItem, url: String) {
+        _currentSong.value = song
+        _isPlaying.value = true
+    }
+
+    actual fun play(song: SongItem, resource: PlaybackResource) {
         _currentSong.value = song
         _isPlaying.value = true
     }

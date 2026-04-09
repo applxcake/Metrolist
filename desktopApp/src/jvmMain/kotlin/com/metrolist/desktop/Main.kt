@@ -1066,6 +1066,13 @@ fun main() {
 
     Platform.startup { Platform.setImplicitExit(false) }
 
+    org.koin.core.context.startKoin {
+        modules(
+            com.metrolist.shared.state.coreModule,
+            com.metrolist.shared.youtube.di.sharedModule,
+        )
+    }
+
     LastFM.initialize(
         apiKey = BuildConfig.LASTFM_API_KEY,
         secret = BuildConfig.LASTFM_SECRET,
