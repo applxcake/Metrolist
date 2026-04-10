@@ -94,7 +94,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var isRefreshing by remember { mutableStateOf(false) }
 
     val greeting =

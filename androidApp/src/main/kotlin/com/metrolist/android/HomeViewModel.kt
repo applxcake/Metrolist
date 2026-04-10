@@ -65,6 +65,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                         isLoading = false,
                         chips = homePageData.chips,
                         // Try to identify sections by their titles
+                        /* TODO: find a better way to do this since this is a pretty bad idea */
                         trending = findSectionSongs(
                             sections,
                             listOf("trending", "trend", "hot", "popular")
