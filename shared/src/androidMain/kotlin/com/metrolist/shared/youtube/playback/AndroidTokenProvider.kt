@@ -3,11 +3,14 @@ package com.metrolist.shared.youtube.playback
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +23,10 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastToken: Pair<String, Long>? = null
 
-    override suspend fun getPoToken(videoId: String): String? {
+    override suspend fun getPoToken(
+        videoId: String,
+        cookie: String?,
+    ): String? {
         val startTime = android.os.SystemClock.elapsedRealtime()
         lastToken?.let { (token, ts) ->
             if (System.currentTimeMillis() - ts < TOKEN_CACHE_TTL_MS) {
@@ -30,7 +36,7 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
         }
 
         YtLogger.d(TAG, "getPoToken cache miss videoId=$videoId")
-        val token = extractViaHiddenWebView(videoId)
+        val token = extractViaHiddenWebView(videoId, cookie)
         if (token != null) {
             lastToken = token to System.currentTimeMillis()
             YtLogger.d(TAG, "getPoToken success videoId=$videoId elapsed=${android.os.SystemClock.elapsedRealtime() - startTime}ms")
@@ -41,7 +47,23 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun extractViaHiddenWebView(videoId: String): String? = withContext(Dispatchers.Main) {
+    private fun applyYoutubeCookieHeader(cookieHeader: String?) {
+        if (cookieHeader.isNullOrBlank()) return
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cookieHeader.split(";").forEach { part ->
+            val piece = part.trim()
+            if (piece.isNotEmpty() && piece.contains("=")) {
+                cm.setCookie("https://www.youtube.com", piece)
+            }
+        }
+        cm.flush()
+    }
+
+    private suspend fun extractViaHiddenWebView(
+        videoId: String,
+        cookieHeader: String?,
+    ): String? = withContext(Dispatchers.Main) {
         val startTime = android.os.SystemClock.elapsedRealtime()
         val deferred = CompletableDeferred<String?>()
         var webView: WebView? = null
@@ -59,7 +81,11 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
             webView = WebView(context.applicationContext).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                settings.userAgentString = MOBILE_USER_AGENT
+                settings.userAgentString = YouTubeClient.USER_AGENT_WEB
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                }
+                applyYoutubeCookieHeader(cookieHeader)
                 addJavascriptInterface(bridge, "AndroidBridge")
                 webViewClient = object : WebViewClient() {
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -110,10 +136,6 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
         private const val TAG = "AndroidTokenProvider"
         private const val TOKEN_CACHE_TTL_MS = 10L * 60 * 1000 // 10 minutes
         private const val WEBVIEW_TIMEOUT_MS = 15_000L
-
-        private const val MOBILE_USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro Build/AP3A.241005.015.A2) " +
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36"
 
         private const val MONKEY_PATCH_JS = """
             (function(){

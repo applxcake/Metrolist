@@ -20,7 +20,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.io.File
-import java.util.logging.Logger
 
 private val logger = LoggerFactory.getLogger("mpv explosion")
 
@@ -174,13 +173,18 @@ class MpvPlayer {
             return
         }
 
-        // Set HTTP headers if present
-        if (resource.headers.isNotEmpty()) {
-            val headerString = resource.headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }
-            lib.mpv_set_property_string(h, "http-header-fields", headerString)
-        } else {
-            lib.mpv_set_property_string(h, "http-header-fields", "")
-        }
+        // mpv expects comma-separated header fields (same format as --http-header-fields).
+        val appliedHeaders =
+            if (resource.headers.isNotEmpty()) {
+                val headerString =
+                    resource.headers.entries.joinToString(",") { "${it.key}: ${it.value}" }
+                val setResult = lib.mpv_set_property_string(h, "http-header-fields", headerString)
+                println("[MpvPlayer] applied headers count=${resource.headers.size} setResult=$setResult")
+                setResult >= 0
+            } else {
+                lib.mpv_set_property_string(h, "http-header-fields", "")
+                false
+            }
 
         // Loudness normalization via volume gain (applied after load so duration is known)
         resource.loudnessDb?.let { db ->
@@ -195,8 +199,31 @@ class MpvPlayer {
         val result = lib.mpv_command(h, arrayOf("loadfile", resource.url, "replace"))
         if (result != 0) {
             println("[MpvPlayer] ERROR: mpv_command failed with code $result")
+            _isPlaying.value = false
+            return
+        } else if (appliedHeaders) {
+            // Some mpv builds fail URL playback with injected headers; retry once without headers.
+            scheduleHeaderlessRetry(resource.url)
         }
         _isPlaying.value = true
+    }
+
+    private fun scheduleHeaderlessRetry(url: String) {
+        scope.launch {
+            delay(700)
+            val h = handle ?: return@launch
+            val lib = MpvLib.load() ?: return@launch
+            val idle = getPropertyString("idle-active") == "yes"
+            val position = getPosition()
+            if (idle && position <= 0.0) {
+                println("[MpvPlayer] load appears idle after headered request, retrying without headers")
+                lib.mpv_set_property_string(h, "http-header-fields", "")
+                val retryResult = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
+                if (retryResult != 0) {
+                    println("[MpvPlayer] ERROR: mpv_command retry without headers failed with code $retryResult")
+                }
+            }
+        }
     }
 
     fun pause() {

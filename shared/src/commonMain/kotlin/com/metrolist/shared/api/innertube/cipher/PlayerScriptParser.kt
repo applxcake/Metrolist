@@ -3,123 +3,81 @@ package com.metrolist.shared.api.innertube.cipher
 /**
  * Parser for extracting cipher functions from YouTube player JavaScript.
  *
- * This parser implements the extraction logic similar to yt-dlp's approach:
- * - Extracts n-parameter transformation functions
- * - Extracts signature decipher functions
- * - Handles minified/obfuscated player code
- *
- * Note: A full implementation would use AST parsing (like meriyah in yt-dlp).
- * This is a simplified implementation using regex patterns and heuristics.
+ * Heuristic extraction similar in spirit to yt-dlp: find split/join transform
+ * functions and the object helpers they use. N-transform and signature decipher
+ * often share a similar shape; we disambiguate by order (second match) and body checks.
  */
 object PlayerScriptParser {
-    /**
-     * Result of parsing a player script.
-     */
     data class ParseResult(
         val nFunctionCode: String?,
+        /** JS expression that invokes the n-transform, e.g. variable name `abc`. */
+        val nInvoker: String?,
         val sigFunctionCode: String?,
+        /** JS expression that invokes the signature decipher, e.g. variable name `xyz`. */
+        val sigInvoker: String?,
         val helperFunctions: Map<String, String>,
     )
 
-    /**
-     * Extract the n-parameter function from the player code.
-     *
-     * The n-parameter function transforms the 'n' value in URLs to prevent throttling.
-     * Pattern: yt-dlp looks for functions that manipulate strings in specific ways.
-     */
-    fun extractNFunction(playerCode: String): String? {
-        // Try to find the n-parameter function using various patterns
-
-        // Pattern 1: Look for the specific string manipulation pattern
-        // This is often where the n-function is identified
-        val nFunctionPattern =
-            Regex(
-                """(?:var\s+)?([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*function\s*\(\s*a\s*\)\s*\{[^}]*a\s*=\s*a\.split\s*\(\s*""\s*\)[^}]*return\s+a\.join\s*\(\s*""\s*\)""",
-                RegexOption.DOT_MATCHES_ALL,
-            )
-
-        val match = nFunctionPattern.find(playerCode)
-        if (match != null) {
-            val functionName = match.groupValues[1]
-            return extractFunctionByName(playerCode, functionName)
-        }
-
-        // Pattern 2: Look for functions that reference the n parameter
-        val altPattern =
-            Regex(
-                """function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\([^)]*\)\s*\{[^{}]*n[^{}]*\}""",
-                RegexOption.DOT_MATCHES_ALL,
-            )
-
-        altPattern.findAll(playerCode).forEach { m ->
-            val funcName = m.groupValues[1]
-            val func = extractFunctionByName(playerCode, funcName)
-            if (func != null && func.contains("split") && func.contains("join")) {
-                return func
-            }
-        }
-
-        return null
-    }
+    private val splitJoinFuncPattern =
+        Regex(
+            """(?:var\s+)?([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*function\s*\(\s*a\s*\)\s*\{[^}]*a\s*=\s*a\.split\s*\(\s*""\s*\)[^}]*return\s+a\.join\s*\(\s*""\s*\)""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
 
     /**
-     * Extract the signature function from the player code.
-     *
-     * The signature function deciphers the 's' parameter to produce valid URLs.
-     * Pattern: yt-dlp looks for functions that manipulate the signature string.
+     * N-parameter transform: first split/join-style function in the player is often (not always) the n-function.
      */
-    fun extractSigFunction(playerCode: String): String? {
-        // Pattern 1: Look for signature manipulation with common operations
-        val sigPattern =
-            Regex(
-                """(?:var\s+)?([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*function\s*\(\s*a\s*\)\s*\{[^}]*a\s*=\s*a\.split\s*\(\s*""\s*\)[^}]*return\s+a\.join\s*\(\s*""\s*\)""",
-                RegexOption.DOT_MATCHES_ALL,
-            )
+    fun extractNFunction(playerCode: String): Pair<String?, String?> =
+        extractSplitJoinByIndex(playerCode, index = 0)
 
-        val match = sigPattern.find(playerCode)
-        if (match != null) {
-            val functionName = match.groupValues[1]
-            return extractFunctionByName(playerCode, functionName)
+    /**
+     * Signature decipher: next split/join function after the n-transform that has distinct body.
+     */
+    fun extractSigFunction(playerCode: String, nCode: String?): Pair<String?, String?> {
+        val matches = splitJoinFuncPattern.findAll(playerCode).toList()
+        for (i in 1 until matches.size) {
+            val functionName = matches[i].groupValues[1]
+            val func = extractFunctionByName(playerCode, functionName) ?: continue
+            if (func != nCode) return func to functionName
+        }
+        if (matches.isNotEmpty() && nCode == null) {
+            extractSplitJoinByIndex(playerCode, index = 1).let { if (it.first != null) return it }
         }
 
-        // Pattern 2: Look for functions that might handle signature transformations
         val altPattern =
             Regex(
                 """function\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(\s*a\s*\)\s*\{[^{}]*a\s*[=.][^{}]*reverse[^{}]*\}""",
                 RegexOption.DOT_MATCHES_ALL,
             )
-
         altPattern.findAll(playerCode).forEach { m ->
             val funcName = m.groupValues[1]
             val func = extractFunctionByName(playerCode, funcName)
-            if (func != null && (func.contains("reverse") || func.contains("slice") || func.contains("splice"))) {
-                return func
+            if (func != null && func != nCode && (func.contains("reverse") || func.contains("splice") || func.contains("slice"))) {
+                return func to funcName
             }
         }
-
-        return null
+        return null to null
     }
 
-    /**
-     * Extract helper functions that are called by the main functions.
-     *
-     * YouTube player code often has helper functions that perform common operations
-     * like string reversal, array slicing, etc.
-     */
+    private fun extractSplitJoinByIndex(
+        playerCode: String,
+        index: Int,
+    ): Pair<String?, String?> {
+        val matches = splitJoinFuncPattern.findAll(playerCode).toList()
+        if (matches.size <= index) return null to null
+        val functionName = matches[index].groupValues[1]
+        val func = extractFunctionByName(playerCode, functionName) ?: return null to null
+        return func to functionName
+    }
+
     fun extractHelperFunctions(playerCode: String): Map<String, String> {
         val helpers = mutableMapOf<String, String>()
-
-        // Common helper function patterns
         val helperPatterns =
             listOf(
-                // Reverse function
                 Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*reverse[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
-                // Slice function
                 Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*slice[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
-                // Splice function
                 Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*splice[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
             )
-
         for (pattern in helperPatterns) {
             pattern.findAll(playerCode).forEach { match ->
                 val startIdx = match.range.first
@@ -131,38 +89,31 @@ object PlayerScriptParser {
                 }
             }
         }
-
         return helpers
     }
 
-    /**
-     * Parse the complete player script and extract all necessary functions.
-     */
-    fun parse(playerCode: String): ParseResult =
-        ParseResult(
-            nFunctionCode = extractNFunction(playerCode),
-            sigFunctionCode = extractSigFunction(playerCode),
+    fun parse(playerCode: String): ParseResult {
+        val (nCode, nInv) = extractNFunction(playerCode)
+        val (sigCode, sigInv) = extractSigFunction(playerCode, nCode)
+        return ParseResult(
+            nFunctionCode = nCode,
+            nInvoker = nInv,
+            sigFunctionCode = sigCode,
+            sigInvoker = sigInv,
             helperFunctions = extractHelperFunctions(playerCode),
         )
+    }
 
-    /**
-     * Extract a function by its name from the player code.
-     */
     private fun extractFunctionByName(
         playerCode: String,
         functionName: String,
     ): String? {
-        // Pattern for function declarations
         val patterns =
             listOf(
-                // var name = function(...) { ... }
                 Regex("""var\s+${Regex.escape(functionName)}\s*=\s*function\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
-                // function name(...) { ... }
                 Regex("""function\s+${Regex.escape(functionName)}\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
-                // name = function(...) { ... }
                 Regex("""${Regex.escape(functionName)}\s*=\s*function\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
             )
-
         for (pattern in patterns) {
             val match = pattern.find(playerCode)
             if (match != null) {
@@ -173,14 +124,9 @@ object PlayerScriptParser {
                 }
             }
         }
-
         return null
     }
 
-    /**
-     * Find the end of a function starting at the given position.
-     * Handles nested braces correctly.
-     */
     private fun findFunctionEnd(
         code: String,
         startIdx: Int,
@@ -188,27 +134,18 @@ object PlayerScriptParser {
         var braceCount = 0
         var inString = false
         var stringChar: Char? = null
-
         for (i in startIdx until code.length) {
             val char = code[i]
-
             when {
-                // Handle string literals
                 !inString && (char == '"' || char == '\'' || char == '`') -> {
                     inString = true
                     stringChar = char
                 }
-
                 inString && char == stringChar && code.getOrNull(i - 1) != '\\' -> {
                     inString = false
                     stringChar = null
                 }
-
-                // Handle braces when not in string
-                !inString && char == '{' -> {
-                    braceCount++
-                }
-
+                !inString && char == '{' -> braceCount++
                 !inString && char == '}' -> {
                     braceCount--
                     if (braceCount == 0) {
@@ -217,54 +154,41 @@ object PlayerScriptParser {
                 }
             }
         }
-
         return code.length
     }
 
-    /**
-     * Generate JavaScript code that wraps the extracted functions
-     * into a callable format for QuickJS.
-     */
     fun generateSolverScript(parseResult: ParseResult): String {
         val sb = StringBuilder()
-
-        // Add helper functions
         parseResult.helperFunctions.forEach { (_, code) ->
             sb.appendLine(code)
         }
 
-        // Add n-parameter function
         parseResult.nFunctionCode?.let { code ->
             sb.appendLine(code)
-            // Create a wrapper function
-            sb.appendLine(
-                """
-                function _solveN(input) {
-                    try {
-                        return nFunction(input);
-                    } catch(e) {
-                        return input;
+            val inv = parseResult.nInvoker
+            if (!inv.isNullOrBlank()) {
+                sb.appendLine(
+                    """
+                    function _solveN(input) {
+                        try { return $inv(input); } catch(e) { return null; }
                     }
-                }
-                """.trimIndent(),
-            )
+                    """.trimIndent(),
+                )
+            }
         }
 
-        // Add signature function
         parseResult.sigFunctionCode?.let { code ->
             sb.appendLine(code)
-            // Create a wrapper function
-            sb.appendLine(
-                """
-                function _solveSig(input) {
-                    try {
-                        return sigFunction(input);
-                    } catch(e) {
-                        return input;
+            val inv = parseResult.sigInvoker
+            if (!inv.isNullOrBlank()) {
+                sb.appendLine(
+                    """
+                    function _solveSig(input) {
+                        try { return $inv(input); } catch(e) { return null; }
                     }
-                }
-                """.trimIndent(),
-            )
+                    """.trimIndent(),
+                )
+            }
         }
 
         return sb.toString()

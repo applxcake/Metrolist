@@ -16,37 +16,48 @@ class DefaultStreamResolver(
     private val failedProfilesByVideo = mutableMapOf<String, MutableMap<String, Long>>()
 
     override suspend fun resolve(videoId: String, hints: ContentHints): PlaybackResource {
-        val startTime = Clock.System.now().toEpochMilliseconds()
-        val excludedClients = collectActiveFailedClients(videoId, startTime)
-        YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints")
-        var stream = extractor.extract(
-            videoId = videoId,
-            hints = hints,
-            excludedClients = excludedClients,
-        )
-        if (stream == null && excludedClients.isNotEmpty()) {
-            YtLogger.w(
-                TAG,
-                "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
+        try {
+            val startTime = Clock.System.now().toEpochMilliseconds()
+            val excludedClients = collectActiveFailedClients(videoId, startTime)
+            YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints")
+            var stream = extractor.extract(
+                videoId = videoId,
+                hints = hints,
+                excludedClients = excludedClients,
             )
-            clearVideoFailures(videoId)
-            stream = extractor.extract(videoId = videoId, hints = hints)
-        }
-        if (stream == null && hints.isExplicit != true) {
-            val explicitHints = hints.copy(isExplicit = true)
-            YtLogger.w(
+            if (stream == null && excludedClients.isNotEmpty()) {
+                YtLogger.w(
+                    TAG,
+                    "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
+                )
+                clearVideoFailures(videoId)
+                stream = extractor.extract(videoId = videoId, hints = hints)
+            }
+            stream
+                ?: throw StreamResolveException(
+                    reason =
+                        if (hints.isExplicit == true) {
+                            StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
+                        } else {
+                            StreamResolveException.Reason.NO_PLAYABLE_STREAM
+                        },
+                    message = "No playable stream found for this track.",
+                )
+            val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            YtLogger.d(
                 TAG,
-                "resolve retryAsExplicit videoId=$videoId originalHints=$hints retryHints=$explicitHints",
+                "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
             )
-            stream = extractor.extract(videoId = videoId, hints = explicitHints)
+            return stream.toPlaybackResource(videoId)
+        } catch (e: StreamResolveException) {
+            throw e
+        } catch (e: Exception) {
+            throw StreamResolveException(
+                reason = StreamResolveException.Reason.NETWORK,
+                message = "Unable to fetch stream data from YouTube.",
+                cause = e,
+            )
         }
-        stream ?: throw IllegalStateException("Unable to resolve stream for $videoId")
-        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-        YtLogger.d(
-            TAG,
-            "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
-        )
-        return stream.toPlaybackResource(videoId)
     }
 
     override suspend fun refresh(videoId: String, hints: ContentHints): PlaybackResource {

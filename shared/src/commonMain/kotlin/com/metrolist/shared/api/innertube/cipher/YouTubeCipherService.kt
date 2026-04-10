@@ -1,10 +1,10 @@
 package com.metrolist.shared.api.innertube.cipher
 
+import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,17 +16,25 @@ import kotlinx.coroutines.withContext
  * - N-parameter challenges (throttling prevention)
  * - Signature cipher challenges (URL decryption)
  *
- * Based on yt-dlp's JavaScript challenge solver architecture.
+ * Uses yt-dlp EJS (meriyah + embedded solver) when available, with regex-based
+ * [PlayerScriptParser] as fallback for individual streams that EJS does not fix.
  */
 class YouTubeCipherService(
     private val httpClient: HttpClient,
 ) {
+    companion object {
+        private const val TAG = "YouTubeCipherService"
+    }
+
     private val engine = QuickJsEngine()
+    private val ejs = EjsChallengeSolver(engine)
     private val cache = mutableMapOf<String, CachedSolver>()
     private val cacheMutex = Mutex()
 
     data class CachedSolver(
         val playerUrl: String,
+        /** Full player JS; used for EJS preprocessed-player cache and fallbacks. */
+        val playerCode: String,
         val nSolver: suspend (String) -> String?,
         val sigSolver: suspend (String) -> String?,
     )
@@ -50,51 +58,191 @@ class YouTubeCipherService(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
     ): List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format> =
         withContext(Dispatchers.Default) {
-            val processedFormats = mutableListOf<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>()
+            initialize()
+            if (formats.isEmpty()) return@withContext formats
 
-            for (format in formats) {
-                val processed = processFormat(playerUrl, format)
-                processedFormats.add(processed)
+            val cached = cacheMutex.withLock { cache[playerUrl] }
+            val playerCode =
+                cached?.playerCode ?: httpClient.get(playerUrl).bodyAsText()
+
+            val working = formats.toMutableList()
+
+            // --- Signature ciphers (batch EJS, then parser fallback) ---
+            data class SigTask(
+                val index: Int,
+                val params: Map<String, String>,
+                val useSignatureCipherField: Boolean,
+            )
+
+            val sigTasks = mutableListOf<SigTask>()
+            for ((i, format) in working.withIndex()) {
+                val sc = format.signatureCipher
+                if (!sc.isNullOrBlank()) {
+                    val p = parseCipherParams(sc)
+                    if (p["s"] != null && p["url"] != null) {
+                        sigTasks.add(SigTask(i, p, useSignatureCipherField = true))
+                    }
+                    continue
+                }
+                val c = format.cipher
+                if (!c.isNullOrBlank()) {
+                    val p = parseCipherParams(c)
+                    if (p["s"] != null && p["url"] != null) {
+                        sigTasks.add(SigTask(i, p, useSignatureCipherField = false))
+                    }
+                }
+            }
+
+            if (sigTasks.isNotEmpty()) {
+                val sigChallenges = sigTasks.map { it.params["s"]!! }.distinct()
+                val requestOrder = listOf("sig" to sigChallenges)
+                val ejsSig =
+                    ejs.solve(
+                        playerUrl = playerUrl,
+                        fullPlayerJs = playerCode,
+                        requestOrder = requestOrder,
+                    )
+
+                for (task in sigTasks) {
+                    val s = task.params["s"]!!
+                    val solved = ejsSig.sigByChallenge[s]
+                    if (solved != null) {
+                        val url = task.params["url"]!!
+                        val sp = task.params["sp"] ?: "signature"
+                        val joiner = if ('?' in url) "&" else "?"
+                        val newUrl = "$url$joiner$sp=$solved"
+                        val fmt = working[task.index]
+                        working[task.index] =
+                            if (task.useSignatureCipherField) {
+                                fmt.copy(url = newUrl, signatureCipher = null)
+                            } else {
+                                fmt.copy(url = newUrl, cipher = null)
+                            }
+                    }
+                }
+
+                val failedSig = sigTasks.filter { ejsSig.sigByChallenge[it.params["s"]!!] == null }
+                if (failedSig.isNotEmpty()) {
+                    val solver = getOrCreateSolver(playerUrl, playerCode)
+                    for (task in failedSig) {
+                        val fmt = working[task.index]
+                        working[task.index] = processFormatWithSolver(solver, fmt)
+                    }
+                }
+            }
+
+            // --- n-parameter (batch EJS, then parser fallback) ---
+            data class NTask(val index: Int, val url: String, val nValue: String)
+
+            val nTasks = mutableListOf<NTask>()
+            for ((i, format) in working.withIndex()) {
+                val url = format.url ?: continue
+                val nMatch = Regex("[&?]n=([^&]+)").find(url) ?: continue
+                nTasks.add(NTask(i, url, nMatch.groupValues[1]))
+            }
+
+            if (nTasks.isNotEmpty()) {
+                val nChallenges = nTasks.map { it.nValue }.distinct()
+                val ejsN =
+                    ejs.solve(
+                        playerUrl = playerUrl,
+                        fullPlayerJs = playerCode,
+                        requestOrder = listOf("n" to nChallenges),
+                    )
+
+                for (task in nTasks) {
+                    val solved = ejsN.nByChallenge[task.nValue]
+                    if (solved != null) {
+                        val fmt = working[task.index]
+                        val newUrl = task.url.replace("n=${task.nValue}", "n=$solved")
+                        working[task.index] = fmt.copy(url = newUrl)
+                    }
+                }
+
+                val failedN = nTasks.filter { ejsN.nByChallenge[it.nValue] == null }
+                if (failedN.isNotEmpty()) {
+                    val solver = getOrCreateSolver(playerUrl, playerCode)
+                    for (task in failedN) {
+                        val fmt = working[task.index]
+                        working[task.index] = processFormatWithSolver(solver, fmt)
+                    }
+                }
+            }
+
+            // Logging (same as before)
+            val processedFormats = working.toList()
+            for ((i, format) in formats.withIndex()) {
+                val processed = processedFormats[i]
+                if (processed.width == null) {
+                    val hadCipher =
+                        !format.signatureCipher.isNullOrBlank() || !format.cipher.isNullOrBlank()
+                    if (hadCipher && processed.url.isNullOrBlank()) {
+                        YtLogger.w(
+                            TAG,
+                            "audio format cipher deobfuscation produced no url itag=${format.itag} playerUrl=$playerUrl",
+                        )
+                    }
+                    if (!hadCipher && format.url.isNullOrBlank()) {
+                        YtLogger.w(
+                            TAG,
+                            "audio format has no url and no cipher fields (DRM/SABR-only?) itag=${format.itag} mime=${format.mimeType}",
+                        )
+                    }
+                }
             }
 
             processedFormats
         }
 
-    /**
-     * Process a single format and deobfuscate its URL if needed.
-     */
-    private suspend fun processFormat(
-        playerUrl: String,
+    private suspend fun processFormatWithSolver(
+        solver: CachedSolver,
         format: com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format,
     ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format {
-        // Check if this format needs signature cipher deobfuscation
         val signatureCipher = format.signatureCipher
         if (!signatureCipher.isNullOrBlank()) {
-            val deobfuscatedUrl = deobfuscateSignatureCipher(playerUrl, signatureCipher)
-            if (deobfuscatedUrl != null) {
-                return format.copy(url = deobfuscatedUrl, signatureCipher = null)
+            val params = parseCipherParams(signatureCipher)
+            val url = params["url"] ?: return format
+            val signature = params["s"] ?: return format
+            val solvedSig = solver.sigSolver(signature)
+            if (solvedSig != null) {
+                val sigParam = params["sp"] ?: "signature"
+                val joiner = if ('?' in url) "&" else "?"
+                return format.copy(url = "$url$joiner$sigParam=$solvedSig", signatureCipher = null)
             }
         }
 
-        // Check if this format has a cipher field
         val cipher = format.cipher
         if (!cipher.isNullOrBlank()) {
-            val deobfuscatedUrl = deobfuscateSignatureCipher(playerUrl, cipher)
-            if (deobfuscatedUrl != null) {
-                return format.copy(url = deobfuscatedUrl, cipher = null)
+            val params = parseCipherParams(cipher)
+            val url = params["url"] ?: return format
+            val signature = params["s"] ?: return format
+            val solvedSig = solver.sigSolver(signature)
+            if (solvedSig != null) {
+                val sigParam = params["sp"] ?: "signature"
+                val joiner = if ('?' in url) "&" else "?"
+                return format.copy(url = "$url$joiner$sigParam=$solvedSig", cipher = null)
             }
         }
 
-        // Check if URL needs n-parameter processing
         val url = format.url
-        if (!url.isNullOrBlank() && url.contains("&n=")) {
-            val processedUrl = processNParameter(playerUrl, url)
+        if (!url.isNullOrBlank() && (url.contains("&n=") || url.contains("?n="))) {
+            val processedUrl = processNParameterWithSolver(solver, url)
             if (processedUrl != null) {
                 return format.copy(url = processedUrl)
             }
         }
 
         return format
+    }
+
+    private suspend fun processNParameterWithSolver(
+        solver: CachedSolver,
+        url: String,
+    ): String? {
+        val nMatch = Regex("[&?]n=([^&]+)").find(url) ?: return null
+        val nValue = nMatch.groupValues[1]
+        val solvedN = solver.nSolver(nValue) ?: return null
+        return url.replace("n=$nValue", "n=$solvedN")
     }
 
     /**
@@ -110,21 +258,26 @@ class YouTubeCipherService(
     ): String? =
         withContext(Dispatchers.Default) {
             try {
-                // Parse the cipher string (format: url=...&s=...&sp=...)
                 val params = parseCipherParams(cipher)
                 val url = params["url"] ?: return@withContext null
                 val signature = params["s"] ?: return@withContext null
-
-                // Get or create the solver
                 val solver = getOrCreateSolver(playerUrl)
-
-                // Solve the signature
-                val solvedSig = solver.sigSolver(signature)
-
+                val solvedSig =
+                    solver.sigSolver(signature).takeUnless { it.isNullOrBlank() }
+                        ?: run {
+                            val pc = solver.playerCode
+                            val r =
+                                ejs.solve(
+                                    playerUrl,
+                                    pc,
+                                    listOf("sig" to listOf(signature)),
+                                )
+                            r.sigByChallenge[signature]
+                        }
                 if (solvedSig != null) {
-                    // Replace the signature in the URL
                     val sigParam = params["sp"] ?: "signature"
-                    "$url&$sigParam=$solvedSig"
+                    val joiner = if ('?' in url) "&" else "?"
+                    "$url$joiner$sigParam=$solvedSig"
                 } else {
                     null
                 }
@@ -146,18 +299,21 @@ class YouTubeCipherService(
     ): String? =
         withContext(Dispatchers.Default) {
             try {
-                // Extract the n parameter value
                 val nMatch = Regex("[&?]n=([^&]+)").find(url)
                 val nValue = nMatch?.groupValues?.get(1) ?: return@withContext null
-
-                // Get or create the solver
                 val solver = getOrCreateSolver(playerUrl)
-
-                // Solve the n parameter
-                val solvedN = solver.nSolver(nValue)
-
+                val solvedN =
+                    solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
+                        ?: run {
+                            val r =
+                                ejs.solve(
+                                    playerUrl,
+                                    solver.playerCode,
+                                    listOf("n" to listOf(nValue)),
+                                )
+                            r.nByChallenge[nValue]
+                        }
                 if (solvedN != null) {
-                    // Replace the n parameter in the URL
                     url.replace("n=$nValue", "n=$solvedN")
                 } else {
                     null
@@ -167,22 +323,25 @@ class YouTubeCipherService(
             }
         }
 
-    /**
-     * Get or create a cached solver for the given player URL.
-     */
     private suspend fun getOrCreateSolver(playerUrl: String): CachedSolver {
         cacheMutex.withLock {
             cache[playerUrl]?.let { return it }
         }
-
-        // Download and parse the player JS
         val playerCode = downloadPlayerScript(playerUrl)
-        val solver = createSolver(playerUrl, playerCode)
+        return getOrCreateSolver(playerUrl, playerCode)
+    }
 
+    private suspend fun getOrCreateSolver(
+        playerUrl: String,
+        playerCode: String,
+    ): CachedSolver {
+        cacheMutex.withLock {
+            cache[playerUrl]?.let { return it }
+        }
+        val solver = createSolver(playerUrl, playerCode)
         cacheMutex.withLock {
             cache[playerUrl] = solver
         }
-
         return solver
     }
 
@@ -192,25 +351,21 @@ class YouTubeCipherService(
     private suspend fun downloadPlayerScript(playerUrl: String): String = httpClient.get(playerUrl).bodyAsText()
 
     /**
-     * Create a solver from the player JavaScript code using the parser.
+     * Create a solver from the player JavaScript code using the parser (QuickJS _solveN / _solveSig).
      */
     private suspend fun createSolver(
         playerUrl: String,
         playerCode: String,
     ): CachedSolver {
-        // Parse the player code to extract functions
         val parseResult = PlayerScriptParser.parse(playerCode)
-
-        // Generate solver script
         val solverScript = PlayerScriptParser.generateSolverScript(parseResult)
 
-        // Load everything into QuickJS
+        ejs.ensureLoaded()
         engine.setupYoutubeGlobals()
         if (solverScript.isNotBlank()) {
             engine.evaluate(solverScript)
         }
 
-        // Create solver functions using runBlocking for suspend calls in lambdas
         val nSolver: suspend (String) -> String? = { input ->
             if (parseResult.nFunctionCode != null) {
                 try {
@@ -237,7 +392,7 @@ class YouTubeCipherService(
             }
         }
 
-        return CachedSolver(playerUrl, nSolver, sigSolver)
+        return CachedSolver(playerUrl, playerCode, nSolver, sigSolver)
     }
 
     /**

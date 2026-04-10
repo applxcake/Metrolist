@@ -1,24 +1,44 @@
 package com.metrolist.shared.youtube.extraction
 
+import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import kotlin.time.Clock
 
 class YtConfigParserImpl(
     private val httpClient: HttpClient,
+    private val innerTube: InnerTube,
 ) : YtConfigParser {
     companion object {
         private const val TAG = "YtConfigParser"
     }
 
-    override suspend fun fetchConfig(videoId: String): PlayerConfig {
+    override suspend fun fetchConfig(
+        videoId: String,
+        useLoginCookies: Boolean,
+    ): PlayerConfig {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val watchUrl = "https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1"
-        YtLogger.d(TAG, "fetchConfig start videoId=$videoId")
-        val html = httpClient.get(watchUrl).bodyAsText()
+        val c = innerTube.cookie?.trim().orEmpty()
+        val attachCookie = useLoginCookies && c.isNotEmpty()
+        YtLogger.d(TAG, "fetchConfig start videoId=$videoId useLoginCookies=$useLoginCookies attachCookie=$attachCookie")
+        val html =
+            httpClient.get(watchUrl) {
+                header(HttpHeaders.UserAgent, YouTubeClient.USER_AGENT_WEB)
+                if (attachCookie) {
+                    header(HttpHeaders.Cookie, c)
+                }
+                header(
+                    HttpHeaders.AcceptLanguage,
+                    "${innerTube.locale.hl}-${innerTube.locale.gl},${innerTube.locale.hl};q=0.9",
+                )
+            }.bodyAsText()
 
         val playerUrl = extractPlayerUrl(html)
         val sts = extractSignatureTimestamp(html)

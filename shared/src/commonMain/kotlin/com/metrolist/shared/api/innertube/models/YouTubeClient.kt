@@ -141,8 +141,16 @@ data class YouTubeClient(
             clientVersion = "21.03.38",
             clientId = "3",
             userAgent = "com.google.android.youtube/21.03.38 (Linux; U; Android 14) gzip",
+            osName = "Android",
+            osVersion = "14",
+            deviceMake = "Google",
+            deviceModel = "Pixel 8",
+            androidSdkVersion = "34",
+            buildId = "AP3A.241005.015.A2",
+            cronetVersion = "132.0.6834.0",
+            packageName = "com.google.android.youtube",
             loginSupported = true,
-            useSignatureTimestamp = true
+            useSignatureTimestamp = true,
         )
 
         /**

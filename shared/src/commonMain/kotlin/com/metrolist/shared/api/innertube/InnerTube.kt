@@ -67,6 +67,10 @@ class InnerTube(
 
     var useLoginForBrowse: Boolean = false
 
+    /** SAPISID present so SAPISIDHASH auth can be sent for [YouTubeClient.loginSupported] clients. */
+    fun hasSapCookieAuth(): Boolean =
+        !cookie.isNullOrBlank() && cookieMap.containsKey("SAPISID")
+
     private fun HttpRequestBuilder.ytClient(
         client: YouTubeClient,
         setLogin: Boolean = false,
@@ -85,6 +89,10 @@ class InnerTube(
             append("X-YouTube-Client-Version", client.clientVersion)
             append("X-Origin", origin)
             append("Referer", referer)
+            append(
+                "Accept-Language",
+                "${locale.hl}-${locale.gl},${locale.hl};q=0.9",
+            )
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookieValue ->
@@ -166,9 +174,12 @@ class InnerTube(
         poToken: String? = null,
     ) = withRetry(operation = "player:${client.clientName}:$videoId") {
         val startTime = Clock.System.now().toEpochMilliseconds()
+        val hasCookie = !cookie.isNullOrBlank()
+        val hasSapisid = "SAPISID" in cookieMap
+        val authHeaderEligible = client.loginSupported
         YtLogger.d(
             TAG,
-            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null}",
+            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null} loginSupported=${client.loginSupported} loginRequired=${client.loginRequired} hasCookie=$hasCookie hasSapisid=$hasSapisid authEligible=$authHeaderEligible hasDataSync=${!dataSyncId.isNullOrBlank()}",
         )
         val response = httpClient.post("player") {
             ytClient(client, setLogin = true)
@@ -187,7 +198,7 @@ class InnerTube(
                         },
                     thirdParty =
                         if (client.isEmbedded) {
-                            PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com")
+                            PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
                         } else {
                             null
                         },

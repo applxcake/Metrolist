@@ -27,7 +27,7 @@ class PlayerClientDirector(
 
     companion object {
         private const val TAG = "PlayerClientDirector"
-        private const val PO_TOKEN_FETCH_TIMEOUT_MS = 5_000L
+        private const val PO_TOKEN_FETCH_TIMEOUT_MS = 18_000L
     }
 
     suspend fun fetchPlayerResponses(
@@ -50,7 +50,9 @@ class PlayerClientDirector(
                 client = client,
                 videoId = videoId,
                 playerConfig = playerConfig,
-                allowUntokenizedWebPoClient = hints.isExplicit == true,
+                allowUntokenizedWebPoClient =
+                    hints.isExplicit == true ||
+                        (client.useWebPoTokens && innerTube.hasSapCookieAuth()),
             )
             if (attempt != null) {
                 val result = ClientResult(client.clientName, client.userAgent, attempt.response, usedPoToken = attempt.usedPoToken)
@@ -115,9 +117,9 @@ class PlayerClientDirector(
             if (isPlayable(initialResponse)) {
                 if (!client.useWebPoTokens || allowUntokenizedWebPoClient) {
                     if (client.useWebPoTokens && allowUntokenizedWebPoClient) {
-                        YtLogger.w(
+                        YtLogger.d(
                             TAG,
-                            "client=${client.clientName} explicit path allowing untokenized playable response",
+                            "client=${client.clientName} allowing untokenized playable response (explicit or SAPISID session)",
                         )
                     }
                     return ClientAttempt(initialResponse, usedPoToken = false)
@@ -139,7 +141,7 @@ class PlayerClientDirector(
 
             val tokenStart = Clock.System.now().toEpochMilliseconds()
             val token = withTimeoutOrNull(PO_TOKEN_FETCH_TIMEOUT_MS) {
-                tokenProvider.getPoToken(videoId)
+                tokenProvider.getPoToken(videoId, innerTube.cookie)
             }
             val tokenElapsed = Clock.System.now().toEpochMilliseconds() - tokenStart
             YtLogger.d(

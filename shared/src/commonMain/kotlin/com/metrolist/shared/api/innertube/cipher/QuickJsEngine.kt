@@ -16,6 +16,30 @@ import kotlinx.coroutines.withContext
  * Based on yt-dlp's QuickJS integration approach.
  */
 class QuickJsEngine {
+    companion object {
+        /** Valid JavaScript double-quoted string literal for passing into evaluated calls. */
+        internal fun jsStringLiteral(s: String): String =
+            buildString(s.length + 2) {
+                append('"')
+                for (c in s) {
+                    when (c) {
+                        '\\' -> append("\\\\")
+                        '"' -> append("\\\"")
+                        '\n' -> append("\\n")
+                        '\r' -> append("\\r")
+                        '\t' -> append("\\t")
+                        else ->
+                            if (c.code < 0x20) {
+                                append("\\u%04x".format(c.code))
+                            } else {
+                                append(c)
+                            }
+                    }
+                }
+                append('"')
+            }
+    }
+
     private val mutex = Mutex()
     private var quickJs: QuickJs? = null
 
@@ -63,7 +87,7 @@ class QuickJsEngine {
                 val paramsStr =
                     params.joinToString(", ") { param ->
                         when (param) {
-                            is String -> """"$param"""
+                            is String -> jsStringLiteral(param)
                             is Number -> param.toString()
                             null -> "null"
                             else -> param.toString()

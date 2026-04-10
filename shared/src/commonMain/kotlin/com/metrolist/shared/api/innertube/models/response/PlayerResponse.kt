@@ -2,6 +2,7 @@ package com.metrolist.shared.api.innertube.models.response
 
 import com.metrolist.shared.api.innertube.models.Thumbnails
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class PlayerResponse(
@@ -35,6 +36,7 @@ data class PlayerResponse(
             val approxDurationMs: String? = null,
             val audioSampleRate: Int? = null,
             val audioChannels: Int? = null,
+            @JsonNames("signature_cipher")
             val signatureCipher: String? = null,
             val cipher: String? = null,
         ) {

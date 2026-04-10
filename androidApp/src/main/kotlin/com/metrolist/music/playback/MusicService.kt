@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
+import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -24,6 +25,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.StreamResolveException
 import com.metrolist.shared.youtube.playback.StreamResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +41,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -70,6 +75,10 @@ class MusicService : MediaSessionService(), KoinComponent {
     private var discordPreferenceJob: Job? = null
     private var discordPresenceObserverJob: Job? = null
     private val PAUSE_TOLERANCE_MS = 30_000L
+    private data class PlaybackFetchResult(
+        val resource: PlaybackResource? = null,
+        val errorReason: String? = null,
+    )
 
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
@@ -125,6 +134,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 } catch (e: Exception) {
                     Timber.tag(TAG).e(e, "refresh failed videoId=%s", failure.videoId)
                     Log.e("MusicService", "Failed to refresh stream for ${failure.videoId}", e)
+                    showPlaybackErrorToast(reasonFromThrowable(e))
                 }
             }
         }
@@ -374,11 +384,12 @@ class MusicService : MediaSessionService(), KoinComponent {
         if (url.isBlank()) {
             Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
             serviceScope.launch {
-                val resource = fetchPlaybackResource(song)
-                if (resource != null) {
-                    player.play(song, resource)
+                val result = fetchPlaybackResource(song)
+                if (result.resource != null) {
+                    player.play(song, result.resource)
                 } else {
                     Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
+                    showPlaybackErrorToast(result.errorReason ?: "Unable to play this track.")
                 }
             }
         } else {
@@ -402,7 +413,8 @@ class MusicService : MediaSessionService(), KoinComponent {
             val queueStart = android.os.SystemClock.elapsedRealtime()
 
             songs.forEach { song ->
-                val resource = fetchPlaybackResource(song)
+                val result = fetchPlaybackResource(song)
+                val resource = result.resource
                 if (resource != null) {
                     validSongs.add(song)
                     mediaItems.add(
@@ -433,15 +445,16 @@ class MusicService : MediaSessionService(), KoinComponent {
                 player.playQueueItems(mediaItems, validSongs, validStartIndex)
             } else {
                 Timber.tag(TAG).w("playQueue failed: no playable items")
+                showPlaybackErrorToast("Unable to play this queue: no playable tracks were found.")
             }
         }
     }
 
-    private suspend fun fetchPlaybackResource(song: SongItem): PlaybackResource? {
+    private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult {
         return fetchPlaybackResource(song.id, song.toContentHints())
     }
 
-    private suspend fun fetchPlaybackResource(videoId: String): PlaybackResource? {
+    private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
         val currentSong = player.currentSong.value
         val hints = if (currentSong?.id == videoId) currentSong.toContentHints() else com.metrolist.shared.youtube.extraction.models.ContentHints()
         return fetchPlaybackResource(videoId, hints)
@@ -450,7 +463,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     private suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
-    ): PlaybackResource? = withContext(Dispatchers.IO) {
+    ): PlaybackFetchResult = withContext(Dispatchers.IO) {
         val startTime = android.os.SystemClock.elapsedRealtime()
         try {
             val resolver = GlobalYouTubeRepository.streamResolver
@@ -462,10 +475,10 @@ class MusicService : MediaSessionService(), KoinComponent {
                     android.os.SystemClock.elapsedRealtime() - startTime,
                     resource.headers.size,
                 )
-                resource
+                PlaybackFetchResult(resource = resource)
             } else {
                 val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                url?.let {
+                val resource = url?.let {
                     Timber.tag(TAG).d(
                         "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
                         videoId,
@@ -479,11 +492,36 @@ class MusicService : MediaSessionService(), KoinComponent {
                         expiresAt = null
                     )
                 }
+                if (resource != null) PlaybackFetchResult(resource = resource) else PlaybackFetchResult(errorReason = "No stream URL returned for this track.")
             }
         } catch (e: Exception) {
+            val reason = reasonFromThrowable(e)
             Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms", videoId, android.os.SystemClock.elapsedRealtime() - startTime)
             Log.e("MusicService", "Failed to fetch playback resource for $videoId", e)
-            null
+            PlaybackFetchResult(errorReason = reason)
         }
     }
+
+    private fun showPlaybackErrorToast(reason: String) {
+        Toast.makeText(
+            applicationContext,
+            "Playback error: $reason",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+
+    private fun reasonFromThrowable(error: Throwable): String =
+        when (error) {
+            is StreamResolveException ->
+                when (error.reason) {
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit content is not supported yet."
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM -> "No playable audio stream was found."
+                    StreamResolveException.Reason.NETWORK -> "Could not reach YouTube to fetch stream data."
+                    StreamResolveException.Reason.UNKNOWN -> "Unknown stream resolution error."
+                }
+            is UnknownHostException -> "No internet connection."
+            is SocketTimeoutException -> "Connection timed out while loading audio."
+            is IOException -> "Network I/O error while loading audio."
+            else -> error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+        }
 }

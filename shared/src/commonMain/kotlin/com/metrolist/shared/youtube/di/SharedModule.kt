@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.di
 
+import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.youtube.extraction.*
@@ -9,7 +10,7 @@ import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import org.koin.dsl.module
 
 val sharedModule = module {
-    single<YtConfigParser> { YtConfigParserImpl(get()) }
+    single<YtConfigParser> { YtConfigParserImpl(get(), get()) }
 
     single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
 
@@ -30,6 +31,7 @@ val sharedModule = module {
             configParser = get(),
             clientDirector = get(),
             cipherService = get(),
+            innerTube = get<InnerTube>(),
         )
     }
 
