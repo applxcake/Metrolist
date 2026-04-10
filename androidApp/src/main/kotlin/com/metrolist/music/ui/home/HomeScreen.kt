@@ -337,7 +337,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
 
         item {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(ap.distinctBy { it.id }) { index, item ->
@@ -427,7 +427,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(song) { _, item ->
                     YtGridItem(item = item, onClick = {
@@ -465,35 +465,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
-    /* TODO: not sure what to do with this, this causes duplicate sections but at the same time it adds duplicate sections,
-        maybe we can use really only use this when the user is logged out when theres little to no sections */
-    /* homePageSections.forEach { section ->
-        // Filter out certain sections in order to prevent duplicates (e.g. there might be 2 "Quick Picks" sections)
-        if (!section.title.contains("([Qq]uick\\s?picks?|made\\sfor\\syou|for\\syou)".toRegex())) {
-            item { SectionTitle(title = section.title, label = section.subtitle) }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    itemsIndexed(section.items) { _, item ->
-                        YtGridItem(
-                            item = item,
-                            onClick = {
-                                handleItemClick(
-                                    item,
-                                    onNavigateToAlbum,
-                                    onNavigateToArtist,
-                                    onNavigateToPlaylist,
-                                    onNavigateToPodcast,
-                                    playerConnection,
-                                    scope
-                                )
-                            },
-                        )
-                    }
+    uiState.sections.forEach { section ->
+        item { SectionTitle(title = section.title, label = section.subtitle) }
+
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(section.items) { _, item ->
+                    YtGridItem(
+                        item = item,
+                        onClick = {
+                            handleItemClick(
+                                item,
+                                onNavigateToAlbum,
+                                onNavigateToArtist,
+                                onNavigateToPlaylist,
+                                onNavigateToPodcast,
+                                playerConnection,
+                                scope
+                            )
+                        },
+                    )
                 }
             }
         }
-    } */
+    }
 }

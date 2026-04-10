@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 data class CommunityPlaylistItem(
     val playlist: PlaylistItem,
@@ -137,8 +138,8 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                     )
                 },
             )
-        } catch (_: Exception) {
-            // Ignore database errors
+        } catch (e: Exception) {
+            Timber.e(e,"Failed to fetch local playlists!")
         }
 
         // Fetch YouTube Music playlists
@@ -159,8 +160,8 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                     )
                 }
             }
-        } catch (_: Exception) {
-            // Ignore YouTube API errors
+        } catch (e: Exception) {
+            Timber.e(e,"Failed to YouTube music playlists!")
         }
 
         return playlists
@@ -332,7 +333,9 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                 title.contains("mood") || title.contains("genre") ||
                 title.contains("podcast") || title.contains("episode") ||
                 title.contains("similar") || title.contains("recap") ||
-                title.contains("rewind") || title.contains("wrapped")
+                title.contains("rewind") || title.contains("wrapped") ||
+                title.contains("from the community") || title.contains("community") ||
+                title.contains("forgotten favorites") || title.contains("favorites")
     }
 
     data class HomeUiState(
