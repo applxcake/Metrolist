@@ -133,7 +133,8 @@ fun PlayerScreen(
     var isDraggingSlider by remember { mutableStateOf(false) }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
-    val playerBackground = PlayerBackgroundStyle.GRADIENT
+    /* TODO: do not hardcode this */
+    val playerBackground = PlayerBackgroundStyle.DEFAULT
 
     val textBackgroundColor by animateColorAsState(
         targetValue =
@@ -311,6 +312,7 @@ fun PlayerScreen(
                     )
                 }
 
+                /* TODO: make these work */
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilledIconButton(
                         onClick = { viewModel.shareSong() },

@@ -57,9 +57,7 @@ fun InteractiveSongItem(
             .clickable { onPlayClick(song) }
             .animateContentSize(),
         colors = CardDefaults.cardColors(
-            containerColor = if (isCurrentSong)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            else MaterialTheme.colorScheme.surface
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
