@@ -1,0 +1,54 @@
+package com.metrolist.music.ui.components
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+fun ErrorBox(error: String) {
+    val context = LocalContext.current
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    Box {
+        SelectionContainer(
+            Modifier
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainer,
+                    MaterialTheme.shapes.extraSmall
+                )
+                .padding(16.dp)
+                .horizontalScroll(rememberScrollState())
+                .clickable(
+                    onClick = {
+                        cm.setPrimaryClip(ClipData.newPlainText("text", error))
+                        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                    }
+                )
+        ) {
+            Text(
+                text = error,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                lineHeight = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(end = 48.dp)
+            )
+        }
+    }
+}

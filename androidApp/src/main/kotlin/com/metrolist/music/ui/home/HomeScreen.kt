@@ -58,6 +58,7 @@ import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
 import com.metrolist.music.ui.components.CommunityPlaylistCard
+import com.metrolist.music.ui.components.ErrorBox
 import com.metrolist.music.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.music.ui.components.QuickPicksHorizontalGrid
 import com.metrolist.music.ui.components.SectionTitle
@@ -214,7 +215,7 @@ fun HomeScreen(
                     }
 
                     /* TODO: implement recap playlists and also new releases (it's already in the view model) */
-                    !uiState.isLoading -> {
+                    !uiState.isLoading && uiState.error.isNullOrBlank() -> {
                         renderHomeSections(
                             uiState = uiState,
                             selectedChip = selectedChip,
@@ -228,6 +229,17 @@ fun HomeScreen(
                             playerConnection = playerConnection,
                             scope = scope,
                         )
+                    }
+
+                    !uiState.error.isNullOrBlank() -> {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Text("An error occurred :(")
+                                ErrorBox(uiState.error!!)
+                            }
+                        }
                     }
                 }
             }
