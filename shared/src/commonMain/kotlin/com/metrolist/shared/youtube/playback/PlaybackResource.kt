@@ -8,4 +8,9 @@ data class PlaybackResource(
     val headers: Map<String, String>,
     val loudnessDb: Double?,
     val expiresAt: Instant?,
+    val contentLengthBytes: Long? = null,
+    val clientName: String = "unknown",
+    val profileId: String = "unknown",
+    val requireBoundedRange: Boolean = true,
+    val rangeChunkSizeBytes: Long = 1_048_576L,
 )

@@ -10,17 +10,41 @@ class DefaultStreamResolver(
 ) : StreamResolver {
     companion object {
         private const val TAG = "StreamResolver"
+        private const val FAILED_PROFILE_TTL_MS = 120_000L
     }
+
+    private val failedProfilesByVideo = mutableMapOf<String, MutableMap<String, Long>>()
 
     override suspend fun resolve(videoId: String, hints: ContentHints): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
+        val excludedClients = collectActiveFailedClients(videoId, startTime)
         YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints")
-        val stream = extractor.extract(videoId, hints)
-            ?: throw IllegalStateException("Unable to resolve stream for $videoId")
+        var stream = extractor.extract(
+            videoId = videoId,
+            hints = hints,
+            excludedClients = excludedClients,
+        )
+        if (stream == null && excludedClients.isNotEmpty()) {
+            YtLogger.w(
+                TAG,
+                "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
+            )
+            clearVideoFailures(videoId)
+            stream = extractor.extract(videoId = videoId, hints = hints)
+        }
+        if (stream == null && hints.isExplicit != true) {
+            val explicitHints = hints.copy(isExplicit = true)
+            YtLogger.w(
+                TAG,
+                "resolve retryAsExplicit videoId=$videoId originalHints=$hints retryHints=$explicitHints",
+            )
+            stream = extractor.extract(videoId = videoId, hints = explicitHints)
+        }
+        stream ?: throw IllegalStateException("Unable to resolve stream for $videoId")
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
             TAG,
-            "resolve success videoId=$videoId client=${stream.clientName} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} elapsed=${elapsed}ms",
+            "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
         )
         return stream.toPlaybackResource(videoId)
     }
@@ -30,6 +54,18 @@ class DefaultStreamResolver(
         return resolve(videoId, hints)
     }
 
+    override fun reportPlaybackFailure(videoId: String, clientName: String?, responseCode: Int?) {
+        if (clientName.isNullOrBlank()) return
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
+        val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
+        failures[clientName] = expiresAt
+        YtLogger.w(
+            TAG,
+            "profile failure recorded videoId=$videoId client=$clientName http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+        )
+    }
+
     private fun com.metrolist.shared.youtube.extraction.models.ExtractedStream.toPlaybackResource(videoId: String) =
         PlaybackResource(
             videoId = videoId,
@@ -37,5 +73,25 @@ class DefaultStreamResolver(
             headers = headers,
             loudnessDb = loudnessDb,
             expiresAt = expiresAt,
+            contentLengthBytes = contentLengthBytes,
+            clientName = clientName,
+            profileId = profileId,
+            requireBoundedRange = requireBoundedRange,
+            rangeChunkSizeBytes = rangeChunkSizeBytes,
         )
+
+    private fun collectActiveFailedClients(videoId: String, nowMs: Long): Set<String> {
+        val failures = failedProfilesByVideo[videoId] ?: return emptySet()
+        val active = failures.filterValues { it > nowMs }
+        failedProfilesByVideo[videoId] = active.toMutableMap()
+        if (active.isEmpty()) {
+            failedProfilesByVideo.remove(videoId)
+            return emptySet()
+        }
+        return active.keys
+    }
+
+    private fun clearVideoFailures(videoId: String) {
+        failedProfilesByVideo.remove(videoId)
+    }
 }

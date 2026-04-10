@@ -27,29 +27,34 @@ class PlayerClientDirector(
 
     companion object {
         private const val TAG = "PlayerClientDirector"
-        private const val PO_TOKEN_FETCH_TIMEOUT_MS = 2_500L
+        private const val PO_TOKEN_FETCH_TIMEOUT_MS = 5_000L
     }
 
     suspend fun fetchPlayerResponses(
         videoId: String,
         playerConfig: PlayerConfig,
         hints: ContentHints,
+        excludedClients: Set<String> = emptySet(),
     ): List<ClientResult> {
         val startTime = Clock.System.now().toEpochMilliseconds()
         ensureVisitorData(playerConfig)
         val clients = fallbackStrategy.resolveClients(hints)
+            .filterNot { it.clientName in excludedClients }
         YtLogger.d(
             TAG,
-            "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString { it.clientName }} hints=$hints",
+            "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString { it.clientName }} excluded=${excludedClients.joinToString()} hints=$hints",
         )
-        var firstPlayable: ClientResult? = null
+        val playableResults = mutableListOf<ClientResult>()
         for (client in clients) {
-            val attempt = tryPlayer(client, videoId, playerConfig)
+            val attempt = tryPlayer(
+                client = client,
+                videoId = videoId,
+                playerConfig = playerConfig,
+                allowUntokenizedWebPoClient = hints.isExplicit == true,
+            )
             if (attempt != null) {
-                val result = ClientResult(client.clientName, attempt.response, usedPoToken = attempt.usedPoToken)
-                if (firstPlayable == null) {
-                    firstPlayable = result
-                }
+                val result = ClientResult(client.clientName, client.userAgent, attempt.response, usedPoToken = attempt.usedPoToken)
+                playableResults += result
 
                 if (hasDirectAudioUrl(attempt.response)) {
                     YtLogger.d(
@@ -74,12 +79,12 @@ class PlayerClientDirector(
         }
 
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-        if (firstPlayable != null) {
+        if (playableResults.isNotEmpty()) {
             YtLogger.d(
                 TAG,
-                "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${firstPlayable.clientName} elapsed=${elapsed}ms",
+                "fetchPlayerResponses done videoId=$videoId playableClients=${playableResults.size}/${clients.size} selected=${playableResults.first().clientName} elapsed=${elapsed}ms",
             )
-            return listOf(firstPlayable)
+            return playableResults
         }
 
         YtLogger.d(TAG, "fetchPlayerResponses done videoId=$videoId playableClients=0/${clients.size} elapsed=${elapsed}ms")
@@ -101,12 +106,27 @@ class PlayerClientDirector(
         client: YouTubeClient,
         videoId: String,
         playerConfig: PlayerConfig,
+        allowUntokenizedWebPoClient: Boolean,
     ): ClientAttempt? =
         try {
             // Fast path: try once without PO token first.
             val initialResponse = requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = null)
                 ?: return null
-            if (isPlayable(initialResponse)) return ClientAttempt(initialResponse, usedPoToken = false)
+            if (isPlayable(initialResponse)) {
+                if (!client.useWebPoTokens || allowUntokenizedWebPoClient) {
+                    if (client.useWebPoTokens && allowUntokenizedWebPoClient) {
+                        YtLogger.w(
+                            TAG,
+                            "client=${client.clientName} explicit path allowing untokenized playable response",
+                        )
+                    }
+                    return ClientAttempt(initialResponse, usedPoToken = false)
+                }
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} playableWithoutPoToken=true enforcingPoTokenForGvsStability=true",
+                )
+            }
 
             if (!client.useWebPoTokens) return null
             if (initialResponse.playabilityStatus.status == "LOGIN_REQUIRED") {
@@ -133,6 +153,10 @@ class PlayerClientDirector(
             if (isPlayable(tokenizedResponse)) {
                 ClientAttempt(tokenizedResponse, usedPoToken = true)
             } else {
+                YtLogger.w(
+                    TAG,
+                    "client=${client.clientName} tokenized response not playable status=${tokenizedResponse.playabilityStatus.status}",
+                )
                 null
             }
         } catch (e: Exception) {

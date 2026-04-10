@@ -185,6 +185,12 @@ class InnerTube(
                         } else {
                             null
                         },
+                    thirdParty =
+                        if (client.isEmbedded) {
+                            PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com")
+                        } else {
+                            null
+                        },
                     serviceIntegrityDimensions =
                         if (client.useWebPoTokens && poToken != null) {
                             PlayerBody.ServiceIntegrityDimensions(poToken)

@@ -9,6 +9,7 @@ data class PlayerBody(
     val videoId: String,
     val playlistId: String? = null,
     val playbackContext: PlaybackContext? = null,
+    val thirdParty: ThirdParty? = null,
     val serviceIntegrityDimensions: ServiceIntegrityDimensions? = null,
     val contentCheckOk: Boolean = true,
     val racyCheckOk: Boolean = true,
@@ -26,5 +27,10 @@ data class PlayerBody(
     @Serializable
     data class ServiceIntegrityDimensions(
         val poToken: String
+    )
+
+    @Serializable
+    data class ThirdParty(
+        val embedUrl: String,
     )
 }

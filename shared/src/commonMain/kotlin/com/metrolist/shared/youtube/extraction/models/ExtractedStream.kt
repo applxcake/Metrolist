@@ -8,6 +8,10 @@ data class ExtractedStream(
     val headers: Map<String, String>,
     val loudnessDb: Double?,
     val expiresAt: Instant?,
+    val contentLengthBytes: Long?,
     val itag: Int,
     val clientName: String,
+    val profileId: String,
+    val requireBoundedRange: Boolean,
+    val rangeChunkSizeBytes: Long,
 )

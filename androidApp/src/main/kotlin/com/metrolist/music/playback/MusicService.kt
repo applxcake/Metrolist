@@ -92,28 +92,39 @@ class MusicService : MediaSessionService(), KoinComponent {
         Timber.tag(TAG).d("onCreate service init start")
         player = ExoMusicPlayer()
         player.initialize(this)
-        player.onStreamExpired = { videoId ->
+        player.onStreamExpired = { failure ->
             serviceScope.launch {
                 try {
                     val song = player.currentSong.value ?: return@launch
                     val refreshStart = android.os.SystemClock.elapsedRealtime()
-                    Timber.tag(TAG).w(
-                        "stream expired, refreshing videoId=%s songId=%s",
-                        videoId,
-                        song.id,
+                    streamResolver.reportPlaybackFailure(
+                        videoId = failure.videoId,
+                        clientName = failure.clientName,
+                        responseCode = failure.responseCode,
                     )
-                    val resource = streamResolver.refresh(videoId, song.toContentHints())
+                    Timber.tag(TAG).w(
+                        "stream expired, refreshing videoId=%s songId=%s client=%s profile=%s host=%s httpCode=%d",
+                        failure.videoId,
+                        song.id,
+                        failure.clientName ?: "unknown",
+                        failure.profileId ?: "unknown",
+                        failure.urlHost ?: "unknown",
+                        failure.responseCode,
+                    )
+                    val resource = streamResolver.refresh(failure.videoId, song.toContentHints())
                     val currentPos = player.currentPosition.value
                     Timber.tag(TAG).d(
-                        "refresh success videoId=%s elapsed=%dms resumePosition=%d",
-                        videoId,
+                        "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
+                        failure.videoId,
                         android.os.SystemClock.elapsedRealtime() - refreshStart,
                         currentPos,
+                        resource.clientName,
+                        resource.profileId,
                     )
                     player.play(song, resource, currentPos)
                 } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "refresh failed videoId=%s", videoId)
-                    Log.e("MusicService", "Failed to refresh stream for $videoId", e)
+                    Timber.tag(TAG).e(e, "refresh failed videoId=%s", failure.videoId)
+                    Log.e("MusicService", "Failed to refresh stream for ${failure.videoId}", e)
                 }
             }
         }
