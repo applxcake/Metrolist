@@ -85,6 +85,7 @@ class InnerTube(
         val endpoint = url.encodedPath.removePrefix("/")
         url("$apiBase/$endpoint")
         parameter("prettyPrint", false)
+        userAgent(client.userAgent)
     }
 
     private suspend fun <T> withRetry(
