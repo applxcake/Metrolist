@@ -74,10 +74,17 @@ class MusicService : MediaSessionService(), KoinComponent {
     private var discordUpdateJob: Job? = null
     private var discordPreferenceJob: Job? = null
     private var discordPresenceObserverJob: Job? = null
+    private var queuePopulationJob: Job? = null
     private val PAUSE_TOLERANCE_MS = 30_000L
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
+    )
+
+    private data class QueueSeedResult(
+        val mediaItem: MediaItem,
+        val song: SongItem,
+        val originalIndex: Int,
     )
 
     inner class MusicBinder : Binder() {
@@ -360,6 +367,7 @@ class MusicService : MediaSessionService(), KoinComponent {
 
     override fun onDestroy() {
         super.onDestroy()
+        queuePopulationJob?.cancel()
         cleanupDiscord()
         discordScope.cancel()
         serviceScope.cancel()
@@ -371,6 +379,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     }
 
     fun playSong(song: SongItem, resource: PlaybackResource) {
+        queuePopulationJob?.cancel()
         Timber.tag(TAG).d(
             "playSong direct resource songId=%s title=%s hasHeaders=%s",
             song.id,
@@ -381,6 +390,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     }
 
     fun playSong(song: SongItem, url: String) {
+        queuePopulationJob?.cancel()
         if (url.isBlank()) {
             Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
             serviceScope.launch {
@@ -408,50 +418,129 @@ class MusicService : MediaSessionService(), KoinComponent {
     fun playQueue(songs: List<SongItem>, startIndex: Int = 0) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
         serviceScope.launch {
-            val mediaItems = mutableListOf<MediaItem>()
-            val validSongs = mutableListOf<SongItem>()
             val queueStart = android.os.SystemClock.elapsedRealtime()
+            val seed = resolveQueueSeed(songs, startIndex)
 
-            songs.forEach { song ->
-                val result = fetchPlaybackResource(song)
-                val resource = result.resource
-                if (resource != null) {
-                    validSongs.add(song)
-                    mediaItems.add(
-                        MediaItem.Builder()
-                            .setMediaId(song.id)
-                            .setUri(resource.url)
-                            .setMediaMetadata(
-                                androidx.media3.common.MediaMetadata.Builder()
-                                    .setTitle(song.title)
-                                    .setArtist(song.artists.joinToString(", ") { it.name })
-                                    .setAlbumTitle(song.album?.name)
-                                    .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })
-                                    .build()
-                            )
-                            .build()
-                    )
-                }
-            }
-
-            if (mediaItems.isNotEmpty()) {
-                val validStartIndex = startIndex.coerceIn(0, mediaItems.size - 1)
-                Timber.tag(TAG).d(
-                    "playQueue resolved valid=%d/%d elapsed=%dms",
-                    mediaItems.size,
-                    songs.size,
-                    android.os.SystemClock.elapsedRealtime() - queueStart,
-                )
-                player.playQueueItems(mediaItems, validSongs, validStartIndex)
-            } else {
+            if (seed == null) {
                 Timber.tag(TAG).w("playQueue failed: no playable items")
                 showPlaybackErrorToast("Unable to play this queue: no playable tracks were found.")
+                return@launch
+            }
+
+            queuePopulationJob?.cancel()
+            player.playQueueItems(listOf(seed.mediaItem), listOf(seed.song), 0)
+
+            val seedResolveElapsed = android.os.SystemClock.elapsedRealtime() - queueStart
+            Timber.tag(TAG).d(
+                "playQueue seededPlayback songId=%s originalIndex=%d seedResolveMs=%d totalQueue=%d",
+                seed.song.id,
+                seed.originalIndex,
+                seedResolveElapsed,
+                songs.size,
+            )
+
+            queuePopulationJob = serviceScope.launch {
+                appendRemainingQueueItems(
+                    songs = songs,
+                    seedOriginalIndex = seed.originalIndex,
+                    queueStartTimeMs = queueStart,
+                )
             }
         }
     }
 
     private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult {
         return fetchPlaybackResource(song.id, song.toContentHints())
+    }
+
+    private suspend fun resolveQueueSeed(songs: List<SongItem>, startIndex: Int): QueueSeedResult? {
+        if (songs.isEmpty()) return null
+
+        val boundedStartIndex = startIndex.coerceIn(0, songs.lastIndex)
+        val probeOrder = mutableListOf<Int>()
+        probeOrder.add(boundedStartIndex)
+        for (offset in 1 until songs.size) {
+            probeOrder.add((boundedStartIndex + offset) % songs.size)
+        }
+
+        for (index in probeOrder) {
+            val song = songs[index]
+            val result = fetchPlaybackResource(song)
+            val resource = result.resource
+            if (resource != null) {
+                return QueueSeedResult(
+                    mediaItem = buildStreamMediaItem(song, resource),
+                    song = song,
+                    originalIndex = index,
+                )
+            }
+            Timber.tag(TAG).w(
+                "playQueue seed skip songId=%s reason=%s",
+                song.id,
+                result.errorReason ?: "unknown",
+            )
+        }
+
+        return null
+    }
+
+    private suspend fun appendRemainingQueueItems(
+        songs: List<SongItem>,
+        seedOriginalIndex: Int,
+        queueStartTimeMs: Long,
+    ) {
+        if (songs.size <= 1) {
+            Timber.tag(TAG).d(
+                "playQueue append complete appended=%d/%d elapsed=%dms",
+                0,
+                songs.size,
+                android.os.SystemClock.elapsedRealtime() - queueStartTimeMs,
+            )
+            return
+        }
+
+        var appendedCount = 0
+        for (offset in 1 until songs.size) {
+            val index = (seedOriginalIndex + offset) % songs.size
+            val song = songs[index]
+            val result = fetchPlaybackResource(song)
+            val resource = result.resource
+            if (resource != null) {
+                player.addToQueue(
+                    item = buildStreamMediaItem(song, resource),
+                    song = song,
+                )
+                appendedCount += 1
+            } else {
+                Timber.tag(TAG).w(
+                    "playQueue append skip songId=%s reason=%s",
+                    song.id,
+                    result.errorReason ?: "unknown",
+                )
+            }
+        }
+
+        Timber.tag(TAG).d(
+            "playQueue append complete appended=%d/%d elapsed=%dms",
+            appendedCount,
+            songs.size,
+            android.os.SystemClock.elapsedRealtime() - queueStartTimeMs,
+        )
+    }
+
+    private fun buildStreamMediaItem(song: SongItem, resource: PlaybackResource): MediaItem {
+        return MediaItem.Builder()
+            .setMediaId(song.id)
+            .setUri(resource.url)
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artists.joinToString(", ") { it.name })
+                    .setAlbumTitle(song.album?.name)
+                    .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })
+                    .build()
+            )
+            .build()
     }
 
     private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
@@ -494,6 +583,8 @@ class MusicService : MediaSessionService(), KoinComponent {
                 }
                 if (resource != null) PlaybackFetchResult(resource = resource) else PlaybackFetchResult(errorReason = "No stream URL returned for this track.")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             val reason = reasonFromThrowable(e)
             Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms", videoId, android.os.SystemClock.elapsedRealtime() - startTime)

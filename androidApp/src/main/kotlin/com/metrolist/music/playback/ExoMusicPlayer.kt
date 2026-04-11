@@ -67,6 +67,7 @@ class ExoMusicPlayer {
     private var currentResource: PlaybackResource? = null
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
+    private var queueListenerAdded = false
 
     // Store song mapping for queue playback
     private var songQueue: List<SongItem> = emptyList()
@@ -295,6 +296,7 @@ class ExoMusicPlayer {
         }
         _currentSong.value = song
         songQueue = listOf(song)
+        exoPlayer?.let(::ensureQueueListener)
 
         Timber.tag(TAG).d(
             "play start songId=%s title=%s startPositionMs=%d client=%s profile=%s clientHeaders=%d rangeChunk=%d bounded=%s expiresAt=%s",
@@ -387,6 +389,7 @@ class ExoMusicPlayer {
         scope.cancel()
         exoPlayer?.release()
         exoPlayer = null
+        queueListenerAdded = false
     }
 
     // Additional methods for queue support
@@ -395,26 +398,48 @@ class ExoMusicPlayer {
         _currentSong.value = songs.getOrNull(startIndex)
 
         exoPlayer?.let { player ->
+            ensureQueueListener(player)
             player.setMediaItems(items, startIndex, startPositionMs)
             player.prepare()
             player.play()
-
-            // Add listener to update current song when transitioning
-            player.addListener(object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    val index = player.currentMediaItemIndex
-                    _currentSong.value = songQueue.getOrNull(index)
-                }
-            })
         }
     }
 
-    fun addToQueue(item: MediaItem) {
-        exoPlayer?.addMediaItem(item)
+    fun addToQueue(item: MediaItem, song: SongItem, index: Int? = null) {
+        val mutableSongs = songQueue.toMutableList()
+        if (index != null && index in 0..mutableSongs.size) {
+            exoPlayer?.addMediaItem(index, item)
+            mutableSongs.add(index, song)
+        } else {
+            exoPlayer?.addMediaItem(item)
+            mutableSongs.add(song)
+        }
+        songQueue = mutableSongs
     }
 
-    fun addToQueue(items: List<MediaItem>) {
-        exoPlayer?.addMediaItems(items)
+    fun addToQueue(items: List<MediaItem>, songs: List<SongItem>, index: Int? = null) {
+        if (items.isEmpty() || songs.isEmpty()) return
+        val cappedSongs = songs.take(items.size)
+        val mutableSongs = songQueue.toMutableList()
+        if (index != null && index in 0..mutableSongs.size) {
+            exoPlayer?.addMediaItems(index, items)
+            mutableSongs.addAll(index, cappedSongs)
+        } else {
+            exoPlayer?.addMediaItems(items)
+            mutableSongs.addAll(cappedSongs)
+        }
+        songQueue = mutableSongs
+    }
+
+    private fun ensureQueueListener(player: ExoPlayer) {
+        if (queueListenerAdded) return
+        queueListenerAdded = true
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val index = player.currentMediaItemIndex
+                _currentSong.value = songQueue.getOrNull(index)
+            }
+        })
     }
 
     fun clearQueue() {

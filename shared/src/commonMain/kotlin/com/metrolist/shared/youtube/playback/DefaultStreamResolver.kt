@@ -11,20 +11,82 @@ class DefaultStreamResolver(
     companion object {
         private const val TAG = "StreamResolver"
         private const val FAILED_PROFILE_TTL_MS = 120_000L
+        private const val FALLBACK_RESOURCE_TTL_MS = 120_000L
+        private const val CACHE_EXPIRY_SAFETY_WINDOW_MS = 10_000L
     }
 
     private val failedProfilesByVideo = mutableMapOf<String, MutableMap<String, Long>>()
+    private val resourceCacheByVideo = mutableMapOf<String, CachedPlaybackResource>()
 
-    override suspend fun resolve(videoId: String, hints: ContentHints): PlaybackResource {
+    private data class CachedPlaybackResource(
+        val resource: PlaybackResource,
+        val expiresAtMs: Long,
+    )
+
+    override suspend fun resolve(
+        videoId: String,
+        hints: ContentHints,
+    ): PlaybackResource = resolveInternal(videoId = videoId, hints = hints, bypassCache = false)
+
+    override suspend fun refresh(
+        videoId: String,
+        hints: ContentHints,
+    ): PlaybackResource {
+        YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
+        return resolveInternal(videoId = videoId, hints = hints, bypassCache = true)
+    }
+
+    override fun reportPlaybackFailure(
+        videoId: String,
+        clientName: String?,
+        responseCode: Int?,
+    ) {
+        resourceCacheByVideo.remove(videoId)
+        if (clientName.isNullOrBlank()) return
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
+        val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
+        failures[clientName] = expiresAt
+        YtLogger.w(
+            TAG,
+            "profile failure recorded videoId=$videoId client=$clientName http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
+        )
+    }
+
+    private suspend fun resolveInternal(
+        videoId: String,
+        hints: ContentHints,
+        bypassCache: Boolean,
+    ): PlaybackResource {
         try {
             val startTime = Clock.System.now().toEpochMilliseconds()
+            if (!bypassCache) {
+                val cached = resourceCacheByVideo[videoId]
+                if (cached != null) {
+                    val cacheFreshUntil = cached.expiresAtMs - CACHE_EXPIRY_SAFETY_WINDOW_MS
+                    if (startTime < cacheFreshUntil) {
+                        YtLogger.d(
+                            TAG,
+                            "resolve cacheHit videoId=$videoId client=${cached.resource.clientName} profile=${cached.resource.profileId} expiresAtMs=${cached.expiresAtMs}",
+                        )
+                        return cached.resource
+                    }
+                    resourceCacheByVideo.remove(videoId)
+                    YtLogger.d(TAG, "resolve cacheExpired videoId=$videoId expiresAtMs=${cached.expiresAtMs}")
+                }
+            } else {
+                resourceCacheByVideo.remove(videoId)
+                YtLogger.d(TAG, "resolve bypassCache videoId=$videoId")
+            }
+
             val excludedClients = collectActiveFailedClients(videoId, startTime)
             YtLogger.d(TAG, "resolve start videoId=$videoId hints=$hints")
-            var stream = extractor.extract(
-                videoId = videoId,
-                hints = hints,
-                excludedClients = excludedClients,
-            )
+            var stream =
+                extractor.extract(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                )
             if (stream == null && excludedClients.isNotEmpty()) {
                 YtLogger.w(
                     TAG,
@@ -44,11 +106,13 @@ class DefaultStreamResolver(
                     message = "No playable stream found for this track.",
                 )
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+            val playbackResource = stream.toPlaybackResource(videoId)
+            cachePlaybackResource(videoId, playbackResource, startTime)
             YtLogger.d(
                 TAG,
                 "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
             )
-            return stream.toPlaybackResource(videoId)
+            return playbackResource
         } catch (e: StreamResolveException) {
             throw e
         } catch (e: Exception) {
@@ -58,23 +122,6 @@ class DefaultStreamResolver(
                 cause = e,
             )
         }
-    }
-
-    override suspend fun refresh(videoId: String, hints: ContentHints): PlaybackResource {
-        YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
-        return resolve(videoId, hints)
-    }
-
-    override fun reportPlaybackFailure(videoId: String, clientName: String?, responseCode: Int?) {
-        if (clientName.isNullOrBlank()) return
-        val nowMs = Clock.System.now().toEpochMilliseconds()
-        val expiresAt = nowMs + FAILED_PROFILE_TTL_MS
-        val failures = failedProfilesByVideo.getOrPut(videoId) { mutableMapOf() }
-        failures[clientName] = expiresAt
-        YtLogger.w(
-            TAG,
-            "profile failure recorded videoId=$videoId client=$clientName http=$responseCode ttlMs=$FAILED_PROFILE_TTL_MS",
-        )
     }
 
     private fun com.metrolist.shared.youtube.extraction.models.ExtractedStream.toPlaybackResource(videoId: String) =
@@ -91,7 +138,19 @@ class DefaultStreamResolver(
             rangeChunkSizeBytes = rangeChunkSizeBytes,
         )
 
-    private fun collectActiveFailedClients(videoId: String, nowMs: Long): Set<String> {
+    private fun cachePlaybackResource(
+        videoId: String,
+        resource: PlaybackResource,
+        nowMs: Long,
+    ) {
+        val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
+        resourceCacheByVideo[videoId] = CachedPlaybackResource(resource = resource, expiresAtMs = expiryMs)
+    }
+
+    private fun collectActiveFailedClients(
+        videoId: String,
+        nowMs: Long,
+    ): Set<String> {
         val failures = failedProfilesByVideo[videoId] ?: return emptySet()
         val active = failures.filterValues { it > nowMs }
         failedProfilesByVideo[videoId] = active.toMutableMap()
