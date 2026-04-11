@@ -120,7 +120,6 @@ fun MetrolistApp() {
 
         val navigator = remember { Navigator(navigationState) }
 
-        val density = LocalDensity.current
         val playerConnection = playbackViewModel.playerConnection
 
         val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
@@ -235,7 +234,7 @@ fun MetrolistApp() {
     }
 }
 
-val navtabMetadata = transitionSpec {
+val navTabMetadata = transitionSpec {
     ContentTransform(fadeIn(), fadeOut())
 }
 
@@ -244,7 +243,7 @@ fun getEntryProvider(
     navigator: Navigator,
     onToggleAccountPanel: () -> Unit
 ): (NavKey) -> (NavEntry<NavKey>) = entryProvider {
-    entry<Screen.Home>(metadata = navtabMetadata) {
+    entry<Screen.Home>(metadata = navTabMetadata) {
         HomeScreen(
             onNavigateToAlbum = { albumId ->
                 navigator.navigate(Screen.Album(albumId))
@@ -261,37 +260,37 @@ fun getEntryProvider(
         )
     }
 
-    entry<Screen.Library>(metadata = navtabMetadata) {
+    entry<Screen.Library>(metadata = navTabMetadata) {
         LibraryScreen()
     }
 
-    entry<Screen.Search>(metadata = navtabMetadata) {
+    entry<Screen.Search>(metadata = navTabMetadata) {
         SearchScreen(navigator)
     }
 
-    entry<Screen.History>(metadata = navtabMetadata) {
+    entry<Screen.History>(metadata = navTabMetadata) {
         HistoryScreen(onNavigateBack = { navigator.goBack() })
     }
 
-    entry<Screen.Login>(metadata = navtabMetadata) {
+    entry<Screen.Login>(metadata = navTabMetadata) {
         LoginScreen(onNavigateBack = { navigator.goBack() })
     }
 
-    entry<Screen.Album>(metadata = navtabMetadata) { album ->
+    entry<Screen.Album>(metadata = navTabMetadata) { album ->
         AlbumScreen(
             albumId = album.id,
             onBackClick = { navigator.goBack() }
         )
     }
 
-    entry<Screen.Artist>(metadata = navtabMetadata) { artist ->
+    entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
         ArtistScreen(
             artistId = artist.id,
             onBackClick = { navigator.goBack() }
         )
     }
 
-    entry<Screen.Integrations>(metadata = navtabMetadata) {
+    entry<Screen.Integrations>(metadata = navTabMetadata) {
         IntegrationsScreen(
             onNavigateBack = { navigator.goBack() },
             onNavigateToLastFM = { /* TODO: add lastfm support */ },
@@ -300,15 +299,15 @@ fun getEntryProvider(
         )
     }
 
-    entry<Screen.Discord>(metadata = navtabMetadata) {
+    entry<Screen.Discord>(metadata = navTabMetadata) {
         DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
     }
 
-    entry<Screen.Playlist>(metadata = navtabMetadata) { playlist ->
+    entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
         PlaylistScreen(playlist.id)
     }
 
-    entry<Screen.About>(metadata = navtabMetadata) {
+    entry<Screen.About>(metadata = navTabMetadata) {
         // TODO: add about screen
     }
 
@@ -329,49 +328,49 @@ fun getEntryProvider(
         )
     }
 
-    entry<Screen.Account>(metadata = navtabMetadata) {
+    entry<Screen.Account>(metadata = navTabMetadata) {
         AccountScreen(
             onNavigateBack = { navigator.goBack() },
             onNavigateToLogin = { navigator.navigate(Screen.Login) }
         )
     }
 
-    entry<Screen.Appearance>(metadata = navtabMetadata) {
+    entry<Screen.Appearance>(metadata = navTabMetadata) {
         AppearanceSettingsScreen(onNavigateBack = { navigator.goBack() })
     }
 
-    entry<Screen.PlayerAudio>(metadata = navtabMetadata) {
+    entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
         PlayerSettingsScreen(
             onNavigateBack = { navigator.goBack() },
             onNavigateToPlayerStyle = { /* TODO: add support for this */ }
         )
     }
 
-    entry<Screen.Privacy>(metadata = navtabMetadata) {
+    entry<Screen.Privacy>(metadata = navTabMetadata) {
         /* TODO: add privacy screen */
     }
 
-    entry<Screen.Storage>(metadata = navtabMetadata) {
+    entry<Screen.Storage>(metadata = navTabMetadata) {
         /* TODO: add storage screen */
     }
 
-    entry<Screen.BackupRestore>(metadata = navtabMetadata) {
+    entry<Screen.BackupRestore>(metadata = navTabMetadata) {
         /* TODO: backup & restore */
     }
 
-    entry<Screen.AndroidAuto>(metadata = navtabMetadata) {
+    entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
         /* TODO: android auto */
     }
 
-    entry<Screen.ContentFilters>(metadata = navtabMetadata) {
+    entry<Screen.ContentFilters>(metadata = navTabMetadata) {
         /* TODO: content filters */
     }
 
-    entry<Screen.AiTranslation>(metadata = navtabMetadata) {
+    entry<Screen.AiTranslation>(metadata = navTabMetadata) {
         /* TODO: ai translation */
     }
 
-    entry<Screen.Updates>(metadata = navtabMetadata) {
+    entry<Screen.Updates>(metadata = navTabMetadata) {
         /* TODO: updates */
     }
 }
