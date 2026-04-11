@@ -4,6 +4,8 @@
     <string name="remote_history">Remote</string>
 
     <string name="enable_dynamic_theme">Enable dynamic theme</string>
+    <string name="use_google_sans">Use Google Sans instead of system font</string>
+    <string name="fonts">Fonts</string>
 
     <string name="charts">Charts</string>
     <string name="back_button_desc">Back</string>

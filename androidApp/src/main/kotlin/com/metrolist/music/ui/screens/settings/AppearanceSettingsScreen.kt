@@ -46,6 +46,17 @@ fun AppearanceSettingsScreen(
         )
 
         SettingsSubScreenGroup(
+            title = stringResource(R.string.fonts),
+            items = listOf(
+                SwitchSettingsItem(
+                    title = stringResource(R.string.use_google_sans),
+                    checked = prefs.useGoogleSans.value,
+                    onCheckedChange = { prefs.useGoogleSans.value = it },
+                )
+            )
+        )
+
+        SettingsSubScreenGroup(
             title = stringResource(R.string.appearance_mini_player),
             items =
                 listOf(
