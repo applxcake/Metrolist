@@ -54,12 +54,13 @@ import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.launch
+import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtistScreen(
     artistId: String,
-    viewModel: ArtistViewModel = koinViewModel(),
+    viewModel: ArtistViewModel = koinViewModel { parametersOf(artistId) },
     onBackClick: () -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
 ) {

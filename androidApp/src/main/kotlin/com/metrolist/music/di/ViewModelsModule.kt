@@ -19,14 +19,25 @@ import org.koin.dsl.module
 val viewModelsModule = module {
     // List of viewmodels
     // There's two HomeViewModels for some reason :|
-    viewModelOf(::AlbumViewModel)
-    viewModelOf(::ArtistViewModel)
+    viewModel { (id: String) ->
+        AlbumViewModel(
+            id
+        )
+    }
+
+    viewModel { (id: String) ->
+        ArtistViewModel(
+            id
+        )
+    }
+
     viewModel {
         PlaybackViewModel(
             androidContext(),
             get()
         )
     }
+
     viewModelOf(::AccountViewModel)
     viewModelOf(::HistoryViewModel)
 
@@ -38,7 +49,12 @@ val viewModelsModule = module {
 
     viewModelOf(::SearchViewModel)
     viewModelOf(::SettingsViewModel)
-    viewModelOf(::PlaylistViewModel)
+
+    viewModel { (id: String) ->
+        PlaylistViewModel(
+            id
+        )
+    }
 
     viewModel {
         PlayerViewModel(

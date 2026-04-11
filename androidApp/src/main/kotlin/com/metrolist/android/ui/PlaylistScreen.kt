@@ -48,16 +48,20 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.LocalPlayerConnection
+import com.metrolist.music.viewmodels.PlayerViewModel
 import com.metrolist.music.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
+import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @UnstableApi
 @Composable
 fun PlaylistScreen(
-    viewModel: PlaylistViewModel = koinViewModel(),
+    playlistId: String,
     onBackClick: () -> Unit = {},
 ) {
+    val viewModel: PlaylistViewModel = koinViewModel { parametersOf(playlistId) }
+
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
     val isLoading by viewModel.isLoading

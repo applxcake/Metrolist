@@ -11,10 +11,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class AlbumViewModel(
-    savedStateHandle: SavedStateHandle
+    val albumId: String
 ) : ViewModel() {
-    private val albumId: String = checkNotNull(savedStateHandle["albumId"])
-
     private val _albumInfo = mutableStateOf<AlbumItem?>(null)
     val albumInfo: State<AlbumItem?> = _albumInfo
 

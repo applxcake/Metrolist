@@ -12,10 +12,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class ArtistViewModel(
-    savedStateHandle: SavedStateHandle
+    val artistId: String
 ) : ViewModel() {
-    private val artistId: String = checkNotNull(savedStateHandle["artistId"])
-
     private val _artistInfo = mutableStateOf<ArtistItem?>(null)
     val artistInfo: State<ArtistItem?> = _artistInfo
 

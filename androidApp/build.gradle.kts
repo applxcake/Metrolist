@@ -65,10 +65,12 @@ dependencies {
     implementation(libs.activity)
     implementation(libs.appcompat)
     implementation(libs.viewmodel.compose)
-    implementation(libs.navigation.compose)
     implementation(libs.material3)
     implementation(libs.material.icons.core)
     implementation(libs.material.icons.extended)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.adaptive.navigation3)
 
     // Dependency Injection
     implementation(libs.koin.android)

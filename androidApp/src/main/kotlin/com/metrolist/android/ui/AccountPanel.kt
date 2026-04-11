@@ -27,19 +27,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.metrolist.android.auth.AuthManager
 
 @Composable
 fun AccountPanel(
-    accountName: String,
-    accountImageUrl: String?,
     isLoggedIn: Boolean,
     onDismiss: () -> Unit,
     onNavigateToLogin: () -> Unit,
@@ -47,6 +49,10 @@ fun AccountPanel(
     onNavigateToIntegrations: () -> Unit,
     onLogout: () -> Unit,
 ) {
+    val authManager = AuthManager(LocalContext.current)
+    val accountName by authManager.accountName.collectAsState(initial = "")
+    val accountImageUrl by authManager.accountThumbnail.collectAsState(initial = "")
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(

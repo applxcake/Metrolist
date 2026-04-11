@@ -3,10 +3,13 @@ package com.metrolist.android.ui
 import android.content.Intent
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy.Companion.listPane
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,15 +39,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.scene.DialogSceneStrategy
+import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.NavDisplay.transitionSpec
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
+import com.metrolist.music.ui.home.HomeScreen
 import com.metrolist.music.ui.player.PlayerScreen
+import com.metrolist.music.ui.screens.AccountScreen
+import com.metrolist.music.ui.screens.HistoryScreen
+import com.metrolist.music.ui.screens.IntegrationsScreen
+import com.metrolist.music.ui.screens.SearchScreen
+import com.metrolist.music.ui.screens.SettingsScreen
+import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
+import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
+import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
@@ -95,12 +113,16 @@ fun MetrolistApp() {
         themeColor = seedColor,
         pureBlack = pureBlack,
     ) {
-        val navController = rememberNavController()
-        val playerConnection = playbackViewModel.playerConnection
-        val density = LocalDensity.current
+        val navigationState = rememberNavigationState(
+            startRoute = Screen.Home,
+            topLevelRoutes = setOf(Screen.Home, Screen.Search, Screen.Library)
+        )
 
-        val accountName by authManager.accountName.collectAsState(initial = "")
-        val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
+        val navigator = remember { Navigator(navigationState) }
+
+        val density = LocalDensity.current
+        val playerConnection = playbackViewModel.playerConnection
+
         val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
         var showAccountPanel by remember { mutableStateOf(false) }
 
@@ -116,11 +138,17 @@ fun MetrolistApp() {
             SharedTransitionLayout {
                 Scaffold(
                     bottomBar = {
-                        BottomBar(navController)
+                        BottomBar(navigator, navigationState)
                     },
                 ) { paddingValues ->
-                    MetrolistNavHost(
-                        navController = navController,
+                    NavDisplay(
+                        entries = navigationState.toEntries(
+                            getEntryProvider(
+                                navigator
+                            ) { showAccountPanel = !showAccountPanel }
+                        ),
+                        onBack = { navigator.goBack() },
+                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
                         modifier = Modifier.padding(
                             start = paddingValues.calculateStartPadding(
                                 LocalLayoutDirection.current
@@ -129,10 +157,15 @@ fun MetrolistApp() {
                                 LocalLayoutDirection.current
                             ),
                         ),
-                        playerConnection = playerConnection,
-                        accountName = accountName,
-                        accountThumbnail = accountThumbnail,
-                        onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
+                        transitionSpec = {
+                            ContentTransform(fadeIn(), fadeOut())
+                        },
+                        popTransitionSpec = {
+                            ContentTransform(fadeIn(), fadeOut())
+                        },
+                        predictivePopTransitionSpec = {
+                            ContentTransform(fadeIn(), fadeOut())
+                        }
                     )
                 }
 
@@ -170,27 +203,26 @@ fun MetrolistApp() {
 
                 if (showAccountPanel) {
                     AccountPanel(
-                        accountName = accountName,
-                        accountImageUrl = accountThumbnail.takeIf { it.isNotEmpty() },
                         isLoggedIn = isLoggedIn,
                         onDismiss = { showAccountPanel = false },
                         onNavigateToLogin = {
                             showAccountPanel = false
-                            navController.navigate("login")
+                            navigator.navigate(Screen.Login)
                         },
                         onNavigateToSettings = {
                             showAccountPanel = false
-                            navController.navigate(Screen.Settings.route)
+                            navigator.navigate(Screen.Settings)
                         },
                         onNavigateToIntegrations = {
                             showAccountPanel = false
-                            navController.navigate("integrations")
+                            navigator.navigate(Screen.Integrations)
                         },
                         onLogout = {
                             showAccountPanel = false
                             coroutineScope.launch {
                                 authManager.clearAllCredentials()
-                                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                                val intent =
+                                    context.packageManager.getLaunchIntentForPackage(context.packageName)
                                 intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                                 context.startActivity(intent)
                                 Runtime.getRuntime().exit(0)
@@ -200,5 +232,146 @@ fun MetrolistApp() {
                 }
             }
         }
+    }
+}
+
+val navtabMetadata = transitionSpec {
+    ContentTransform(fadeIn(), fadeOut())
+}
+
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+fun getEntryProvider(
+    navigator: Navigator,
+    onToggleAccountPanel: () -> Unit
+): (NavKey) -> (NavEntry<NavKey>) = entryProvider {
+    entry<Screen.Home>(metadata = navtabMetadata) {
+        HomeScreen(
+            onNavigateToAlbum = { albumId ->
+                navigator.navigate(Screen.Album(albumId))
+            },
+            onNavigateToArtist = { artistId ->
+                navigator.navigate(Screen.Artist(artistId))
+            },
+            onNavigateToPlaylist = { playlistId ->
+                navigator.navigate(Screen.Playlist(playlistId))
+            },
+            onNavigateToAccount = {
+                onToggleAccountPanel()
+            }
+        )
+    }
+
+    entry<Screen.Library>(metadata = navtabMetadata) {
+        LibraryScreen()
+    }
+
+    entry<Screen.Search>(metadata = navtabMetadata) {
+        SearchScreen(navigator)
+    }
+
+    entry<Screen.History>(metadata = navtabMetadata) {
+        HistoryScreen(onNavigateBack = { navigator.goBack() })
+    }
+
+    entry<Screen.Login>(metadata = navtabMetadata) {
+        LoginScreen(onNavigateBack = { navigator.goBack() })
+    }
+
+    entry<Screen.Album>(metadata = navtabMetadata) { album ->
+        AlbumScreen(
+            albumId = album.id,
+            onBackClick = { navigator.goBack() }
+        )
+    }
+
+    entry<Screen.Artist>(metadata = navtabMetadata) { artist ->
+        ArtistScreen(
+            artistId = artist.id,
+            onBackClick = { navigator.goBack() }
+        )
+    }
+
+    entry<Screen.Integrations>(metadata = navtabMetadata) {
+        IntegrationsScreen(
+            onNavigateBack = { navigator.goBack() },
+            onNavigateToLastFM = { /* TODO: add lastfm support */ },
+            onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
+            onNavigateToListenTogether = { /* TODO: listen together support */ }
+        )
+    }
+
+    entry<Screen.Discord>(metadata = navtabMetadata) {
+        DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
+    }
+
+    entry<Screen.Playlist>(metadata = navtabMetadata) { playlist ->
+        PlaylistScreen(playlist.id)
+    }
+
+    entry<Screen.About>(metadata = navtabMetadata) {
+        // TODO: add about screen
+    }
+
+    // Settings sub-screens
+    entry<Screen.Settings>(metadata = listPane("settings")) {
+        SettingsScreen(
+            onNavigateBack = { navigator.goBack() },
+            onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
+            onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
+            onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
+            onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
+            onNavigateToAiTranslation = { navigator.navigate(Screen.AiTranslation) },
+            onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
+            onNavigateToStorage = { navigator.navigate(Screen.Storage) },
+            onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
+            onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
+            onNavigateToAbout = { navigator.navigate(Screen.About) },
+        )
+    }
+
+    entry<Screen.Account>(metadata = navtabMetadata) {
+        AccountScreen(
+            onNavigateBack = { navigator.goBack() },
+            onNavigateToLogin = { navigator.navigate(Screen.Login) }
+        )
+    }
+
+    entry<Screen.Appearance>(metadata = navtabMetadata) {
+        AppearanceSettingsScreen(onNavigateBack = { navigator.goBack() })
+    }
+
+    entry<Screen.PlayerAudio>(metadata = navtabMetadata) {
+        PlayerSettingsScreen(
+            onNavigateBack = { navigator.goBack() },
+            onNavigateToPlayerStyle = { /* TODO: add support for this */ }
+        )
+    }
+
+    entry<Screen.Privacy>(metadata = navtabMetadata) {
+        /* TODO: add privacy screen */
+    }
+
+    entry<Screen.Storage>(metadata = navtabMetadata) {
+        /* TODO: add storage screen */
+    }
+
+    entry<Screen.BackupRestore>(metadata = navtabMetadata) {
+        /* TODO: backup & restore */
+    }
+
+    entry<Screen.AndroidAuto>(metadata = navtabMetadata) {
+        /* TODO: android auto */
+    }
+
+    entry<Screen.ContentFilters>(metadata = navtabMetadata) {
+        /* TODO: content filters */
+    }
+
+    entry<Screen.AiTranslation>(metadata = navtabMetadata) {
+        /* TODO: ai translation */
+    }
+
+    entry<Screen.Updates>(metadata = navtabMetadata) {
+        /* TODO: updates */
     }
 }

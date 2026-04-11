@@ -8,8 +8,6 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,8 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koin.androidx.compose.koinViewModel
-import androidx.navigation.NavController
-import androidx.navigation.compose.rememberNavController
+import com.metrolist.android.ui.Navigator
+import com.metrolist.android.ui.Screen
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.shared.model.*
 import com.metrolist.music.ui.component.*
@@ -45,7 +43,7 @@ import com.metrolist.music.playback.LocalPlayerConnection
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
-    navController: NavController = rememberNavController(),
+    navigator: Navigator,
     searchViewModel: SearchViewModel = koinViewModel(),
     playerViewModel: PlayerViewModel = koinViewModel()
 ) {
@@ -175,15 +173,15 @@ fun SearchScreen(
                             },
                             onSongMenuClick = { showSongMenu = it },
                             onAlbumClick = { album ->
-                                navController.navigate("album/${album.id}")
+                                navigator.navigate(Screen.Album(album.id))
                             },
                             onAlbumMenuClick = { showAlbumMenu = it },
                             onArtistClick = { artist ->
-                                navController.navigate("artist/${artist.id}")
+                                navigator.navigate(Screen.Artist(artist.id))
                             },
                             onArtistMenuClick = { showArtistMenu = it },
                             onPlaylistClick = { playlist ->
-                                navController.navigate("playlist/${playlist.id}")
+                                navigator.navigate(Screen.Playlist(playlist.id))
                             },
                             onPlaylistMenuClick = { showPlaylistMenu = it },
                             modifier = Modifier.fillMaxSize()

@@ -87,10 +87,11 @@ fun HomeScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToAccount: () -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
-    accountName: String? = null,
-    accountThumbnail: String? = null,
     viewModel: HomeViewModel = koinViewModel(),
 ) {
+    val authManager = AuthManager(LocalContext.current)
+    val accountName by authManager.accountName.collectAsState(initial = "")
+    val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()

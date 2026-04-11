@@ -12,10 +12,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(
-    savedStateHandle: SavedStateHandle
+    val playlistId: String
 ) : ViewModel() {
-    private val playlistId: String = checkNotNull(savedStateHandle["playlistId"])
-
     private val _playlistInfo = mutableStateOf<PlaylistItem?>(null)
     val playlistInfo: State<PlaylistItem?> = _playlistInfo
 
