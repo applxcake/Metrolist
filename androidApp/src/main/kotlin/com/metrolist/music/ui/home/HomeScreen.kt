@@ -56,6 +56,7 @@ import coil3.compose.AsyncImage
 import com.metrolist.android.CommunityPlaylistItem
 import com.metrolist.android.HomeViewModel
 import com.metrolist.android.auth.AuthManager
+import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
@@ -197,7 +198,7 @@ fun HomeScreen(
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(
-                    bottom = padding.calculateBottomPadding()
+                    bottom = padding.calculateBottomPadding() + NavigationBarHeight
                 ),
                 modifier = Modifier
                     .fillMaxSize()

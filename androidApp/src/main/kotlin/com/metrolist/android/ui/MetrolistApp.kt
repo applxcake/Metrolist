@@ -128,7 +128,6 @@ fun MetrolistApp() {
                             end = paddingValues.calculateEndPadding(
                                 LocalLayoutDirection.current
                             ),
-                            bottom = paddingValues.calculateBottomPadding()
                         ),
                         playerConnection = playerConnection,
                         accountName = accountName,
