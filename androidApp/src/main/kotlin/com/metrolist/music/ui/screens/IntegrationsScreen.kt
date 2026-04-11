@@ -72,7 +72,6 @@ fun IntegrationsScreen(
                         text = stringResource(R.string.integrations),
                         fontSize = 32.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFDEE3E6),
                         lineHeight = 40.sp,
                     )
                 },

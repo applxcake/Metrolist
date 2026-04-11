@@ -48,12 +48,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.metrolist.android.CommunityPlaylistItem
 import com.metrolist.android.HomeViewModel
+import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
@@ -96,6 +98,7 @@ fun HomeScreen(
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val isLoggedIn = AuthManager(LocalContext.current).isLoggedIn.collectAsState(false).value
     var isRefreshing by remember { mutableStateOf(false) }
 
     val greeting =
@@ -228,6 +231,7 @@ fun HomeScreen(
                             forgottenFavoritesGridState = forgottenFavoritesGridState,
                             playerConnection = playerConnection,
                             scope = scope,
+                            isLoggedIn = isLoggedIn
                         )
                     }
 
@@ -260,6 +264,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     forgottenFavoritesGridState: LazyGridState,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
+    isLoggedIn: Boolean,
 ) {
     item {
         ChipsRow(
@@ -332,7 +337,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     }
 
     /* TODO: make this a carousel */
-    uiState.userPlaylists.takeIf { it.isNotEmpty() }?.let { ap ->
+    uiState.userPlaylists.takeIf { it.isNotEmpty() && isLoggedIn }?.let { ap ->
         item { SectionTitle(title = "Your YouTube library") }
 
         item {

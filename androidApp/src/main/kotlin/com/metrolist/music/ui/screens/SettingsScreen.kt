@@ -92,7 +92,6 @@ fun SettingsScreen(
                         text = "Settings",
                         fontSize = titleFontSize,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFDEE3E6),
                         lineHeight = 40.sp,
                     )
                 },
