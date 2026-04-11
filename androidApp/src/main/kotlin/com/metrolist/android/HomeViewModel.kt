@@ -327,15 +327,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
     private fun isSectionCategorized(section: HomeSection): Boolean {
         val title = section.title.lowercase()
-        return title.contains("trending") || title.contains("trend") ||
-                title.contains("quick pick") || title.contains("for you") ||
-                title.contains("new release") || title.contains("new album") ||
-                title.contains("mood") || title.contains("genre") ||
-                title.contains("podcast") || title.contains("episode") ||
-                title.contains("similar") || title.contains("recap") ||
-                title.contains("rewind") || title.contains("wrapped") ||
-                title.contains("from the community") || title.contains("community") ||
-                title.contains("forgotten favorites") || title.contains("favorites")
+        return title.contains("\\b(?:[Tt]rend(?:ing)?|[Qq]uick [Pp]icks?|[Ff]or [Yy]ou|[Nn]ew (?:[Rr]elease|[Aa]lbum)|[Mm]ood|[Gg]enre|[Pp]odcasts?|[Ee]pisodes?|[Ss]imilar|[Rr]ecap|[Rr]ewind|[Ww]rapped|(?:[Ff]rom [Tt]he )?[Cc]ommunity|(?:[Ff]orgotten )?[Ff]avorites)\\b".toRegex())
     }
 
     data class HomeUiState(

@@ -268,6 +268,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     scope: CoroutineScope,
     isLoggedIn: Boolean,
 ) {
+    /* TODO: implement podcasts maybe? */
+
     item {
         ChipsRow(
             chips = uiState.chips,
