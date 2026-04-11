@@ -193,6 +193,7 @@ fun SectionTitle(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
