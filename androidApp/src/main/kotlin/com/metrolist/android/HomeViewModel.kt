@@ -206,8 +206,10 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                             sections,
                             listOf("trending", "trend", "hot", "popular")
                         ),
-                        // Keep quick picks (which also includes speed dial)
-                        quickPicks = state.quickPicks,
+                        quickPicks = findSectionSongs(
+                            sections,
+                            listOf("Quick picks", "quickpick", "for you", "made for you")
+                        ),
                         newReleases = findSectionAlbums(
                             sections,
                             listOf("new release", "new album", "just released")
