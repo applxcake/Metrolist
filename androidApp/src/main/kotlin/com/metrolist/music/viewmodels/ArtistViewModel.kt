@@ -12,7 +12,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class ArtistViewModel(
-    val artistId: String
+    val artistId: String? = null
 ) : ViewModel() {
     private val _artistInfo = mutableStateOf<ArtistItem?>(null)
     val artistInfo: State<ArtistItem?> = _artistInfo
@@ -38,7 +38,7 @@ class ArtistViewModel(
             _isLoading.value = true
             _errorMessage.value = null
             try {
-                val artistPage = GlobalYouTubeRepository.instance.getArtist(artistId)
+                val artistPage = GlobalYouTubeRepository.instance.getArtist(artistId!!)
                 // Extract artist info from sections
                 val allItems = artistPage.sections.values.flatten()
                 _artistInfo.value = allItems.filterIsInstance<ArtistItem>().firstOrNull()

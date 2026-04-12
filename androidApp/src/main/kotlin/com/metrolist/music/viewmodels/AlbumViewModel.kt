@@ -11,7 +11,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class AlbumViewModel(
-    val albumId: String
+    val albumId: String? = null
 ) : ViewModel() {
     private val _albumInfo = mutableStateOf<AlbumItem?>(null)
     val albumInfo: State<AlbumItem?> = _albumInfo
@@ -34,7 +34,7 @@ class AlbumViewModel(
             _isLoading.value = true
             _errorMessage.value = null
             try {
-                val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId!!)
                 _albumInfo.value = albumPage?.album
                 _songs.value = albumPage?.songs ?: emptyList()
             } catch (t: Throwable) {

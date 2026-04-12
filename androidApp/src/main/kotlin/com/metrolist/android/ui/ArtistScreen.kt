@@ -63,7 +63,10 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun ArtistScreen(
     artistId: String,
-    viewModel: ArtistViewModel = koinViewModel { parametersOf(artistId) },
+    viewModel: ArtistViewModel = koinViewModel(
+        key = artistId,
+        parameters = { parametersOf(artistId) }
+    ),
     onBackClick: () -> Unit = {},
     onAlbumClick: (String) -> Unit = {},
 ) {

@@ -58,10 +58,12 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun PlaylistScreen(
     playlistId: String,
+    viewModel: PlaylistViewModel = koinViewModel(
+        key = playlistId,
+        parameters = { parametersOf(playlistId) }
+    ),
     onBackClick: () -> Unit = {},
 ) {
-    val viewModel: PlaylistViewModel = koinViewModel { parametersOf(playlistId) }
-
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
     val isLoading by viewModel.isLoading
