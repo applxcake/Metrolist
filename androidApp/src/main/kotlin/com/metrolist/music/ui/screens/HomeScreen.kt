@@ -298,7 +298,7 @@ private fun LazyListScope.renderHomeSections(
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(kl) { _, item ->
                     YtGridItem(
@@ -461,7 +461,7 @@ private fun LazyListScope.renderHomeSections(
         item {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(cp) { _, cpi ->
                     YtGridItem(item = cpi, onClick = {
