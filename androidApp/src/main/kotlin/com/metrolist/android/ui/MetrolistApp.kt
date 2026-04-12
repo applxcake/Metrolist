@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -51,7 +50,7 @@ import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.components.MiniPlayer
-import com.metrolist.music.ui.home.HomeScreen
+import com.metrolist.music.ui.screens.HomeScreen
 import com.metrolist.music.ui.player.PlayerScreen
 import com.metrolist.music.ui.screens.AccountScreen
 import com.metrolist.music.ui.screens.HistoryScreen

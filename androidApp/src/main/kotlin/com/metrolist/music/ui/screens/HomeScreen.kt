@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.music.ui.home
+package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -53,14 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.metrolist.android.CommunityPlaylistItem
 import com.metrolist.android.HomeViewModel
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
-import com.metrolist.music.ui.components.CommunityPlaylistCard
 import com.metrolist.music.ui.components.ErrorBox
 import com.metrolist.music.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.music.ui.components.QuickPicksHorizontalGrid
@@ -129,7 +128,7 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                         )
 
-                        if (!accountName.isNullOrEmpty()) {
+                        if (accountName.isNotEmpty()) {
                             Text(
                                 text = accountName,
                                 style = MaterialTheme.typography.titleMedium,
@@ -153,7 +152,7 @@ fun HomeScreen(
                                     .size(36.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (!accountName.isNullOrEmpty()) {
+                                        if (accountName.isNotEmpty()) {
                                             MaterialTheme.colorScheme.primaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.surfaceVariant
@@ -161,7 +160,7 @@ fun HomeScreen(
                                     ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (!accountName.isNullOrEmpty() && !accountThumbnail.isNullOrEmpty()) {
+                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
                                 AsyncImage(
                                     model = accountThumbnail,
                                     contentDescription = "Profile",
@@ -254,7 +253,7 @@ fun HomeScreen(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
+private fun LazyListScope.renderHomeSections(
     uiState: HomeViewModel.HomeUiState,
     selectedChip: Chip?,
     viewModel: HomeViewModel,
@@ -344,15 +343,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
     uiState.userPlaylists.takeIf { it.isNotEmpty() && isLoggedIn }?.let { ap ->
         item { SectionTitle(title = "Your YouTube library") }
 
+        // Prevent duplicate "Liked Music" playlists
+        val playlist = ap.filter { it.name !== "Liked Music" && !it.thumbnailUrl.isNullOrBlank() }
+
         item {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                itemsIndexed(ap.distinctBy { it.id }) { index, item ->
-                    // Prevent duplicate "Liked Music" playlists
-                    if (index == 0 && item.name == "Liked Music" && item.thumbnailUrl.isNullOrBlank()) return@itemsIndexed
-
+                itemsIndexed(playlist.distinctBy { it.id }) { _, item ->
                     YtGridItem(
                         item = PlaylistItem(
                             title = item.name,
@@ -465,12 +464,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 itemsIndexed(cp) { _, cpi ->
-                    CommunityPlaylistCard(
-                        item = CommunityPlaylistItem(
-                            cpi
-                        ),
-                        onClick = { onNavigateToPlaylist(cpi.id) },
-                    )
+                    YtGridItem(item = cpi, onClick = {
+                        handleItemClick(
+                            cpi,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope
+                        )
+                    })
                 }
             }
         }

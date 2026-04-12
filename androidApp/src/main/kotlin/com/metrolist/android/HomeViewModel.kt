@@ -20,10 +20,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-data class CommunityPlaylistItem(
-    val playlist: PlaylistItem,
-)
-
 data class UserPlaylist(
     val id: String,
     val name: String,
