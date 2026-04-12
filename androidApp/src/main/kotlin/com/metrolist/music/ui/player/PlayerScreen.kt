@@ -10,7 +10,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,7 +20,6 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,30 +37,35 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOn
-import androidx.compose.material.icons.outlined.RepeatOneOn
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.ShuffleOn
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,7 +73,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,19 +83,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.koin.compose.viewmodel.koinViewModel
 import coil3.compose.AsyncImage
-import com.metrolist.music.R
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.viewmodels.PlayerViewModel
-import kotlinx.coroutines.launch
 
 enum class PlayerBackgroundStyle {
     DEFAULT,
@@ -111,8 +108,6 @@ fun PlayerScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val playerConnection = LocalPlayerConnection.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val uiState by viewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
@@ -319,13 +314,13 @@ fun PlayerScreen(
                         shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
                         colors =
                             IconButtonDefaults.filledIconButtonColors(
-                                containerColor = textButtonColor,
-                                contentColor = iconButtonColor,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         modifier = Modifier.size(42.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.Share,
+                            Icons.Rounded.Share,
                             contentDescription = "Share",
                             modifier = Modifier.size(24.dp),
                         )
@@ -335,16 +330,16 @@ fun PlayerScreen(
                         shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
                         colors =
                             IconButtonDefaults.filledIconButtonColors(
-                                containerColor = textButtonColor,
-                                contentColor = iconButtonColor,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         modifier = Modifier.size(42.dp),
                     ) {
                         Icon(
-                            if (isLiked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                            if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = if (isLiked) "Unlike" else "Like",
                             modifier = Modifier.size(24.dp),
-                            tint = if (isLiked) MaterialTheme.colorScheme.error else iconButtonColor,
+                            tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
                         )
                     }
                 }
@@ -365,9 +360,9 @@ fun PlayerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     SliderDefaults.colors(
-                        thumbColor = textBackgroundColor,
-                        activeTrackColor = textBackgroundColor,
-                        inactiveTrackColor = textBackgroundColor.copy(alpha = 0.3f),
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
                     ),
             )
 
@@ -389,93 +384,49 @@ fun PlayerScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Playback controls - previous/play/next with animated weights
-            Row(
+            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+            ButtonGroup(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween, Alignment.CenterHorizontally),
             ) {
-                val playPauseInteractionSource = remember { MutableInteractionSource() }
                 val backInteractionSource = remember { MutableInteractionSource() }
+                val playPauseInteractionSource = remember { MutableInteractionSource() }
                 val nextInteractionSource = remember { MutableInteractionSource() }
 
-                val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
-                val isBackPressed by backInteractionSource.collectIsPressedAsState()
-                val isNextPressed by nextInteractionSource.collectIsPressedAsState()
-
-                val playPauseWeight by animateFloatAsState(
-                    targetValue =
-                        if (isPlayPausePressed) {
-                            1.9f
-                        } else if (isBackPressed || isNextPressed) {
-                            1.1f
-                        } else {
-                            1.3f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                    label = "playPauseWeight",
-                )
-                val backButtonWeight by animateFloatAsState(
-                    targetValue =
-                        if (isBackPressed) {
-                            0.65f
-                        } else if (isPlayPausePressed) {
-                            0.35f
-                        } else {
-                            0.45f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                    label = "backButtonWeight",
-                )
-                val nextButtonWeight by animateFloatAsState(
-                    targetValue =
-                        if (isNextPressed) {
-                            0.65f
-                        } else if (isPlayPausePressed) {
-                            0.35f
-                        } else {
-                            0.45f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                    label = "nextButtonWeight",
-                )
-
-                FilledIconButton(
+                FilledTonalButton(
                     onClick = { viewModel.previous() },
-                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.height(92.dp).weight(0.8f).animateWidth(backInteractionSource),
+                    shape = RoundedCornerShape(46.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = sideButtonContainerColor,
+                        contentColor = sideButtonContentColor,
+                    ),
                     interactionSource = backInteractionSource,
-                    colors =
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = sideButtonContainerColor,
-                            contentColor = sideButtonContentColor,
-                        ),
-                    modifier = Modifier.height(68.dp).weight(backButtonWeight),
                 ) {
                     Icon(
-                        Icons.Outlined.SkipPrevious,
+                        Icons.Rounded.SkipPrevious,
                         contentDescription = "Previous",
                         modifier = Modifier.size(32.dp),
                     )
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                FilledIconButton(
-                    onClick = { viewModel.togglePlayPause() },
-                    shape = RoundedCornerShape(50),
+                ToggleButton(
+                    checked = isPlaying,
+                    onCheckedChange = { viewModel.togglePlayPause() },
+                    modifier = Modifier.height(92.dp).weight(2.2f).animateWidth(playPauseInteractionSource),
+                    shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     interactionSource = playPauseInteractionSource,
-                    colors =
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = textButtonColor,
-                            contentColor = iconButtonColor,
-                        ),
-                    modifier = Modifier.height(68.dp).weight(playPauseWeight),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Image(
-                            if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                        Icon(
+                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(iconButtonColor),
                             modifier = Modifier.size(32.dp),
                         )
 
@@ -487,21 +438,18 @@ fun PlayerScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                FilledIconButton(
+                FilledTonalButton(
                     onClick = { viewModel.next() },
-                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.height(92.dp).weight(0.8f).animateWidth(nextInteractionSource),
+                    shape = RoundedCornerShape(46.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = sideButtonContainerColor,
+                        contentColor = sideButtonContentColor,
+                    ),
                     interactionSource = nextInteractionSource,
-                    colors =
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = sideButtonContainerColor,
-                            contentColor = sideButtonContentColor,
-                        ),
-                    modifier = Modifier.height(68.dp).weight(nextButtonWeight),
                 ) {
                     Icon(
-                        Icons.Outlined.SkipNext,
+                        Icons.Rounded.SkipNext,
                         contentDescription = "Next",
                         modifier = Modifier.size(32.dp),
                     )
@@ -517,122 +465,129 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Grouped buttons (queue, sleep timer, shuffle, lyrics, repeat)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                ButtonGroup(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    // Queue button - transparent bg, fills white when selected
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(if (showQueue) textButtonColor else Color.Transparent)
-                                .clickable { showQueue = !showQueue },
-                        contentAlignment = Alignment.Center,
+                    val queueInteractionSource = remember { MutableInteractionSource() }
+                    val sleepInteractionSource = remember { MutableInteractionSource() }
+                    val shuffleInteractionSource = remember { MutableInteractionSource() }
+                    val lyricsInteractionSource = remember { MutableInteractionSource() }
+                    val repeatInteractionSource = remember { MutableInteractionSource() }
+
+                    // Queue button
+                    ToggleButton(
+                        checked = showQueue,
+                        onCheckedChange = { showQueue = it },
+                        modifier = Modifier.height(48.dp).animateWidth(queueInteractionSource),
+                        interactionSource = queueInteractionSource,
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.QueueMusic,
+                            Icons.AutoMirrored.Rounded.QueueMusic,
                             contentDescription = "Queue",
-                            modifier = Modifier.size(24.dp),
-                            tint = if (showQueue) iconButtonColor else textBackgroundColor,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
                     // Sleep timer button
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(if (showSleepTimer) textButtonColor else Color.Transparent)
-                                .clickable { showSleepTimer = !showSleepTimer },
-                        contentAlignment = Alignment.Center,
+                    ToggleButton(
+                        checked = showSleepTimer,
+                        onCheckedChange = { showSleepTimer = it },
+                        modifier = Modifier.height(48.dp).animateWidth(sleepInteractionSource),
+                        interactionSource = sleepInteractionSource,
+                        shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Icon(
-                            Icons.Outlined.Timer,
+                            Icons.Rounded.Timer,
                             contentDescription = "Sleep Timer",
-                            modifier = Modifier.size(24.dp),
-                            tint = if (showSleepTimer) iconButtonColor else textBackgroundColor,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
                     // Shuffle button
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(if (isShuffleOn) textButtonColor else Color.Transparent)
-                                .clickable { viewModel.toggleShuffle() },
-                        contentAlignment = Alignment.Center,
+                    ToggleButton(
+                        checked = isShuffleOn,
+                        onCheckedChange = { viewModel.toggleShuffle() },
+                        modifier = Modifier.height(48.dp).animateWidth(shuffleInteractionSource),
+                        interactionSource = shuffleInteractionSource,
+                        shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Icon(
-                            if (isShuffleOn) Icons.Outlined.ShuffleOn else Icons.Outlined.Shuffle,
+                            Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
-                            modifier = Modifier.size(24.dp),
-                            tint = if (isShuffleOn) iconButtonColor else textBackgroundColor,
+                            tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
                     // Lyrics button
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(if (showLyrics) textButtonColor else Color.Transparent)
-                                .clickable { showLyrics = !showLyrics },
-                        contentAlignment = Alignment.Center,
+                    ToggleButton(
+                        checked = showLyrics,
+                        onCheckedChange = { showLyrics = it },
+                        modifier = Modifier.height(48.dp).animateWidth(lyricsInteractionSource),
+                        interactionSource = lyricsInteractionSource,
+                        shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Icon(
-                            Icons.Outlined.Lyrics,
+                            Icons.Rounded.Lyrics,
                             contentDescription = "Lyrics",
-                            modifier = Modifier.size(24.dp),
-                            tint = if (showLyrics) iconButtonColor else textBackgroundColor,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
                     // Repeat button
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(if (repeatMode > 0) textButtonColor else Color.Transparent)
-                                .clickable { viewModel.toggleRepeat() },
-                        contentAlignment = Alignment.Center,
+                    ToggleButton(
+                        checked = repeatMode > 0,
+                        onCheckedChange = { viewModel.toggleRepeat() },
+                        modifier = Modifier.height(48.dp).animateWidth(repeatInteractionSource),
+                        interactionSource = repeatInteractionSource,
+                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        colors = ToggleButtonDefaults.toggleButtonColors(
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     ) {
                         Icon(
                             when (repeatMode) {
-                                1 -> Icons.Outlined.RepeatOneOn
-                                2 -> Icons.Outlined.RepeatOn
-                                else -> Icons.Outlined.Repeat
+                                1 -> Icons.Rounded.RepeatOne
+                                else -> Icons.Rounded.Repeat
                             },
                             contentDescription = "Repeat",
-                            modifier = Modifier.size(24.dp),
-                            tint = if (repeatMode > 0) iconButtonColor else textBackgroundColor,
+                            tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Three dot menu (vertical, spaced out from grouped buttons) - transparent, filled on hover
-                Box(
-                    modifier =
-                        Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(Color.Transparent)
-                            .clickable { showPlayerMenu = true },
-                    contentAlignment = Alignment.Center,
+                // Three dot menu
+                IconButton(
+                    onClick = { showPlayerMenu = true },
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    Image(
-                        Icons.Outlined.MoreVert,
+                    Icon(
+                        Icons.Rounded.MoreVert,
                         contentDescription = "More",
-                        colorFilter = ColorFilter.tint(textBackgroundColor),
-                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
