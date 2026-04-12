@@ -122,7 +122,7 @@ class DiscordTokenManager(context: Context) {
             val masked = maskToken(token)
             android.util.Log.d(TAG, "Verifying token: $masked")
             val request = Request.Builder()
-                .url("https://discord.com/api/v10/users/@me")
+                .url("https://discord.com/api/v9/users/@me")
                 .header("Authorization", token)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "*/*")
@@ -181,7 +181,7 @@ class DiscordTokenManager(context: Context) {
         val token = getToken() ?: return null
         return try {
             val request = Request.Builder()
-                .url("https://discord.com/api/v10/users/@me")
+                .url("https://discord.com/api/v9/users/@me")
                 .header("Authorization", token)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "*/*")
