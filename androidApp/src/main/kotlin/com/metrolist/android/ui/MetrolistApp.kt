@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy.Companion.listPane
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -237,7 +235,6 @@ val navTabMetadata = transitionSpec {
     ContentTransform(fadeIn(), fadeOut())
 }
 
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 fun getEntryProvider(
     navigator: Navigator,
     onToggleAccountPanel: () -> Unit
@@ -311,7 +308,7 @@ fun getEntryProvider(
     }
 
     // Settings sub-screens
-    entry<Screen.Settings>(metadata = listPane("settings")) {
+    entry<Screen.Settings>(metadata = navTabMetadata) {
         SettingsScreen(
             onNavigateBack = { navigator.goBack() },
             onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
