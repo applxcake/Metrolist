@@ -388,6 +388,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.renderHomeSections(
         }
     }
 
+    /* TODO: add support for "Music channels you may like" aswell as on the view model */
+
     uiState.moodsAndGenres.takeIf { it.isNotEmpty() }?.let { mg ->
         item { SectionTitle(title = "Mood and genres") }
         item {

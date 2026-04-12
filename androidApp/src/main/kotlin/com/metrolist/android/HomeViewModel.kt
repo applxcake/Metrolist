@@ -208,12 +208,21 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                         ),
                         quickPicks = findSectionSongs(
                             sections,
-                            listOf("Quick picks", "quickpick", "for you", "made for you")
+                            listOf("Quick picks", "quick picks")
                         ),
                         newReleases = findSectionAlbums(
                             sections,
                             listOf("new release", "new album", "just released")
                         ),
+                        keepListening = findSectionSongs(
+                            sections,
+                            listOf("Listen again", "listen again", "Recently played")
+                        ),
+                        forgottenFavorites = findSectionSongs(
+                            sections,
+                            listOf("Forgotten favorites", "favorites")
+                        ),
+                        communityPlaylist = findCommunityPlaylists(sections),
                         moodsAndGenres = findMoodsAndGenres(sections),
                         podcasts = findSectionPodcasts(sections, listOf("podcast", "episode")),
                         similarRecommendations = findSimilarRecommendations(sections),
@@ -238,7 +247,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
         sections
             .find { section ->
                 keywords.any { keyword ->
-                    section.title.lowercase().contains(keyword)
+                    section.title.contains(keyword)
                 }
             }?.items
             ?.filterIsInstance<SongItem>() ?: emptyList()
@@ -250,7 +259,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
         sections
             .find { section ->
                 keywords.any { keyword ->
-                    section.title.lowercase().contains(keyword)
+                    section.title.contains(keyword)
                 }
             }?.items
             ?.filterIsInstance<AlbumItem>() ?: emptyList()
@@ -258,9 +267,9 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
     private fun findMoodsAndGenres(sections: List<HomeSection>): List<Genre> {
         val genreSection =
             sections.find { section ->
-                section.title.lowercase().contains("mood") ||
-                        section.title.lowercase().contains("genre") ||
-                        section.title.lowercase().contains("vibe")
+                section.title.contains("mood") ||
+                        section.title.contains("genre") ||
+                        section.title.contains("vibe")
             }
 
         return genreSection?.items?.mapNotNull { item ->
@@ -286,9 +295,9 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
     private fun findSimilarRecommendations(sections: List<HomeSection>): List<SimilarRecommendation> =
         sections
             .filter { section ->
-                section.title.lowercase().contains("similar") ||
-                        section.title.lowercase().contains("like") ||
-                        section.title.lowercase().contains("because you listened")
+                section.title.contains("similar") ||
+                        section.title.contains("like") ||
+                        section.title.contains("because you listened")
             }.map { section ->
                 val artistName = section.title.replace(
                     Regex("(?i)(similar to|because you listened to|like|more like)"),
@@ -322,8 +331,8 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
     private fun findCommunityPlaylists(sections: List<HomeSection>): List<PlaylistItem> =
         sections
             .find { section ->
-                section.title.lowercase().contains("community") ||
-                        section.title.lowercase().contains("from the community")
+                section.title.contains("community") ||
+                        section.title.contains("from the community")
             }?.items
             ?.filterIsInstance<PlaylistItem>() ?: emptyList()
 
