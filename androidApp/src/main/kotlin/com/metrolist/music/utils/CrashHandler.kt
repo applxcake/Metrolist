@@ -7,8 +7,10 @@ package com.metrolist.music.utils
 
 // import com.metrolist.music.ui.screens.CrashActivity // Need to port CrashActivity later
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import com.metrolist.music.BuildConfig
+import com.metrolist.music.ui.screens.CrashActivity
 import timber.log.Timber
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -27,15 +29,12 @@ class CrashHandler private constructor(
             Timber.e(throwable, "App crashed")
             
             // Launch crash activity
-            /* val intent = Intent(applicationContext, CrashActivity::class.java).apply {
+            val intent = Intent(applicationContext, CrashActivity::class.java).apply {
                 putExtra(EXTRA_CRASH_LOG, crashLog)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
-            applicationContext.startActivity(intent) */
-            
-            // Kill the current process
-            android.os.Process.killProcess(android.os.Process.myPid())
-            exitProcess(1)
+            applicationContext.startActivity(intent)
+
         } catch (e: Exception) {
             // If we fail to handle the crash, fall back to default handler
             Timber.e(e, "Error handling crash")

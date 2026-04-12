@@ -38,8 +38,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -97,7 +95,7 @@ class CrashActivity : ComponentActivity() {
             }
             
             startActivity(Intent.createChooser(shareIntent, getString(R.string.crash_share_title)))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Fallback to simple text share if file sharing fails
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -116,8 +114,6 @@ fun CrashScreen(
     onClose: () -> Unit,
     onShare: () -> Unit
 ) {
-    val context = LocalContext.current
-    
     Scaffold(
         topBar = {
             TopAppBar(

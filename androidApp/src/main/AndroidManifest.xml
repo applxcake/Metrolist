@@ -36,12 +36,18 @@
             </intent-filter>
         </service>
 
-        <receiver
+        <activity
+            android:name=".ui.screens.CrashActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":crash" />
+
+<!--    <receiver
             android:name="androidx.media.session.MediaButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
-        </receiver>
+        </receiver> !-->
     </application>
 </manifest>
