@@ -6,13 +6,36 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.util.Base64
-import android.util.Log
-import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
-import okhttp3.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.LinkedBlockingDeque
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "DiscordGateway"
@@ -71,7 +94,7 @@ class DiscordGatewayClient(
 
     private val webSocketListener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            Log.d(TAG, "WebSocket opened")
+            Timber.tag(TAG).d("WebSocket opened")
             wsOpen = true
             isGatewayReady = false
         }
@@ -84,23 +107,23 @@ class DiscordGatewayClient(
                         handlePayload(payload)
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error parsing message", e)
+                    Timber.tag(TAG).e(e, "Error parsing message")
                 }
             }
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            Log.d(TAG, "WebSocket closing: $code $reason")
+            Timber.tag(TAG).d("WebSocket closing: $code $reason")
             handleDisconnect(code)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            Log.d(TAG, "WebSocket closed: $code $reason")
+            Timber.tag(TAG).d("WebSocket closed: $code $reason")
             handleDisconnect(code)
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            Log.e(TAG, "WebSocket failure", t)
+            Timber.tag(TAG).e(t, "WebSocket failure")
             wsOpen = false
             isGatewayReady = false
             stopHeartbeat()
@@ -110,15 +133,15 @@ class DiscordGatewayClient(
 
     fun connect() {
         if (wsOpen || isDormant) {
-            Log.d(TAG, "connect() skipped: wsOpen=$wsOpen, isDormant=$isDormant")
+            Timber.tag(TAG).d("connect() skipped: wsOpen=$wsOpen, isDormant=$isDormant")
             return
         }
         if (!tokenManager.hasToken()) {
-            Log.w(TAG, "No token available, skipping connect")
+            Timber.tag(TAG).w("No token available, skipping connect")
             return
         }
 
-        Log.d(TAG, "Connecting to Discord gateway...")
+        Timber.tag(TAG).d("Connecting to Discord gateway...")
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
             try {
@@ -138,16 +161,16 @@ class DiscordGatewayClient(
                     .build()
 
                 webSocket = client.newWebSocket(request, webSocketListener)
-                Log.d(TAG, "WebSocket creation initiated")
+                Timber.tag(TAG).d("WebSocket creation initiated")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to create WebSocket", e)
+                Timber.tag(TAG).e(e, "Failed to create WebSocket")
                 scheduleReconnect()
             }
         }
     }
 
     fun disconnect() {
-        Log.d(TAG, "Disconnecting from Discord gateway")
+        Timber.tag(TAG).d("Disconnecting from Discord gateway")
         isDormant = true
         stopHeartbeat()
         reconnectJob?.cancel()
@@ -168,10 +191,10 @@ class DiscordGatewayClient(
     fun updatePresence(activity: GatewayActivity) {
         currentActivity = activity
         if (!wsOpen) {
-            Log.d(TAG, "WebSocket not open, connecting...")
+            Timber.tag(TAG).d("WebSocket not open, connecting...")
             connect()
         } else if (!isGatewayReady) {
-            Log.d(TAG, "Gateway not ready yet, presence will be sent after READY")
+            Timber.tag(TAG).d("Gateway not ready yet, presence will be sent after READY")
         } else {
             scope.launch {
                 val resolvedActivity = resolveActivityImages(activity)
@@ -189,7 +212,7 @@ class DiscordGatewayClient(
     }
 
     fun enterDormant() {
-        Log.d(TAG, "Entering dormant state")
+        Timber.tag(TAG).d("Entering dormant state")
         isDormant = true
         stopHeartbeat()
         reconnectJob?.cancel()
@@ -201,7 +224,7 @@ class DiscordGatewayClient(
 
     fun reconnect() {
         if (!isDormant) return
-        Log.d(TAG, "Reconnecting from dormant state")
+        Timber.tag(TAG).d("Reconnecting from dormant state")
         isDormant = false
         reconnectAttempts = 0
         connect()
@@ -211,14 +234,14 @@ class DiscordGatewayClient(
         val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         networkCallback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                Log.d(TAG, "Network available")
+                Timber.tag(TAG).d("Network available")
                 if (isDormant) {
                     reconnect()
                 }
             }
 
             override fun onLost(network: Network) {
-                Log.d(TAG, "Network lost")
+                Timber.tag(TAG).d("Network lost")
                 enterDormant()
             }
         }
@@ -234,13 +257,13 @@ class DiscordGatewayClient(
         return try {
             json.decodeFromString(text)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse payload", e)
+            Timber.tag(TAG).e(e, "Failed to parse payload")
             null
         }
     }
 
     private fun handlePayload(payload: GatewayPayload) {
-        Log.d(TAG, "RX op=${payload.op} t=${payload.t} s=${payload.s}")
+        Timber.tag(TAG).d("RX op=${payload.op} t=${payload.t} s=${payload.s}")
         payload.s?.let { lastSeq = it }
 
         when (payload.op) {
@@ -249,7 +272,7 @@ class DiscordGatewayClient(
             GatewayOp.INVALID_SESSION -> handleInvalidSession(payload)
             GatewayOp.RECONNECT -> handleReconnect()
             GatewayOp.DISPATCH -> handleDispatch(payload)
-            else -> Log.w(TAG, "Unknown opcode: ${payload.op}")
+            else -> Timber.tag(TAG).w("Unknown opcode: ${payload.op}")
         }
     }
 
@@ -258,16 +281,16 @@ class DiscordGatewayClient(
         val interval = data?.get("heartbeat_interval")?.jsonPrimitive?.long ?: 41250L
         heartbeatInterval = interval
 
-        Log.d(TAG, "HELLO received, interval=${interval}ms")
+        Timber.tag(TAG).d("HELLO received, interval=${interval}ms")
         lastHeartbeatAck = System.currentTimeMillis()
         startHeartbeat()
 
         val existingSession = sessionId
         if (!existingSession.isNullOrEmpty() && lastSeq > 0) {
-            Log.d(TAG, "Resuming session")
+            Timber.tag(TAG).d("Resuming session")
             sendResume()
         } else {
-            Log.d(TAG, "Identifying new session")
+            Timber.tag(TAG).d("Identifying new session")
             sendIdentify()
         }
     }
@@ -279,10 +302,10 @@ class DiscordGatewayClient(
     private fun handleInvalidSession(payload: GatewayPayload) {
         val canResume = payload.d?.jsonObject?.get("resume")?.jsonPrimitive?.booleanOrNull == true
         if (canResume && !sessionId.isNullOrEmpty()) {
-            Log.d(TAG, "Invalid session, resuming")
+            Timber.tag(TAG).d("Invalid session, resuming")
             sendResume()
         } else {
-            Log.d(TAG, "Invalid session, re-identifying")
+            Timber.tag(TAG).d("Invalid session, re-identifying")
             sessionId = null
             lastSeq = 0
             sendIdentify()
@@ -290,7 +313,7 @@ class DiscordGatewayClient(
     }
 
     private fun handleReconnect() {
-        Log.d(TAG, "Server requested reconnect")
+        Timber.tag(TAG).d("Server requested reconnect")
         stopHeartbeat()
         webSocket?.close(1000, "Server requested reconnect")
         webSocket = null
@@ -308,7 +331,7 @@ class DiscordGatewayClient(
                 resumeGatewayUrl = resumeUrl?.let { "$it/?v=9&encoding=json" }
                 isGatewayReady = true
                 reconnectAttempts = 0
-                Log.d(TAG, "READY, session_id=$sessionId, resume_url=$resumeGatewayUrl")
+                Timber.tag(TAG).d("READY, session_id=$sessionId, resume_url=$resumeGatewayUrl")
                 currentActivity?.let { activity ->
                     scope.launch {
                         val resolved = resolveActivityImages(activity)
@@ -320,7 +343,7 @@ class DiscordGatewayClient(
             "RESUMED" -> {
                 isGatewayReady = true
                 reconnectAttempts = 0
-                Log.d(TAG, "RESUMED")
+                Timber.tag(TAG).d("RESUMED")
                 currentActivity?.let { activity ->
                     scope.launch {
                         val resolved = resolveActivityImages(activity)
@@ -337,12 +360,12 @@ class DiscordGatewayClient(
         isGatewayReady = false
         stopHeartbeat()
 
-        Log.d(TAG, "Disconnect code: $code")
+        Timber.tag(TAG).d("Disconnect code: $code")
         when (code) {
             1000 -> {
             }
             4004 -> {
-                Log.e(TAG, "Authentication failed (4004), clearing token")
+                Timber.tag(TAG).e("Authentication failed (4004), clearing token")
                 scope.launch {
                     tokenManager.clearToken()
                 }
@@ -401,7 +424,7 @@ class DiscordGatewayClient(
             })
         }
         sendMessage(payload.toString())
-        Log.d(TAG, "Sent IDENTIFY")
+        Timber.tag(TAG).d("Sent IDENTIFY")
     }
 
     private fun sendResume() {
@@ -416,7 +439,7 @@ class DiscordGatewayClient(
             })
         }
         sendMessage(payload.toString())
-        Log.d(TAG, "Sent RESUME")
+        Timber.tag(TAG).d("Sent RESUME")
     }
 
     private fun sendPresenceUpdate() {
@@ -433,7 +456,7 @@ class DiscordGatewayClient(
             })
         }
         sendMessage(payload.toString())
-        Log.d(TAG, "Sent presence update: ${activity.details}")
+        Timber.tag(TAG).d("Sent presence update: ${activity.details}")
     }
 
     private fun sendClearPresence() {
@@ -447,7 +470,7 @@ class DiscordGatewayClient(
             })
         }
         sendMessage(payload.toString())
-        Log.d(TAG, "Cleared presence")
+        Timber.tag(TAG).d("Cleared presence")
     }
 
     private fun sendHeartbeat() {
@@ -473,7 +496,7 @@ class DiscordGatewayClient(
 
                 val now = System.currentTimeMillis()
                 if (now - lastHeartbeatAck > heartbeatInterval * 2) {
-                    Log.w(TAG, "Heartbeat timeout, reconnecting")
+                    Timber.tag(TAG).w("Heartbeat timeout, reconnecting")
                     webSocket?.close(1001, "Heartbeat timeout")
                     break
                 }
@@ -491,7 +514,7 @@ class DiscordGatewayClient(
     private fun scheduleReconnect() {
         if (isDormant) return
         if (reconnectAttempts >= 3) {
-            Log.w(TAG, "Max reconnect attempts reached, entering dormant")
+            Timber.tag(TAG).w("Max reconnect attempts reached, entering dormant")
             enterDormant()
             return
         }
@@ -500,7 +523,7 @@ class DiscordGatewayClient(
         reconnectJob = scope.launch {
             val backoff = (2L shl reconnectAttempts) * 1000
             reconnectAttempts++
-            Log.d(TAG, "Reconnect attempt $reconnectAttempts in ${backoff}ms")
+            Timber.tag(TAG).d("Reconnect attempt $reconnectAttempts in ${backoff}ms")
             delay(backoff)
             if (!isDormant) {
                 connect()
@@ -511,7 +534,7 @@ class DiscordGatewayClient(
     private fun sendMessage(jsonString: String) {
         val ws = webSocket
         if (ws == null) {
-            Log.w(TAG, "Cannot send: WebSocket is null")
+            Timber.tag(TAG).w("Cannot send: WebSocket is null")
             return
         }
         val success = ws.send(jsonString)
@@ -520,7 +543,7 @@ class DiscordGatewayClient(
         } else {
             jsonString
         }
-        Log.d(TAG, "TX ($success): ${safePreview.take(120)}...")
+        Timber.tag(TAG).d("TX ($success): ${safePreview.take(120)}...")
     }
 
     private fun buildActivityJsonObject(activity: GatewayActivity): JsonObject {
@@ -535,7 +558,7 @@ class DiscordGatewayClient(
                     activity.timestamps.end?.let { put("end", it) }
                 }
             } else {
-                put("timestamps", kotlinx.serialization.json.JsonNull)
+                put("timestamps", JsonNull)
             }
             activity.assets?.let { assets ->
                 putJsonObject("assets") {
@@ -550,7 +573,7 @@ class DiscordGatewayClient(
         }
     }
 
-    private suspend fun resolveActivityImages(activity: GatewayActivity): GatewayActivity {
+    private fun resolveActivityImages(activity: GatewayActivity): GatewayActivity {
         val assets = activity.assets ?: return activity
         val largeImageUrl = assets.largeImage?.takeIf { it.startsWith("http") }
         val smallImageUrl = assets.smallImage?.takeIf { it.startsWith("http") }
@@ -583,7 +606,7 @@ class DiscordGatewayClient(
         return activity.copy(assets = newAssets)
     }
 
-    private suspend fun fetchExternalAsset(token: String, applicationId: String, imageUrl: String): String? {
+    private fun fetchExternalAsset(token: String, applicationId: String, imageUrl: String): String? {
         return try {
             val body = buildJsonObject {
                 putJsonArray("urls") {
@@ -605,24 +628,24 @@ class DiscordGatewayClient(
 
             restClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.w(TAG, "External asset fetch failed: ${response.code} for $imageUrl")
+                    Timber.tag(TAG).w("External asset fetch failed: ${response.code} for $imageUrl")
                     return null
                 }
-                val text = response.body?.string() ?: return null
-                Log.d(TAG, "External asset response for $imageUrl: $text")
+                val text = response.body.string()
+                Timber.tag(TAG).d("External asset response for $imageUrl: $text")
                 val arr = json.parseToJsonElement(text).jsonArray
                 val first = arr.firstOrNull()?.jsonObject
                 val path = first?.get("external_asset_path")?.jsonPrimitive?.content
                 if (path != null) {
-                    Log.d(TAG, "Resolved external image: $imageUrl -> mp:$path")
+                    Timber.tag(TAG).d("Resolved external image: $imageUrl -> mp:$path")
                     "mp:$path"
                 } else {
-                    Log.w(TAG, "No external_asset_path in response for $imageUrl")
+                    Timber.tag(TAG).w("No external_asset_path in response for $imageUrl")
                     null
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch external asset: $imageUrl", e)
+            Timber.tag(TAG).e(e, "Failed to fetch external asset: $imageUrl")
             null
         }
     }

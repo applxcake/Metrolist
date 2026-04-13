@@ -6,7 +6,6 @@
 package com.metrolist.music.ui.screens.settings
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -57,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.metrolist.music.R
 import com.metrolist.music.constants.DiscordInfoDismissedKey
@@ -395,7 +395,7 @@ private fun TokenInputDialog(
                     Text(stringResource(R.string.cancel))
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                androidx.compose.material3.Button(
+                Button(
                     onClick = {
                         val cleaned = token.trim().removeSurrounding("\"")
                         if (cleaned.isBlank()) {
@@ -408,9 +408,9 @@ private fun TokenInputDialog(
                         }
                         isVerifying = true
                         errorMessage = null
-                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        scope.launch(Dispatchers.IO) {
                             val result = tokenManager.verifyToken(cleaned)
-                            withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            withContext(Dispatchers.Main) {
                                 isVerifying = false
                                 when (result) {
                                     is com.metrolist.music.discord.TokenValidationResult.Valid -> {
@@ -649,7 +649,7 @@ private fun RichPresencePreview(
                     ButtonPreview(
                         text = button1Text,
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(youtubeMusicUrl))
+                            val intent = Intent(Intent.ACTION_VIEW, youtubeMusicUrl.toUri())
                             context.startActivity(intent)
                         }
                     )
@@ -658,7 +658,7 @@ private fun RichPresencePreview(
                     ButtonPreview(
                         text = button2Text,
                         onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(githubUrl))
+                            val intent = Intent(Intent.ACTION_VIEW, githubUrl.toUri())
                             context.startActivity(intent)
                         }
                     )

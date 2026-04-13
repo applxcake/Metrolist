@@ -1,10 +1,6 @@
-import org.gradle.api.tasks.JavaExec
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import java.io.File
-import java.nio.file.Files
 import java.util.Properties
 
-val javafxVersion = "21"
 val platform =
     org.gradle.internal.os.OperatingSystem.current().let {
         when {
@@ -26,7 +22,7 @@ plugins {
     id("org.jetbrains.compose")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.protobuf") version "0.9.4"
+    id("com.google.protobuf") version "0.9.6"
 }
 
 group = "com.metrolist"
@@ -42,42 +38,38 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
 
-    // Explicit compose dependencies (replacing deprecated shorthand properties)
-    implementation("org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3")
-    implementation("org.jetbrains.compose.material3:material3-desktop:1.7.3")
-    implementation("org.jetbrains.compose.ui:ui-desktop:1.7.3")
-    implementation("org.jetbrains.compose.foundation:foundation-desktop:1.7.3")
-    implementation("org.jetbrains.compose.runtime:runtime-desktop:1.7.3")
+    implementation(libs.material.icons.extended.desktop)
+    implementation(libs.material3.desktop)
+    implementation(libs.ui.desktop)
+    implementation(libs.foundation.desktop)
+    implementation(libs.runtime.desktop)
 
-    implementation("com.materialkolor:material-kolor:1.7.1")
+    implementation(libs.materialKolor)
 
-    // Updated versions for March 2026/Kotlin 2.3.10 era
-    implementation("sh.calvin.reorderable:reorderable:3.0.0")
-    implementation("org.xerial:sqlite-jdbc:3.48.0.0")
-    implementation("net.java.dev.jna:jna:5.18.1")
-    implementation("net.java.dev.jna:jna-platform:5.18.1")
-    implementation("dev.firstdark.discordrpc:discord-rpc:1.0.3")
-    implementation("com.google.code.gson:gson:2.11.0")
+    implementation(libs.compose.reorderable)
+    implementation(libs.sqlite.jdbc)
+    implementation(libs.jna)
+    implementation(libs.jna.platform)
+    implementation(libs.discord.rpc)
+    implementation(libs.gson)
 
-    implementation("org.openjfx:javafx-base:$javafxVersion:$platform")
-    implementation("org.openjfx:javafx-graphics:$javafxVersion:$platform")
-    implementation("org.openjfx:javafx-controls:$javafxVersion:$platform")
-    implementation("org.openjfx:javafx-swing:$javafxVersion:$platform")
-    implementation("org.openjfx:javafx-web:$javafxVersion:$platform")
-    implementation("org.openjfx:javafx-media:$javafxVersion:$platform")
+    implementation(libs.javafx.base)
+    implementation(libs.javafx.graphics)
+    implementation(libs.javafx.controls)
+    implementation(libs.javafx.swing)
+    implementation(libs.javafx.web)
+    implementation(libs.javafx.media)
 
-    val ktorVersion = "3.4.1"
-    implementation("io.ktor:ktor-client-core:$ktorVersion")
-    implementation("io.ktor:ktor-client-cio:$ktorVersion")
-    implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
-    implementation("io.ktor:ktor-serialization-kotlinx-json:$ktorVersion")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
-    implementation("com.squareup.okhttp3:okhttp:4.9.3")
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.serialization.json)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.okhttp)
     implementation(libs.koin.core)
 
-    // Protobuf dependencies for Listen Together
-    implementation("com.google.protobuf:protobuf-java:4.34.1")
+    implementation(libs.protobuf.java)
 }
 
 protobuf {

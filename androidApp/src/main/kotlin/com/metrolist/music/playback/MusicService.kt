@@ -5,8 +5,9 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
-import android.util.Log
+import android.os.SystemClock
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
@@ -40,13 +41,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
+import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-
-import org.koin.android.ext.android.inject
-import org.koin.core.component.KoinComponent
 
 @UnstableApi
 class MusicService : MediaSessionService(), KoinComponent {
@@ -112,7 +112,7 @@ class MusicService : MediaSessionService(), KoinComponent {
             serviceScope.launch {
                 try {
                     val song = player.currentSong.value ?: return@launch
-                    val refreshStart = android.os.SystemClock.elapsedRealtime()
+                    val refreshStart = SystemClock.elapsedRealtime()
                     streamResolver.reportPlaybackFailure(
                         videoId = failure.videoId,
                         clientName = failure.clientName,
@@ -132,7 +132,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                     Timber.tag(TAG).d(
                         "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
                         failure.videoId,
-                        android.os.SystemClock.elapsedRealtime() - refreshStart,
+                        SystemClock.elapsedRealtime() - refreshStart,
                         currentPos,
                         resource.clientName,
                         resource.profileId,
@@ -140,7 +140,8 @@ class MusicService : MediaSessionService(), KoinComponent {
                     player.play(song, resource, currentPos)
                 } catch (e: Exception) {
                     Timber.tag(TAG).e(e, "refresh failed videoId=%s", failure.videoId)
-                    Log.e("MusicService", "Failed to refresh stream for ${failure.videoId}", e)
+                    Timber.tag("MusicService")
+                        .e(e, "Failed to refresh stream for ${failure.videoId}")
                     showPlaybackErrorToast(reasonFromThrowable(e))
                 }
             }
@@ -229,7 +230,8 @@ class MusicService : MediaSessionService(), KoinComponent {
         discordUpdateJob = discordScope.launch {
             try {
                 val currentPosition = player.currentPosition.value
-                Log.d("DiscordRPC", "Updating presence: ${song.title} by ${song.artists.joinToString(", ") { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)")
+                Timber.tag("DiscordRPC")
+                    .d("Updating presence: ${song.title} by ${song.artists.joinToString(", ") { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)")
 
                 val activity = DiscordPresenceMapper.mapToActivity(
                     song = song,
@@ -239,7 +241,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 )
                 client.updatePresence(activity)
             } catch (e: Exception) {
-                Log.e("DiscordRPC", "Failed to update presence", e)
+                Timber.tag("DiscordRPC").e(e, "Failed to update presence")
             }
         }
     }
@@ -285,7 +287,7 @@ class MusicService : MediaSessionService(), KoinComponent {
             val client = DiscordGatewayClient(this@MusicService, tokenManager)
             client.registerNetworkCallback()
             client.connect()
-            Log.d("DiscordRPC", "Discord client connected")
+            Timber.tag("DiscordRPC").d("Discord client connected")
 
             discordTokenManager = tokenManager
             discordClient = client
@@ -298,7 +300,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 }
             }
         } catch (e: Exception) {
-            Log.e("DiscordRPC", "Failed to connect Discord client", e)
+            Timber.tag("DiscordRPC").e(e, "Failed to connect Discord client")
             discordClient = null
             discordTokenManager = null
             scheduleReconnect()
@@ -325,7 +327,7 @@ class MusicService : MediaSessionService(), KoinComponent {
             discordClient = null
         }
         discordTokenManager = null
-        Log.d("DiscordRPC", "Discord client disconnected")
+        Timber.tag("DiscordRPC").d("Discord client disconnected")
     }
 
     private fun initializeDiscord() {
@@ -340,12 +342,12 @@ class MusicService : MediaSessionService(), KoinComponent {
                         client.registerNetworkCallback()
                         client.connect()
                         discordClient = client
-                        Log.d("DiscordRPC", "Discord client initialized and connected")
+                        Timber.tag("DiscordRPC").d("Discord client initialized and connected")
                         startDiscordPresenceObserver()
                     }
                 }
             } catch (e: Exception) {
-                Log.e("DiscordRPC", "Failed to initialize Discord", e)
+                Timber.tag("DiscordRPC").e(e, "Failed to initialize Discord")
             }
             startDiscordPreferenceWatcher()
         }
@@ -418,7 +420,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     fun playQueue(songs: List<SongItem>, startIndex: Int = 0) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
         serviceScope.launch {
-            val queueStart = android.os.SystemClock.elapsedRealtime()
+            val queueStart = SystemClock.elapsedRealtime()
             val seed = resolveQueueSeed(songs, startIndex)
 
             if (seed == null) {
@@ -430,7 +432,7 @@ class MusicService : MediaSessionService(), KoinComponent {
             queuePopulationJob?.cancel()
             player.playQueueItems(listOf(seed.mediaItem), listOf(seed.song), 0)
 
-            val seedResolveElapsed = android.os.SystemClock.elapsedRealtime() - queueStart
+            val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
             Timber.tag(TAG).d(
                 "playQueue seededPlayback songId=%s originalIndex=%d seedResolveMs=%d totalQueue=%d",
                 seed.song.id,
@@ -494,7 +496,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 "playQueue append complete appended=%d/%d elapsed=%dms",
                 0,
                 songs.size,
-                android.os.SystemClock.elapsedRealtime() - queueStartTimeMs,
+                SystemClock.elapsedRealtime() - queueStartTimeMs,
             )
             return
         }
@@ -524,7 +526,7 @@ class MusicService : MediaSessionService(), KoinComponent {
             "playQueue append complete appended=%d/%d elapsed=%dms",
             appendedCount,
             songs.size,
-            android.os.SystemClock.elapsedRealtime() - queueStartTimeMs,
+            SystemClock.elapsedRealtime() - queueStartTimeMs,
         )
     }
 
@@ -537,7 +539,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                     .setTitle(song.title)
                     .setArtist(song.artists.joinToString(", ") { it.name })
                     .setAlbumTitle(song.album?.name)
-                    .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })
+                    .setArtworkUri(song.thumbnail?.toUri())
                     .build()
             )
             .build()
@@ -553,7 +555,7 @@ class MusicService : MediaSessionService(), KoinComponent {
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
     ): PlaybackFetchResult = withContext(Dispatchers.IO) {
-        val startTime = android.os.SystemClock.elapsedRealtime()
+        val startTime = SystemClock.elapsedRealtime()
         try {
             val resolver = GlobalYouTubeRepository.streamResolver
             if (resolver != null) {
@@ -561,7 +563,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 Timber.tag(TAG).d(
                     "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
                     videoId,
-                    android.os.SystemClock.elapsedRealtime() - startTime,
+                    SystemClock.elapsedRealtime() - startTime,
                     resource.headers.size,
                 )
                 PlaybackFetchResult(resource = resource)
@@ -571,7 +573,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                     Timber.tag(TAG).d(
                         "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
                         videoId,
-                        android.os.SystemClock.elapsedRealtime() - startTime,
+                        SystemClock.elapsedRealtime() - startTime,
                     )
                     PlaybackResource(
                         videoId = videoId,
@@ -587,8 +589,10 @@ class MusicService : MediaSessionService(), KoinComponent {
             throw e
         } catch (e: Exception) {
             val reason = reasonFromThrowable(e)
-            Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms", videoId, android.os.SystemClock.elapsedRealtime() - startTime)
-            Log.e("MusicService", "Failed to fetch playback resource for $videoId", e)
+            Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms",
+                videoId,
+                SystemClock.elapsedRealtime() - startTime)
+            Timber.tag("MusicService").e(e, "Failed to fetch playback resource for $videoId")
             PlaybackFetchResult(errorReason = reason)
         }
     }

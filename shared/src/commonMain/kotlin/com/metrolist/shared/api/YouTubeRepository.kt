@@ -44,7 +44,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 // Fetch artist icon from iTunes
-@Suppress("RedundantSuspendModifier")
 suspend fun fetchArtistIconFromITunes(
     artistName: String,
     httpClient: io.ktor.client.HttpClient,

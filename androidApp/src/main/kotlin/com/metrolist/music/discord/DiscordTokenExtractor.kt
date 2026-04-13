@@ -1,12 +1,8 @@
 package com.metrolist.music.discord
 
 import android.annotation.SuppressLint
-import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.net.http.SslError
-import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
@@ -17,24 +13,35 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import java.io.File
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 private const val TAG = "DiscordTokenExtractor"
 
@@ -184,7 +191,7 @@ private fun createDiscordWebView(
 
         webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onConsoleMessage(cm: android.webkit.ConsoleMessage?): Boolean {
-                cm?.let { Log.d(TAG, "WebView Console: ${it.message()}") }
+                cm?.let { Timber.tag(TAG).d("WebView Console: ${it.message()}") }
                 return true
             }
         }
@@ -192,7 +199,7 @@ private fun createDiscordWebView(
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
-                Log.d(TAG, "Navigating to: $url")
+                Timber.tag(TAG).d("Navigating to: $url")
                 if (url.contains("/app") || url.contains("/channels")) {
                     injectTokenScript(view)
                 }
@@ -200,20 +207,20 @@ private fun createDiscordWebView(
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                Log.d(TAG, "Page finished: $url")
+                Timber.tag(TAG).d("Page finished: $url")
                 if (url?.contains("/app") == true || url?.contains("/channels") == true) {
                     injectTokenScript(view)
                 }
             }
 
             override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                Log.w(TAG, "SSL error: ${error.primaryError} for ${error.url}")
+                Timber.tag(TAG).w("SSL error: ${error.primaryError} for ${error.url}")
                 handler.cancel()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) {
-                    Log.e(TAG, "WebView error ${error.errorCode}: ${error.description} at ${request.url}")
+                    Timber.tag(TAG).e("WebView error ${error.errorCode}: ${error.description} at ${request.url}")
                 }
             }
 

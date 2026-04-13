@@ -1,13 +1,13 @@
 package com.metrolist.music.playback
 
 import android.content.Context
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -108,66 +108,63 @@ class ExoMusicPlayer {
         )
 
         val resolvingDataSourceFactory = ResolvingDataSource.Factory(
-            okHttpDataSourceFactory,
-            object : ResolvingDataSource.Resolver {
-                override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
-                    val res = currentResource
-                    val uriString = dataSpec.uri.toString()
-                    return if (res != null && uriString == "metrolist://${res.videoId}") {
-                        val requestHeaders = linkedMapOf<String, String>()
-                        requestHeaders.putAll(dataSpec.httpRequestHeaders)
-                        requestHeaders.putAll(res.headers)
+            okHttpDataSourceFactory
+        ) { dataSpec ->
+            val res = currentResource
+            val uriString = dataSpec.uri.toString()
+            if (res != null && uriString == "metrolist://${res.videoId}") {
+                val requestHeaders = linkedMapOf<String, String>()
+                requestHeaders.putAll(dataSpec.httpRequestHeaders)
+                requestHeaders.putAll(res.headers)
 
-                        val start = dataSpec.position.coerceAtLeast(0L)
-                        val chunkSize = res.rangeChunkSizeBytes
-                            .coerceAtLeast(MIN_RANGE_CHUNK_SIZE_BYTES)
-                        val shouldUseBoundedRange = res.requireBoundedRange
-                        val contentLength = res.contentLengthBytes
-                        if (shouldUseBoundedRange) {
-                            val requestedEnd =
-                                if (contentLength != null && contentLength > 0L) {
-                                    // When content length is known, request the full remaining span in one shot.
-                                    // This avoids mid-track rollover to a new bounded chunk that some GVS URLs reject.
-                                    contentLength - 1L
-                                } else if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
-                                    start + dataSpec.length - 1L
-                                } else {
-                                    // googlevideo often rejects open-ended ranges such as bytes=0-
-                                    start + chunkSize - 1L
-                                }
-                            val boundedEnd = contentLength?.let { length ->
-                                if (start >= length) -1L else minOf(requestedEnd, length - 1L)
-                            } ?: requestedEnd
-                            if (boundedEnd >= start) {
-                                requestHeaders["Range"] = "bytes=$start-$boundedEnd"
-                                lastResolvedRangeHeader = requestHeaders["Range"]
-                            }
+                val start = dataSpec.position.coerceAtLeast(0L)
+                val chunkSize = res.rangeChunkSizeBytes
+                    .coerceAtLeast(MIN_RANGE_CHUNK_SIZE_BYTES)
+                val shouldUseBoundedRange = res.requireBoundedRange
+                val contentLength = res.contentLengthBytes
+                if (shouldUseBoundedRange) {
+                    val requestedEnd =
+                        if (contentLength != null && contentLength > 0L) {
+                            // When content length is known, request the full remaining span in one shot.
+                            // This avoids mid-track rollover to a new bounded chunk that some GVS URLs reject.
+                            contentLength - 1L
+                        } else if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
+                            start + dataSpec.length - 1L
+                        } else {
+                            // googlevideo often rejects open-ended ranges such as bytes=0-
+                            start + chunkSize - 1L
                         }
-
-                        Timber.tag(TAG).d(
-                            "resolveDataSpec videoId=%s client=%s profile=%s urlHost=%s headers=%d range=%s position=%d length=%d contentLength=%s chunkSize=%d bounded=%s",
-                            res.videoId,
-                            res.clientName,
-                            res.profileId,
-                            kotlin.runCatching { android.net.Uri.parse(res.url).host }.getOrNull() ?: "unknown",
-                            requestHeaders.size,
-                            requestHeaders["Range"] ?: "none",
-                            dataSpec.position,
-                            dataSpec.length,
-                            res.contentLengthBytes?.toString() ?: "unknown",
-                            chunkSize,
-                            shouldUseBoundedRange,
-                        )
-                        dataSpec.buildUpon()
-                            .setUri(res.url)
-                            .setHttpRequestHeaders(requestHeaders)
-                            .build()
-                    } else {
-                        dataSpec
+                    val boundedEnd = contentLength?.let { length ->
+                        if (start >= length) -1L else minOf(requestedEnd, length - 1L)
+                    } ?: requestedEnd
+                    if (boundedEnd >= start) {
+                        requestHeaders["Range"] = "bytes=$start-$boundedEnd"
+                        lastResolvedRangeHeader = requestHeaders["Range"]
                     }
                 }
+
+                Timber.tag(TAG).d(
+                    "resolveDataSpec videoId=%s client=%s profile=%s urlHost=%s headers=%d range=%s position=%d length=%d contentLength=%s chunkSize=%d bounded=%s",
+                    res.videoId,
+                    res.clientName,
+                    res.profileId,
+                    kotlin.runCatching { res.url.toUri().host }.getOrNull() ?: "unknown",
+                    requestHeaders.size,
+                    requestHeaders["Range"] ?: "none",
+                    dataSpec.position,
+                    dataSpec.length,
+                    res.contentLengthBytes?.toString() ?: "unknown",
+                    chunkSize,
+                    shouldUseBoundedRange,
+                )
+                dataSpec.buildUpon()
+                    .setUri(res.url)
+                    .setHttpRequestHeaders(requestHeaders)
+                    .build()
+            } else {
+                dataSpec
             }
-        )
+        }
 
         exoPlayer = ExoPlayer.Builder(context)
             .setAudioAttributes(
@@ -252,7 +249,7 @@ class ExoMusicPlayer {
                                         clientName = resource.clientName,
                                         profileId = resource.profileId,
                                         responseCode = cause.responseCode,
-                                        urlHost = kotlin.runCatching { android.net.Uri.parse(resource.url).host }.getOrNull(),
+                                        urlHost = kotlin.runCatching { resource.url.toUri().host }.getOrNull(),
                                         rangeHeader = cause.headerFields["content-range"]?.firstOrNull() ?: lastResolvedRangeHeader,
                                     )
                                     Timber.tag(TAG).w(
@@ -320,7 +317,7 @@ class ExoMusicPlayer {
                         .setTitle(song.title)
                         .setArtist(song.artists.joinToString(", ") { it.name })
                         .setAlbumTitle(song.album?.name)
-                        .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })
+                        .setArtworkUri(song.thumbnail?.toUri())
                         .build()
                 )
                 .build()

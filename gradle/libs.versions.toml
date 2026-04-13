@@ -1,14 +1,22 @@
 [versions]
 androidGradlePlugin = "9.1.0"
+discordRpc = "1.0.3"
+foundationDesktop = "1.10.3"
+gson = "2.13.2"
 kotlin = "2.3.20"
 compose = "1.10.3"
 lifecycle = "2.10.0"
+material = "1.10.3"
 material3 = "1.9.0-alpha04"
 appcompat = "1.7.1"
+material3Desktop = "1.9.0"
 materialIconsCore = "1.7.8"
+materialIconsExtendedDesktop = "1.7.3"
 nav3Core = "1.1.0"
 media3 = "1.10.0"
 okhttp = "5.3.2"
+platform = "26"
+protobufJava = "4.34.1"
 room = "2.8.4"
 ktor = "3.4.2"
 ksp = "2.3.6"
@@ -17,12 +25,13 @@ coroutinesGuava = "1.10.2"
 activity = "1.13.0"
 datastore = "1.2.1"
 composeReorderable = "3.0.0"
+runtimeDesktop = "1.10.3"
 shimmer = "1.3.3"
 palette = "1.0.0"
 desugaring = "2.1.5"
+sqliteJdbc = "3.51.3.0"
 timber = "5.0.1"
 materialKolor = "4.1.1"
-navigationCompose = "2.9.7"
 kotlinxSerialization = "1.11.0"
 kotlinxCoroutines = "1.10.2"
 kotlinxDatetime = "0.7.1"
@@ -30,11 +39,23 @@ jna = "5.18.1"
 koin = "4.2.0"
 koin-plugin = "0.6.2"
 quickjs = "1.0.5"
+uiDesktop = "1.10.3"
 
 [libraries]
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
 
+discord-rpc = { module = "dev.firstdark.discordrpc:discord-rpc", version.ref = "discordRpc" }
+foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "foundationDesktop" }
+foundation-desktop = { module = "org.jetbrains.compose.foundation:foundation-desktop", version.ref = "foundationDesktop" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+javafx-base = { module = "org.openjfx:javafx-base", version.ref = "platform" }
+javafx-controls = { module = "org.openjfx:javafx-controls", version.ref = "platform" }
+javafx-graphics = { module = "org.openjfx:javafx-graphics", version.ref = "platform" }
+javafx-media = { module = "org.openjfx:javafx-media", version.ref = "platform" }
+javafx-swing = { module = "org.openjfx:javafx-swing", version.ref = "platform" }
+javafx-web = { module = "org.openjfx:javafx-web", version.ref = "platform" }
+jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
@@ -43,9 +64,18 @@ activity = { module = "androidx.activity:activity-compose", version.ref = "activ
 datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
 compose-reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "composeReorderable" }
+kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutinesGuava" }
+material = { module = "org.jetbrains.compose.material:material", version.ref = "material" }
 material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "materialIconsCore" }
 material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsCore" }
+material-icons-extended-desktop = { module = "org.jetbrains.compose.material:material-icons-extended-desktop", version.ref = "materialIconsExtendedDesktop" }
+material3-desktop = { module = "org.jetbrains.compose.material3:material3-desktop", version.ref = "material3Desktop" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobufJava" }
+runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "runtimeDesktop" }
+runtime-desktop = { module = "org.jetbrains.compose.runtime:runtime-desktop", version.ref = "runtimeDesktop" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
+ui-desktop = { module = "org.jetbrains.compose.ui:ui-desktop", version.ref = "uiDesktop" }
 viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }

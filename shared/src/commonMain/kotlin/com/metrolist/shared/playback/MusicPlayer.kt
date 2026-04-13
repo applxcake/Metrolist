@@ -1,4 +1,3 @@
-@file:Suppress("UNUSED_PARAMETER")
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.model.SongItem

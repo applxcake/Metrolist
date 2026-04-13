@@ -27,10 +27,10 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
-                implementation("org.jetbrains.compose.runtime:runtime:1.7.3")
-                implementation("org.jetbrains.compose.foundation:foundation:1.7.3")
-                implementation("org.jetbrains.compose.material:material:1.7.3")
-                implementation("org.jetbrains.compose.material3:material3:1.7.3")
+                implementation(libs.runtime)
+                implementation(libs.foundation)
+                implementation(libs.material)
+                implementation(libs.material3)
 
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)

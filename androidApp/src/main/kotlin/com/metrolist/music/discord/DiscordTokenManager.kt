@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
+import timber.log.Timber
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.util.concurrent.TimeUnit
@@ -19,6 +19,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import androidx.core.content.edit
 
 private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 private val X_SUPER_PROPERTIES: String by lazy {
@@ -59,7 +60,8 @@ class DiscordTokenManager(context: Context) {
             val encrypted = Base64.decode(encryptedBase64, Base64.DEFAULT)
             decrypt(encrypted)
         } catch (e: Exception) {
-            android.util.Log.e("DiscordTokenManager", "Failed to decrypt token: ${e::class.simpleName}", e)
+            Timber.tag("DiscordTokenManager")
+                .e(e, "Failed to decrypt token: ${e::class.simpleName}")
             null
         }
     }
@@ -69,19 +71,19 @@ class DiscordTokenManager(context: Context) {
         return try {
             val encrypted = encrypt(token)
             val encryptedBase64 = Base64.encodeToString(encrypted, Base64.DEFAULT)
-            prefs.edit().putString(KEY_TOKEN, encryptedBase64).apply()
+            prefs.edit { putString(KEY_TOKEN, encryptedBase64) }
             true
         } catch (e: Exception) {
-            android.util.Log.e("DiscordTokenManager", "Failed to save token: ${e::class.simpleName}", e)
+            Timber.tag("DiscordTokenManager").e(e, "Failed to save token: ${e::class.simpleName}")
             false
         }
     }
 
     fun clearToken() {
-        prefs.edit()
-            .remove(KEY_TOKEN)
-            .remove(KEY_CACHED_USER)
-            .apply()
+        prefs.edit {
+            remove(KEY_TOKEN)
+                .remove(KEY_CACHED_USER)
+        }
     }
 
     fun hasToken(): Boolean {
@@ -98,29 +100,29 @@ class DiscordTokenManager(context: Context) {
         }
         
         return try {
-            kotlinx.serialization.json.Json.decodeFromString<DiscordUser>(json)
+            Json.decodeFromString<DiscordUser>(json)
         } catch (e: Exception) {
             null
         }
     }
 
     fun saveCachedUser(user: DiscordUser) {
-        val json = kotlinx.serialization.json.Json.encodeToString(user)
-        prefs.edit()
-            .putString(KEY_CACHED_USER, json)
-            .putLong(KEY_CACHED_TIMESTAMP, System.currentTimeMillis())
-            .apply()
+        val json = Json.encodeToString(user)
+        prefs.edit {
+            putString(KEY_CACHED_USER, json)
+                .putLong(KEY_CACHED_TIMESTAMP, System.currentTimeMillis())
+        }
     }
 
     fun cleanup() {
         verifyClient.dispatcher.executorService.shutdown()
     }
 
-    suspend fun verifyToken(token: String): TokenValidationResult {
+    fun verifyToken(token: String): TokenValidationResult {
         if (!hasBasicTokenStructure(token)) return TokenValidationResult.InvalidFormat
         return try {
             val masked = maskToken(token)
-            android.util.Log.d(TAG, "Verifying token: $masked")
+            Timber.tag(TAG).d("Verifying token: $masked")
             val request = Request.Builder()
                 .url("https://discord.com/api/v9/users/@me")
                 .header("Authorization", token)
@@ -136,10 +138,11 @@ class DiscordTokenManager(context: Context) {
                 .header("Sec-Fetch-Site", "same-origin")
                 .build()
 
-            android.util.Log.d("DiscordTokenManager", "Executing verify request...")
+            Timber.tag("DiscordTokenManager").d("Executing verify request...")
             verifyClient.newCall(request).execute().use { response ->
-                val body = response.body?.string()
-                android.util.Log.d("DiscordTokenManager", "Verify response: ${response.code} body=${body?.take(200)}")
+                val body = response.body.string()
+                Timber.tag("DiscordTokenManager")
+                    .d("Verify response: ${response.code} body=${body.take(200)}")
                 when (response.code) {
                     200 -> TokenValidationResult.Valid
                     401 -> TokenValidationResult.Invalid
@@ -149,10 +152,11 @@ class DiscordTokenManager(context: Context) {
                 }
             }
         } catch (e: java.io.IOException) {
-            android.util.Log.e("DiscordTokenManager", "Network error during token verification", e)
+            Timber.tag("DiscordTokenManager").e(e, "Network error during token verification")
             TokenValidationResult.NoInternet
         } catch (e: Exception) {
-            android.util.Log.e("DiscordTokenManager", "Unexpected error during token verification: ${e::class.simpleName}", e)
+            Timber.tag("DiscordTokenManager")
+                .e(e, "Unexpected error during token verification: ${e::class.simpleName}")
             TokenValidationResult.UnknownError(0, e.message)
         }
     }
@@ -177,7 +181,7 @@ class DiscordTokenManager(context: Context) {
         return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
     }
 
-    suspend fun getUserInfo(): DiscordUser? {
+    fun getUserInfo(): DiscordUser? {
         val token = getToken() ?: return null
         return try {
             val request = Request.Builder()
@@ -190,7 +194,7 @@ class DiscordTokenManager(context: Context) {
 
             verifyClient.newCall(request).execute().use { response ->
                 if (response.code == 200) {
-                    val body = response.body?.string() ?: return null
+                    val body = response.body.string()
                     val json = Json { ignoreUnknownKeys = true; isLenient = true }
                     val parsed = json.parseToJsonElement(body).jsonObject
                     
@@ -212,7 +216,7 @@ class DiscordTokenManager(context: Context) {
                 } else null
             }
         } catch (e: Exception) {
-            android.util.Log.e(TAG, "Failed to get user info", e)
+            Timber.tag(TAG).e(e, "Failed to get user info")
             null
         }
     }

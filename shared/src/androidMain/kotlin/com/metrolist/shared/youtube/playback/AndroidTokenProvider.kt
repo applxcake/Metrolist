@@ -60,6 +60,7 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
         cm.flush()
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
     private suspend fun extractViaHiddenWebView(
         videoId: String,
         cookieHeader: String?,
@@ -82,9 +83,7 @@ class AndroidTokenProvider(private val context: Context) : TokenProvider {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.userAgentString = YouTubeClient.USER_AGENT_WEB
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                }
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                 applyYoutubeCookieHeader(cookieHeader)
                 addJavascriptInterface(bridge, "AndroidBridge")
                 webViewClient = object : WebViewClient() {

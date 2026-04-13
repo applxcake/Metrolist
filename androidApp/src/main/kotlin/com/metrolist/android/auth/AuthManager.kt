@@ -1,7 +1,6 @@
 package com.metrolist.android.auth
 
 import android.content.Context
-import android.util.Log
 import androidx.datastore.preferences.core.edit
 import com.metrolist.android.constants.AccountChannelHandleKey
 import com.metrolist.android.constants.AccountEmailKey
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 class AuthManager(private val context: Context) {
         val isLoggedIn: Flow<Boolean> =
@@ -118,22 +118,23 @@ class AuthManager(private val context: Context) {
 
         suspend fun fetchAndSaveAccountInfo() {
             try {
-                Log.d("AuthManager", "Fetching account info...")
+                Timber.tag("AuthManager").d("Fetching account info...")
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
-                Log.d("AuthManager", "Account info received: name=${info?.name}, thumbnail=${info?.thumbnailUrl}")
+                Timber.tag("AuthManager")
+                    .d("Account info received: name=${info?.name}, thumbnail=${info?.thumbnailUrl}")
                 if (info != null) {
                     context.dataStore.edit { prefs ->
                         prefs[AccountNameKey] = info.name
                         prefs[AccountEmailKey] = info.email ?: ""
                         prefs[AccountChannelHandleKey] = info.channelHandle ?: ""
                         prefs[AccountThumbnailKey] = info.thumbnailUrl ?: ""
-                        Log.d("AuthManager", "Saved account info to DataStore")
+                        Timber.tag("AuthManager").d("Saved account info to DataStore")
                     }
                 } else {
-                    Log.w("AuthManager", "getAccountInfo returned null")
+                    Timber.tag("AuthManager").w("getAccountInfo returned null")
                 }
             } catch (e: Exception) {
-                Log.e("AuthManager", "Failed to fetch account info", e)
+                Timber.tag("AuthManager").e(e, "Failed to fetch account info")
             }
         }
 
@@ -143,7 +144,8 @@ class AuthManager(private val context: Context) {
                 val cookie = prefs[InnerTubeCookieKey]
                 val vData = prefs[VisitorDataKey]
                 val dSyncId = prefs[DataSyncIdKey]
-                Log.d("AuthManager", "restoreSession: cookie=${cookie?.take(20)}..., thumbnail=${prefs[AccountThumbnailKey]}")
+                Timber.tag("AuthManager")
+                    .d("restoreSession: cookie=${cookie?.take(20)}..., thumbnail=${prefs[AccountThumbnailKey]}")
                 if (!cookie.isNullOrBlank()) {
                     withContext(Dispatchers.Main) {
                         syncToInnerTube(cookie, vData ?: "", dSyncId ?: "")
