@@ -42,8 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -219,14 +217,8 @@ fun SpeedDialGrid(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
 ) {
-    val screenWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val width = screenWidthDp - 24.dp
-
-    val columns = (width / 120.dp).toInt().coerceAtLeast(1)
-    val itemsPerPage = columns * 3
-
-    val pageCount = (items.size + itemsPerPage - 1) / itemsPerPage
-    val pagerState = rememberPagerState(pageCount = { pageCount })
+    /* TOOD: make this compatible with larger screens */
+    val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
     Column {
         HorizontalPager(
@@ -234,17 +226,15 @@ fun SpeedDialGrid(
             contentPadding = PaddingValues(horizontal = 12.dp),
             pageSpacing = 16.dp,
         ) { page ->
-            val pageStartIndex = page * itemsPerPage
-            val pageItems = items.drop(pageStartIndex).take(itemsPerPage)
+            val pageStartIndex = page * 9
+            val pageItems = items.drop(pageStartIndex).take(9)
 
             LazyHorizontalGrid(
                 modifier = Modifier.height(364.dp),
                 rows = GridCells.Fixed(3),
             ) {
                 items(pageItems.size) { count ->
-                    val isLastOnPage = count == pageItems.size - 1
-
-                    if (isLastOnPage && page == 0) {
+                    if (count == 8 && page == 0) {
                         Dice(
                             items, modifier =
                                 Modifier
