@@ -38,7 +38,7 @@ plugins {
 }
 
 group = "com.metrolist"
-version = "1.0.1"
+version = "1.0.2"
 
 java {
     toolchain {
@@ -175,7 +175,7 @@ compose.desktop {
                 }
             targetFormats(*formats)
             packageName = "Metrolist"
-            packageVersion = "1.0.1"
+            packageVersion = "1.0.2"
             description = "Metrolist Music Player"
             copyright = "© 2026 Metrolist"
             vendor = "MetrolistGroup"
@@ -194,6 +194,12 @@ compose.desktop {
                 "jdk.jsobject",
                 "jdk.unsupported",
                 "jdk.unsupported.desktop",
+                "javafx.base",
+                "javafx.graphics",
+                "javafx.controls",
+                "javafx.swing",
+                "javafx.web",
+                "javafx.media",
             )
 
             jvmArgs +=
@@ -210,7 +216,7 @@ compose.desktop {
                 menu = true
                 shortcut = true
                 iconFile.set(project.file("src/jvmMain/resources/logo.ico"))
-                upgradeUuid = "a2e1b3c4-5d6f-4789-8abc-0d1e2f3a4b5c"
+                upgradeUuid = "a2e1b3c4-5d6f-4789-8abc-0d1e2f3a4b5c" // unchanged
             }
             linux {
                 iconFile.set(project.file("src/jvmMain/resources/logo.png"))
