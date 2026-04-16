@@ -180,7 +180,7 @@ private fun SidebarSearchField(
                         onValueChange = onSearchChange,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
                         modifier = Modifier.fillMaxSize()
-                            .onFocusChanged { onSearchFocusChange(it.isFocused) },
+                            .onFocusChanged { onSearchFocusChange(it.isFocused); AppState.isSearchFocused = it.isFocused },
                         singleLine = true,
                         cursorBrush = SolidColor(colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

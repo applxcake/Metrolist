@@ -465,6 +465,7 @@ object AppState {
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
     var showPersistentPlayerDrawer by mutableStateOf(false)
+    var isSearchFocused by mutableStateOf(false)
     var showLyricsDrawer by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
     var showAiSettings by mutableStateOf(false)

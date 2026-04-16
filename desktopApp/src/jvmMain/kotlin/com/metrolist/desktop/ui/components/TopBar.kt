@@ -362,6 +362,7 @@ confirmButton = {
                                 .onFocusChanged {
                                     isSearchFocused = it.isFocused
                                     onSearchFocusChange(it.isFocused)
+                                    AppState.isSearchFocused = it.isFocused
                                 }
                                 .onKeyEvent {
                                     if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {

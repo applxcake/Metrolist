@@ -78,7 +78,7 @@ fun WindowScope.ExpressLayout(
         searchText = searchText,
         onSearchChange = { searchText = it },
         isSearchFocused = isSearchFocused,
-        onSearchFocusChange = { isSearchFocused = it },
+        onSearchFocusChange = { isSearchFocused = it; AppState.isSearchFocused = it },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
             LayoutUtils.clearNavigationAndReturn(
@@ -167,7 +167,7 @@ private fun WindowScope.SidebarPriorityLayout(
         searchText = searchText,
         onSearchChange = { searchText = it },
         isSearchFocused = isSearchFocused,
-        onSearchFocusChange = { isSearchFocused = it },
+        onSearchFocusChange = { isSearchFocused = it; AppState.isSearchFocused = it },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
             LayoutUtils.clearNavigationAndReturn(
@@ -334,7 +334,7 @@ private fun WindowScope.TopBarPlayerLayout(
         searchText = searchText,
         onSearchChange = { searchText = it },
         isSearchFocused = isSearchFocused,
-        onSearchFocusChange = { isSearchFocused = it },
+        onSearchFocusChange = { isSearchFocused = it; AppState.isSearchFocused = it },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
             LayoutUtils.clearNavigationAndReturn(
@@ -491,7 +491,7 @@ private fun WindowScope.SidebarSearchLayout(
         searchText = searchText,
         onSearchChange = { searchText = it },
         isSearchFocused = isSearchFocused,
-        onSearchFocusChange = { isSearchFocused = it },
+        onSearchFocusChange = { isSearchFocused = it; AppState.isSearchFocused = it },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
             LayoutUtils.clearNavigationAndReturn(
@@ -661,7 +661,7 @@ private fun rememberLayoutState(): LayoutState {
         searchText = searchText,
         onSearchChange = { searchText = it },
         isSearchFocused = isSearchFocused,
-        onSearchFocusChange = { isSearchFocused = it },
+        onSearchFocusChange = { isSearchFocused = it; AppState.isSearchFocused = it },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
             LayoutUtils.clearNavigationAndReturn(

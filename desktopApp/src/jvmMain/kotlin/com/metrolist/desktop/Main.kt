@@ -67,7 +67,6 @@ import com.metrolist.desktop.ui.screens.*
 import com.metrolist.desktop.ui.screens.settings.*
 import com.metrolist.desktop.ui.theme.*
 import com.metrolist.desktop.utils.TrayManager
-import com.metrolist.desktop.utils.WindowsMediaTransportControls
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.*
 import javafx.application.Platform
@@ -89,7 +88,6 @@ fun WindowScope.App(
 
     MetrolistTheme(seedColor = animatedPrimary) {
         val colorScheme = MaterialTheme.colorScheme
-        // Push Compose Material colors to the TrayManager whenever the colorScheme changes
         LaunchedEffect(colorScheme) {
             try {
                 val bg = colorScheme.background.toArgb()
@@ -125,9 +123,10 @@ fun WindowScope.App(
                         .fillMaxSize()
                         .onKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
-                                when (event.key) {
+                                if (AppState.isSearchFocused) {
+                                    false
+                                } else when (event.key) {
                                     Key.Spacebar -> {
-                                        // Only toggle play if not focused on a text field
                                         AppState.togglePlay()
                                         true
                                     }
@@ -143,7 +142,6 @@ fun WindowScope.App(
                                     }
 
                                     Key.M -> {
-                                        // Toggle mute by setting volume to 0 or 0.5
                                         if (AppState.volume > 0) {
                                             AppState.player.setVolume(0)
                                         } else {
@@ -202,7 +200,6 @@ fun WindowScope.App(
                 Box(
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    // Route to appropriate layout based on AppState.appLayout
                     Box(
                         modifier =
                             Modifier
@@ -221,7 +218,6 @@ fun WindowScope.App(
                         }
                     }
 
-                    // Expanded player - render at highest level to cover everything
                     if (AppState.currentTrack != null && AppState.isExpanded) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             ExpandedPlayerView(
@@ -235,7 +231,6 @@ fun WindowScope.App(
                                 },
                                 onFocus = {
                                     println("DEBUG: Focus button clicked")
-                                    // Just bring window to front without accessing windowState
                                     try {
                                         window.toFront()
                                         window.requestFocus()
@@ -252,7 +247,6 @@ fun WindowScope.App(
     }
 }
 
-// Settings categories for sidebar navigation
 private enum class SettingsSection(
     val title: String,
     val subtitle: String,
@@ -273,7 +267,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
     var selectedSection by remember { mutableStateOf(SettingsSection.APPEARANCE) }
     var searchQuery by remember { mutableStateOf("") }
 
-    // Provide search query to child composables
     CompositionLocalProvider(LocalSettingsSearchQuery provides searchQuery) {
         Dialog(
             onDismissRequest = { AppState.showSettings = false },
@@ -289,7 +282,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    // Sidebar
                     Column(
                         modifier =
                             Modifier
@@ -298,7 +290,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 .background(colorScheme.surfaceContainerLowest)
                                 .padding(16.dp),
                     ) {
-                        // Header (no close button here anymore)
                         Row(
                             modifier =
                                 Modifier
@@ -316,7 +307,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Search bar
                         Surface(
                             modifier =
                                 Modifier
@@ -361,7 +351,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
                         Spacer(Modifier.height(16.dp))
 
-                        // Navigation items (search is applied to subpage content, not categories)
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -369,7 +358,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             items(SettingsSection.entries, key = { it.ordinal }) { section ->
                                 val isSelected = selectedSection == section
 
-                                // Animated icon background for selection change
                                 val animatedIconColor by animateColorAsState(
                                     targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
                                     animationSpec = tween(300, easing = FastOutSlowInEasing),
@@ -388,13 +376,12 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 selectedSection = section
-                                                searchQuery = "" // Clear search when switching tabs
+                                                searchQuery = ""
                                             }.animateItem()
                                             .padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    // Icon container - same style as SettingsToggleWithIcon
                                     Surface(
                                         modifier = Modifier.size(40.dp),
                                         shape = RoundedCornerShape(10.dp),
@@ -423,7 +410,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         }
                     }
 
-                    // Vertical divider
                     Box(
                         modifier =
                             Modifier
@@ -432,16 +418,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 .background(colorScheme.outlineVariant),
                     )
 
-                    // Content area with close button at top right
                     Box(
                         modifier =
                             Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
                     ) {
-                        // Animated content transition when switching categories
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // Check if we should show theme settings subpage
                             if (AppState.showThemeSettings) {
                                 ThemeSettingsScreen(colorScheme)
                             } else {
@@ -469,7 +452,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     },
                                     label = "settingsContent",
                                 ) { section ->
-                                    // Pass navigation callback for Appearance section
                                     when (section) {
                                         SettingsSection.APPEARANCE -> {
                                             AppearanceSettingsScreen(
@@ -1210,17 +1192,17 @@ fun main() {
 
             LaunchedEffect(window) {
                 TrayManager.initialize(window)
-                WindowsMediaTransportControls.initialize(window)
+                // Removed SMTC integration
             }
 
             LaunchedEffect(AppState.isPlaying, AppState.currentTrack) {
                 TrayManager.updateTrayIcon()
-                WindowsMediaTransportControls.updateMediaState()
+                // Removed SMTC integration
             }
 
             DisposableEffect(Unit) {
                 onDispose {
-                    WindowsMediaTransportControls.cleanup()
+                    // Removed SMTC integration
                 }
             }
 

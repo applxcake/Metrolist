@@ -993,12 +993,12 @@ fun PersistentPlayerDrawer(
         modifier = modifier.width(drawerWidth).fillMaxHeight(),
         enter = slideInHorizontally(
             initialOffsetX = { it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-        ) + fadeIn(animationSpec = tween(300)),
+            animationSpec = tween(350)
+        ) + fadeIn(animationSpec = tween(350)),
         exit = slideOutHorizontally(
             targetOffsetX = { it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-        ) + fadeOut(animationSpec = tween(300))
+            animationSpec = tween(350)
+        ) + fadeOut(animationSpec = tween(350))
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -1053,12 +1053,12 @@ fun LyricsDrawer(
         modifier = modifier.width(drawerWidth).fillMaxHeight(),
         enter = slideInHorizontally(
             initialOffsetX = { it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-        ) + fadeIn(animationSpec = tween(300)),
+            animationSpec = tween(350)
+        ) + fadeIn(animationSpec = tween(350)),
         exit = slideOutHorizontally(
             targetOffsetX = { it },
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-        ) + fadeOut(animationSpec = tween(300))
+            animationSpec = tween(350)
+        ) + fadeOut(animationSpec = tween(350))
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

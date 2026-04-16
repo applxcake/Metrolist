@@ -11,7 +11,7 @@ val DefaultThemeColor = Color(0xFFED5564)
 
 val SideRailWidth = 240.dp
 val SideRailCollapsedWidth = 56.dp
-val SideRailExpandThreshold = 180.dp  // New threshold for expansion
+val SideRailExpandThreshold = 180.dp
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
 

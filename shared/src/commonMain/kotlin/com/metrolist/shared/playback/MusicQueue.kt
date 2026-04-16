@@ -52,8 +52,13 @@ class MusicQueue {
     fun playNext(songs: List<SongItem>) {
         val insertAt = (_currentIndex.value + 1).coerceAtLeast(0)
         val current = _items.value.toMutableList()
-        current.addAll(insertAt, songs)
-        _items.value = current
+        // Filter out songs that are already in the queue to avoid duplicate keys
+        val existingIds = current.map { it.id }.toSet()
+        val newSongs = songs.filter { it.id !in existingIds }
+        if (newSongs.isNotEmpty()) {
+            current.addAll(insertAt, newSongs)
+            _items.value = current
+        }
     }
 
     fun playNext(song: SongItem) = playNext(listOf(song))

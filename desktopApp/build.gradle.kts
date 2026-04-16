@@ -1,6 +1,18 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
 
+val platformClassifier =
+    org.gradle.internal.os.OperatingSystem.current().let { os ->
+        val arch = System.getProperty("os.arch").lowercase()
+        val classifier = when {
+            os.isWindows -> "win"
+            os.isMacOsX -> if (arch.contains("aarch64") || arch.contains("arm64")) "mac-aarch64" else "mac"
+            os.isLinux -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-aarch64" else "linux"
+            else -> error("Unknown OS")
+        }
+        classifier
+    }
+
 val platform =
     org.gradle.internal.os.OperatingSystem.current().let {
         when {
@@ -53,12 +65,12 @@ dependencies {
     implementation(libs.discord.rpc)
     implementation(libs.gson)
 
-    implementation(libs.javafx.base)
-    implementation(libs.javafx.graphics)
-    implementation(libs.javafx.controls)
-    implementation(libs.javafx.swing)
-    implementation(libs.javafx.web)
-    implementation(libs.javafx.media)
+    implementation(variantOf(libs.javafx.base) { classifier(platformClassifier) })
+    implementation(variantOf(libs.javafx.graphics) { classifier(platformClassifier) })
+    implementation(variantOf(libs.javafx.controls) { classifier(platformClassifier) })
+    implementation(variantOf(libs.javafx.swing) { classifier(platformClassifier) })
+    implementation(variantOf(libs.javafx.web) { classifier(platformClassifier) })
+    implementation(variantOf(libs.javafx.media) { classifier(platformClassifier) })
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
