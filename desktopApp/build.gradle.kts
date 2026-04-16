@@ -65,13 +65,6 @@ dependencies {
     implementation(libs.discord.rpc)
     implementation(libs.gson)
 
-    implementation(variantOf(libs.javafx.base) { classifier(platformClassifier) })
-    implementation(variantOf(libs.javafx.graphics) { classifier(platformClassifier) })
-    implementation(variantOf(libs.javafx.controls) { classifier(platformClassifier) })
-    implementation(variantOf(libs.javafx.swing) { classifier(platformClassifier) })
-    implementation(variantOf(libs.javafx.web) { classifier(platformClassifier) })
-    implementation(variantOf(libs.javafx.media) { classifier(platformClassifier) })
-
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.content.negotiation)
@@ -166,6 +159,7 @@ tasks.withType<JavaExec>().configureEach {
 compose.desktop {
     application {
         mainClass = "com.metrolist.desktop.MainKt"
+        
         nativeDistributions {
             val formats =
                 when (platform) {
@@ -193,13 +187,7 @@ compose.desktop {
                 "jdk.crypto.ec",
                 "jdk.jsobject",
                 "jdk.unsupported",
-                "jdk.unsupported.desktop",
-                "javafx.base",
-                "javafx.graphics",
-                "javafx.controls",
-                "javafx.swing",
-                "javafx.web",
-                "javafx.media",
+                "jdk.attach",
             )
 
             jvmArgs +=

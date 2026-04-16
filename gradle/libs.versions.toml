@@ -15,7 +15,6 @@ materialIconsExtendedDesktop = "1.7.3"
 nav3Core = "1.1.0"
 media3 = "1.10.0"
 okhttp = "5.3.2"
-platform = "23.0.2"
 protobufJava = "4.34.1"
 room = "2.8.4"
 ktor = "3.4.2"
@@ -49,12 +48,6 @@ discord-rpc = { module = "dev.firstdark.discordrpc:discord-rpc", version.ref = "
 foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "foundationDesktop" }
 foundation-desktop = { module = "org.jetbrains.compose.foundation:foundation-desktop", version.ref = "foundationDesktop" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
-javafx-base = { module = "org.openjfx:javafx-base", version.ref = "platform" }
-javafx-controls = { module = "org.openjfx:javafx-controls", version.ref = "platform" }
-javafx-graphics = { module = "org.openjfx:javafx-graphics", version.ref = "platform" }
-javafx-media = { module = "org.openjfx:javafx-media", version.ref = "platform" }
-javafx-swing = { module = "org.openjfx:javafx-swing", version.ref = "platform" }
-javafx-web = { module = "org.openjfx:javafx-web", version.ref = "platform" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }

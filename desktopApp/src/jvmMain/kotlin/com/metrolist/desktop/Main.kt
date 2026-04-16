@@ -69,7 +69,6 @@ import com.metrolist.desktop.ui.theme.*
 import com.metrolist.desktop.utils.TrayManager
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.*
-import javafx.application.Platform
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.awt.GraphicsEnvironment
@@ -1046,8 +1045,6 @@ fun main() {
         logFile.appendText("[${java.time.Instant.now()}] Thread '${t.name}':\n${e.stackTraceToString()}\n\n")
     }
 
-    Platform.startup { Platform.setImplicitExit(false) }
-
     org.koin.core.context.startKoin {
         modules(
             com.metrolist.shared.state.coreModule,
@@ -1144,7 +1141,6 @@ fun main() {
             onCloseRequest = {
                 saveWindowState(windowState)
                 AppState.player.release()
-                Platform.exit() // shut down the JavaFX thread if it was started (sign-in WebView)
                 exitApplication()
             },
             title = "Metrolist",

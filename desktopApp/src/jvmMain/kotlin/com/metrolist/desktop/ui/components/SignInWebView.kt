@@ -1,79 +1,150 @@
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.SwingPanel
-import javafx.application.Platform
-import javafx.concurrent.Worker
-import javafx.embed.swing.JFXPanel
-import javafx.scene.Scene
-import javafx.scene.web.WebEngine
-import javafx.scene.web.WebView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.awt.Desktop
 import java.net.CookieHandler
 import java.net.CookieManager
+import java.net.ServerSocket
 import java.net.URI
-import javax.swing.BoxLayout
-import javax.swing.JPanel
+import kotlin.concurrent.thread
+
+private var cookieManager: CookieManager = CookieManager()
+
+fun initCookieManager() {
+    cookieManager = CookieManager()
+    cookieManager.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL)
+    if (CookieHandler.getDefault() == null) {
+        CookieHandler.setDefault(cookieManager)
+    }
+}
+
+private suspend fun extractAuthFromCookies(): Triple<String, String, String>? = withContext(Dispatchers.IO) {
+    try {
+        delay(1000)
+        
+        val uri = URI.create("https://music.youtube.com/")
+        val cookiesMap = cookieManager.get(uri, emptyMap())
+        val cookieStr = cookiesMap["Cookie"]?.joinToString("; ")
+        
+        val visitorData = extractCookieValue(cookieStr ?: "", "VISITOR_INFO1_LIVE")
+        val dataSyncId = extractCookieValue(cookieStr ?: "", "DATASYNC_ID")
+        
+        if (!cookieStr.isNullOrBlank() && !visitorData.isNullOrBlank() && !dataSyncId.isNullOrBlank()) {
+            Triple(cookieStr, visitorData, dataSyncId.substringBefore("||"))
+        } else null
+    } catch (e: Exception) {
+        null
+    }
+}
+
+private fun extractCookieValue(cookieString: String, name: String): String? {
+    return cookieString.split(";")
+        .map { it.trim() }
+        .find { it.startsWith("$name=") }
+        ?.substringAfter("=")
+}
 
 @Composable
 fun EmbeddedSignInView(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit, 
     modifier: Modifier = Modifier
 ) {
-    SwingPanel(
-        modifier = modifier,
-        factory = {
-            // Always install a fresh CookieManager before JavaFX starts so that
-            // WebEngine requests go through our store (captures HttpOnly cookies too).
-            val cookieManager = CookieManager()
-            cookieManager.setCookiePolicy(java.net.CookiePolicy.ACCEPT_ALL)
-            CookieHandler.setDefault(cookieManager)
-
-            val jfxPanel = JFXPanel()
-            val container = JPanel().apply {
-                layout = BoxLayout(this, BoxLayout.Y_AXIS)
-                add(jfxPanel)
-            }
-
-            Platform.runLater {
-                val webView = WebView()
-                val engine: WebEngine = webView.engine
+    var statusMessage by remember { mutableStateOf("Preparing sign-in...") }
+    var signInComplete by remember { mutableStateOf(false) }
+    
+    LaunchedEffect(Unit) {
+        initCookieManager()
+        
+        val port = findAvailablePort()
+        val redirectUri = "http://localhost:$port/callback"
+        val authUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=881714176643.apps.googleusercontent.com&redirect_uri=$redirectUri&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fyoutube.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fytmusic&access_type=offline&prompt=consent"
+        
+        thread {
+            try {
+                val server = ServerSocket(port)
+                statusMessage = "Browser opening..."
                 
-                // Use iPad user agent to avoid Google sign-in restrictions on desktop browsers
-                engine.userAgent = "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/122.0.6261.89 Mobile/15E148 Safari/604.1"
+                Desktop.getDesktop().browse(URI.create(authUrl))
                 
-                engine.load("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
-
-                engine.loadWorker.stateProperty().addListener { _, _, newState ->
-                    if (newState == Worker.State.SUCCEEDED) {
-                        val url = engine.location
-                        if (url.contains("music.youtube.com")) {
-                            try {
-                                val visitorData = engine.executeScript("window.yt.config_.VISITOR_DATA") as? String
-                                val dataSyncId = engine.executeScript("window.yt.config_.DATASYNC_ID") as? String
-
-                                val uri = URI.create("https://music.youtube.com/")
-                                val cookiesMap = cookieManager.get(uri, emptyMap())
-                                val cookieStr = cookiesMap["Cookie"]?.joinToString("; ")
-                                    ?: engine.executeScript("document.cookie") as? String
-
-                                if (!cookieStr.isNullOrBlank() && !visitorData.isNullOrBlank() && !dataSyncId.isNullOrBlank()) {
-                                    onAuthDataExtracted(
-                                        cookieStr, 
-                                        visitorData, 
-                                        dataSyncId.substringBefore("||")
-                                    )
-                                }
-                            } catch (e: Exception) {
-                                // might fail on some pages, ignore
-                            }
-                        }
+                statusMessage = "Waiting for sign-in completion..."
+                
+                server.accept().use { client ->
+                    val request = client.getInputStream().bufferedReader().readText()
+                    
+                    val redirectUrl = if (request.contains("code=")) {
+                        "Location: /success"
+                    } else {
+                        "Location: /pending"
                     }
+                    
+                    val response = """
+                        HTTP/1.1 302 Found
+                        $redirectUrl
+                        Content-Type: text/html
+                        
+                        <html><body>
+                        <script>window.close();</script>
+                        <p>Sign-in complete! You can close this window.</p>
+                        </body></html>
+                    """.trimIndent()
+                    
+                    client.getOutputStream().write(response.toByteArray())
                 }
-
-                jfxPanel.scene = Scene(webView)
+                server.close()
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
-            container
         }
-    )
+        
+        delay(2000)
+        var attempts = 0
+        while (attempts < 30 && !signInComplete) {
+            val authData = extractAuthFromCookies()
+            if (authData != null) {
+                onAuthDataExtracted(authData.first, authData.second, authData.third)
+                signInComplete = true
+                break
+            }
+            delay(1000)
+            attempts++
+            statusMessage = "Waiting for sign-in... ($attempts/30)"
+        }
+        
+        if (!signInComplete) {
+            statusMessage = "Sign-in timeout. Please try again."
+        }
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize().padding(32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = statusMessage,
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+private fun findAvailablePort(): Int {
+    return try {
+        ServerSocket(0).use { socket ->
+            socket.localPort
+        }
+    } catch (e: Exception) {
+        8080
+    }
 }
