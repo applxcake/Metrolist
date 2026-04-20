@@ -341,6 +341,12 @@ fun getEntryProvider(
             ArtistScreen(
                 artistId = artist.id,
                 onBackClick = { navigator.goBack() },
+                onNavigateToAlbum = { albumId ->
+                    navigator.navigate(Screen.Album(albumId))
+                },
+                onNavigateToPlaylist = { playlistId ->
+                    navigator.navigate(Screen.Playlist(playlistId))
+                }
             )
         }
 
