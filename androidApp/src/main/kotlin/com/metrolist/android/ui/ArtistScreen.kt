@@ -116,7 +116,12 @@ fun ArtistScreen(
                         item {
                             Column(
                                 modifier = Modifier
-                                    .fillParentMaxSize(),
+                                    .fillParentMaxSize()
+                                    .padding(
+                                        top = paddingValues.calculateTopPadding(),
+                                        start = 16.dp,
+                                        end = 16.dp
+                                    ),
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -141,7 +146,11 @@ fun ArtistScreen(
                     !viewModel.errorMessage.value.isNullOrBlank() -> {
                         item {
                             Column(
-                                modifier = Modifier.padding(16.dp)
+                                modifier = Modifier.padding(
+                                    top = paddingValues.calculateTopPadding(),
+                                    start = 16.dp,
+                                    end = 16.dp
+                                )
                             ) {
                                 Text("An error occurred :(")
                                 ErrorBox(viewModel.errorMessage.value!!)
@@ -179,7 +188,17 @@ fun ArtistScreenSections(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(paddingValues)
+            .padding(
+                top = paddingValues.calculateTopPadding(),
+                start =
+                    paddingValues.calculateStartPadding(
+                        LocalLayoutDirection.current,
+                    ),
+                end =
+                    paddingValues.calculateEndPadding(
+                        LocalLayoutDirection.current,
+                    ),
+            ),
     ) {
         /* TODO: make the image compatible with larger screens such as tablets */
         Box(
