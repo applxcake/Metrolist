@@ -1,14 +1,12 @@
 package com.metrolist.music.ui.components
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,30 +15,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.IconButton
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,20 +66,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
-import com.metrolist.music.playback.PlayerConnection
+import com.metrolist.music.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 @UnstableApi
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun MiniPlayer(
-    playerConnection: PlayerConnection?,
     onExpand: () -> Unit = {},
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
+    modifier: Modifier = Modifier,
 ) {
+    val playerConnection = LocalPlayerConnection.current
     if (playerConnection == null) return
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
@@ -97,9 +93,10 @@ fun MiniPlayer(
 
     val offsetXAnimatable = remember { Animatable(0f) }
 
-    val animationSpec = remember {
-        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
-    }
+    val animationSpec =
+        remember {
+            spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+        }
 
     val swipeThreshold = 100f
 
@@ -109,72 +106,77 @@ fun MiniPlayer(
 
     val arcAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.5f,
-        label = "arcAlpha"
+        label = "arcAlpha",
     )
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 12.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragCancel = {
-                        coroutineScope.launch {
-                            offsetXAnimatable.animateTo(0f, animationSpec)
-                        }
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
-                        coroutineScope.launch {
-                            offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                        }
-                    },
-                    onDragEnd = {
-                        val currentOffset = offsetXAnimatable.value
-
-                        if (currentOffset.absoluteValue > swipeThreshold) {
-                            if (currentOffset > 0 && canSkipPrevious) {
-                                playerConnection.skipToPrevious()
-                            } else if (currentOffset < 0 && canSkipNext) {
-                                playerConnection.skipToNext()
-                            }
-                        }
-
-                        coroutineScope.launch {
-                            offsetXAnimatable.animateTo(0f, animationSpec)
-                        }
-                    }
-                )
-            }
-    ) {
-        Card(
-            modifier = Modifier
+        modifier =
+            modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
-                .clip(RoundedCornerShape(32.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onExpand
-                ),
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal = 12.dp)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragCancel = {
+                            coroutineScope.launch {
+                                offsetXAnimatable.animateTo(0f, animationSpec)
+                            }
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
+                            coroutineScope.launch {
+                                offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
+                            }
+                        },
+                        onDragEnd = {
+                            val currentOffset = offsetXAnimatable.value
+
+                            if (currentOffset.absoluteValue > swipeThreshold) {
+                                if (currentOffset > 0 && canSkipPrevious) {
+                                    playerConnection.skipToPrevious()
+                                } else if (currentOffset < 0 && canSkipNext) {
+                                    playerConnection.skipToNext()
+                                }
+                            }
+
+                            coroutineScope.launch {
+                                offsetXAnimatable.animateTo(0f, animationSpec)
+                            }
+                        },
+                    )
+                },
+    ) {
+        Card(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
+                    .clip(RoundedCornerShape(32.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onExpand,
+                    ),
             shape = RoundedCornerShape(32.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp), // Add elevation for floating effect
-            colors = CardDefaults.cardColors(
-                containerColor = backgroundColor
-            ),
-            border = androidx.compose.foundation.BorderStroke( // Add subtle border
-                width = 1.dp, 
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-            )
+            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = backgroundColor,
+                ),
+            border =
+                BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                ),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 PlayButtonWithProgress(
                     isPlaying = isPlaying,
@@ -184,15 +186,13 @@ fun MiniPlayer(
                     outlineColor = outlineColor,
                     onClick = { playerConnection.togglePlayPause() },
                     arcAlpha = arcAlpha,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
                 )
 
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         text = currentSong?.title ?: "",
@@ -201,16 +201,9 @@ fun MiniPlayer(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                            .then(
-                                with(sharedTransitionScope) {
-                                    Modifier.sharedElement(
-                                        sharedContentState = rememberSharedContentState(key = "song_title"),
-                                        animatedVisibilityScope = animatedVisibilityScope,
-                                    )
-                                }
-                            )
+                        modifier =
+                            Modifier
+                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
                     )
 
                     if (currentSong?.artists?.isNotEmpty() == true) {
@@ -220,47 +213,38 @@ fun MiniPlayer(
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                                .then(
-                                    with(sharedTransitionScope) {
-                                        Modifier.sharedElement(
-                                            sharedContentState = rememberSharedContentState(key = "artist_name"),
-                                            animatedVisibilityScope = animatedVisibilityScope,
-                                        )
-                                    }
-                                )
+                            modifier =
+                                Modifier
+                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
                         )
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.width(12.dp))
-                
-                // Subscribe button (from stuff/app/)
+
                 IconButton(
                     onClick = { /* TODO: Subscribe functionality */ },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add, // Placeholder for subscription state
+                        imageVector = Icons.Default.Add,
                         contentDescription = "Subscribe",
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.width(8.dp))
-                
-                // Favorite button (from stuff/app/)
+
                 IconButton(
                     onClick = { /* TODO: Favorite functionality */ },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.FavoriteBorder, // Will be filled when liked
+                        imageVector = Icons.Default.FavoriteBorder,
                         contentDescription = "Add to favorites",
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -268,7 +252,6 @@ fun MiniPlayer(
     }
 }
 
-@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 private fun PlayButtonWithProgress(
     isPlaying: Boolean,
@@ -278,78 +261,70 @@ private fun PlayButtonWithProgress(
     outlineColor: Color,
     onClick: () -> Unit,
     arcAlpha: Float = 1f,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val trackColor = outlineColor.copy(alpha = 0.05f)
     val strokeWidth = 3.dp
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(48.dp)
-            .drawWithContent {
-                drawContent()
-                val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
-                val startAngle = -90f
-                val sweepAngle = 360f * progress.coerceIn(0f, 1f)
-                val diameter = size.minDimension
-                val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+        modifier =
+            Modifier
+                .size(48.dp)
+                .drawWithContent {
+                    drawContent()
+                    val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+                    val startAngle = -90f
+                    val sweepAngle = 360f * progress.coerceIn(0f, 1f)
+                    val diameter = size.minDimension
+                    val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
 
-                drawArc(
-                    color = trackColor.copy(alpha = arcAlpha),
-                    startAngle = 0f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = stroke,
-                )
-                drawArc(
-                    color = primaryColor.copy(alpha = arcAlpha),
-                    startAngle = startAngle,
-                    sweepAngle = sweepAngle,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = stroke,
-                )
-            }
+                    drawArc(
+                        color = trackColor.copy(alpha = arcAlpha),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = stroke,
+                    )
+                    drawArc(
+                        color = primaryColor.copy(alpha = arcAlpha),
+                        startAngle = startAngle,
+                        sweepAngle = sweepAngle,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = Size(diameter, diameter),
+                        style = stroke,
+                    )
+                },
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClick)
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onClick),
         ) {
             AsyncImage(
                 model = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        with(sharedTransitionScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState(key = "album_art"),
-                                animatedVisibilityScope = animatedVisibilityScope,
-                            )
-                        }
-                    ),
+                modifier = Modifier.fillMaxSize(),
             )
 
             if (!isPlaying) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.4f), CircleShape),
                 )
                 Icon(
                     imageVector = Icons.Outlined.PlayArrow,
                     contentDescription = "Play",
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

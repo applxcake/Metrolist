@@ -5,697 +5,1083 @@
 
 package com.metrolist.music.ui.player
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.koin.compose.viewmodel.koinViewModel
 import coil3.compose.AsyncImage
+import com.metrolist.music.R
+import com.metrolist.music.constants.QueueEditLockKey
+import com.metrolist.music.ui.menu.QueueMenu
+import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import org.koin.compose.viewmodel.koinViewModel
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
-data class QueueItem(
+sealed class QueueEvent {
+    data class PlayTrack(
+        val index: Int,
+    ) : QueueEvent()
+
+    data class OpenTrackMenu(
+        val index: Int,
+    ) : QueueEvent()
+
+    data class SelectTrack(
+        val index: Int,
+    ) : QueueEvent()
+
+    data class DeselectTrack(
+        val index: Int,
+    ) : QueueEvent()
+
+    data class ReorderTrack(
+        val fromIndex: Int,
+        val toIndex: Int,
+    ) : QueueEvent()
+
+    data object ClearSelection : QueueEvent()
+
+    data object DeleteSelected : QueueEvent()
+
+    data object DownloadSelected : QueueEvent()
+
+    data object LikeSelected : QueueEvent()
+
+    data object ToggleShuffle : QueueEvent()
+
+    data object CycleRepeat : QueueEvent()
+
+    data object ToggleSleepTimer : QueueEvent()
+
+    data object TogglePlayPause : QueueEvent()
+
+    data object Previous : QueueEvent()
+
+    data object Next : QueueEvent()
+
+    data object ToggleQueueLock : QueueEvent()
+
+    data object CollapseToolbar : QueueEvent()
+
+    data object Dismiss : QueueEvent()
+}
+
+data class QueueTrack(
     val id: String,
     val title: String,
     val artist: String,
     val thumbnailUrl: String?,
-    val duration: Long = 0L,
-    val isActive: Boolean = false,
-    val isPlaying: Boolean = false,
+    val duration: String,
+    val isExplicit: Boolean,
+    val isLiked: Boolean,
+    val isActive: Boolean,
+    val isPlaying: Boolean,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+data class NowPlaying(
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String?,
+    val isExplicit: Boolean,
+    val isPlaying: Boolean,
+)
+
+data class PlaylistInfo(
+    val name: String,
+    val trackCount: Int,
+    val totalDuration: String,
+)
+
+data class QueueScreenState(
+    val nowPlaying: NowPlaying? = null,
+    val playlist: PlaylistInfo? = null,
+    val tracks: List<QueueTrack> = emptyList(),
+    val showSuggestions: Boolean = false,
+    val suggestedTracks: List<QueueTrack> = emptyList(),
+    val isShuffleOn: Boolean = false,
+    val repeatMode: Int = 0,
+    val toolbarExpanded: Boolean = false,
+    val isQueueLoading: Boolean = false,
+    val showSleepTimer: Boolean = false,
+    val isQueueLocked: Boolean = true,
+    val selectedIndices: Set<Int> = emptySet(),
+)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun QueueScreen(
-    onClose: () -> Unit,
+    state: QueueScreenState,
+    onEvent: (QueueEvent) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: PlayerViewModel = koinViewModel(),
+    nestedScrollConnection: NestedScrollConnection? = null,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val currentSong = uiState.currentSong
-    val isPlaying = uiState.isPlaying
-    val repeatMode = uiState.repeatMode
-    val isShuffleOn = uiState.isShuffleOn
-
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val listState = rememberLazyListState()
-
-    var isLocked by rememberSaveable { mutableStateOf(true) }
-    var inSelectMode by rememberSaveable { mutableStateOf(false) }
-    var showSleepTimer by remember { mutableStateOf(false) }
-    var sleepTimerMinutes by remember { mutableFloatStateOf(30f) }
-
-    val selectedItems = remember { mutableStateListOf<String>() }
-    val queueItems =
-        remember {
-            mutableStateListOf(
-                QueueItem("1", "Song 1", "Artist 1", null, 180000, true, isPlaying),
-                QueueItem("2", "Song 2", "Artist 2", null, 200000),
-                QueueItem("3", "Song 3", "Artist 3", null, 240000),
-                QueueItem("4", "Song 4", "Artist 4", null, 190000),
-                QueueItem("5", "Song 5", "Artist 5", null, 210000),
-            )
+    val lazyListState = rememberLazyListState()
+    val isAtEnd by remember {
+        derivedStateOf {
+            val lastVisible = lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()
+            lastVisible != null && lastVisible.index >= state.tracks.size + 1 // +1 for headers
         }
-
-    val onExitSelectionMode = {
-        inSelectMode = false
-        selectedItems.clear()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column {
-            TopAppBar(
-                title = {
-                    Text("Queue")
-                },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = "Close",
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showSleepTimer = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Timer,
-                            contentDescription = "Sleep Timer",
-                        )
-                    }
-                    IconButton(
-                        onClick = { isLocked = !isLocked },
-                    ) {
-                        Icon(
-                            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                            contentDescription = if (isLocked) "Unlock Queue" else "Lock Queue",
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+    var showSuggestions by remember { mutableStateOf(false) }
 
-            // Queue controls
-            QueueControlsSection(
-                repeatMode = repeatMode,
-                isShuffleOn = isShuffleOn,
-                onRepeatToggle = { viewModel.toggleRepeat() },
-                onShuffleToggle = { viewModel.toggleShuffle() },
-                inSelectMode = inSelectMode,
-                selectedCount = selectedItems.size,
-                onExitSelection = onExitSelectionMode,
-                onSelectAll = {
-                    selectedItems.clear()
-                    selectedItems.addAll(queueItems.map { it.id })
-                },
-                onDeleteSelected = {
-                    // Remove selected items
-                    queueItems.removeAll { it.id in selectedItems }
-                    onExitSelectionMode()
-                },
-            )
-
-            // Queue list
-            LazyColumn(
-                state = listState,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentPadding = PaddingValues(vertical = 8.dp),
-            ) {
-                itemsIndexed(
-                    items = queueItems,
-                    key = { _, item -> item.id },
-                ) { index, item ->
-                    val dismissState = rememberSwipeToDismissBoxState()
-                    var dismissed by remember { mutableStateOf(false) }
-
-                    LaunchedEffect(dismissState.currentValue) {
-                        if (dismissState.currentValue != SwipeToDismissBoxValue.Settled && !dismissed) {
-                            dismissed = true
-                            val removedItem = item
-                            queueItems.removeAt(index)
-
-                            val result =
-                                snackbarHostState.showSnackbar(
-                                    message = "Removed ${item.title}",
-                                    actionLabel = "Undo",
-                                    duration = SnackbarDuration.Short,
-                                )
-
-                            if (result == SnackbarResult.ActionPerformed) {
-                                queueItems.add(index, removedItem)
-                            }
-                        }
-                    }
-
-                    if (!isLocked) {
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            backgroundContent = {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .background(MaterialTheme.colorScheme.error)
-                                            .padding(16.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Text(
-                                        "Remove",
-                                        color = MaterialTheme.colorScheme.onError,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            },
-                            enableDismissFromStartToEnd = false,
-                        ) {
-                            QueueItemRow(
-                                item = item,
-                                index = index,
-                                inSelectMode = inSelectMode,
-                                isSelected = item.id in selectedItems,
-                                isLocked = isLocked,
-                                onSelectionToggle = { selected ->
-                                    if (selected) {
-                                        selectedItems.add(item.id)
-                                    } else {
-                                        selectedItems.remove(item.id)
-                                    }
-                                },
-                                onLongPress = {
-                                    if (!inSelectMode) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        inSelectMode = true
-                                        selectedItems.add(item.id)
-                                    }
-                                },
-                                onPlay = {
-                                    // Simulate playing this item
-                                    queueItems.forEachIndexed { i, queueItem ->
-                                        queueItems[i] =
-                                            queueItem.copy(
-                                                isActive = i == index,
-                                                isPlaying = i == index,
-                                            )
-                                    }
-                                },
-                            )
-                        }
-                    } else {
-                        QueueItemRow(
-                            item = item,
-                            index = index,
-                            inSelectMode = inSelectMode,
-                            isSelected = item.id in selectedItems,
-                            isLocked = isLocked,
-                            onSelectionToggle = { selected ->
-                                if (selected) {
-                                    selectedItems.add(item.id)
-                                } else {
-                                    selectedItems.remove(item.id)
-                                }
-                            },
-                            onLongPress = {
-                                if (!inSelectMode) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    inSelectMode = true
-                                    selectedItems.add(item.id)
-                                }
-                            },
-                            onPlay = {
-                                queueItems.forEachIndexed { i, queueItem ->
-                                    queueItems[i] =
-                                        queueItem.copy(
-                                            isActive = i == index,
-                                            isPlaying = i == index,
-                                        )
-                                }
-                            },
-                        )
-                    }
-                }
-
-                // Add some spacing at the bottom
-                item {
-                    Spacer(modifier = Modifier.height(80.dp))
-                }
-            }
+    LaunchedEffect(isAtEnd) {
+        if (isAtEnd) {
+            delay(150)
+            showSuggestions = true
+        } else {
+            showSuggestions = false
         }
+    }
 
-        // Snackbar host at bottom
-        Box(
+    val hasSelection = state.selectedIndices.isNotEmpty()
+    val isUnlocked = !state.isQueueLocked
+
+    BackHandler {
+        if (hasSelection) {
+            onEvent(QueueEvent.ClearSelection)
+        } else if (state.toolbarExpanded) {
+            onEvent(QueueEvent.CollapseToolbar)
+        } else {
+            onDismiss()
+        }
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            SnackbarHost(hostState = snackbarHostState)
-        }
-    }
-
-    // Sleep Timer Dialog
-    if (showSleepTimer) {
-        SleepTimerDialog(
-            initialMinutes = sleepTimerMinutes,
-            onDismiss = { showSleepTimer = false },
-            onConfirm = { minutes ->
-                sleepTimerMinutes = minutes
-                showSleepTimer = false
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        "Sleep timer set for ${minutes.roundToInt()} minutes",
-                        duration = SnackbarDuration.Short,
-                    )
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun QueueControlsSection(
-    repeatMode: Int,
-    isShuffleOn: Boolean,
-    onRepeatToggle: () -> Unit,
-    onShuffleToggle: () -> Unit,
-    inSelectMode: Boolean,
-    selectedCount: Int,
-    onExitSelection: () -> Unit,
-    onSelectAll: () -> Unit,
-    onDeleteSelected: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = inSelectMode,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "$selectedCount selected",
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Medium,
-                )
-                Row {
-                    TextButton(onClick = onSelectAll) {
-                        Text("Select All")
-                    }
-                    TextButton(onClick = onDeleteSelected) {
-                        Text("Delete")
-                    }
-                    TextButton(onClick = onExitSelection) {
-                        Text("Cancel")
-                    }
-                }
-            }
-        }
-    }
-
-    AnimatedVisibility(
-        visible = !inSelectMode,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
-    ) {
-        Row(
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = onShuffleToggle,
-                modifier = Modifier.alpha(if (isShuffleOn) 1f else 0.6f),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Shuffle,
-                    contentDescription = "Shuffle",
-                    tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            IconButton(onClick = onRepeatToggle) {
-                Icon(
-                    imageVector =
-                        when (repeatMode) {
-                            1 -> Icons.Default.RepeatOne
-                            2 -> Icons.Default.Repeat
-                            else -> Icons.Default.Repeat
-                        },
-                    contentDescription = "Repeat",
-                    tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Text(
-                text = "Queue",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun QueueItemRow(
-    item: QueueItem,
-    index: Int,
-    inSelectMode: Boolean,
-    isSelected: Boolean,
-    isLocked: Boolean,
-    onSelectionToggle: (Boolean) -> Unit,
-    onLongPress: () -> Unit,
-    onPlay: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scale by animateFloatAsState(
-        targetValue = if (item.isActive) 1.02f else 1f,
-        animationSpec = tween(300),
-        label = "itemScale",
-    )
-
-    Surface(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 2.dp)
-                .scale(scale)
-                .combinedClickable(
-                    onClick = {
-                        if (inSelectMode) {
-                            onSelectionToggle(!isSelected)
-                        } else {
-                            onPlay()
-                        }
-                    },
-                    onLongClick = onLongPress,
-                ),
-        shape = RoundedCornerShape(12.dp),
-        color =
-            if (item.isActive) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        shadowElevation = if (item.isActive) 4.dp else 0.dp,
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (inSelectMode) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = onSelectionToggle,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-
-            // Album art
+                    .windowInsetsPadding(WindowInsets.systemBars),
+        ) { padding ->
             Box(
                 modifier =
                     Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
+                        .padding(padding)
+                        .fillMaxSize(),
             ) {
+                val listModifier =
+                    if (nestedScrollConnection != null) {
+                        Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+
+                val reorderableState =
+                    if (isUnlocked) {
+                        rememberReorderableLazyListState(lazyListState) { from, to ->
+                            onEvent(QueueEvent.ReorderTrack(from.index - 2, to.index - 2))
+                        }
+                    } else {
+                        null
+                    }
+
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = listModifier,
+                    contentPadding = PaddingValues(bottom = if (hasSelection) 180.dp else 120.dp),
+                ) {
+                    state.nowPlaying?.let { nowPlaying ->
+                        stickyHeader {
+                            NowPlayingBar(
+                                nowPlaying = nowPlaying,
+                                onEvent = onEvent,
+                            )
+                        }
+                    }
+
+                    stickyHeader {
+                        PlaylistHeader(
+                            playlist = state.playlist,
+                            isQueueLoading = state.isQueueLoading,
+                            isQueueLocked = state.isQueueLocked,
+                            selectedCount = state.selectedIndices.size,
+                            onToggleQueueLock = { onEvent(QueueEvent.ToggleQueueLock) },
+                            onClearSelection = { onEvent(QueueEvent.ClearSelection) },
+                        )
+                    }
+
+                    itemsIndexed(
+                        items = state.tracks,
+                        key = { index, item -> "${item.id}_$index" },
+                    ) { index, track ->
+                        val isSelected = state.selectedIndices.contains(index)
+
+                        if (isUnlocked && reorderableState != null) {
+                            ReorderableItem(
+                                state = reorderableState,
+                                key = "${track.id}_$index",
+                            ) {
+                                val dragModifier = Modifier.draggableHandle()
+                                TrackItem(
+                                    track = track,
+                                    trackIndex = index,
+                                    isFirst = index == 0,
+                                    isLast = index == state.tracks.lastIndex,
+                                    isSelected = isSelected,
+                                    isUnlocked = true,
+                                    onEvent = onEvent,
+                                    onClick = {
+                                        if (isSelected) {
+                                            onEvent(QueueEvent.DeselectTrack(index))
+                                        } else {
+                                            onEvent(QueueEvent.SelectTrack(index))
+                                        }
+                                    },
+                                    dragHandleModifier = dragModifier,
+                                )
+                            }
+                        } else {
+                            TrackItem(
+                                track = track,
+                                trackIndex = index,
+                                isFirst = index == 0,
+                                isLast = index == state.tracks.lastIndex,
+                                isSelected = false,
+                                isUnlocked = false,
+                                onEvent = onEvent,
+                                onClick = { onEvent(QueueEvent.PlayTrack(index)) },
+                            )
+                        }
+                    }
+
+                    if (showSuggestions && state.suggestedTracks.isNotEmpty()) {
+                        item {
+                            SuggestedTracksSection(
+                                suggestedTracks = state.suggestedTracks,
+                                onEvent = onEvent,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selection FAB
+        AnimatedVisibility(
+            visible = hasSelection,
+            enter = fadeIn(tween(200)) + slideInVertically(initialOffsetY = { it / 2 }),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 32.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                tonalElevation = 6.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = { onEvent(QueueEvent.DeleteSelected) },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onEvent(QueueEvent.DownloadSelected) },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = stringResource(R.string.action_download),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onEvent(QueueEvent.LikeSelected) },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FavoriteBorder,
+                            contentDescription = stringResource(R.string.action_like),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingBar(
+    nowPlaying: NowPlaying,
+    onEvent: (QueueEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (nowPlaying.thumbnailUrl != null) {
                 AsyncImage(
-                    model = item.thumbnailUrl,
+                    model = nowPlaying.thumbnailUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
-
-                if (item.isActive) {
-                    Surface(
-                        modifier = Modifier.size(24.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Playing",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp),
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Song info
-            Column(
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
-                    color = if (item.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = if (item.title.length > 25) Modifier.basicMarquee() else Modifier,
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
                 )
+            }
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = nowPlaying.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (nowPlaying.title.length > 25) Modifier.basicMarquee() else Modifier,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (nowPlaying.isExplicit) {
+                    ExplicitTag()
+                }
                 Text(
-                    text = item.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = nowPlaying.artist,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
 
-            // Duration
-            Text(
-                text = formatDuration(item.duration),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
+        PlaybackControls(
+            isPlaying = nowPlaying.isPlaying,
+            onTogglePlayPause = { onEvent(QueueEvent.TogglePlayPause) },
+            onPrevious = { onEvent(QueueEvent.Previous) },
+            onNext = { onEvent(QueueEvent.Next) },
+        )
+    }
+}
 
-            // Actions
-            if (!inSelectMode) {
-                IconButton(
-                    onClick = { /* Show menu */ },
+@Composable
+private fun PlaybackControls(
+    isPlaying: Boolean,
+    onTogglePlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlaybackControlCluster(
+        isPlaying = isPlaying,
+        sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        sideButtonContentColor = MaterialTheme.colorScheme.onSurface,
+        centerButtonContainerColor = MaterialTheme.colorScheme.primary,
+        centerButtonContentColor = MaterialTheme.colorScheme.onPrimary,
+        onPrevious = onPrevious,
+        onTogglePlayPause = onTogglePlayPause,
+        onNext = onNext,
+        showLabel = false,
+        buttonHeight = 56.dp,
+        sideIconSize = 24.dp,
+        centerIconSize = 28.dp,
+        sideWeight = 0.8f,
+        centerWeight = 2.2f,
+        modifier = modifier.width(200.dp),
+    )
+}
+
+@Composable
+private fun PlaylistHeader(
+    playlist: PlaylistInfo?,
+    isQueueLoading: Boolean,
+    isQueueLocked: Boolean,
+    selectedCount: Int,
+    onToggleQueueLock: () -> Unit,
+    onClearSelection: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(20.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = playlist?.name ?: stringResource(R.string.up_next),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text =
+                        if (selectedCount > 0) {
+                            pluralStringResource(R.plurals.n_selected, selectedCount, selectedCount)
+                        } else if (isQueueLoading) {
+                            stringResource(R.string.queue_loading)
+                        } else {
+                            playlist?.let {
+                                stringResource(R.string.queue_track_count_duration, it.trackCount, it.totalDuration)
+                            } ?: ""
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (selectedCount > 0) {
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.padding(start = 8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (!isLocked) {
                     IconButton(
-                        onClick = { /* Handle drag */ },
+                        onClick = onClearSelection,
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.DragHandle,
-                            contentDescription = "Drag to reorder",
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = "Clear selection",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
+
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                IconButton(
+                    onClick = onToggleQueueLock,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isQueueLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        contentDescription = if (isQueueLocked) "Unlock queue" else "Lock queue",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SleepTimerDialog(
-    initialMinutes: Float,
-    onDismiss: () -> Unit,
-    onConfirm: (Float) -> Unit,
+private fun TrackItem(
+    track: QueueTrack,
+    trackIndex: Int,
+    isFirst: Boolean,
+    isLast: Boolean,
+    isSelected: Boolean,
+    isUnlocked: Boolean,
+    onEvent: (QueueEvent) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    dragHandleModifier: Modifier = Modifier,
 ) {
-    var minutes by remember { mutableFloatStateOf(initialMinutes) }
+    val haptic = LocalHapticFeedback.current
+    val cornerRadius = 20.dp
+    val reducedRadius = 5.dp
+    val shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) cornerRadius else reducedRadius,
+            topEnd = if (isFirst) cornerRadius else reducedRadius,
+            bottomStart = if (isLast) cornerRadius else reducedRadius,
+            bottomEnd = if (isLast) cornerRadius else reducedRadius,
+        )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        dragHandle = null,
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.98f else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "trackScale",
+    )
+
+    val backgroundColor =
+        when {
+            isSelected -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceContainer
+        }
+
+    Surface(
+        color = backgroundColor,
+        shape = shape,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin.Center
+                }.clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ).semantics {
+                    contentDescription =
+                        if (isUnlocked) "Select ${track.title} by ${track.artist}" else "Play ${track.title} by ${track.artist}"
+                },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isUnlocked) {
+                Icon(
+                    imageVector = Icons.Outlined.DragHandle,
+                    contentDescription = "Drag to reorder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (track.thumbnailUrl != null) {
+                    AsyncImage(
+                        model = track.thumbnailUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (track.isActive) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (track.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    MetadataIcons(track = track)
+                    Text(
+                        text = " \u2022 ${track.duration}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (!isUnlocked) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onEvent(QueueEvent.OpenTrackMenu(trackIndex))
+                    },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "More options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else if (isSelected) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetadataIcons(
+    track: QueueTrack,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (track.isLiked) {
+            Icon(
+                imageVector = Icons.Rounded.Favorite,
+                contentDescription = "Liked",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        if (track.isExplicit) {
+            ExplicitTag()
+        }
+    }
+}
+
+@Composable
+private fun ExplicitTag(modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.size(14.dp),
+        shape = RoundedCornerShape(3.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = "E",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuggestedTracksSection(
+    suggestedTracks: List<QueueTrack>,
+    onEvent: (QueueEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = suggestedTracks.isNotEmpty(),
+        enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 3 }),
+        modifier = modifier,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(vertical = 4.dp),
         ) {
             Text(
-                text = "Sleep Timer",
+                text = stringResource(R.string.suggested_tracks),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 24.dp),
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
             )
 
-            Text(
-                text = "${minutes.roundToInt()} minutes",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Slider(
-                value = minutes,
-                onValueChange = { minutes = it },
-                valueRange = 5f..120f,
-                steps = 23, // 5-minute increments
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Cancel")
-                }
-
-                Button(
-                    onClick = { onConfirm(minutes) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Start Timer")
-                }
+            suggestedTracks.forEachIndexed { index, track ->
+                TrackItem(
+                    track = track,
+                    trackIndex = index,
+                    isFirst = index == 0,
+                    isLast = index == suggestedTracks.lastIndex,
+                    isSelected = false,
+                    isUnlocked = false,
+                    onEvent = onEvent,
+                    onClick = { onEvent(QueueEvent.PlayTrack(index)) },
+                )
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = (durationMs / 1000).toInt()
+@Composable
+fun QueueScreen(
+    onClose: () -> Unit,
+    onNavigateToAlbum: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = koinViewModel(),
+    nestedScrollConnection: NestedScrollConnection? = null,
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    var isQueueLocked by rememberPreference(QueueEditLockKey, true)
+    var showSleepTimer by remember { mutableStateOf(false) }
+    var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
+    var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
+    var trackMenuIndex by remember { mutableStateOf<Int?>(null) }
+
+    val tracks =
+        remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying) {
+            uiState.queueItems.mapIndexed { index, item ->
+                QueueTrack(
+                    id = item.id,
+                    title = item.title,
+                    artist = item.artists,
+                    thumbnailUrl = item.thumbnail,
+                    duration = formatQueueTime(item.duration),
+                    isExplicit = item.isExplicit,
+                    isLiked = item.isLiked,
+                    isActive = index == uiState.currentQueueIndex,
+                    isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
+                )
+            }
+        }
+
+    LaunchedEffect(tracks) {
+        reorderableTracks = tracks
+    }
+
+    val suggestedTracks =
+        remember(uiState.queueItems, uiState.currentQueueIndex) {
+            uiState.queueItems
+                .drop((uiState.currentQueueIndex + 1).coerceAtLeast(0))
+                .take(8)
+                .map { item ->
+                    QueueTrack(
+                        id = item.id,
+                        title = item.title,
+                        artist = item.artists,
+                        thumbnailUrl = item.thumbnail,
+                        duration = formatQueueTime(item.duration),
+                        isExplicit = item.isExplicit,
+                        isLiked = item.isLiked,
+                        isActive = false,
+                        isPlaying = false,
+                    )
+                }
+        }
+
+    val totalDuration =
+        remember(uiState.queueItems) {
+            uiState.queueItems.sumOf { it.duration.coerceAtLeast(0L) }
+        }
+
+    val state =
+        remember(
+            uiState,
+            isQueueLocked,
+            showSleepTimer,
+            selectedIndices,
+            reorderableTracks,
+        ) {
+            val nowPlaying =
+                uiState.currentSong?.let { song ->
+                    NowPlaying(
+                        title = song.title,
+                        artist = song.artists.joinToString(", ") { it.name },
+                        thumbnailUrl = song.thumbnail,
+                        isExplicit = song.isExplicit,
+                        isPlaying = uiState.isPlaying,
+                    )
+                }
+
+            QueueScreenState(
+                nowPlaying = nowPlaying,
+                playlist =
+                    PlaylistInfo(
+                        name =
+                            uiState.queueTitle?.takeIf { it.isNotBlank() }
+                                ?: uiState.currentSong?.title?.takeIf { it.isNotBlank() }
+                                ?: "Queue",
+                        trackCount = uiState.queueItems.size,
+                        totalDuration = formatQueueDuration(totalDuration),
+                    ),
+                tracks = if (isQueueLocked) tracks else reorderableTracks,
+                showSuggestions = suggestedTracks.isNotEmpty(),
+                suggestedTracks = suggestedTracks,
+                isShuffleOn = uiState.isShuffleOn,
+                repeatMode = uiState.repeatMode,
+                toolbarExpanded = false,
+                isQueueLoading = uiState.isQueueLoading,
+                showSleepTimer = showSleepTimer,
+                isQueueLocked = isQueueLocked,
+                selectedIndices = selectedIndices,
+            )
+        }
+
+    QueueScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                is QueueEvent.PlayTrack -> {
+                    viewModel.playQueueItem(event.index)
+                }
+
+                is QueueEvent.OpenTrackMenu -> {
+                    trackMenuIndex = event.index
+                }
+
+                is QueueEvent.SelectTrack -> {
+                    selectedIndices = selectedIndices + event.index
+                }
+
+                is QueueEvent.DeselectTrack -> {
+                    selectedIndices = selectedIndices - event.index
+                }
+
+                is QueueEvent.ReorderTrack -> {
+                    val from = event.fromIndex
+                    val to = event.toIndex
+                    if (from in reorderableTracks.indices && to in reorderableTracks.indices) {
+                        val mutable = reorderableTracks.toMutableList()
+                        val item = mutable.removeAt(from)
+                        mutable.add(to, item)
+                        reorderableTracks = mutable.toList()
+                        viewModel.moveQueueItem(from, to)
+                    }
+                }
+
+                QueueEvent.ClearSelection -> {
+                    selectedIndices = emptySet()
+                }
+
+                QueueEvent.DeleteSelected -> {
+                    viewModel.removeQueueItems(selectedIndices)
+                    selectedIndices = emptySet()
+                }
+
+                QueueEvent.DownloadSelected -> {
+                    // TODO: Implement download for selected queue items
+                }
+
+                QueueEvent.LikeSelected -> {
+                    // TODO: Implement like for selected queue items
+                }
+
+                QueueEvent.ToggleShuffle -> {
+                    viewModel.toggleShuffle()
+                }
+
+                QueueEvent.CycleRepeat -> {
+                    viewModel.toggleRepeat()
+                }
+
+                QueueEvent.ToggleSleepTimer -> {
+                    showSleepTimer = !showSleepTimer
+                }
+
+                QueueEvent.TogglePlayPause -> {
+                    viewModel.togglePlayPause()
+                }
+
+                QueueEvent.Previous -> {
+                    viewModel.previous()
+                }
+
+                QueueEvent.Next -> {
+                    viewModel.next()
+                }
+
+                QueueEvent.ToggleQueueLock -> {
+                    isQueueLocked = !isQueueLocked
+                    if (isQueueLocked) {
+                        selectedIndices = emptySet()
+                        reorderableTracks = tracks
+                    }
+                }
+
+                QueueEvent.CollapseToolbar -> { }
+
+                QueueEvent.Dismiss -> {
+                    onClose()
+                }
+            }
+        },
+        onDismiss = onClose,
+        modifier = modifier,
+        nestedScrollConnection = nestedScrollConnection,
+    )
+
+    val menuIndex = trackMenuIndex
+    if (menuIndex != null) {
+        val track = tracks.getOrNull(menuIndex)
+        val song = viewModel.getQueueSongAt(menuIndex)
+        if (track != null && song != null) {
+            QueueMenu(
+                songTitle = track.title,
+                artistName = track.artist,
+                albumName = song.album?.name,
+                duration = track.duration,
+                thumbnailUrl = track.thumbnailUrl,
+                isLiked = track.isLiked,
+                onDismiss = { trackMenuIndex = null },
+                onRemoveFromQueue = {
+                    viewModel.removeQueueItems(setOf(menuIndex))
+                },
+                onPlayNext = {
+                    viewModel.playNext(menuIndex)
+                },
+                onLike = {
+                    viewModel.toggleLike()
+                },
+                onGoToAlbum = {
+                    song.album?.id?.let { onNavigateToAlbum(it) }
+                },
+                onGoToArtist = {
+                    song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }
+                },
+                onShare = {
+                    viewModel.shareSong()
+                },
+                onShowInfo = {
+                    // TODO: Show song info dialog
+                },
+            )
+        } else {
+            trackMenuIndex = null
+        }
+    }
+}
+
+private fun formatQueueTime(timeMs: Long): String {
+    val totalSeconds = (timeMs / 1000).toInt()
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "%d:%02d".format(minutes, seconds)
+}
+
+private fun formatQueueDuration(durationMs: Long): String {
+    if (durationMs <= 0L) return "0:00"
+
+    val totalSeconds = durationMs / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
 }

@@ -324,7 +324,7 @@ private fun LazyListScope.renderHomeSections(
         item {
             SectionTitle(
                 title = "Quick picks",
-                onPlayAllClick = { playQueue(qp, 0, playerConnection) },
+                onPlayAllClick = { playQueue(qp, 0, playerConnection, queueTitle = "Quick picks") },
             )
         }
 
@@ -373,7 +373,7 @@ private fun LazyListScope.renderHomeSections(
         item {
             SectionTitle(
                 title = "Forgotten favorites",
-                onPlayAllClick = { playQueue(ff, 0, playerConnection) },
+                onPlayAllClick = { playQueue(ff, 0, playerConnection, queueTitle = "Forgotten favorites") },
             )
         }
         item {

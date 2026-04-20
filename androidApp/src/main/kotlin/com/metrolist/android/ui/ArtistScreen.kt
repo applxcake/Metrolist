@@ -115,7 +115,7 @@ fun ArtistScreen(
         songs: List<SongItem>,
         index: Int,
     ) {
-        playerConnection?.playQueue(songs, index)
+        playerConnection?.playQueue(songs, index, artistInfo?.title)
     }
 
     Scaffold(

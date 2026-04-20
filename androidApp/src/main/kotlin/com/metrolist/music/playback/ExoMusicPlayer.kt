@@ -70,7 +70,8 @@ class ExoMusicPlayer {
     private var queueListenerAdded = false
 
     // Store song mapping for queue playback
-    private var songQueue: List<SongItem> = emptyList()
+    private val _songQueue = MutableStateFlow<List<SongItem>>(emptyList())
+    val songQueue: StateFlow<List<SongItem>> = _songQueue.asStateFlow()
 
     private var firstByteLoggedKey: String? = null
     var onStreamExpired: ((failure: StreamFailure) -> Unit)? = null
@@ -80,194 +81,210 @@ class ExoMusicPlayer {
 
         Timber.tag(TAG).d("initialize player")
 
-        val okHttpDataSourceFactory = OkHttpDataSource.Factory(
-            okhttp3.OkHttpClient.Builder()
-                .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                .addNetworkInterceptor { chain ->
-                    val response = chain.proceed(chain.request())
-                    val res = currentResource
-                    if (res != null) {
-                        val key = "${res.videoId}:${res.profileId}"
-                        if (firstByteLoggedKey != key) {
-                            firstByteLoggedKey = key
-                            Timber.tag(TAG).d(
-                                "first-byte response videoId=%s client=%s profile=%s host=%s code=%d requestRange=%s",
-                                res.videoId,
-                                res.clientName,
-                                res.profileId,
-                                response.request.url.host,
-                                response.code,
-                                response.request.header("Range") ?: "none",
-                            )
+        val okHttpDataSourceFactory =
+            OkHttpDataSource.Factory(
+                okhttp3.OkHttpClient
+                    .Builder()
+                    .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                    .addNetworkInterceptor { chain ->
+                        val response = chain.proceed(chain.request())
+                        val res = currentResource
+                        if (res != null) {
+                            val key = "${res.videoId}:${res.profileId}"
+                            if (firstByteLoggedKey != key) {
+                                firstByteLoggedKey = key
+                                Timber.tag(TAG).d(
+                                    "first-byte response videoId=%s client=%s profile=%s host=%s code=%d requestRange=%s",
+                                    res.videoId,
+                                    res.clientName,
+                                    res.profileId,
+                                    response.request.url.host,
+                                    response.code,
+                                    response.request.header("Range") ?: "none",
+                                )
+                            }
                         }
-                    }
-                    response
-                }
-                .build()
-        )
-
-        val resolvingDataSourceFactory = ResolvingDataSource.Factory(
-            okHttpDataSourceFactory
-        ) { dataSpec ->
-            val res = currentResource
-            val uriString = dataSpec.uri.toString()
-            if (res != null && uriString == "metrolist://${res.videoId}") {
-                val requestHeaders = linkedMapOf<String, String>()
-                requestHeaders.putAll(dataSpec.httpRequestHeaders)
-                requestHeaders.putAll(res.headers)
-
-                val start = dataSpec.position.coerceAtLeast(0L)
-                val chunkSize = res.rangeChunkSizeBytes
-                    .coerceAtLeast(MIN_RANGE_CHUNK_SIZE_BYTES)
-                val shouldUseBoundedRange = res.requireBoundedRange
-                val contentLength = res.contentLengthBytes
-                if (shouldUseBoundedRange) {
-                    val requestedEnd =
-                        if (contentLength != null && contentLength > 0L) {
-                            // When content length is known, request the full remaining span in one shot.
-                            // This avoids mid-track rollover to a new bounded chunk that some GVS URLs reject.
-                            contentLength - 1L
-                        } else if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
-                            start + dataSpec.length - 1L
-                        } else {
-                            // googlevideo often rejects open-ended ranges such as bytes=0-
-                            start + chunkSize - 1L
-                        }
-                    val boundedEnd = contentLength?.let { length ->
-                        if (start >= length) -1L else minOf(requestedEnd, length - 1L)
-                    } ?: requestedEnd
-                    if (boundedEnd >= start) {
-                        requestHeaders["Range"] = "bytes=$start-$boundedEnd"
-                        lastResolvedRangeHeader = requestHeaders["Range"]
-                    }
-                }
-
-                Timber.tag(TAG).d(
-                    "resolveDataSpec videoId=%s client=%s profile=%s urlHost=%s headers=%d range=%s position=%d length=%d contentLength=%s chunkSize=%d bounded=%s",
-                    res.videoId,
-                    res.clientName,
-                    res.profileId,
-                    kotlin.runCatching { res.url.toUri().host }.getOrNull() ?: "unknown",
-                    requestHeaders.size,
-                    requestHeaders["Range"] ?: "none",
-                    dataSpec.position,
-                    dataSpec.length,
-                    res.contentLengthBytes?.toString() ?: "unknown",
-                    chunkSize,
-                    shouldUseBoundedRange,
-                )
-                dataSpec.buildUpon()
-                    .setUri(res.url)
-                    .setHttpRequestHeaders(requestHeaders)
-                    .build()
-            } else {
-                dataSpec
-            }
-        }
-
-        exoPlayer = ExoPlayer.Builder(context)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                true
+                        response
+                    }.build(),
             )
-            .setMediaSourceFactory(DefaultMediaSourceFactory(resolvingDataSourceFactory))
-            .build()
-            .apply {
-                addListener(object : Player.Listener {
-                    override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        _isPlaying.value = isPlaying
-                    }
 
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        when (playbackState) {
-                            Player.STATE_ENDED -> {
-                                Timber.tag(TAG).d("state=ENDED")
-                                _onEOF.tryEmit(Unit)
+        val resolvingDataSourceFactory =
+            ResolvingDataSource.Factory(
+                okHttpDataSourceFactory,
+            ) { dataSpec ->
+                val res = currentResource
+                val uriString = dataSpec.uri.toString()
+                if (res != null && uriString == "metrolist://${res.videoId}") {
+                    val requestHeaders = linkedMapOf<String, String>()
+                    requestHeaders.putAll(dataSpec.httpRequestHeaders)
+                    requestHeaders.putAll(res.headers)
+
+                    val start = dataSpec.position.coerceAtLeast(0L)
+                    val chunkSize =
+                        res.rangeChunkSizeBytes
+                            .coerceAtLeast(MIN_RANGE_CHUNK_SIZE_BYTES)
+                    val shouldUseBoundedRange = res.requireBoundedRange
+                    val contentLength = res.contentLengthBytes
+                    if (shouldUseBoundedRange) {
+                        val requestedEnd =
+                            if (contentLength != null && contentLength > 0L) {
+                                // When content length is known, request the full remaining span in one shot.
+                                // This avoids mid-track rollover to a new bounded chunk that some GVS URLs reject.
+                                contentLength - 1L
+                            } else if (dataSpec.length != C.LENGTH_UNSET.toLong() && dataSpec.length > 0L) {
+                                start + dataSpec.length - 1L
+                            } else {
+                                // googlevideo often rejects open-ended ranges such as bytes=0-
+                                start + chunkSize - 1L
                             }
-                            Player.STATE_READY -> {
-                                Timber.tag(TAG).d(
-                                    "state=READY mediaId=%s durationMs=%d",
-                                    currentMediaItem?.mediaId ?: "none",
-                                    duration.coerceAtLeast(0L),
-                                )
-                                _duration.value = duration.coerceAtLeast(0L)
-                            }
-                            Player.STATE_BUFFERING -> {
-                                Timber.tag(TAG).d(
-                                    "state=BUFFERING mediaId=%s bufferedMs=%d",
-                                    currentMediaItem?.mediaId ?: "none",
-                                    bufferedPosition.coerceAtLeast(0L),
-                                )
-                            }
-                            else -> {}
+                        val boundedEnd =
+                            contentLength?.let { length ->
+                                if (start >= length) -1L else minOf(requestedEnd, length - 1L)
+                            } ?: requestedEnd
+                        if (boundedEnd >= start) {
+                            requestHeaders["Range"] = "bytes=$start-$boundedEnd"
+                            lastResolvedRangeHeader = requestHeaders["Range"]
                         }
                     }
 
-                    override fun onPositionDiscontinuity(
-                        oldPosition: Player.PositionInfo,
-                        newPosition: Player.PositionInfo,
-                        reason: Int
-                    ) {
-                        _currentPosition.value = newPosition.positionMs.coerceAtLeast(0L)
-                    }
+                    Timber.tag(TAG).d(
+                        "resolveDataSpec videoId=%s client=%s profile=%s urlHost=%s headers=%d range=%s position=%d length=%d contentLength=%s chunkSize=%d bounded=%s",
+                        res.videoId,
+                        res.clientName,
+                        res.profileId,
+                        kotlin.runCatching { res.url.toUri().host }.getOrNull() ?: "unknown",
+                        requestHeaders.size,
+                        requestHeaders["Range"] ?: "none",
+                        dataSpec.position,
+                        dataSpec.length,
+                        res.contentLengthBytes?.toString() ?: "unknown",
+                        chunkSize,
+                        shouldUseBoundedRange,
+                    )
+                    dataSpec
+                        .buildUpon()
+                        .setUri(res.url)
+                        .setHttpRequestHeaders(requestHeaders)
+                        .build()
+                } else {
+                    dataSpec
+                }
+            }
 
-                    override fun onPlayerError(error: PlaybackException) {
-                        Timber.tag(TAG).e(error, "player error code=%d message=%s", error.errorCode, error.message)
-                        if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
-                            val cause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
-                            if (cause != null && (cause.responseCode == 403 || cause.responseCode == 410 || cause.responseCode == 416)) {
-                                currentResource?.let { resource ->
-                                    if (cause.responseCode == 416 && resource.requireBoundedRange) {
-                                        val recoveryKey = "${resource.videoId}:${resource.profileId}:${_currentPosition.value}"
-                                        if (lastRangeRecoveryKey != recoveryKey) {
-                                            lastRangeRecoveryKey = recoveryKey
-                                            val currentSong = _currentSong.value
-                                            if (currentSong != null) {
-                                                Timber.tag(TAG).w(
-                                                    "range strategy 416 detected, retrying once unbounded videoId=%s client=%s profile=%s position=%d prevRange=%s",
-                                                    resource.videoId,
-                                                    resource.clientName,
-                                                    resource.profileId,
-                                                    _currentPosition.value,
-                                                    lastResolvedRangeHeader ?: "unknown",
-                                                )
-                                                play(
-                                                    song = currentSong,
-                                                    resource = resource.copy(requireBoundedRange = false),
-                                                    startPositionMs = _currentPosition.value,
-                                                )
-                                                return
-                                            }
-                                        }
+        exoPlayer =
+            ExoPlayer
+                .Builder(context)
+                .setAudioAttributes(
+                    AudioAttributes
+                        .Builder()
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .setUsage(C.USAGE_MEDIA)
+                        .build(),
+                    true,
+                ).setMediaSourceFactory(DefaultMediaSourceFactory(resolvingDataSourceFactory))
+                .build()
+                .apply {
+                    addListener(
+                        object : Player.Listener {
+                            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                _isPlaying.value = isPlaying
+                            }
+
+                            override fun onPlaybackStateChanged(playbackState: Int) {
+                                when (playbackState) {
+                                    Player.STATE_ENDED -> {
+                                        Timber.tag(TAG).d("state=ENDED")
+                                        _onEOF.tryEmit(Unit)
                                     }
-                                    val failure = StreamFailure(
-                                        videoId = resource.videoId,
-                                        clientName = resource.clientName,
-                                        profileId = resource.profileId,
-                                        responseCode = cause.responseCode,
-                                        urlHost = kotlin.runCatching { resource.url.toUri().host }.getOrNull(),
-                                        rangeHeader = cause.headerFields["content-range"]?.firstOrNull() ?: lastResolvedRangeHeader,
-                                    )
-                                    Timber.tag(TAG).w(
-                                        "stream profile failed videoId=%s client=%s profile=%s host=%s httpCode=%d range=%s",
-                                        failure.videoId,
-                                        failure.clientName ?: "unknown",
-                                        failure.profileId ?: "unknown",
-                                        failure.urlHost ?: "unknown",
-                                        failure.responseCode,
-                                        failure.rangeHeader ?: "unknown",
-                                    )
-                                    onStreamExpired?.invoke(failure)
+
+                                    Player.STATE_READY -> {
+                                        Timber.tag(TAG).d(
+                                            "state=READY mediaId=%s durationMs=%d",
+                                            currentMediaItem?.mediaId ?: "none",
+                                            duration.coerceAtLeast(0L),
+                                        )
+                                        _duration.value = duration.coerceAtLeast(0L)
+                                    }
+
+                                    Player.STATE_BUFFERING -> {
+                                        Timber.tag(TAG).d(
+                                            "state=BUFFERING mediaId=%s bufferedMs=%d",
+                                            currentMediaItem?.mediaId ?: "none",
+                                            bufferedPosition.coerceAtLeast(0L),
+                                        )
+                                    }
+
+                                    else -> {}
                                 }
                             }
-                        }
-                    }
-                })
-            }
+
+                            override fun onPositionDiscontinuity(
+                                oldPosition: Player.PositionInfo,
+                                newPosition: Player.PositionInfo,
+                                reason: Int,
+                            ) {
+                                _currentPosition.value = newPosition.positionMs.coerceAtLeast(0L)
+                            }
+
+                            override fun onPlayerError(error: PlaybackException) {
+                                Timber.tag(TAG).e(error, "player error code=%d message=%s", error.errorCode, error.message)
+                                if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
+                                    val cause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+                                    if (cause != null &&
+                                        (cause.responseCode == 403 || cause.responseCode == 410 || cause.responseCode == 416)
+                                    ) {
+                                        currentResource?.let { resource ->
+                                            if (cause.responseCode == 416 && resource.requireBoundedRange) {
+                                                val recoveryKey = "${resource.videoId}:${resource.profileId}:${_currentPosition.value}"
+                                                if (lastRangeRecoveryKey != recoveryKey) {
+                                                    lastRangeRecoveryKey = recoveryKey
+                                                    val currentSong = _currentSong.value
+                                                    if (currentSong != null) {
+                                                        Timber.tag(TAG).w(
+                                                            "range strategy 416 detected, retrying once unbounded videoId=%s client=%s profile=%s position=%d prevRange=%s",
+                                                            resource.videoId,
+                                                            resource.clientName,
+                                                            resource.profileId,
+                                                            _currentPosition.value,
+                                                            lastResolvedRangeHeader ?: "unknown",
+                                                        )
+                                                        play(
+                                                            song = currentSong,
+                                                            resource = resource.copy(requireBoundedRange = false),
+                                                            startPositionMs = _currentPosition.value,
+                                                        )
+                                                        return
+                                                    }
+                                                }
+                                            }
+                                            val failure =
+                                                StreamFailure(
+                                                    videoId = resource.videoId,
+                                                    clientName = resource.clientName,
+                                                    profileId = resource.profileId,
+                                                    responseCode = cause.responseCode,
+                                                    urlHost = kotlin.runCatching { resource.url.toUri().host }.getOrNull(),
+                                                    rangeHeader =
+                                                        cause.headerFields["content-range"]?.firstOrNull() ?: lastResolvedRangeHeader,
+                                                )
+                                            Timber.tag(TAG).w(
+                                                "stream profile failed videoId=%s client=%s profile=%s host=%s httpCode=%d range=%s",
+                                                failure.videoId,
+                                                failure.clientName ?: "unknown",
+                                                failure.profileId ?: "unknown",
+                                                failure.urlHost ?: "unknown",
+                                                failure.responseCode,
+                                                failure.rangeHeader ?: "unknown",
+                                            )
+                                            onStreamExpired?.invoke(failure)
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
 
         // Start position polling
         scope.launch {
@@ -283,7 +300,11 @@ class ExoMusicPlayer {
         }
     }
 
-    fun play(song: SongItem, resource: PlaybackResource, startPositionMs: Long = 0) {
+    fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+        startPositionMs: Long = 0,
+    ) {
         val startTime = android.os.SystemClock.elapsedRealtime()
         currentResource = resource
         firstByteLoggedKey = null
@@ -292,7 +313,7 @@ class ExoMusicPlayer {
             lastRangeRecoveryKey = null
         }
         _currentSong.value = song
-        songQueue = listOf(song)
+        _songQueue.value = listOf(song)
         exoPlayer?.let(::ensureQueueListener)
 
         Timber.tag(TAG).d(
@@ -309,18 +330,20 @@ class ExoMusicPlayer {
         )
 
         exoPlayer?.let { player ->
-            val mediaItem = MediaItem.Builder()
-                .setMediaId(song.id)
-                .setUri("metrolist://${resource.videoId}")
-                .setMediaMetadata(
-                    androidx.media3.common.MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artists.joinToString(", ") { it.name })
-                        .setAlbumTitle(song.album?.name)
-                        .setArtworkUri(song.thumbnail?.toUri())
-                        .build()
-                )
-                .build()
+            val mediaItem =
+                MediaItem
+                    .Builder()
+                    .setMediaId(song.id)
+                    .setUri("metrolist://${resource.videoId}")
+                    .setMediaMetadata(
+                        androidx.media3.common.MediaMetadata
+                            .Builder()
+                            .setTitle(song.title)
+                            .setArtist(song.artists.joinToString(", ") { it.name })
+                            .setAlbumTitle(song.album?.name)
+                            .setArtworkUri(song.thumbnail?.toUri())
+                            .build(),
+                    ).build()
 
             player.setMediaItem(mediaItem, startPositionMs)
             player.prepare()
@@ -343,9 +366,12 @@ class ExoMusicPlayer {
         }
     }
 
-    fun playSongs(songs: List<SongItem>, startIndex: Int = 0) {
+    fun playSongs(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+    ) {
         if (songs.isEmpty()) return
-        songQueue = songs
+        _songQueue.value = songs
         _currentSong.value = songs.getOrNull(startIndex)
     }
 
@@ -359,6 +385,7 @@ class ExoMusicPlayer {
 
     fun stop() {
         exoPlayer?.stop()
+        _songQueue.value = emptyList()
         _currentSong.value = null
         _isPlaying.value = false
         _currentPosition.value = 0L
@@ -377,7 +404,10 @@ class ExoMusicPlayer {
         exoPlayer?.volume = level / 100f
     }
 
-    fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
+    fun setQueue(
+        songs: List<SongItem>,
+        startPlaying: Boolean,
+    ) {
         // Queue management is handled by MusicQueue class
     }
 
@@ -390,8 +420,13 @@ class ExoMusicPlayer {
     }
 
     // Additional methods for queue support
-    fun playQueueItems(items: List<MediaItem>, songs: List<SongItem>, startIndex: Int = 0, startPositionMs: Long = 0) {
-        songQueue = songs
+    fun playQueueItems(
+        items: List<MediaItem>,
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        startPositionMs: Long = 0,
+    ) {
+        _songQueue.value = songs
         _currentSong.value = songs.getOrNull(startIndex)
 
         exoPlayer?.let { player ->
@@ -402,8 +437,12 @@ class ExoMusicPlayer {
         }
     }
 
-    fun addToQueue(item: MediaItem, song: SongItem, index: Int? = null) {
-        val mutableSongs = songQueue.toMutableList()
+    fun addToQueue(
+        item: MediaItem,
+        song: SongItem,
+        index: Int? = null,
+    ) {
+        val mutableSongs = _songQueue.value.toMutableList()
         if (index != null && index in 0..mutableSongs.size) {
             exoPlayer?.addMediaItem(index, item)
             mutableSongs.add(index, song)
@@ -411,13 +450,17 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItem(item)
             mutableSongs.add(song)
         }
-        songQueue = mutableSongs
+        _songQueue.value = mutableSongs
     }
 
-    fun addToQueue(items: List<MediaItem>, songs: List<SongItem>, index: Int? = null) {
+    fun addToQueue(
+        items: List<MediaItem>,
+        songs: List<SongItem>,
+        index: Int? = null,
+    ) {
         if (items.isEmpty() || songs.isEmpty()) return
         val cappedSongs = songs.take(items.size)
-        val mutableSongs = songQueue.toMutableList()
+        val mutableSongs = _songQueue.value.toMutableList()
         if (index != null && index in 0..mutableSongs.size) {
             exoPlayer?.addMediaItems(index, items)
             mutableSongs.addAll(index, cappedSongs)
@@ -425,22 +468,35 @@ class ExoMusicPlayer {
             exoPlayer?.addMediaItems(items)
             mutableSongs.addAll(cappedSongs)
         }
-        songQueue = mutableSongs
+        _songQueue.value = mutableSongs
+    }
+
+    fun playNext(index: Int) {
+        val currentIndex = currentMediaItemIndex
+        if (index == currentIndex) return
+        val targetIndex = if (index < currentIndex) currentIndex else currentIndex + 1
+        moveQueueItem(index, targetIndex.coerceAtMost(_songQueue.value.size - 1))
     }
 
     private fun ensureQueueListener(player: ExoPlayer) {
         if (queueListenerAdded) return
         queueListenerAdded = true
-        player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val index = player.currentMediaItemIndex
-                _currentSong.value = songQueue.getOrNull(index)
-            }
-        })
+        player.addListener(
+            object : Player.Listener {
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int,
+                ) {
+                    val index = player.currentMediaItemIndex
+                    _currentSong.value = _songQueue.value.getOrNull(index)
+                }
+            },
+        )
     }
 
     fun clearQueue() {
         exoPlayer?.clearMediaItems()
+        _songQueue.value = emptyList()
     }
 
     fun skipToNext() {
@@ -461,13 +517,12 @@ class ExoMusicPlayer {
     val mediaItemCount: Int
         get() = exoPlayer?.mediaItemCount ?: 0
 
-    fun getMediaItemAt(index: Int): MediaItem? {
-        return try {
+    fun getMediaItemAt(index: Int): MediaItem? =
+        try {
             exoPlayer?.getMediaItemAt(index)
         } catch (_: Exception) {
             null
         }
-    }
 
     fun setRepeatMode(repeatMode: Int) {
         exoPlayer?.repeatMode = repeatMode
@@ -475,6 +530,28 @@ class ExoMusicPlayer {
 
     fun setShuffleModeEnabled(enabled: Boolean) {
         exoPlayer?.shuffleModeEnabled = enabled
+    }
+
+    fun removeQueueItem(index: Int) {
+        val mutableSongs = _songQueue.value.toMutableList()
+        if (index in 0 until mutableSongs.size) {
+            exoPlayer?.removeMediaItem(index)
+            mutableSongs.removeAt(index)
+            _songQueue.value = mutableSongs
+        }
+    }
+
+    fun moveQueueItem(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        val mutableSongs = _songQueue.value.toMutableList()
+        if (fromIndex in 0 until mutableSongs.size && toIndex in 0 until mutableSongs.size) {
+            exoPlayer?.moveMediaItem(fromIndex, toIndex)
+            val item = mutableSongs.removeAt(fromIndex)
+            mutableSongs.add(toIndex, item)
+            _songQueue.value = mutableSongs
+        }
     }
 
     val exoPlayerInstance: ExoPlayer?

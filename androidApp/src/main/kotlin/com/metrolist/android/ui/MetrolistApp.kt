@@ -2,25 +2,22 @@ package com.metrolist.android.ui
 
 import android.content.Intent
 import android.os.Build
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -34,8 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -44,14 +43,18 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.NavDisplay.transitionSpec
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
+import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.playback.LocalPlayerConnection
+import com.metrolist.music.ui.component.BottomSheet
+import com.metrolist.music.ui.component.dismissedAnchor
+import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.components.MiniPlayer
-import com.metrolist.music.ui.screens.HomeScreen
 import com.metrolist.music.ui.player.PlayerScreen
 import com.metrolist.music.ui.screens.AccountScreen
 import com.metrolist.music.ui.screens.HistoryScreen
+import com.metrolist.music.ui.screens.HomeScreen
 import com.metrolist.music.ui.screens.IntegrationsScreen
 import com.metrolist.music.ui.screens.SearchScreen
 import com.metrolist.music.ui.screens.SettingsScreen
@@ -66,7 +69,7 @@ import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MetrolistApp() {
     val darkTheme = isSystemInDarkTheme()
@@ -85,8 +88,8 @@ fun MetrolistApp() {
     GlobalYouTube.updateLocale(
         YouTubeLocale(
             gl = prefs.contentCountry.value,
-            hl = prefs.contentLanguage.value
-        )
+            hl = prefs.contentLanguage.value,
+        ),
     )
 
     GlobalYouTube.updateCookie(prefs.innerTubeCookie.value)
@@ -99,7 +102,7 @@ fun MetrolistApp() {
     val seedColor by animateColorAsState(
         targetValue = if (dynamicThemeEnabled) extractedSeedColor else DefaultThemeColor,
         animationSpec = tween(600),
-        label = "seedColor"
+        label = "seedColor",
     )
 
     val useSystemDynamicColor = dynamicColor && !dynamicThemeEnabled
@@ -110,10 +113,12 @@ fun MetrolistApp() {
         themeColor = seedColor,
         pureBlack = pureBlack,
     ) {
-        val navigationState = rememberNavigationState(
-            startRoute = Screen.Home,
-            topLevelRoutes = setOf(Screen.Home, Screen.Search, Screen.Library)
-        )
+        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library) }
+        val navigationState =
+            rememberNavigationState(
+                startRoute = Screen.Home,
+                topLevelRoutes = topLevelRoutes,
+            )
 
         val navigator = remember { Navigator(navigationState) }
 
@@ -124,76 +129,127 @@ fun MetrolistApp() {
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
-        var isPlayerExpanded by remember { mutableStateOf(false) }
+
+        val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
+        val showBottomBar = currentRoute in topLevelRoutes
+
+        val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val miniPlayerBottomOffset =
+            navigationBarBottomPadding +
+                if (showBottomBar) {
+                    NavigationBarHeight
+                } else {
+                    0.dp
+                } +
+                MiniPlayerBottomSpacing
+        val miniPlayerCollapsedBound = if (hasMedia) MiniPlayerHeight + miniPlayerBottomOffset else 0.dp
 
         val coroutineScope = rememberCoroutineScope()
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
         ) {
-            SharedTransitionLayout {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val maxHeight = this.maxHeight
+
+                val playerBottomSheetState =
+                    rememberBottomSheetState(
+                        dismissedBound = 0.dp,
+                        collapsedBound = miniPlayerCollapsedBound,
+                        expandedBound = maxHeight,
+                        initialAnchor = dismissedAnchor,
+                    )
+
+                LaunchedEffect(hasMedia) {
+                    if (hasMedia) {
+                        playerBottomSheetState.collapseSoft()
+                    } else {
+                        playerBottomSheetState.dismiss()
+                    }
+                }
+
                 Scaffold(
                     bottomBar = {
                         BottomBar(navigator, navigationState)
                     },
                 ) { paddingValues ->
-                    NavDisplay(
-                        entries = navigationState.toEntries(
-                            getEntryProvider(
-                                navigator
-                            ) { showAccountPanel = !showAccountPanel }
-                        ),
-                        onBack = { navigator.goBack() },
-                        sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                        modifier = Modifier.padding(
-                            start = paddingValues.calculateStartPadding(
-                                LocalLayoutDirection.current
-                            ),
-                            end = paddingValues.calculateEndPadding(
-                                LocalLayoutDirection.current
-                            ),
-                        ),
-                        transitionSpec = {
-                            ContentTransform(fadeIn(), fadeOut())
-                        },
-                        popTransitionSpec = {
-                            ContentTransform(fadeIn(), fadeOut())
-                        },
-                        predictivePopTransitionSpec = {
-                            ContentTransform(fadeIn(), fadeOut())
-                        }
-                    )
-                }
-
-                Box(Modifier.fillMaxSize()) {
-                    AnimatedVisibility(
-                        visible = hasMedia && !isPlayerExpanded,
-                        enter = slideInVertically { it },
-                        exit = slideOutVertically { it },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = NavigationBarHeight + MiniPlayerBottomSpacing)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                    ) {
-                        MiniPlayer(
-                            playerConnection = playerConnection,
-                            onExpand = { isPlayerExpanded = true },
-                            sharedTransitionScope = this@SharedTransitionLayout,
-                            animatedVisibilityScope = this,
+                    Box(Modifier.fillMaxSize()) {
+                        NavDisplay(
+                            entries =
+                                navigationState.toEntries(
+                                    getEntryProvider(
+                                        navigator,
+                                        onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
+                                    ),
+                                ),
+                            onBack = { navigator.goBack() },
+                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                            modifier =
+                                Modifier.padding(
+                                    start =
+                                        paddingValues.calculateStartPadding(
+                                            LocalLayoutDirection.current,
+                                        ),
+                                    end =
+                                        paddingValues.calculateEndPadding(
+                                            LocalLayoutDirection.current,
+                                        ),
+                                ),
+                            transitionSpec = {
+                                ContentTransform(fadeIn(), fadeOut())
+                            },
+                            popTransitionSpec = {
+                                ContentTransform(fadeIn(), fadeOut())
+                            },
+                            predictivePopTransitionSpec = {
+                                ContentTransform(fadeIn(), fadeOut())
+                            },
                         )
                     }
                 }
 
-                AnimatedVisibility(
-                    visible = isPlayerExpanded,
-                    enter = slideInVertically { it },
-                    exit = slideOutVertically { it },
+                BottomSheet(
+                    state = playerBottomSheetState,
+                    modifier = Modifier.fillMaxSize(),
+                    background = {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.5f)),
+                        )
+                    },
+                    onDismiss = null,
+                    collapsedContentAlpha = { progress -> 1f - progress },
+                    isCollapsedContentClickable = false,
+                    isExpandable = !playerBottomSheetState.isCollapsed,
+                    collapsedContent = {
+                        if (hasMedia) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(bottom = miniPlayerBottomOffset),
+                            ) {
+                                MiniPlayer(
+                                    onExpand = { playerBottomSheetState.expandSoft() },
+                                    modifier = Modifier.align(Alignment.TopCenter),
+                                )
+                            }
+                        }
+                    },
                 ) {
                     PlayerScreen(
-                        viewModel = koinViewModel(),
-                        onClose = { isPlayerExpanded = false },
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = this,
+                        bottomSheetState = playerBottomSheetState,
+                        onClose = { playerBottomSheetState.collapseSoft() },
+                        onNavigateToAlbum = { albumId ->
+                            playerBottomSheetState.collapseSoft()
+                            navigator.navigate(Screen.Album(albumId))
+                        },
+                        onNavigateToArtist = { artistId ->
+                            playerBottomSheetState.collapseSoft()
+                            navigator.navigate(Screen.Artist(artistId))
+                        },
                     )
                 }
 
@@ -231,142 +287,144 @@ fun MetrolistApp() {
     }
 }
 
-val navTabMetadata = transitionSpec {
-    ContentTransform(fadeIn(), fadeOut())
-}
+val navTabMetadata =
+    transitionSpec {
+        ContentTransform(fadeIn(), fadeOut())
+    }
 
 fun getEntryProvider(
     navigator: Navigator,
-    onToggleAccountPanel: () -> Unit
-): (NavKey) -> (NavEntry<NavKey>) = entryProvider {
-    entry<Screen.Home>(metadata = navTabMetadata) {
-        HomeScreen(
-            onNavigateToAlbum = { albumId ->
-                navigator.navigate(Screen.Album(albumId))
-            },
-            onNavigateToArtist = { artistId ->
-                navigator.navigate(Screen.Artist(artistId))
-            },
-            onNavigateToPlaylist = { playlistId ->
-                navigator.navigate(Screen.Playlist(playlistId))
-            },
-            onNavigateToAccount = {
-                onToggleAccountPanel()
-            }
-        )
-    }
+    onToggleAccountPanel: () -> Unit,
+): (NavKey) -> (NavEntry<NavKey>) =
+    entryProvider {
+        entry<Screen.Home>(metadata = navTabMetadata) {
+            HomeScreen(
+                onNavigateToAlbum = { albumId ->
+                    navigator.navigate(Screen.Album(albumId))
+                },
+                onNavigateToArtist = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
+                onNavigateToPlaylist = { playlistId ->
+                    navigator.navigate(Screen.Playlist(playlistId))
+                },
+                onNavigateToAccount = {
+                    onToggleAccountPanel()
+                },
+            )
+        }
 
-    entry<Screen.Library>(metadata = navTabMetadata) {
-        LibraryScreen()
-    }
+        entry<Screen.Library>(metadata = navTabMetadata) {
+            LibraryScreen()
+        }
 
-    entry<Screen.Search>(metadata = navTabMetadata) {
-        SearchScreen(navigator)
-    }
+        entry<Screen.Search>(metadata = navTabMetadata) {
+            SearchScreen(navigator)
+        }
 
-    entry<Screen.History>(metadata = navTabMetadata) {
-        HistoryScreen(onNavigateBack = { navigator.goBack() })
-    }
+        entry<Screen.History>(metadata = navTabMetadata) {
+            HistoryScreen(onNavigateBack = { navigator.goBack() })
+        }
 
-    entry<Screen.Login>(metadata = navTabMetadata) {
-        LoginScreen(onNavigateBack = { navigator.goBack() })
-    }
+        entry<Screen.Login>(metadata = navTabMetadata) {
+            LoginScreen(onNavigateBack = { navigator.goBack() })
+        }
 
-    entry<Screen.Album>(metadata = navTabMetadata) { album ->
-        AlbumScreen(
-            albumId = album.id,
-            onBackClick = { navigator.goBack() }
-        )
-    }
+        entry<Screen.Album>(metadata = navTabMetadata) { album ->
+            AlbumScreen(
+                albumId = album.id,
+                onBackClick = { navigator.goBack() },
+            )
+        }
 
-    entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
-        ArtistScreen(
-            artistId = artist.id,
-            onBackClick = { navigator.goBack() }
-        )
-    }
+        entry<Screen.Artist>(metadata = navTabMetadata) { artist ->
+            ArtistScreen(
+                artistId = artist.id,
+                onBackClick = { navigator.goBack() },
+            )
+        }
 
-    entry<Screen.Integrations>(metadata = navTabMetadata) {
-        IntegrationsScreen(
-            onNavigateBack = { navigator.goBack() },
-            onNavigateToLastFM = { /* TODO: add lastfm support */ },
-            onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
-            onNavigateToListenTogether = { /* TODO: listen together support */ }
-        )
-    }
+        entry<Screen.Integrations>(metadata = navTabMetadata) {
+            IntegrationsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToLastFM = { /* TODO: add lastfm support */ },
+                onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
+                onNavigateToListenTogether = { /* TODO: listen together support */ },
+            )
+        }
 
-    entry<Screen.Discord>(metadata = navTabMetadata) {
-        DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
-    }
+        entry<Screen.Discord>(metadata = navTabMetadata) {
+            DiscordSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
 
-    entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-        PlaylistScreen(playlist.id)
-    }
+        entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
+            PlaylistScreen(playlist.id)
+        }
 
-    entry<Screen.About>(metadata = navTabMetadata) {
-        // TODO: add about screen
-    }
+        entry<Screen.About>(metadata = navTabMetadata) {
+            // TODO: add about screen
+        }
 
-    // Settings sub-screens
-    entry<Screen.Settings>(metadata = navTabMetadata) {
-        SettingsScreen(
-            onNavigateBack = { navigator.goBack() },
-            onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
-            onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
-            onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
-            onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
-            onNavigateToAiTranslation = { navigator.navigate(Screen.AiTranslation) },
-            onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
-            onNavigateToStorage = { navigator.navigate(Screen.Storage) },
-            onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
-            onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
-            onNavigateToAbout = { navigator.navigate(Screen.About) },
-        )
-    }
+        // Settings sub-screens
+        entry<Screen.Settings>(metadata = navTabMetadata) {
+            SettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToAppearance = { navigator.navigate(Screen.Appearance) },
+                onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
+                onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
+                onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
+                onNavigateToAiTranslation = { navigator.navigate(Screen.AiTranslation) },
+                onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
+                onNavigateToStorage = { navigator.navigate(Screen.Storage) },
+                onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
+                onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
+                onNavigateToAbout = { navigator.navigate(Screen.About) },
+            )
+        }
 
-    entry<Screen.Account>(metadata = navTabMetadata) {
-        AccountScreen(
-            onNavigateBack = { navigator.goBack() },
-            onNavigateToLogin = { navigator.navigate(Screen.Login) }
-        )
-    }
+        entry<Screen.Account>(metadata = navTabMetadata) {
+            AccountScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToLogin = { navigator.navigate(Screen.Login) },
+            )
+        }
 
-    entry<Screen.Appearance>(metadata = navTabMetadata) {
-        AppearanceSettingsScreen(onNavigateBack = { navigator.goBack() })
-    }
+        entry<Screen.Appearance>(metadata = navTabMetadata) {
+            AppearanceSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
 
-    entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
-        PlayerSettingsScreen(
-            onNavigateBack = { navigator.goBack() },
-            onNavigateToPlayerStyle = { /* TODO: add support for this */ }
-        )
-    }
+        entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
+            PlayerSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToPlayerStyle = { /* TODO: add support for this */ },
+            )
+        }
 
-    entry<Screen.Privacy>(metadata = navTabMetadata) {
-        /* TODO: add privacy screen */
-    }
+        entry<Screen.Privacy>(metadata = navTabMetadata) {
+            // TODO: add privacy screen
+        }
 
-    entry<Screen.Storage>(metadata = navTabMetadata) {
-        /* TODO: add storage screen */
-    }
+        entry<Screen.Storage>(metadata = navTabMetadata) {
+            // TODO: add storage screen
+        }
 
-    entry<Screen.BackupRestore>(metadata = navTabMetadata) {
-        /* TODO: backup & restore */
-    }
+        entry<Screen.BackupRestore>(metadata = navTabMetadata) {
+            // TODO: backup & restore
+        }
 
-    entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
-        /* TODO: android auto */
-    }
+        entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
+            // TODO: android auto
+        }
 
-    entry<Screen.ContentFilters>(metadata = navTabMetadata) {
-        /* TODO: content filters */
-    }
+        entry<Screen.ContentFilters>(metadata = navTabMetadata) {
+            // TODO: content filters
+        }
 
-    entry<Screen.AiTranslation>(metadata = navTabMetadata) {
-        /* TODO: ai translation */
-    }
+        entry<Screen.AiTranslation>(metadata = navTabMetadata) {
+            // TODO: ai translation
+        }
 
-    entry<Screen.Updates>(metadata = navTabMetadata) {
-        /* TODO: updates */
+        entry<Screen.Updates>(metadata = navTabMetadata) {
+            // TODO: updates
+        }
     }
-}

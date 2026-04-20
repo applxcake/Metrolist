@@ -135,13 +135,13 @@ fun PlaylistScreen(
                                 songs = songs,
                                 onPlayAll = {
                                     if (songs.isNotEmpty()) {
-                                        playerConnection?.playQueue(songs, 0)
+                                        playerConnection?.playQueue(songs, 0, playlistInfo?.title)
                                     }
                                 },
                                 onShuffle = {
                                     if (songs.isNotEmpty()) {
                                         val shuffled = songs.shuffled()
-                                        playerConnection?.playQueue(shuffled, 0)
+                                        playerConnection?.playQueue(shuffled, 0, playlistInfo?.title)
                                     }
                                 },
                             )
@@ -155,7 +155,7 @@ fun PlaylistScreen(
                                 isPlaying = song.id == currentSong?.id && isPlaying,
                                 isCurrentSong = song.id == currentSong?.id,
                                 onClick = {
-                                    playerConnection?.playQueue(songs, index)
+                                    playerConnection?.playQueue(songs, index, playlistInfo?.title)
                                 },
                             )
                         }

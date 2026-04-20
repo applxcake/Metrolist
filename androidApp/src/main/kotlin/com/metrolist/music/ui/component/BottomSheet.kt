@@ -60,33 +60,16 @@ fun BottomSheet(
     modifier: Modifier = Modifier,
     background: @Composable (BoxScope.() -> Unit) = { },
     onDismiss: (() -> Unit)? = null,
+    collapsedContentAlpha: (Float) -> Float = { progress -> 1f - (progress * 4).coerceAtMost(1f) },
+    isCollapsedContentClickable: Boolean = true,
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    
-    Box(
-        modifier = modifier
-            .graphicsLayer {
-                // background fades during about 10%-61% progress
-                alpha = (1.4f * (state.progress.coerceAtLeast(0.1f) - 0.1f).pow(0.5f)).coerceIn(0f, 1f)
-            }
-            .fillMaxSize(),
-        content = background
-    )
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            // Use graphicsLayer for offset to ensure hardware acceleration and 120Hz support
-            .graphicsLayer {
-                val y = (state.expandedBound - state.value)
-                    .toPx()
-                    .coerceAtLeast(0f)
-                translationY = y
-            }
-            .pointerInput(state, isExpandable) {
-                if (!isExpandable) return@pointerInput
+    val dragGestureModifier =
+        if (isExpandable) {
+            Modifier.pointerInput(state) {
                 val velocityTracker = VelocityTracker()
 
                 detectVerticalDragGestures(
@@ -102,14 +85,39 @@ fun BottomSheet(
                         val velocity = -velocityTracker.calculateVelocity().y
                         velocityTracker.resetTracking()
                         state.performFling(velocity, onDismiss)
-                    }
+                    },
                 )
             }
-            .graphicsLayer {
-                val cornerRadius = if (!state.isExpanded) 16.dp.toPx() else 0f
-                shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
-                clip = true
-            }
+        } else {
+            Modifier
+        }
+
+    Box(
+        modifier =
+            modifier
+                .graphicsLayer {
+                    // background fades during about 10%-61% progress
+                    alpha = (1.4f * (state.progress.coerceAtLeast(0.1f) - 0.1f).pow(0.5f)).coerceIn(0f, 1f)
+                }.fillMaxSize(),
+        content = background,
+    )
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                // Use graphicsLayer for offset to ensure hardware acceleration and 120Hz support
+                .graphicsLayer {
+                    val y =
+                        (state.expandedBound - state.value)
+                            .toPx()
+                            .coerceAtLeast(0f)
+                    translationY = y
+                }.then(dragGestureModifier)
+                .graphicsLayer {
+                    val cornerRadius = if (!state.isExpanded) 16.dp.toPx() else 0f
+                    shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+                    clip = true
+                },
     ) {
         if (!state.isCollapsed && !state.isDismissed) {
             BackHandler(onBack = state::collapseSoft)
@@ -118,27 +126,36 @@ fun BottomSheet(
         // main content
         if (!state.isCollapsed) {
             BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
-                    },
-                content = content
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+                        },
+                content = content,
             )
         }
 
         if (!state.isExpanded && (onDismiss == null || !state.isDismissed)) {
-            Box(
-                modifier =
+            val collapsedModifier =
                 Modifier
                     .graphicsLayer {
-                        alpha = 1f - (state.progress * 4).coerceAtMost(1f)
-                    }.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { if (isExpandable) state.expandSoft() },
+                        alpha = collapsedContentAlpha(state.progress).coerceIn(0f, 1f)
+                    }.then(
+                        if (isCollapsedContentClickable) {
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { if (isExpandable) state.expandSoft() },
+                            )
+                        } else {
+                            Modifier
+                        },
                     ).fillMaxWidth()
-                    .height(state.collapsedBound),
+                    .height(state.collapsedBound)
+
+            Box(
+                modifier = collapsedModifier,
                 content = collapsedContent,
             )
         }
@@ -213,7 +230,7 @@ class BottomSheetState(
             animatable.animateTo(animatable.lowerBound!!)
         }
     }
-    
+
     suspend fun dismissAndWait() {
         onAnchorChanged(dismissedAnchor)
         animatable.animateTo(animatable.lowerBound!!)
@@ -225,7 +242,10 @@ class BottomSheetState(
         }
     }
 
-    fun performFling(velocity: Float, onDismiss: (() -> Unit)?) {
+    fun performFling(
+        velocity: Float,
+        onDismiss: (() -> Unit)?,
+    ) {
         if (velocity > 250) {
             expand()
         } else if (velocity < -250) {
@@ -251,63 +271,77 @@ class BottomSheetState(
                     }
                 }
 
-                in l1..l2 -> collapse()
-                in l2..l3 -> expand()
-                else -> Unit
+                in l1..l2 -> {
+                    collapse()
+                }
+
+                in l2..l3 -> {
+                    expand()
+                }
+
+                else -> {
+                    Unit
+                }
             }
         }
     }
 
     val preUpPostDownNestedScrollConnection
-        get() = object : NestedScrollConnection {
-            var isTopReached = false
+        get() =
+            object : NestedScrollConnection {
+                var isTopReached = false
 
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (isExpanded && available.y < 0) {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (isExpanded && available.y < 0) {
+                        isTopReached = false
+                    }
+
+                    return if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
+                        dispatchRawDelta(available.y)
+                        available
+                    } else {
+                        Offset.Zero
+                    }
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (!isTopReached) {
+                        isTopReached = consumed.y == 0f && available.y > 0
+                    }
+
+                    return if (isTopReached && source == NestedScrollSource.UserInput) {
+                        dispatchRawDelta(available.y)
+                        available
+                    } else {
+                        Offset.Zero
+                    }
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity =
+                    if (isTopReached) {
+                        val velocity = -available.y
+                        performFling(velocity, null)
+
+                        available
+                    } else {
+                        Velocity.Zero
+                    }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
                     isTopReached = false
-                }
-
-                return if (isTopReached && available.y < 0 && source == NestedScrollSource.UserInput) {
-                    dispatchRawDelta(available.y)
-                    available
-                } else {
-                    Offset.Zero
+                    return Velocity.Zero
                 }
             }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset {
-                if (!isTopReached) {
-                    isTopReached = consumed.y == 0f && available.y > 0
-                }
-
-                return if (isTopReached && source == NestedScrollSource.UserInput) {
-                    dispatchRawDelta(available.y)
-                    available
-                } else {
-                    Offset.Zero
-                }
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                return if (isTopReached) {
-                    val velocity = -available.y
-                    performFling(velocity, null)
-
-                    available
-                } else {
-                    Velocity.Zero
-                }
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                isTopReached = false
-                return Velocity.Zero
-            }
-        }
 }
 
 const val expandedAnchor = 2
@@ -327,17 +361,19 @@ fun rememberBottomSheetState(
     var previousAnchor by rememberSaveable {
         mutableIntStateOf(initialAnchor)
     }
-    val animatable = remember {
-        Animatable(0.dp, Dp.VectorConverter)
-    }
+    val animatable =
+        remember {
+            Animatable(0.dp, Dp.VectorConverter)
+        }
 
     return remember(dismissedBound, expandedBound, collapsedBound, coroutineScope) {
-        val initialValue = when (previousAnchor) {
-            expandedAnchor -> expandedBound
-            collapsedAnchor -> collapsedBound
-            dismissedAnchor -> dismissedBound
-            else -> error("Unknown BottomSheet anchor")
-        }
+        val initialValue =
+            when (previousAnchor) {
+                expandedAnchor -> expandedBound
+                collapsedAnchor -> collapsedBound
+                dismissedAnchor -> dismissedBound
+                else -> error("Unknown BottomSheet anchor")
+            }
 
         animatable.updateBounds(dismissedBound.coerceAtMost(expandedBound), expandedBound)
         coroutineScope.launch {
@@ -345,15 +381,16 @@ fun rememberBottomSheetState(
         }
 
         BottomSheetState(
-            draggableState = DraggableState { delta ->
-                coroutineScope.launch {
-                    animatable.snapTo(animatable.value - with(density) { delta.toDp() })
-                }
-            },
+            draggableState =
+                DraggableState { delta ->
+                    coroutineScope.launch {
+                        animatable.snapTo(animatable.value - with(density) { delta.toDp() })
+                    }
+                },
             onAnchorChanged = { previousAnchor = it },
             coroutineScope = coroutineScope,
             animatable = animatable,
-            collapsedBound = collapsedBound
+            collapsedBound = collapsedBound,
         )
     }
 }

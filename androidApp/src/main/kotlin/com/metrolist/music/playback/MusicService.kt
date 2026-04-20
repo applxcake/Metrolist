@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
@@ -16,7 +17,10 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
+import com.metrolist.music.constants.AutoLoadMoreKey
+import com.metrolist.music.constants.DisableLoadMoreWhenRepeatAllKey
 import com.metrolist.music.constants.EnableDiscordRPCKey
+import com.metrolist.music.constants.SimilarContent
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
 import com.metrolist.music.discord.DiscordTokenManager
@@ -38,7 +42,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
@@ -75,7 +83,25 @@ class MusicService : MediaSessionService(), KoinComponent {
     private var discordPreferenceJob: Job? = null
     private var discordPresenceObserverJob: Job? = null
     private var queuePopulationJob: Job? = null
+    private var recommendationBootstrapJob: Job? = null
+    private var recommendationPrefetchJob: Job? = null
     private val PAUSE_TOLERANCE_MS = 30_000L
+
+    private val queuedSongIds = linkedSetOf<String>()
+    private var recommendationPool: List<SongItem> = emptyList()
+    private var recommendationCursor = 0
+    private var recommendationSeedSongId: String? = null
+    private var queueSessionId = 0L
+    private var isPopulatingInitialQueue = false
+    private var queueLoadingCount = 0
+    private var playbackListenerAttached = false
+
+    private val _isQueueLoading = MutableStateFlow(false)
+    val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
+
+    private val _queueTitle = MutableStateFlow<String?>(null)
+    val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
@@ -146,6 +172,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                 }
             }
         }
+        attachPlaybackListener()
         setupMediaSession()
 
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
@@ -370,6 +397,16 @@ class MusicService : MediaSessionService(), KoinComponent {
     override fun onDestroy() {
         super.onDestroy()
         queuePopulationJob?.cancel()
+        recommendationBootstrapJob?.cancel()
+        recommendationPrefetchJob?.cancel()
+        queuedSongIds.clear()
+        recommendationPool = emptyList()
+        recommendationCursor = 0
+        recommendationSeedSongId = null
+        playbackListenerAttached = false
+        queueLoadingCount = 0
+        _isQueueLoading.value = false
+        _queueTitle.value = null
         cleanupDiscord()
         discordScope.cancel()
         serviceScope.cancel()
@@ -381,7 +418,8 @@ class MusicService : MediaSessionService(), KoinComponent {
     }
 
     fun playSong(song: SongItem, resource: PlaybackResource) {
-        queuePopulationJob?.cancel()
+        val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
+        registerQueuedSong(song.id)
         Timber.tag(TAG).d(
             "playSong direct resource songId=%s title=%s hasHeaders=%s",
             song.id,
@@ -389,16 +427,28 @@ class MusicService : MediaSessionService(), KoinComponent {
             resource.headers.isNotEmpty(),
         )
         player.play(song, resource)
+        bootstrapRecommendationsForSession(
+            sessionId = sessionId,
+            seedSongId = song.id,
+            reason = "playSong(resource)",
+        )
     }
 
     fun playSong(song: SongItem, url: String) {
-        queuePopulationJob?.cancel()
+        val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
             Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
             serviceScope.launch {
-                val result = fetchPlaybackResource(song)
+                val result = withQueueLoading { fetchPlaybackResource(song) }
                 if (result.resource != null) {
+                    if (sessionId != queueSessionId) return@launch
                     player.play(song, result.resource)
+                    registerQueuedSong(song.id)
+                    bootstrapRecommendationsForSession(
+                        sessionId = sessionId,
+                        seedSongId = song.id,
+                        reason = "playSong(resolve)",
+                    )
                 } else {
                     Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
                     showPlaybackErrorToast(result.errorReason ?: "Unable to play this track.")
@@ -407,29 +457,45 @@ class MusicService : MediaSessionService(), KoinComponent {
         } else {
             // Legacy path: wrap plain URL into a minimal PlaybackResource
             Timber.tag(TAG).d("playSong legacy URL path songId=%s", song.id)
-            player.play(song, PlaybackResource(
-                videoId = song.id,
-                url = url,
-                headers = emptyMap(),
-                loudnessDb = null,
-                expiresAt = null
-            ))
+            player.play(
+                song,
+                PlaybackResource(
+                    videoId = song.id,
+                    url = url,
+                    headers = emptyMap(),
+                    loudnessDb = null,
+                    expiresAt = null,
+                ),
+            )
+            registerQueuedSong(song.id)
+            bootstrapRecommendationsForSession(
+                sessionId = sessionId,
+                seedSongId = song.id,
+                reason = "playSong(legacyUrl)",
+            )
         }
     }
 
-    fun playQueue(songs: List<SongItem>, startIndex: Int = 0) {
+    fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+    ) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
+        val sessionId = resetQueueSession(queueTitle = queueTitle)
         serviceScope.launch {
             val queueStart = SystemClock.elapsedRealtime()
-            val seed = resolveQueueSeed(songs, startIndex)
+            val seed = withQueueLoading { resolveQueueSeed(songs, startIndex) }
 
             if (seed == null) {
                 Timber.tag(TAG).w("playQueue failed: no playable items")
                 showPlaybackErrorToast("Unable to play this queue: no playable tracks were found.")
                 return@launch
             }
+            if (sessionId != queueSessionId) return@launch
 
-            queuePopulationJob?.cancel()
+            recommendationSeedSongId = seed.song.id
+            registerQueuedSong(seed.song.id)
             player.playQueueItems(listOf(seed.mediaItem), listOf(seed.song), 0)
 
             val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
@@ -441,13 +507,32 @@ class MusicService : MediaSessionService(), KoinComponent {
                 songs.size,
             )
 
+            queuePopulationJob?.cancel()
             queuePopulationJob = serviceScope.launch {
-                appendRemainingQueueItems(
-                    songs = songs,
-                    seedOriginalIndex = seed.originalIndex,
-                    queueStartTimeMs = queueStart,
+                withQueueLoading {
+                    isPopulatingInitialQueue = true
+                    try {
+                        appendRemainingQueueItems(
+                            songs = songs,
+                            seedOriginalIndex = seed.originalIndex,
+                            queueStartTimeMs = queueStart,
+                            sessionId = sessionId,
+                        )
+                    } finally {
+                        isPopulatingInitialQueue = false
+                    }
+                }
+                maybeRequestQueuePrefetch(
+                    sessionId = sessionId,
+                    reason = "playQueue-initial-population",
                 )
             }
+
+            bootstrapRecommendationsForSession(
+                sessionId = sessionId,
+                seedSongId = seed.song.id,
+                reason = "playQueue",
+            )
         }
     }
 
@@ -490,7 +575,9 @@ class MusicService : MediaSessionService(), KoinComponent {
         songs: List<SongItem>,
         seedOriginalIndex: Int,
         queueStartTimeMs: Long,
+        sessionId: Long,
     ) {
+        if (sessionId != queueSessionId) return
         if (songs.size <= 1) {
             Timber.tag(TAG).d(
                 "playQueue append complete appended=%d/%d elapsed=%dms",
@@ -503,6 +590,7 @@ class MusicService : MediaSessionService(), KoinComponent {
 
         var appendedCount = 0
         for (offset in 1 until songs.size) {
+            if (sessionId != queueSessionId) return
             val index = (seedOriginalIndex + offset) % songs.size
             val song = songs[index]
             val result = fetchPlaybackResource(song)
@@ -512,6 +600,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                     item = buildStreamMediaItem(song, resource),
                     song = song,
                 )
+                registerQueuedSong(song.id)
                 appendedCount += 1
             } else {
                 Timber.tag(TAG).w(
@@ -528,6 +617,262 @@ class MusicService : MediaSessionService(), KoinComponent {
             songs.size,
             SystemClock.elapsedRealtime() - queueStartTimeMs,
         )
+    }
+
+    private fun attachPlaybackListener() {
+        if (playbackListenerAttached) return
+        val exoPlayer = player.exoPlayerInstance ?: return
+
+        playbackListenerAttached = true
+        var lastReadyMediaId: String? = null
+
+        exoPlayer.addListener(
+            object : Player.Listener {
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    triggerQueuePrefetch(reason = "mediaTransition:$reason")
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState != Player.STATE_READY) return
+
+                    val mediaId = exoPlayer.currentMediaItem?.mediaId ?: return
+                    if (mediaId == lastReadyMediaId) return
+
+                    lastReadyMediaId = mediaId
+                    triggerQueuePrefetch(reason = "playbackReady")
+                }
+            },
+        )
+    }
+
+    private fun triggerQueuePrefetch(reason: String) {
+        val sessionId = queueSessionId
+        if (sessionId <= 0L) return
+        if (recommendationPrefetchJob?.isActive == true) return
+
+        recommendationPrefetchJob = serviceScope.launch {
+            maybeRequestQueuePrefetch(
+                sessionId = sessionId,
+                reason = reason,
+            )
+        }
+    }
+
+    private fun resetQueueSession(
+        seedSongId: String? = null,
+        queueTitle: String? = null,
+    ): Long {
+        queuePopulationJob?.cancel()
+        recommendationBootstrapJob?.cancel()
+        recommendationPrefetchJob?.cancel()
+
+        queueSessionId += 1
+        recommendationSeedSongId = seedSongId
+        recommendationPool = emptyList()
+        recommendationCursor = 0
+        isPopulatingInitialQueue = false
+        queuedSongIds.clear()
+        queueLoadingCount = 0
+        _isQueueLoading.value = false
+        _queueTitle.value = queueTitle
+
+        return queueSessionId
+    }
+
+    private fun registerQueuedSong(songId: String?) {
+        if (songId.isNullOrBlank()) return
+        queuedSongIds.add(songId)
+    }
+
+    private suspend fun <T> withQueueLoading(block: suspend () -> T): T {
+        queueLoadingCount += 1
+        _isQueueLoading.value = true
+        return try {
+            block()
+        } finally {
+            queueLoadingCount = (queueLoadingCount - 1).coerceAtLeast(0)
+            _isQueueLoading.value = queueLoadingCount > 0
+        }
+    }
+
+    private fun bootstrapRecommendationsForSession(
+        sessionId: Long,
+        seedSongId: String,
+        reason: String,
+    ) {
+        recommendationBootstrapJob?.cancel()
+        recommendationBootstrapJob = serviceScope.launch {
+            if (!isSimilarContentEnabled()) {
+                Timber.tag(TAG).d("recommendation bootstrap skipped: similar content disabled")
+                return@launch
+            }
+
+            val radioSongs = withQueueLoading {
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.startRadio(seedSongId)
+                }
+            }
+            if (sessionId != queueSessionId) return@launch
+
+            recommendationSeedSongId = seedSongId
+            recommendationPool =
+                radioSongs
+                    .asSequence()
+                    .filter { it.id.isNotBlank() }
+                    .filterNot { queuedSongIds.contains(it.id) }
+                    .distinctBy { it.id }
+                    .toList()
+            recommendationCursor = 0
+
+            Timber.tag(TAG).d(
+                "recommendation bootstrap complete seedSongId=%s size=%d reason=%s",
+                seedSongId,
+                recommendationPool.size,
+                reason,
+            )
+
+            maybeRequestQueuePrefetch(
+                sessionId = sessionId,
+                reason = "bootstrap:$reason",
+            )
+        }
+    }
+
+    private suspend fun maybeRequestQueuePrefetch(
+        sessionId: Long,
+        reason: String,
+    ) {
+        if (sessionId != queueSessionId) return
+
+        val exoPlayer = player.exoPlayerInstance ?: return
+        if (!shouldAutoLoadMore(exoPlayer)) return
+        if (isPopulatingInitialQueue) return
+        if (exoPlayer.mediaItemCount <= 0) return
+
+        val currentIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
+        val remainingItems = (exoPlayer.mediaItemCount - currentIndex - 1).coerceAtLeast(0)
+        if (remainingItems > 1) return
+
+        var candidates = takeRecommendationCandidates(limit = 4)
+        if (candidates.isEmpty()) {
+            val reloaded = reloadRecommendations(sessionId)
+            if (!reloaded) return
+            candidates = takeRecommendationCandidates(limit = 4)
+        }
+        if (candidates.isEmpty()) return
+
+        appendRecommendedSongs(
+            sessionId = sessionId,
+            candidates = candidates,
+            reason = reason,
+        )
+    }
+
+    private fun takeRecommendationCandidates(limit: Int): List<SongItem> {
+        if (limit <= 0) return emptyList()
+
+        val result = mutableListOf<SongItem>()
+        while (result.size < limit && recommendationCursor < recommendationPool.size) {
+            val candidate = recommendationPool[recommendationCursor]
+            recommendationCursor += 1
+
+            if (candidate.id.isBlank() || queuedSongIds.contains(candidate.id)) continue
+            result += candidate
+        }
+        return result
+    }
+
+    private suspend fun reloadRecommendations(sessionId: Long): Boolean {
+        if (sessionId != queueSessionId) return false
+        if (!isSimilarContentEnabled()) return false
+
+        val seedSongId = player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
+
+        val radioSongs = withQueueLoading {
+            withContext(Dispatchers.IO) {
+                GlobalYouTubeRepository.instance.startRadio(seedSongId)
+            }
+        }
+        if (sessionId != queueSessionId) return false
+
+        recommendationSeedSongId = seedSongId
+        recommendationPool =
+            radioSongs
+                .asSequence()
+                .filter { it.id.isNotBlank() }
+                .filterNot { queuedSongIds.contains(it.id) }
+                .distinctBy { it.id }
+                .toList()
+        recommendationCursor = 0
+
+        Timber.tag(TAG).d(
+            "recommendation reload seedSongId=%s size=%d",
+            seedSongId,
+            recommendationPool.size,
+        )
+
+        return recommendationPool.isNotEmpty()
+    }
+
+    private suspend fun appendRecommendedSongs(
+        sessionId: Long,
+        candidates: List<SongItem>,
+        reason: String,
+    ) {
+        if (sessionId != queueSessionId || candidates.isEmpty()) return
+
+        var appendedCount = 0
+        withQueueLoading {
+            for (song in candidates) {
+                if (sessionId != queueSessionId) return@withQueueLoading
+                if (queuedSongIds.contains(song.id)) continue
+
+                val result = fetchPlaybackResource(song)
+                val resource = result.resource
+                if (resource == null) {
+                    Timber.tag(TAG).w(
+                        "recommendation append skip songId=%s reason=%s",
+                        song.id,
+                        result.errorReason ?: "unknown",
+                    )
+                    continue
+                }
+
+                player.addToQueue(
+                    item = buildStreamMediaItem(song, resource),
+                    song = song,
+                )
+                registerQueuedSong(song.id)
+                appendedCount += 1
+            }
+        }
+
+        if (appendedCount > 0) {
+            Timber.tag(TAG).d(
+                "recommendation append complete appended=%d reason=%s queueSize=%d",
+                appendedCount,
+                reason,
+                player.mediaItemCount,
+            )
+        }
+    }
+
+    private suspend fun shouldAutoLoadMore(exoPlayer: Player): Boolean {
+        val preferences = withContext(Dispatchers.IO) { dataStore.data.first() }
+        val autoLoadMoreEnabled = preferences[AutoLoadMoreKey] ?: true
+        if (!autoLoadMoreEnabled) return false
+
+        val disableWhenRepeatAll = preferences[DisableLoadMoreWhenRepeatAllKey] ?: false
+        if (disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL) {
+            return false
+        }
+
+        return true
+    }
+
+    private suspend fun isSimilarContentEnabled(): Boolean {
+        val preferences = withContext(Dispatchers.IO) { dataStore.data.first() }
+        return preferences[SimilarContent] ?: true
     }
 
     private fun buildStreamMediaItem(song: SongItem, resource: PlaybackResource): MediaItem {

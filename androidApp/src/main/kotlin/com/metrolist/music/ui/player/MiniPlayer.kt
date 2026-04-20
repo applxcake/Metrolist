@@ -10,6 +10,7 @@ package com.metrolist.music.ui.player
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +57,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -72,6 +78,7 @@ import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Stable
 @Composable
 fun MiniPlayer(
@@ -213,13 +220,28 @@ fun MiniPlayer(
                 }
 
                 // Control buttons
+                val miniSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val backInteractionSource = remember { MutableInteractionSource() }
+                    val isBackPressed by backInteractionSource.collectIsPressedAsState()
+                    val backScale by animateFloatAsState(
+                        targetValue = if (isBackPressed) 0.88f else 1f,
+                        animationSpec = miniSpatialSpec,
+                        label = "miniBackScale",
+                    )
                     IconButton(
                         onClick = { viewModel.previous() },
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = backScale
+                                scaleY = backScale
+                                transformOrigin = TransformOrigin.Center
+                            },
+                        interactionSource = backInteractionSource,
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipPrevious,
@@ -230,6 +252,13 @@ fun MiniPlayer(
                     }
 
                     // Play/Pause button with enhanced visual feedback
+                    val playPauseInteractionSource = remember { MutableInteractionSource() }
+                    val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
+                    val playPauseScale by animateFloatAsState(
+                        targetValue = if (isPlayPausePressed) 0.88f else 1f,
+                        animationSpec = miniSpatialSpec,
+                        label = "miniPlayPauseScale",
+                    )
                     IconButton(
                         onClick = { viewModel.togglePlayPause() },
                         modifier =
@@ -238,7 +267,13 @@ fun MiniPlayer(
                                 .background(
                                     MaterialTheme.colorScheme.primary,
                                     CircleShape,
-                                ),
+                                )
+                                .graphicsLayer {
+                                    scaleX = playPauseScale
+                                    scaleY = playPauseScale
+                                    transformOrigin = TransformOrigin.Center
+                                },
+                        interactionSource = playPauseInteractionSource,
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -248,9 +283,23 @@ fun MiniPlayer(
                         )
                     }
 
+                    val nextInteractionSource = remember { MutableInteractionSource() }
+                    val isNextPressed by nextInteractionSource.collectIsPressedAsState()
+                    val nextScale by animateFloatAsState(
+                        targetValue = if (isNextPressed) 0.88f else 1f,
+                        animationSpec = miniSpatialSpec,
+                        label = "miniNextScale",
+                    )
                     IconButton(
                         onClick = { viewModel.next() },
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = nextScale
+                                scaleY = nextScale
+                                transformOrigin = TransformOrigin.Center
+                            },
+                        interactionSource = nextInteractionSource,
                     ) {
                         Icon(
                             imageVector = Icons.Default.SkipNext,

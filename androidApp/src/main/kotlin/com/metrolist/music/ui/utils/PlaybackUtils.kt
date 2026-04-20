@@ -13,6 +13,11 @@ fun playSong(song: SongItem, playerConnection: PlayerConnection?, scope: Corouti
     }
 }
 
-fun playQueue(songs: List<SongItem>, index: Int, playerConnection: PlayerConnection?) {
-    playerConnection?.playQueue(songs, index)
+fun playQueue(
+    songs: List<SongItem>,
+    index: Int,
+    playerConnection: PlayerConnection?,
+    queueTitle: String? = null,
+) {
+    playerConnection?.playQueue(songs, index, queueTitle)
 }

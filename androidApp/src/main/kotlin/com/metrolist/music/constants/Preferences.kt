@@ -75,7 +75,8 @@ data class Preferences(
     val stopMusicOnTaskClear: MutableState<Boolean>,
     val resumeOnBluetoothConnect: MutableState<Boolean>,
     val keepScreenOn: MutableState<Boolean>,
-    val innerTubeCookie: MutableState<String>
+    val innerTubeCookie: MutableState<String>,
+    val queueEditLock: MutableState<Boolean>,
 )
 
 // TODO: some of the options here including the screens that use it don't really work
@@ -151,5 +152,6 @@ fun getPreferences(): Preferences =
         rememberPreference(StopMusicOnTaskClearKey, false),
         rememberPreference(ResumeOnBluetoothConnectKey, false),
         rememberPreference(KeepScreenOn, false),
-        rememberPreference(InnerTubeCookieKey, "")
+        rememberPreference(InnerTubeCookieKey, ""),
+        rememberPreference(QueueEditLockKey, true)
     )

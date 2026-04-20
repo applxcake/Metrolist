@@ -14,11 +14,13 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
+import com.metrolist.music.R
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.extractGradientColors
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +51,9 @@ class PlayerViewModel(
                                     title = it.title,
                                     artists = it.artists,
                                     thumbnail = it.thumbnail,
-                                    duration = it.duration ?: 0L,
+                                    duration = it.duration.toDurationMillis(),
+                                    isExplicit = it.isExplicit,
+                                    isLiked = it.libraryRemoveToken != null,
                                 )
                             },
                     )
@@ -73,6 +77,27 @@ class PlayerViewModel(
         playerConnection.duration
             .onEach { duration ->
                 _uiState.value = _uiState.value.copy(duration = duration)
+            }.launchIn(viewModelScope)
+
+        playerConnection.queueSongs
+            .onEach { queueSongs ->
+                val queueUiItems = queueSongs.map { it.toQueueItemUiModel() }
+                _uiState.value = _uiState.value.copy(queueItems = queueUiItems)
+            }.launchIn(viewModelScope)
+
+        playerConnection.currentMediaItemIndex
+            .onEach { queueIndex ->
+                _uiState.value = _uiState.value.copy(currentQueueIndex = queueIndex)
+            }.launchIn(viewModelScope)
+
+        playerConnection.isQueueLoading
+            .onEach { isLoading ->
+                _uiState.value = _uiState.value.copy(isQueueLoading = isLoading)
+            }.launchIn(viewModelScope)
+
+        playerConnection.queueTitle
+            .onEach { queueTitle ->
+                _uiState.value = _uiState.value.copy(queueTitle = queueTitle)
             }.launchIn(viewModelScope)
 
         // Collect repeat mode
@@ -112,8 +137,9 @@ class PlayerViewModel(
                                 .generate()
                         }
 
-                    val primaryColorInt = palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb
-                    ?: palette.mutedSwatch?.rgb
+                    val primaryColorInt =
+                        palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb
+                            ?: palette.mutedSwatch?.rgb
                     val primaryColor = primaryColorInt?.let { Color(it) } ?: DefaultThemeColor
 
                     val gradientColors = bitmap.extractGradientColors(primaryColor)
@@ -139,6 +165,11 @@ class PlayerViewModel(
 
     fun previous() {
         playerConnection.skipToPrevious()
+    }
+
+    fun playQueueItem(index: Int) {
+        if (index < 0) return
+        playerConnection.skipToQueueItem(index)
     }
 
     fun seekTo(progress: Float) {
@@ -177,6 +208,28 @@ class PlayerViewModel(
 
     fun toggleRepeat() {
         playerConnection.cycleRepeatMode()
+    }
+
+    fun removeQueueItems(indices: Set<Int>) {
+        val sorted = indices.sortedDescending()
+        sorted.forEach { index ->
+            playerConnection.removeQueueItem(index)
+        }
+    }
+
+    fun moveQueueItem(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        playerConnection.moveQueueItem(fromIndex, toIndex)
+    }
+
+    fun playNext(index: Int) {
+        playerConnection.playNext(index)
+    }
+
+    fun getQueueSongAt(index: Int): SongItem? {
+        return playerConnection.queueSongs.value.getOrNull(index)
     }
 
     // TODO: Load lyrics from providers
@@ -219,6 +272,10 @@ class PlayerViewModel(
         val isLiked: Boolean = false,
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,
+        val queueItems: List<QueueItemUiModel> = emptyList(),
+        val currentQueueIndex: Int = -1,
+        val isQueueLoading: Boolean = false,
+        val queueTitle: String? = null,
     )
 
     data class SongUiModel(
@@ -227,12 +284,37 @@ class PlayerViewModel(
         val artists: List<ArtistTiny>,
         val thumbnail: String?,
         val duration: Long,
+        val isExplicit: Boolean = false,
+        val isLiked: Boolean = false,
     )
 
     data class LyricLineUiModel(
         val timeMs: Long,
         val text: String,
     )
+
+    data class QueueItemUiModel(
+        val id: String,
+        val title: String,
+        val artists: String,
+        val thumbnail: String?,
+        val duration: Long,
+        val isExplicit: Boolean = false,
+        val isLiked: Boolean = false,
+    )
+
+    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel =
+        QueueItemUiModel(
+            id = id,
+            title = title,
+            artists = artists.joinToString(", ") { it.name }.ifBlank { context.getString(R.string.unknown) },
+            thumbnail = thumbnail,
+            duration = duration.toDurationMillis(),
+            isExplicit = isExplicit,
+            isLiked = libraryRemoveToken != null,
+        )
+
+    private fun Long?.toDurationMillis(): Long = (this ?: 0L).coerceAtLeast(0L) * 1000L
 
     companion object {
         fun fromLyricsEntry(entry: LyricsEntry): LyricLineUiModel =

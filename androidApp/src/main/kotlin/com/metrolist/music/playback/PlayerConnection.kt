@@ -47,9 +47,16 @@ class PlayerConnection(
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration
 
-    val progress: StateFlow<Float> = combine(currentPosition, duration) { pos, dur ->
-        if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
-    }.stateIn(scope, SharingStarted.Lazily, 0f)
+    private val _queueSongs = MutableStateFlow<List<SongItem>>(emptyList())
+    val queueSongs: StateFlow<List<SongItem>> = _queueSongs
+
+    private val _isQueueLoading = MutableStateFlow(false)
+    val isQueueLoading: StateFlow<Boolean> = _isQueueLoading
+
+    val progress: StateFlow<Float> =
+        combine(currentPosition, duration) { pos, dur ->
+            if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
+        }.stateIn(scope, SharingStarted.Lazily, 0f)
 
     val playbackState = MutableStateFlow(PlaybackState.IDLE)
 
@@ -71,14 +78,18 @@ class PlayerConnection(
     }
 
     private fun bindService() {
-        val intent = Intent(context, MusicService::class.java).apply {
-            putExtra("internal_bind", true)
-        }
+        val intent =
+            Intent(context, MusicService::class.java).apply {
+                putExtra("internal_bind", true)
+            }
         context.startService(intent)
         context.bindService(intent, this, Context.BIND_AUTO_CREATE)
     }
 
-    override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+    override fun onServiceConnected(
+        name: ComponentName?,
+        service: IBinder?,
+    ) {
         binder = service as MusicService.MusicBinder
         this.service = binder?.getService()
         isConnected.value = true
@@ -95,51 +106,74 @@ class PlayerConnection(
         binder = null
         isConnected.value = false
         isBound = false
+        _queueSongs.value = emptyList()
+        _isQueueLoading.value = false
+        queueTitle.value = null
+        currentMediaItemIndex.value = -1
     }
 
     private fun startCollectingPlayerState() {
-        val player = service?.player ?: return
+        val currentService = service ?: return
+        val player = currentService.player
 
-        stateCollectionJobs = listOf(
-            scope.launch { player.isPlaying.collect { _isPlaying.value = it } },
-            scope.launch { player.currentSong.collect { _currentSong.value = it } },
-            scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
-            scope.launch { player.duration.collect { _duration.value = it } },
-        )
+        stateCollectionJobs =
+            listOf(
+                scope.launch { player.isPlaying.collect { _isPlaying.value = it } },
+                scope.launch { player.currentSong.collect { _currentSong.value = it } },
+                scope.launch { player.currentPosition.collect { _currentPosition.value = it } },
+                scope.launch { player.duration.collect { _duration.value = it } },
+                scope.launch { player.songQueue.collect { _queueSongs.value = it } },
+                scope.launch { currentService.isQueueLoading.collect { _isQueueLoading.value = it } },
+                scope.launch { currentService.queueTitle.collect { queueTitle.value = it } },
+            )
+
+        currentMediaItemIndex.value = player.currentMediaItemIndex
+        updateCanSkip()
     }
 
     private fun setupPlayerListeners() {
         val player = service?.player?.exoPlayerInstance ?: return
 
-        player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                currentMediaItemIndex.value = player.currentMediaItemIndex
-                updateCanSkip()
-            }
-
-            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                currentMediaItemIndex.value = player.currentMediaItemIndex
-                updateCanSkip()
-            }
-
-            override fun onRepeatModeChanged(repeatMode: Int) {
-                this@PlayerConnection.repeatMode.value = repeatMode
-            }
-
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-                this@PlayerConnection.shuffleModeEnabled.value = shuffleModeEnabled
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                this@PlayerConnection.playbackState.value = when (playbackState) {
-                    Player.STATE_IDLE -> PlaybackState.IDLE
-                    Player.STATE_BUFFERING -> PlaybackState.BUFFERING
-                    Player.STATE_READY -> PlaybackState.READY
-                    Player.STATE_ENDED -> PlaybackState.ENDED
-                    else -> PlaybackState.IDLE
+        player.addListener(
+            object : Player.Listener {
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int,
+                ) {
+                    currentMediaItemIndex.value = player.currentMediaItemIndex
+                    updateCanSkip()
                 }
-            }
-        })
+
+                override fun onTimelineChanged(
+                    timeline: Timeline,
+                    reason: Int,
+                ) {
+                    currentMediaItemIndex.value = player.currentMediaItemIndex
+                    updateCanSkip()
+                }
+
+                override fun onRepeatModeChanged(repeatMode: Int) {
+                    this@PlayerConnection.repeatMode.value = repeatMode
+                    updateCanSkip()
+                }
+
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                    this@PlayerConnection.shuffleModeEnabled.value = shuffleModeEnabled
+                    updateCanSkip()
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    this@PlayerConnection.playbackState.value =
+                        when (playbackState) {
+                            Player.STATE_IDLE -> PlaybackState.IDLE
+                            Player.STATE_BUFFERING -> PlaybackState.BUFFERING
+                            Player.STATE_READY -> PlaybackState.READY
+                            Player.STATE_ENDED -> PlaybackState.ENDED
+                            else -> PlaybackState.IDLE
+                        }
+                }
+            },
+        )
     }
 
     private fun updateCanSkip() {
@@ -149,16 +183,26 @@ class PlayerConnection(
     }
 
     // Playback controls
-    fun playSong(song: SongItem, resource: PlaybackResource) {
+    fun playSong(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
         service?.playSong(song, resource)
     }
 
-    fun playSong(song: SongItem, url: String) {
+    fun playSong(
+        song: SongItem,
+        url: String,
+    ) {
         service?.playSong(song, url)
     }
 
-    fun playQueue(songs: List<SongItem>, startIndex: Int = 0) {
-        service?.playQueue(songs, startIndex)
+    fun playQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        queueTitle: String? = null,
+    ) {
+        service?.playQueue(songs, startIndex, queueTitle)
     }
 
     fun togglePlayPause() {
@@ -182,17 +226,22 @@ class PlayerConnection(
         service?.player?.skipToPrevious()
     }
 
+    fun skipToQueueItem(index: Int) {
+        service?.player?.skipToQueueItem(index)
+    }
+
     fun setRepeatMode(mode: Int) {
         service?.player?.setRepeatMode(mode)
     }
 
     fun cycleRepeatMode() {
-        val nextMode = when (repeatMode.value) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-            else -> Player.REPEAT_MODE_OFF
-        }
+        val nextMode =
+            when (repeatMode.value) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
+                else -> Player.REPEAT_MODE_OFF
+            }
         setRepeatMode(nextMode)
     }
 
@@ -206,6 +255,21 @@ class PlayerConnection(
         this.volume.value = volume
     }
 
+    fun removeQueueItem(index: Int) {
+        service?.player?.removeQueueItem(index)
+    }
+
+    fun moveQueueItem(
+        fromIndex: Int,
+        toIndex: Int,
+    ) {
+        service?.player?.moveQueueItem(fromIndex, toIndex)
+    }
+
+    fun playNext(index: Int) {
+        service?.player?.playNext(index)
+    }
+
     fun release() {
         if (isBound) {
             context.unbindService(this)
@@ -217,7 +281,7 @@ class PlayerConnection(
         IDLE,
         BUFFERING,
         READY,
-        ENDED
+        ENDED,
     }
 }
 
