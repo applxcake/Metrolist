@@ -55,7 +55,7 @@ class ArtistViewModel(
         try {
             loadArtist()
         } finally {
-            onComplete
+            onComplete()
         }
     }
 }

@@ -29,9 +29,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,6 +78,7 @@ fun ArtistScreen(
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var isRefreshing by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -91,46 +96,56 @@ fun ArtistScreen(
             )
         }
     ) { paddingValues ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                viewModel.refresh { isRefreshing = false }
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = paddingValues.calculateBottomPadding())
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
         ) {
-            when {
-                viewModel.isLoading.value -> {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillParentMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            CircularWavyProgressIndicator()
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = paddingValues.calculateBottomPadding())
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+            ) {
+                when {
+                    viewModel.isLoading.value -> {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillParentMaxSize(),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                CircularWavyProgressIndicator()
+                            }
                         }
                     }
-                }
 
-                !viewModel.isLoading.value && viewModel.errorMessage.value.isNullOrBlank() -> {
-                    item {
-                        ArtistScreenSections(
-                            paddingValues,
-                            viewModel,
-                            onNavigateToAlbum,
-                            onNavigateToPlaylist,
-                            playerConnection,
-                            scope
-                        )
+                    !viewModel.isLoading.value && viewModel.errorMessage.value.isNullOrBlank() -> {
+                        item {
+                            ArtistScreenSections(
+                                paddingValues,
+                                viewModel,
+                                onNavigateToAlbum,
+                                onNavigateToPlaylist,
+                                playerConnection,
+                                scope
+                            )
+                        }
                     }
-                }
 
-                !viewModel.errorMessage.value.isNullOrBlank() -> {
-                    item {
-                        Column(
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text("An error occurred :(")
-                            ErrorBox(viewModel.errorMessage.value!!)
+                    !viewModel.errorMessage.value.isNullOrBlank() -> {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Text("An error occurred :(")
+                                ErrorBox(viewModel.errorMessage.value!!)
+                            }
                         }
                     }
                 }
