@@ -105,6 +105,7 @@ dependencies {
 
     // OkHttp (WebSocket)
     implementation(libs.okhttp)
+    implementation(libs.splashscreen)
 
     coreLibraryDesugaring(libs.desugaring)
 }
