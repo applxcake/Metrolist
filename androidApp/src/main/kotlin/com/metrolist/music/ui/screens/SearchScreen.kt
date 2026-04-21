@@ -311,7 +311,7 @@ private fun SearchLoadingState(
         modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        CircularWavyProgressIndicator()
+        ContainedLoadingIndicator()
     }
 }
 

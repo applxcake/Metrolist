@@ -34,6 +34,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -329,6 +331,7 @@ private fun RoundedToggleButton(
 /**
  * Dialog for entering Discord token directly.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TokenInputDialog(
     onDismiss: () -> Unit,
@@ -446,10 +449,7 @@ private fun TokenInputDialog(
                     enabled = token.isNotBlank() && !isVerifying,
                 ) {
                     if (isVerifying) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                        )
+                        ContainedLoadingIndicator()
                     } else {
                         Text(stringResource(R.string.save))
                     }
