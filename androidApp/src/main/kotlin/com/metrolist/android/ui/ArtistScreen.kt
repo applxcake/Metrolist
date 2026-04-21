@@ -1,9 +1,11 @@
 package com.metrolist.android.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -19,13 +22,16 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -59,6 +65,7 @@ import com.metrolist.music.ui.components.handleItemClick
 import com.metrolist.music.ui.utils.fadingEdge
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.viewmodels.ArtistViewModel
+import com.metrolist.shared.api.innertube.InnerTube
 import kotlinx.coroutines.CoroutineScope
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -119,8 +126,14 @@ fun ArtistScreen(
                                     .fillParentMaxSize()
                                     .padding(
                                         top = paddingValues.calculateTopPadding(),
-                                        start = 16.dp,
-                                        end = 16.dp
+                                        start =
+                                            paddingValues.calculateStartPadding(
+                                                LocalLayoutDirection.current,
+                                            ),
+                                        end =
+                                            paddingValues.calculateEndPadding(
+                                                LocalLayoutDirection.current,
+                                            )
                                     ),
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally
@@ -148,8 +161,14 @@ fun ArtistScreen(
                             Column(
                                 modifier = Modifier.padding(
                                     top = paddingValues.calculateTopPadding(),
-                                    start = 16.dp,
-                                    end = 16.dp
+                                    start =
+                                        paddingValues.calculateStartPadding(
+                                            LocalLayoutDirection.current,
+                                        ),
+                                    end =
+                                        paddingValues.calculateEndPadding(
+                                            LocalLayoutDirection.current,
+                                        )
                                 )
                             ) {
                                 Text("An error occurred :(")
@@ -182,8 +201,7 @@ fun ArtistScreenSections(
             -(WindowInsets.systemBars.asPaddingValues()
                 .calculateTopPadding() + AppBarHeight).roundToPx()
         }
-    val subscribers =
-        if (artistInfo!!.subscribers !== null) "${artistInfo!!.subscribers} subscribers" else "Could not get subscribers :("
+    var subscribeButtonText by remember { mutableStateOf(if (artistInfo!!.isSubscribed) "Subscribed" else "Subscribe") }
 
     Box(
         modifier = Modifier
@@ -232,7 +250,7 @@ fun ArtistScreenSections(
                     .padding(
                         top = LocalResources.current.displayMetrics.widthPixels.let { screenWidth ->
                             with(density) {
-                                ((screenWidth / 1.2f) - 144).toDp() + 48.dp
+                                ((screenWidth / 1.2f) - 144).toDp() + 32.dp
                             }
                         },
                         start =
@@ -258,15 +276,21 @@ fun ArtistScreenSections(
                     fontSize = 32.sp,
                 )
 
-                Text(
-                    text = subscribers,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        if (artistInfo!!.isSubscribed) {
+                            viewModel.subscribe(artistInfo!!.id, false)
+                            subscribeButtonText = "Subscribe"
+                        } else {
+                            viewModel.subscribe(artistInfo!!.id, true)
+                            subscribeButtonText = "Subscribed"
+                        }
+                    }
+                ) {
+                    Text(subscribeButtonText)
+                }
             }
 
             songs.takeIf { it.isNotEmpty() }?.let { songs ->

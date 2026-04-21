@@ -51,6 +51,15 @@ class ArtistViewModel(
         }
     }
 
+    fun subscribe(channelId: String, subscribe: Boolean) {
+        viewModelScope.launch {
+            when {
+                subscribe -> GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+                !subscribe -> GlobalYouTubeRepository.instance.subscribeChannel(channelId, false)
+            }
+        }
+    }
+
     fun refresh(onComplete: () -> Unit) {
         try {
             loadArtist()
