@@ -450,6 +450,7 @@ fun PlayerScreen(
                 PlayerMenu(
                     playerViewModel = viewModel,
                     onDismiss = { showPlayerMenu = false },
+                    onNavigateToArtist = onNavigateToArtist
                 )
             }
         }

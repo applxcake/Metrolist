@@ -40,7 +40,8 @@ import com.metrolist.music.viewmodels.PlayerViewModel
 @Composable
 fun PlayerMenu(
     playerViewModel: PlayerViewModel,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onNavigateToArtist: (String) -> Unit = {},
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
@@ -102,7 +103,7 @@ fun PlayerMenu(
                             icon = Icons.Outlined.Person,
                             title = { Text("View Artist") },
                             description = { Text("${currentSong?.artists?.firstOrNull()?.name}") },
-                            onClick = { /* TODO: Navigate to artist */ }
+                            onClick = { currentSong?.artists?.firstOrNull()?.id?.let { onNavigateToArtist(it) } }
                         ),
                         Material3CardItem(
                             icon = Icons.Outlined.Album,

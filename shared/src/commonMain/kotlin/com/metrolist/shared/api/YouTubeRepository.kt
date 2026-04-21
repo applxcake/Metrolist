@@ -405,6 +405,7 @@ class YouTubeRepository(
                 .YouTubeDataPage(emptyList())
         }
 
+    /* TODO: this somehow returns the wrong name and profile picture, but the correct songs and albums */
     suspend fun getArtist(channelId: String): ArtistPageResult =
         try {
             val sectionBrowseIds = mutableMapOf<String, Pair<String?, String?>>()
