@@ -115,7 +115,7 @@ private fun LibraryHeader(
     currentFilter: LibraryFilter
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -128,7 +128,8 @@ private fun LibraryHeader(
         Spacer(Modifier.width(24.dp))
 
         // Search Bar - Material 3 style
-        Surface(
+        // TODO: make this actually work?
+        /* Surface(
             modifier = Modifier.width(300.dp).height(48.dp),
             shape = RoundedCornerShape(24.dp),
             color = colorScheme.surfaceContainerHighest,
@@ -178,9 +179,7 @@ private fun LibraryHeader(
                     }
                 }
             }
-        }
-
-        Spacer(Modifier.weight(1f))
+        } */
 
         // Sort dropdown - only show when not in mix view
         if (currentFilter != LibraryFilter.LIBRARY) {
@@ -272,7 +271,7 @@ private fun FilterChipsRow(
         ),
         currentValue = currentFilter,
         onValueUpdate = onFilterChange,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+        modifier = Modifier.padding(vertical = 8.dp)
     )
 }
 
