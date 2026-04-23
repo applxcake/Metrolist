@@ -55,14 +55,13 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
 
         SettingsGroup(title = "Audio Quality", colorScheme = colorScheme, searchKeywords = listOf("audio", "quality", "streaming", "download")) {
             var showQualityDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Audio quality",
                 subtitle = when (AppState.audioQuality) {
                     "HIGH" -> "High quality"
                     "LOW" -> "Low quality"
                     else -> "Auto"
                 },
-                icon = Icons.Outlined.HighQuality,
                 colorScheme = colorScheme,
                 onClick = { showQualityDialog = true }
             )
@@ -88,10 +87,9 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 )
             }
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Audio offload",
                 subtitle = "Reduces CPU usage during audio playback",
-                icon = Icons.Outlined.Memory,
                 checked = AppState.audioOffload,
                 onCheckedChange = { AppState.toggleAudioOffload(it) },
                 colorScheme = colorScheme
@@ -101,28 +99,25 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Playback Behavior", colorScheme = colorScheme, searchKeywords = listOf("playback", "repeat", "shuffle", "crossfade", "gapless", "behavior")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Persistent queue",
                 subtitle = "Remembers queue between app sessions",
-                icon = Icons.AutoMirrored.Outlined.QueueMusic,
                 checked = AppState.persistentQueue,
                 onCheckedChange = { AppState.togglePersistentQueue(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Persistent shuffle across queues",
                 subtitle = "Maintains shuffle state when switching between queues",
-                icon = Icons.Outlined.Shuffle,
                 checked = AppState.persistentShuffleAcrossQueues,
                 onCheckedChange = { AppState.togglePersistentShuffleAcrossQueues(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Remember shuffle and repeat",
                 subtitle = "Remembers shuffle and repeat mode between sessions",
-                icon = Icons.Outlined.Repeat,
                 checked = AppState.rememberShuffleAndRepeat,
                 onCheckedChange = { AppState.toggleRememberShuffleAndRepeat(it) },
                 colorScheme = colorScheme
@@ -132,46 +127,41 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Player Interface", colorScheme = colorScheme, searchKeywords = listOf("interface", "player", "visualizer", "waveform", "lyrics", "progress")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "New player design",
                 subtitle = "Enhanced player interface with improved layout",
-                icon = Icons.Outlined.NewReleases,
                 checked = AppState.newPlayerDesign,
                 onCheckedChange = { AppState.toggleNewPlayerDesign(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hides album artwork thumbnail in player",
-                icon = Icons.Outlined.HideImage,
                 checked = AppState.hidePlayerThumbnail,
                 onCheckedChange = { AppState.toggleHidePlayerThumbnail(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crops album artwork to fit player dimensions",
-                icon = Icons.Outlined.Crop,
                 checked = AppState.cropAlbumArt,
                 onCheckedChange = { AppState.toggleCropAlbumArt(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Rounded rectangle play button",
                 subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
-                icon = Icons.Outlined.PlayArrow,
                 checked = AppState.useRoundedRectPlayButton,
                 onCheckedChange = { AppState.toggleRoundedRectPlayButton(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
-                icon = Icons.Outlined.Lyrics,
                 checked = AppState.showLyrics,
                 onCheckedChange = { AppState.toggleShowLyrics(it) },
                 colorScheme = colorScheme
@@ -181,19 +171,17 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Advanced", colorScheme = colorScheme, searchKeywords = listOf("advanced", "cache", "buffer", "audio", "codec")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Seek extra seconds",
                 subtitle = "Adds extra seconds when seeking forward/backward",
-                icon = Icons.Outlined.FastForward,
                 checked = AppState.seekExtraSeconds,
                 onCheckedChange = { AppState.toggleSeekExtraSeconds(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Pause on mute",
                 subtitle = "Automatically pauses playback when volume is muted",
-                icon = Icons.Outlined.VolumeOff,
                 checked = AppState.pauseOnMute,
                 onCheckedChange = { AppState.togglePauseOnMute(it) },
                 colorScheme = colorScheme

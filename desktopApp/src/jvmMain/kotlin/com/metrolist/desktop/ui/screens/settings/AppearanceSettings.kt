@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.HideImage
@@ -48,7 +47,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.TableRows
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewCompact
-import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -57,7 +56,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -89,54 +87,73 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
             modifier = Modifier.padding(bottom = 24.dp)
         )
 
-        SettingsGroup(title = "Display", colorScheme = colorScheme, searchKeywords = listOf("display", "refresh", "rate", "high", "theme", "dynamic", "black", "contrast")) {
-            SettingsToggleWithIcon(
+        SettingsGroup(
+            title = "Display",
+            colorScheme = colorScheme,
+            searchKeywords = listOf(
+                "display",
+                "refresh",
+                "rate",
+                "high",
+                "theme",
+                "dynamic",
+                "black",
+                "contrast"
+            )
+        ) {
+            SettingsToggle(
                 title = "Enable high refresh rate",
                 subtitle = "Higher refresh rates provide smoother visual experience",
-                icon = Icons.Outlined.Speed,
                 checked = AppState.enableHighRefreshRate,
                 onCheckedChange = { AppState.toggleHighRefreshRate(it) },
                 colorScheme = colorScheme
             )
 
             // Only show dynamic theme when using default color
-            val isUsingDefaultColor = AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
+            val isUsingDefaultColor =
+                AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
             if (isUsingDefaultColor) {
-                SettingsToggleWithIcon(
+                SettingsToggle(
                     title = "Enable dynamic theme",
                     subtitle = "Uses colors from album artwork and system accent color",
-                    icon = Icons.Outlined.Palette,
                     checked = AppState.dynamicTheme,
                     onCheckedChange = { AppState.toggleDynamicTheme(it) },
                     colorScheme = colorScheme
                 )
             }
 
-                SettingsToggleWithIcon(
- title = "Pure Black",
- subtitle = "Use pure black background in dark mode (Night Mode)",
- icon = Icons.Outlined.Contrast,
- checked = AppState.pureBlack,
- onCheckedChange = { AppState.togglePureBlack(it) },
- colorScheme = colorScheme
- )
+            SettingsToggle(
+                title = "Pure Black",
+                subtitle = "Use pure black background in dark mode (Night Mode)",
+                checked = AppState.pureBlack,
+                onCheckedChange = { AppState.togglePureBlack(it) },
+                colorScheme = colorScheme
+            )
 
-  SettingsNavigationWithIcon(
-  title = "Theme",
+            SettingsActionRow(
+                title = "Theme",
                 subtitle = "Color palette and theme customization",
-                icon = Icons.Outlined.Palette,
                 colorScheme = colorScheme,
                 onClick = onNavigateToTheme
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(32.dp))
 
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(title = "Layouts", colorScheme = colorScheme, searchKeywords = listOf("layout", "drawer", "sidebar", "gradient", "persistent", "cider")) {
+        SettingsGroup(
+            title = "Layouts",
+            colorScheme = colorScheme,
+            searchKeywords = listOf(
+                "layout",
+                "drawer",
+                "sidebar",
+                "gradient",
+                "persistent",
+                "cider"
+            )
+        ) {
             // App layout selector
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "App Layout",
                 subtitle = when (AppState.appLayout) {
                     AppLayout.EXPRESS -> "Canvas - Clean foundation"
@@ -144,16 +161,14 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                     AppLayout.FOCUSED -> "Stage - Performance focused"
                     AppLayout.DYNAMIC -> "Flow - Streamlined experience"
                 },
-                icon = Icons.Outlined.ViewCompact,
                 colorScheme = colorScheme,
                 onClick = { AppState.showLayoutDialog = true }
             )
 
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Pure black mini-player",
                 subtitle = "Dark theme mini-player uses pure black background",
-                icon = Icons.Outlined.Contrast,
                 checked = AppState.pureBlackMiniPlayer,
                 onCheckedChange = { AppState.togglePureBlackMiniPlayer(it) },
                 colorScheme = colorScheme
@@ -162,30 +177,31 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Player", colorScheme = colorScheme, searchKeywords = listOf("player", "panel", "card", "artist", "art")) {
-            SettingsToggleWithIcon(
+        SettingsGroup(
+            title = "Player",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("player", "panel", "card", "artist", "art")
+        ) {
+            SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hide album artwork in the player interface",
-                icon = Icons.Outlined.HideImage,
                 checked = AppState.hidePlayerThumbnail,
                 onCheckedChange = { AppState.toggleHidePlayerThumbnail(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crop album artwork to fit player interface",
-                icon = Icons.Outlined.Crop,
                 checked = AppState.cropAlbumArt,
                 onCheckedChange = { AppState.toggleCropAlbumArt(it) },
                 colorScheme = colorScheme
             )
 
             var showPanelSideDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Panel side",
                 subtitle = AppState.playerPanelSide.replaceFirstChar { it.uppercase() },
-                icon = Icons.Outlined.TableRows,
                 colorScheme = colorScheme,
                 onClick = { showPanelSideDialog = true }
             )
@@ -206,18 +222,16 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 )
             }
 
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Slider Style",
                 subtitle = "Choose your preferred slider appearance",
-                icon = Icons.Outlined.Tune,
                 colorScheme = colorScheme,
                 onClick = { AppState.showSliderStyleDialog = true }
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
-                icon = Icons.Outlined.SwapHoriz,
                 checked = AppState.swapPlayerControls,
                 onCheckedChange = { AppState.toggleSwapPlayerControls(it) },
                 colorScheme = colorScheme
@@ -272,7 +286,11 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
         }
 
         // Theme preview mockup (like Android app)
-        SettingsGroup(title = "Preview", colorScheme = colorScheme, searchKeywords = listOf("preview", "theme")) {
+        SettingsGroup(
+            title = "Preview",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("preview", "theme")
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -289,7 +307,11 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Theme Mode", colorScheme = colorScheme, searchKeywords = listOf("mode", "dark", "light", "auto", "theme")) {
+        SettingsGroup(
+            title = "Theme Mode",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("mode", "dark", "light", "auto", "theme")
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -320,7 +342,11 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Color Palette", colorScheme = colorScheme, searchKeywords = listOf("color", "palette", "accent", "primary")) {
+        SettingsGroup(
+            title = "Color Palette",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("color", "palette", "accent", "primary")
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     "Choose your preferred color scheme",
@@ -414,9 +440,18 @@ fun ThemeMockup(
                         modifier = Modifier.size(16.dp)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(Modifier.size(8.dp).background(colorScheme.error.copy(alpha = 0.8f), CircleShape))
-                        Box(Modifier.size(8.dp).background(colorScheme.tertiary.copy(alpha = 0.8f), CircleShape))
-                        Box(Modifier.size(8.dp).background(colorScheme.primary.copy(alpha = 0.8f), CircleShape))
+                        Box(
+                            Modifier.size(8.dp)
+                                .background(colorScheme.error.copy(alpha = 0.8f), CircleShape)
+                        )
+                        Box(
+                            Modifier.size(8.dp)
+                                .background(colorScheme.tertiary.copy(alpha = 0.8f), CircleShape)
+                        )
+                        Box(
+                            Modifier.size(8.dp)
+                                .background(colorScheme.primary.copy(alpha = 0.8f), CircleShape)
+                        )
                     }
                 }
             }
@@ -455,7 +490,7 @@ fun ThemeMockup(
                                 icon,
                                 contentDescription = null,
                                 tint = if (index == 0) colorScheme.onSecondaryContainer
-                                       else colorScheme.onSurfaceVariant,
+                                else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -474,7 +509,10 @@ fun ThemeMockup(
                     // Page heading
                     Box(
                         Modifier.width(72.dp).height(7.dp)
-                            .background(colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                            .background(
+                                colorScheme.onSurface.copy(alpha = 0.7f),
+                                RoundedCornerShape(4.dp)
+                            )
                     )
                     Spacer(Modifier.height(2.dp))
                     // Song rows
@@ -511,7 +549,10 @@ fun ThemeMockup(
                                 )
                                 Box(
                                     Modifier.width(subtitleWidths[index]).height(3.dp)
-                                        .background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+                                        .background(
+                                            colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                            RoundedCornerShape(2.dp)
+                                        )
                                 )
                             }
                         }
@@ -531,7 +572,9 @@ fun ThemeMockup(
                     Modifier.fillMaxWidth().height(2.dp)
                         .background(colorScheme.surfaceContainerHighest)
                 ) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(0.38f).background(colorScheme.primary))
+                    Box(
+                        Modifier.fillMaxHeight().fillMaxWidth(0.38f).background(colorScheme.primary)
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -544,28 +587,56 @@ fun ThemeMockup(
                     ) {
                         Box(
                             Modifier.size(26.dp)
-                                .background(colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+                                .background(
+                                    colorScheme.primary.copy(alpha = 0.4f),
+                                    RoundedCornerShape(4.dp)
+                                )
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Box(Modifier.width(52.dp).height(4.dp).background(colorScheme.onSurface.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
-                            Box(Modifier.width(36.dp).height(3.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
+                            Box(
+                                Modifier.width(52.dp).height(4.dp).background(
+                                    colorScheme.onSurface.copy(alpha = 0.8f),
+                                    RoundedCornerShape(2.dp)
+                                )
+                            )
+                            Box(
+                                Modifier.width(36.dp).height(3.dp).background(
+                                    colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    RoundedCornerShape(2.dp)
+                                )
+                            )
                         }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Outlined.SkipPrevious,
+                            null,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Surface(
                             shape = CircleShape,
                             color = colorScheme.primary,
                             modifier = Modifier.size(28.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.PlayArrow, null, tint = colorScheme.onPrimary, modifier = Modifier.size(14.dp))
+                                Icon(
+                                    Icons.Outlined.PlayArrow,
+                                    null,
+                                    tint = colorScheme.onPrimary,
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
                         }
-                        Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                        Icon(
+                            Icons.Outlined.SkipNext,
+                            null,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -624,6 +695,7 @@ fun ThemeModeButton(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+
                 ThemeMode.LIGHT -> {
                     Icon(
                         Icons.Outlined.LightMode,
@@ -632,6 +704,7 @@ fun ThemeModeButton(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+
                 ThemeMode.DARK -> {
                     Icon(
                         Icons.Outlined.DarkMode,
@@ -815,20 +888,43 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
             ) {
                 Box(
                     Modifier.size(16.dp)
-                        .background(colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+                        .background(
+                            colorScheme.primary.copy(alpha = 0.4f),
+                            RoundedCornerShape(2.dp)
+                        )
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Box(Modifier.width(24.dp).height(2.dp).background(colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(1.dp)))
-                    Box(Modifier.width(18.dp).height(2.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
+                    Box(
+                        Modifier.width(24.dp).height(2.dp).background(
+                            colorScheme.onSurface.copy(alpha = 0.7f),
+                            RoundedCornerShape(1.dp)
+                        )
+                    )
+                    Box(
+                        Modifier.width(18.dp).height(2.dp).background(
+                            colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            RoundedCornerShape(1.dp)
+                        )
+                    )
                 }
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(10.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(10.dp)
+                )
                 Box(Modifier.size(14.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(10.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(10.dp)
+                )
             }
         }
 
@@ -866,7 +962,12 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
                     .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Box(Modifier.width(28.dp).height(2.dp).background(colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(1.dp)))
+                Box(
+                    Modifier.width(28.dp).height(2.dp).background(
+                        colorScheme.onSurface.copy(alpha = 0.7f),
+                        RoundedCornerShape(1.dp)
+                    )
+                )
                 repeat(3) { index ->
                     Row(
                         modifier = Modifier
@@ -889,8 +990,18 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
                             )
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Box(Modifier.width(16.dp).height(1.5.dp).background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
-                            Box(Modifier.width(12.dp).height(1.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(1.dp)))
+                            Box(
+                                Modifier.width(16.dp).height(1.5.dp).background(
+                                    colorScheme.onSurface.copy(alpha = 0.6f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
+                            Box(
+                                Modifier.width(12.dp).height(1.dp).background(
+                                    colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
                         }
                     }
                 }
@@ -939,9 +1050,19 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(8.dp)
+                )
                 Box(Modifier.size(10.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(8.dp)
+                )
             }
             Box(
                 Modifier.width(32.dp).height(8.dp)
@@ -973,7 +1094,12 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                             .padding(horizontal = 1.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.width(12.dp).height(1.5.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.width(12.dp).height(1.5.dp).background(
+                                colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                RoundedCornerShape(1.dp)
+                            )
+                        )
                     }
                 }
             }
@@ -996,7 +1122,10 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                         .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.width(20.dp).height(1.5.dp).background(colorScheme.onSurfaceVariant, RoundedCornerShape(1.dp)))
+                    Box(
+                        Modifier.width(20.dp).height(1.5.dp)
+                            .background(colorScheme.onSurfaceVariant, RoundedCornerShape(1.dp))
+                    )
                 }
 
                 repeat(4) { index ->
@@ -1013,10 +1142,25 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Box(Modifier.width(6.dp).height(2.dp).background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.width(6.dp).height(2.dp).background(
+                                colorScheme.onSurface.copy(alpha = 0.6f),
+                                RoundedCornerShape(1.dp)
+                            )
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Box(Modifier.width(14.dp).height(1.5.dp).background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
-                            Box(Modifier.width(10.dp).height(1.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(1.dp)))
+                            Box(
+                                Modifier.width(14.dp).height(1.5.dp).background(
+                                    colorScheme.onSurface.copy(alpha = 0.6f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
+                            Box(
+                                Modifier.width(10.dp).height(1.dp).background(
+                                    colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
                         }
                     }
                 }
@@ -1032,7 +1176,12 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                 .padding(horizontal = 6.dp),
             contentAlignment = Alignment.CenterStart
         ) {
-            Box(Modifier.width(28.dp).height(1.5.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
+            Box(
+                Modifier.width(28.dp).height(1.5.dp).background(
+                    colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    RoundedCornerShape(1.dp)
+                )
+            )
         }
     }
 }
@@ -1066,15 +1215,40 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(Modifier.size(12.dp).background(colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(1.dp)))
+                    Box(
+                        Modifier.size(12.dp).background(
+                            colorScheme.primary.copy(alpha = 0.4f),
+                            RoundedCornerShape(1.dp)
+                        )
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Box(Modifier.width(18.dp).height(1.5.dp).background(colorScheme.onSurface.copy(alpha = 0.7f), RoundedCornerShape(1.dp)))
-                        Box(Modifier.width(14.dp).height(1.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.width(18.dp).height(1.5.dp).background(
+                                colorScheme.onSurface.copy(alpha = 0.7f),
+                                RoundedCornerShape(1.dp)
+                            )
+                        )
+                        Box(
+                            Modifier.width(14.dp).height(1.dp).background(
+                                colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                RoundedCornerShape(1.dp)
+                            )
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                        Icon(
+                            Icons.Outlined.SkipPrevious,
+                            null,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(8.dp)
+                        )
                         Box(Modifier.size(10.dp).background(colorScheme.primary, CircleShape))
-                        Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                        Icon(
+                            Icons.Outlined.SkipNext,
+                            null,
+                            tint = colorScheme.onSurface,
+                            modifier = Modifier.size(8.dp)
+                        )
                     }
                 }
             }
@@ -1087,7 +1261,10 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                     Modifier.fillMaxWidth().height(2.dp)
                         .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(1.dp))
                 ) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(0.4f).background(colorScheme.primary, RoundedCornerShape(1.dp)))
+                    Box(
+                        Modifier.fillMaxHeight().fillMaxWidth(0.4f)
+                            .background(colorScheme.primary, RoundedCornerShape(1.dp))
+                    )
                 }
             }
         }
@@ -1132,8 +1309,18 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                                 )
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(0.5.dp)) {
-                                Box(Modifier.width(12.dp).height(1.dp).background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
-                                Box(Modifier.width(8.dp).height(1.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(1.dp)))
+                                Box(
+                                    Modifier.width(12.dp).height(1.dp).background(
+                                        colorScheme.onSurface.copy(alpha = 0.6f),
+                                        RoundedCornerShape(1.dp)
+                                    )
+                                )
+                                Box(
+                                    Modifier.width(8.dp).height(1.dp).background(
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        RoundedCornerShape(1.dp)
+                                    )
+                                )
                             }
                         }
                     }
@@ -1144,14 +1331,20 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                     modifier = Modifier
                         .weight(1f)
                         .height(24.dp)
-                        .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
+                        .background(
+                            colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            RoundedCornerShape(2.dp)
+                        )
                         .padding(2.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     repeat(3) {
                         Box(
                             Modifier.fillMaxWidth().height(2.dp)
-                                .background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(1.dp))
+                                .background(
+                                    colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(1.dp)
+                                )
                         )
                     }
                 }
@@ -1173,7 +1366,10 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(Modifier.width(20.dp).height(2.dp).background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
+            Box(
+                Modifier.width(20.dp).height(2.dp)
+                    .background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp))
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 Box(Modifier.size(3.dp).background(colorScheme.onSurfaceVariant, CircleShape))
                 Box(Modifier.size(3.dp).background(colorScheme.onSurfaceVariant, CircleShape))
@@ -1195,24 +1391,50 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(16.dp)
-                    .background(colorScheme.primaryContainer.copy(alpha = 0.2f), RoundedCornerShape(3.dp))
+                    .background(
+                        colorScheme.primaryContainer.copy(alpha = 0.2f),
+                        RoundedCornerShape(3.dp)
+                    )
                     .padding(horizontal = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Box(
                     Modifier.size(10.dp)
-                        .background(colorScheme.primary.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+                        .background(
+                            colorScheme.primary.copy(alpha = 0.6f),
+                            RoundedCornerShape(2.dp)
+                        )
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Box(Modifier.width(24.dp).height(2.dp).background(colorScheme.onSurface.copy(alpha = 0.8f), RoundedCornerShape(1.dp)))
-                    Box(Modifier.width(18.dp).height(1.5.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(1.dp)))
+                    Box(
+                        Modifier.width(24.dp).height(2.dp).background(
+                            colorScheme.onSurface.copy(alpha = 0.8f),
+                            RoundedCornerShape(1.dp)
+                        )
+                    )
+                    Box(
+                        Modifier.width(18.dp).height(1.5.dp).background(
+                            colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            RoundedCornerShape(1.dp)
+                        )
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                    Icon(
+                        Icons.Outlined.SkipPrevious,
+                        null,
+                        tint = colorScheme.onSurface,
+                        modifier = Modifier.size(8.dp)
+                    )
                     Box(Modifier.size(10.dp).background(colorScheme.primary, CircleShape))
-                    Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(8.dp))
+                    Icon(
+                        Icons.Outlined.SkipNext,
+                        null,
+                        tint = colorScheme.onSurface,
+                        modifier = Modifier.size(8.dp)
+                    )
                 }
             }
 
@@ -1235,12 +1457,19 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
                             )
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Box(Modifier.width(16.dp).height(1.5.dp).background(
-                                if (index == 1) colorScheme.onSurface.copy(alpha = 0.8f)
-                                else colorScheme.onSurface.copy(alpha = 0.6f),
-                                RoundedCornerShape(1.dp)
-                            ))
-                            Box(Modifier.width(12.dp).height(1.dp).background(colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(1.dp)))
+                            Box(
+                                Modifier.width(16.dp).height(1.5.dp).background(
+                                    if (index == 1) colorScheme.onSurface.copy(alpha = 0.8f)
+                                    else colorScheme.onSurface.copy(alpha = 0.6f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
+                            Box(
+                                Modifier.width(12.dp).height(1.dp).background(
+                                    colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                    RoundedCornerShape(1.dp)
+                                )
+                            )
                         }
                     }
                 }
@@ -1262,7 +1491,10 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
                 Modifier.width(60.dp).height(2.dp)
                     .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(1.dp))
             ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(0.35f).background(colorScheme.primary, RoundedCornerShape(1.dp)))
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(0.35f)
+                        .background(colorScheme.primary, RoundedCornerShape(1.dp))
+                )
             }
         }
     }
@@ -1432,8 +1664,10 @@ fun CanvasLayoutMockup(colorScheme: ColorScheme) {
                     .padding(3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Box(Modifier.fillMaxWidth().height(5.dp)
-                    .background(colorScheme.surfaceContainerLow, RoundedCornerShape(1.dp)))
+                Box(
+                    Modifier.fillMaxWidth().height(5.dp)
+                        .background(colorScheme.surfaceContainerLow, RoundedCornerShape(1.dp))
+                )
                 repeat(3) { index ->
                     Row(
                         modifier = Modifier
@@ -1445,11 +1679,15 @@ fun CanvasLayoutMockup(colorScheme: ColorScheme) {
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(4.dp)
-                            .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.size(4.dp)
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp))
+                        )
                         Spacer(Modifier.width(2.dp))
-                        Box(Modifier.width(12.dp).height(1.dp)
-                            .background(colorScheme.onSurface.copy(alpha = 0.6f)))
+                        Box(
+                            Modifier.width(12.dp).height(1.dp)
+                                .background(colorScheme.onSurface.copy(alpha = 0.6f))
+                        )
                     }
                 }
             }
@@ -1464,9 +1702,19 @@ fun CanvasLayoutMockup(colorScheme: ColorScheme) {
             contentAlignment = Alignment.Center
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(4.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(4.dp)
+                )
                 Box(Modifier.size(5.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(4.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(4.dp)
+                )
             }
         }
     }
@@ -1543,11 +1791,15 @@ fun StudioLayoutMockup(colorScheme: ColorScheme) {
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(4.dp)
-                            .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.size(4.dp)
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp))
+                        )
                         Spacer(Modifier.width(2.dp))
-                        Box(Modifier.width(12.dp).height(1.dp)
-                            .background(colorScheme.onSurface.copy(alpha = 0.6f)))
+                        Box(
+                            Modifier.width(12.dp).height(1.dp)
+                                .background(colorScheme.onSurface.copy(alpha = 0.6f))
+                        )
                     }
                 }
             }
@@ -1562,9 +1814,19 @@ fun StudioLayoutMockup(colorScheme: ColorScheme) {
             contentAlignment = Alignment.Center
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(4.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(4.dp)
+                )
                 Box(Modifier.size(5.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(4.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(4.dp)
+                )
             }
         }
     }
@@ -1586,14 +1848,32 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
         ) {
             // Current track info on left
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.size(4.dp).background(colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
-                Box(Modifier.width(8.dp).height(1.dp).background(colorScheme.onSurface.copy(alpha = 0.7f)))
+                Box(
+                    Modifier.size(4.dp).background(
+                        colorScheme.primary.copy(alpha = 0.5f),
+                        RoundedCornerShape(1.dp)
+                    )
+                )
+                Box(
+                    Modifier.width(8.dp).height(1.dp)
+                        .background(colorScheme.onSurface.copy(alpha = 0.7f))
+                )
             }
             // Player controls on right
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(3.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(3.dp)
+                )
                 Box(Modifier.size(4.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(3.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(3.dp)
+                )
             }
         }
 
@@ -1610,7 +1890,10 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
                 // Player controls section in sidebar
                 Box(
                     Modifier.fillMaxWidth().height(8.dp)
-                        .background(colorScheme.primary.copy(alpha = 0.2f), RoundedCornerShape(2.dp))
+                        .background(
+                            colorScheme.primary.copy(alpha = 0.2f),
+                            RoundedCornerShape(2.dp)
+                        )
                 )
                 // Search bar below controls
                 Box(
@@ -1652,11 +1935,15 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(4.dp)
-                            .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.size(4.dp)
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp))
+                        )
                         Spacer(Modifier.width(2.dp))
-                        Box(Modifier.width(12.dp).height(1.dp)
-                            .background(colorScheme.onSurface.copy(alpha = 0.6f)))
+                        Box(
+                            Modifier.width(12.dp).height(1.dp)
+                                .background(colorScheme.onSurface.copy(alpha = 0.6f))
+                        )
                     }
                 }
             }
@@ -1688,14 +1975,32 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
         ) {
             // Current track info on left
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.size(4.dp).background(colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(1.dp)))
-                Box(Modifier.width(10.dp).height(1.dp).background(colorScheme.onSurface.copy(alpha = 0.7f)))
+                Box(
+                    Modifier.size(4.dp).background(
+                        colorScheme.primary.copy(alpha = 0.5f),
+                        RoundedCornerShape(1.dp)
+                    )
+                )
+                Box(
+                    Modifier.width(10.dp).height(1.dp)
+                        .background(colorScheme.onSurface.copy(alpha = 0.7f))
+                )
             }
             // Player controls on right (external to sidebar)
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Icon(Icons.Outlined.SkipPrevious, null, tint = colorScheme.onSurface, modifier = Modifier.size(3.dp))
+                Icon(
+                    Icons.Outlined.SkipPrevious,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(3.dp)
+                )
                 Box(Modifier.size(4.dp).background(colorScheme.primary, CircleShape))
-                Icon(Icons.Outlined.SkipNext, null, tint = colorScheme.onSurface, modifier = Modifier.size(3.dp))
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    null,
+                    tint = colorScheme.onSurface,
+                    modifier = Modifier.size(3.dp)
+                )
             }
         }
 
@@ -1749,11 +2054,15 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(4.dp)
-                            .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)))
+                        Box(
+                            Modifier.size(4.dp)
+                                .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp))
+                        )
                         Spacer(Modifier.width(2.dp))
-                        Box(Modifier.width(14.dp).height(1.dp)
-                            .background(colorScheme.onSurface.copy(alpha = 0.6f)))
+                        Box(
+                            Modifier.width(14.dp).height(1.dp)
+                                .background(colorScheme.onSurface.copy(alpha = 0.6f))
+                        )
                     }
                 }
             }

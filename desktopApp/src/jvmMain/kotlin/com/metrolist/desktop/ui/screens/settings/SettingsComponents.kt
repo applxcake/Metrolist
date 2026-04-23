@@ -282,7 +282,7 @@ fun SettingsActionRow(
                 title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = colorScheme.error
+                color = colorScheme.onSurface
             )
             Text(
                 subtitle,

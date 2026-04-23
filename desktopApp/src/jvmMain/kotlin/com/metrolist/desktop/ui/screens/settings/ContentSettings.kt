@@ -79,10 +79,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         SettingsGroup(title = "Localization", colorScheme = colorScheme, searchKeywords = listOf("language", "country", "local", "region")) {
             var showLanguageDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Default content language",
                 subtitle = LanguageCodeToName[AppState.contentLanguage] ?: AppState.contentLanguage,
-                icon = Icons.Outlined.Language,
                 colorScheme = colorScheme,
                 onClick = { showLanguageDialog = true }
             )
@@ -100,10 +99,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             var showCountryDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Default content country",
                 subtitle = CountryCodeToName[AppState.contentCountry] ?: AppState.contentCountry,
-                icon = Icons.Outlined.Public,
                 colorScheme = colorScheme,
                 onClick = { showCountryDialog = true }
             )
@@ -124,19 +122,17 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Content Filtering", colorScheme = colorScheme, searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Hide explicit content",
                 subtitle = "Filters songs marked as explicit from search and recommendations",
-                icon = Icons.Outlined.Visibility,
                 checked = AppState.hideExplicit,
                 onCheckedChange = { AppState.toggleHideExplicit(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Hide video songs",
                 subtitle = "Hides songs that are music videos rather than audio tracks",
-                icon = Icons.Outlined.Image,
                 checked = AppState.hideVideoSongs,
                 onCheckedChange = { AppState.toggleHideVideoSongs(it) },
                 colorScheme = colorScheme
@@ -146,28 +142,25 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Artist Page Display", colorScheme = colorScheme, searchKeywords = listOf("artist", "page", "display", "sort", "layout")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Show artist description",
                 subtitle = "Displays artist biography and description on artist pages",
-                icon = Icons.Outlined.Description,
                 checked = AppState.showArtistDescription,
                 onCheckedChange = { AppState.toggleShowArtistDescription(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Show subscriber count",
                 subtitle = "Displays subscriber count with 'subscribers' text on artist pages",
-                icon = Icons.Outlined.People,
                 checked = AppState.showArtistSubscriberCount,
                 onCheckedChange = { AppState.toggleShowArtistSubscriberCount(it) },
                 colorScheme = colorScheme
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Show monthly listeners",
                 subtitle = "Displays monthly listener count on artist pages",
-                icon = Icons.Outlined.PlayArrow,
                 checked = AppState.showMonthlyListeners,
                 onCheckedChange = { AppState.toggleShowMonthlyListeners(it) },
                 colorScheme = colorScheme
@@ -178,10 +171,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         SettingsGroup(title = "Artist Sources", colorScheme = colorScheme, searchKeywords = listOf("artist", "source", "icon", "banner")) {
             var showIconSourceDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Artist icon source",
                 subtitle = AppState.artistIconSource.name.lowercase().replaceFirstChar { it.uppercase() },
-                icon = Icons.Outlined.AccountCircle,
                 colorScheme = colorScheme,
                 onClick = { showIconSourceDialog = true }
             )
@@ -198,10 +190,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             var showBannerSourceDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Artist banner source",
                 subtitle = AppState.artistBannerSource.name.lowercase().replaceFirstChar { it.uppercase() },
-                icon = Icons.Outlined.Image,
                 colorScheme = colorScheme,
                 onClick = { showBannerSourceDialog = true }
             )
@@ -219,10 +210,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
             // Only show Last.fm auto-cycle options when Last.fm is selected as banner source
             if (AppState.artistBannerSource == ArtistSource.LASTFM) {
-                SettingsToggleWithIcon(
+                SettingsToggle(
                     title = "Auto-cycle Last.fm photos",
                     subtitle = "Automatically cycles through Last.fm artist photos every ${AppState.lastFmPhotoCycleInterval.toInt()} seconds",
-                    icon = Icons.Outlined.Sync,
                     checked = AppState.lastFmPhotoAutoCycle,
                     onCheckedChange = { AppState.toggleLastFmAutoCycle() },
                     colorScheme = colorScheme
@@ -267,10 +257,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             if (AppState.artistBannerSource == ArtistSource.LASTFM) {
-                SettingsToggleWithIcon(
+                SettingsToggle(
                     title = "Show artist photos",
                     subtitle = "Shows photo section in artist pages",
-                    icon = Icons.Outlined.Photo,
                     checked = AppState.showArtistPhotos,
                     onCheckedChange = { AppState.toggleShowArtistPhotos(it) },
                     colorScheme = colorScheme
@@ -281,18 +270,16 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Language & Proxy", colorScheme = colorScheme, searchKeywords = listOf("language", "proxy", "vpn", "region")) {
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "App language",
                 subtitle = "Coming Soon - UI language settings",
-                icon = Icons.Outlined.Translate,
                 colorScheme = colorScheme,
                 onClick = { /* Coming Soon */ }
             )
 
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Proxy settings",
                 subtitle = "Coming Soon - Network proxy configuration",
-                icon = Icons.Outlined.VpnKey,
                 colorScheme = colorScheme,
                 onClick = { /* Coming Soon */ }
             )
@@ -315,10 +302,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
         Spacer(Modifier.height(16.dp))
 
         SettingsGroup(title = "Home Page", colorScheme = colorScheme, searchKeywords = listOf("home", "page", "sections", "quick", "picks")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Randomize home order",
                 subtitle = "Randomizes the order of content sections on the home screen",
-                icon = Icons.Outlined.Shuffle,
                 checked = AppState.randomizeHomeOrder,
                 onCheckedChange = { AppState.toggleRandomizeHomeOrder(it) },
                 colorScheme = colorScheme
@@ -326,10 +312,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
             // Show section reordering only if not randomized
             if (!AppState.randomizeHomeOrder && AppState.homePageData.sections.isNotEmpty()) {
-                SettingsToggleWithIcon(
+                SettingsToggle(
                     title = "Customize section order",
                     subtitle = "Drag to reorder home page sections",
-                    icon = Icons.Outlined.DragIndicator,
                     checked = AppState.homeSectionOrder.isNotEmpty(),
                     onCheckedChange = { enabled ->
                         if (enabled) {
@@ -357,10 +342,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             var showTopListDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Top list length",
                 subtitle = "${AppState.topListLength.toInt()} items",
-                icon = Icons.Outlined.FormatListNumbered,
                 colorScheme = colorScheme,
                 onClick = { showTopListDialog = true }
             )
@@ -377,10 +361,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             var showSectionVisibilityDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Section visibility",
                 subtitle = "Show or hide home page sections",
-                icon = Icons.Outlined.Visibility,
                 colorScheme = colorScheme,
                 onClick = { showSectionVisibilityDialog = true }
             )
@@ -392,10 +375,9 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             }
 
             var showQuickPicksDialog by remember { mutableStateOf(false) }
-            SettingsNavigationWithIcon(
+            SettingsActionRow(
                 title = "Quick picks",
                 subtitle = AppState.quickPicksMode.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
-                icon = Icons.Outlined.Speed,
                 colorScheme = colorScheme,
                 onClick = { showQuickPicksDialog = true }
             )

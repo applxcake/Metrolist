@@ -78,10 +78,9 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
         )
 
         SettingsGroup(title = "History & Data", colorScheme = colorScheme, searchKeywords = listOf("history", "data", "privacy", "cache", "analytics")) {
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Pause listen history",
                 subtitle = "Stops recording played songs to your local history",
-                icon = Icons.Outlined.Description,
                 checked = AppState.pauseListenHistory,
                 onCheckedChange = { AppState.togglePauseListenHistory(it) },
                 colorScheme = colorScheme
@@ -94,10 +93,9 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                 onClick = { showClearListenConfirm = true }
             )
 
-            SettingsToggleWithIcon(
+            SettingsToggle(
                 title = "Pause search history",
                 subtitle = "Stops saving your search queries",
-                icon = Icons.Outlined.Visibility,
                 checked = AppState.pauseSearchHistory,
                 onCheckedChange = { AppState.togglePauseSearchHistory(it) },
                 colorScheme = colorScheme
