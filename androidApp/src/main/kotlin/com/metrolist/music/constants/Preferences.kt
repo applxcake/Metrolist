@@ -86,7 +86,7 @@ data class Preferences(
 @Composable
 fun getPreferences(): Preferences =
     Preferences(
-        // Basic settings such as settings related to the playr and soome songs
+        // Basic settings such as settings related to the player and soome songs
         rememberPreference(ContentLanguageKey, "en"),
         rememberPreference(ContentCountryKey, "US"),
         rememberPreference(HideExplicitKey, false),
