@@ -9,6 +9,7 @@ import androidx.media3.common.MediaItem
 import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 
@@ -39,13 +40,22 @@ class YouTubePlaylistQueue(
                     mediaItemIndex = startIndex,
                 )
             } else {
-                // TODO: Integrate with YouTubeMusicApi to fetch playlist
-                // For now, return empty status
-                Queue.Status(
-                    title = playlistTitle,
-                    items = emptyList(),
-                    mediaItemIndex = startIndex,
-                )
+                try {
+                    val data = GlobalYouTubeRepository.instance.getPlaylist(playlistId)
+                    val allItems = data.values.flatten()
+                    val fetchedSongs = allItems.filterIsInstance<SongItem>()
+                    Queue.Status(
+                        title = playlistTitle,
+                        items = fetchedSongs.map { it.toMediaItem() },
+                        mediaItemIndex = startIndex,
+                    )
+                } catch (e: Exception) {
+                    Queue.Status(
+                        title = playlistTitle,
+                        items = emptyList(),
+                        mediaItemIndex = startIndex,
+                    )
+                }
             }
         }
 
