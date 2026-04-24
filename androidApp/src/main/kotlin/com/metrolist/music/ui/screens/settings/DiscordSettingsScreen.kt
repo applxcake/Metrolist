@@ -61,14 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.metrolist.music.R
-import com.metrolist.music.constants.DiscordInfoDismissedKey
-import com.metrolist.music.constants.EnableDiscordRPCKey
+import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.discord.DiscordLoginDialog
 import com.metrolist.music.discord.DiscordTokenManager
 import com.metrolist.music.discord.DiscordUser
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -85,8 +83,7 @@ fun DiscordSettingsScreen(
     val playerUiState by playerViewModel.uiState.collectAsState()
 
     // Preferences
-    var enableDiscordRpc by rememberPreference(EnableDiscordRPCKey, false)
-    var discordInfoDismissed by rememberPreference(DiscordInfoDismissedKey, false)
+    val prefs = getPreferences()
 
     // State
     var showLoginDialog by remember { mutableStateOf(false) }
@@ -111,9 +108,9 @@ fun DiscordSettingsScreen(
         }
     }
 
-    LaunchedEffect(enableDiscordRpc, tokenManager) {
+    LaunchedEffect(prefs.enableDiscordIntegration.value, tokenManager) {
         tokenConfigured =
-            if (enableDiscordRpc) {
+            if (prefs.enableDiscordIntegration.value) {
                 tokenManager.hasToken()
             } else {
                 false
@@ -143,23 +140,23 @@ fun DiscordSettingsScreen(
         // Enable Discord Rich Presence toggle with rounded colored button
         RoundedToggleButton(
             title = stringResource(R.string.discord_rpc_enable),
-            checked = enableDiscordRpc,
-            onCheckedChange = { enableDiscordRpc = it },
+            checked = prefs.enableDiscordIntegration.value,
+            onCheckedChange = { prefs.enableDiscordIntegration.value = it },
         )
 
         // Warning banner
         AnimatedVisibility(
-            visible = enableDiscordRpc && !discordInfoDismissed,
+            visible = prefs.enableDiscordIntegration.value && !prefs.warnedAboutDiscordIntegration.value,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
             WarningBanner(
                 text = stringResource(R.string.discord_information_warning),
-                onDismiss = { discordInfoDismissed = true },
+                onDismiss = { prefs.warnedAboutDiscordIntegration.value = true },
             )
         }
         
-        if (enableDiscordRpc) {
+        if (prefs.enableDiscordIntegration.value) {
             Spacer(modifier = Modifier.height(8.dp))
             // Account section - profile when logged in, login options when not
             Material3SettingsGroup(

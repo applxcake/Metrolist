@@ -77,12 +77,16 @@ data class Preferences(
     val keepScreenOn: MutableState<Boolean>,
     val innerTubeCookie: MutableState<String>,
     val queueEditLock: MutableState<Boolean>,
+    val enableDiscordIntegration: MutableState<Boolean>,
+    val warnedAboutDiscordIntegration: MutableState<Boolean>,
+    val isQueueLocked: MutableState<Boolean>
 )
 
 // TODO: some of the options here including the screens that use it don't really work
 @Composable
 fun getPreferences(): Preferences =
     Preferences(
+        // Basic settings such as settings related to the playr and soome songs
         rememberPreference(ContentLanguageKey, "en"),
         rememberPreference(ContentCountryKey, "US"),
         rememberPreference(HideExplicitKey, false),
@@ -153,5 +157,10 @@ fun getPreferences(): Preferences =
         rememberPreference(ResumeOnBluetoothConnectKey, false),
         rememberPreference(KeepScreenOn, false),
         rememberPreference(InnerTubeCookieKey, ""),
+        rememberPreference(QueueEditLockKey, true),
+        // Discord
+        rememberPreference(EnableDiscordRPCKey, false),
+        rememberPreference(DiscordInfoDismissedKey, false),
+        // Queue
         rememberPreference(QueueEditLockKey, true)
     )

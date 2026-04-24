@@ -87,9 +87,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.metrolist.music.R
-import com.metrolist.music.constants.QueueEditLockKey
+import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.ui.menu.QueueMenu
-import com.metrolist.music.utils.rememberPreference
 import com.metrolist.music.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
@@ -835,7 +834,7 @@ fun QueueScreen(
     nestedScrollConnection: NestedScrollConnection? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var isQueueLocked by rememberPreference(QueueEditLockKey, true)
+    var isQueueLocked = getPreferences().isQueueLocked.value
     var showSleepTimer by remember { mutableStateOf(false) }
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
