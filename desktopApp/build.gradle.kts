@@ -75,6 +75,8 @@ dependencies {
     implementation(libs.koin.core)
 
     implementation(libs.protobuf.java)
+    implementation(libs.dorkbox.systemTray)
+    implementation(libs.slf4j.simple)
 }
 
 protobuf {

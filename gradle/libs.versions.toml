@@ -40,6 +40,8 @@ koin-plugin = "0.6.2"
 quickjs = "1.0.5"
 splashscreen = "1.0.1"
 uiDesktop = "1.10.3"
+slf4j = "2.0.13"
+systemTray = "4.4"
 
 [libraries]
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
@@ -100,6 +102,8 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
+dorkbox-systemTray = { module = "com.dorkbox:SystemTray", version.ref = "systemTray" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 [plugins]
 koin-compiler = { id = "io.insert-koin.compiler.plugin", version.ref = "koin-plugin" }
