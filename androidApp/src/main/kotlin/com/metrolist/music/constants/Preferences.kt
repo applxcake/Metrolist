@@ -1,5 +1,6 @@
 package com.metrolist.music.constants
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import com.metrolist.music.utils.rememberPreference
@@ -96,7 +97,7 @@ fun getPreferences(): Preferences =
         rememberPreference(ShowMonthlyListenersKey, true),
         rememberPreference(RandomizeHomeOrderKey, false),
         rememberPreference(EnableHighRefreshRateKey, false),
-        rememberPreference(DynamicThemeKey, true),
+        rememberPreference(DynamicThemeKey,  Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
         rememberPreference(PureBlackKey, false),
         rememberPreference(PureBlackMiniPlayerKey, false),
         rememberPreference(HidePlayerThumbnailKey, false),

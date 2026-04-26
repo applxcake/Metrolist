@@ -44,7 +44,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { prefs.dynamicTheme.value = it },
                         enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                         description = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                            "Dynamic theme is only available on Android 11 or higher :("
+                            "Dynamic theme is only available on Android 12 or higher :("
                         } else {
                             null
                         }
