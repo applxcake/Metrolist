@@ -195,10 +195,6 @@ fun ArtistScreenSections(
     val songs by viewModel.songs
     val albums by viewModel.albums
     val density = LocalDensity.current
-    with(density) {
-        -(WindowInsets.systemBars.asPaddingValues()
-            .calculateTopPadding() + AppBarHeight).roundToPx()
-    }
     var subscribeButtonText by remember { mutableStateOf(if (artistInfo!!.isSubscribed) "Subscribed" else "Subscribe") }
 
     BoxWithConstraints(
