@@ -146,13 +146,15 @@ fun SectionTitle(
     isArtistEndpoint: Boolean = false,
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
+    /* TODO: make the codebase not need 16.dp on section title so we dont need this horror */
+    useAdditionalHorizontalPadding: Boolean = true
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = onClick != null, onClick = onClick ?: {})
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = if (useAdditionalHorizontalPadding) 16.dp else 0.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (thumbnailUrl != null) {

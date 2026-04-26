@@ -547,10 +547,20 @@ class YouTubeRepository(
                     ?: h?.get("title")?.jsonPrimitive?.contentOrNull
                     ?: "Artist"
 
-            var artistThumbnail = banner
+
+            var artistThumbnail = header?.musicVisualHeaderRenderer
+                ?.get("foregroundThumbnail")?.jsonObject
+                ?.get("musicThumbnailRenderer")?.jsonObject
+                ?.get("thumbnail")?.jsonObject
+                ?.get("thumbnails")?.jsonArray
+                ?.getOrNull(0)?.jsonObject
+                ?.get("url")?.jsonPrimitive
+                ?.contentOrNull
+
             if (artistThumbnail == null && title.isNotBlank()) {
                 artistThumbnail = fetchArtistIconFromITunes(title, innerTube.httpClient)
             }
+
             val artistInfo =
                 ArtistItem(
                     id = channelId,

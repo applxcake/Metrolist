@@ -2,6 +2,7 @@ package com.metrolist.android.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,8 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -45,10 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -59,7 +57,6 @@ import com.metrolist.music.ui.components.ErrorBox
 import com.metrolist.music.ui.components.SectionTitle
 import com.metrolist.music.ui.components.YtGridItem
 import com.metrolist.music.ui.components.handleItemClick
-import com.metrolist.music.ui.utils.fadingEdge
 import com.metrolist.music.ui.utils.resize
 import com.metrolist.music.viewmodels.ArtistViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +73,8 @@ fun ArtistScreen(
     ),
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -88,7 +87,7 @@ fun ArtistScreen(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    FilledTonalIconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -146,6 +145,8 @@ fun ArtistScreen(
                                 viewModel,
                                 onNavigateToAlbum,
                                 onNavigateToPlaylist,
+                                onNavigateToArtist,
+                                onNavigateToPodcast,
                                 playerConnection,
                                 scope
                             )
@@ -185,6 +186,8 @@ fun ArtistScreenSections(
     viewModel: ArtistViewModel,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
+    onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToPodcast: (String) -> Unit = {},
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
 ) {
@@ -192,44 +195,22 @@ fun ArtistScreenSections(
     val songs by viewModel.songs
     val albums by viewModel.albums
     val density = LocalDensity.current
-    val headerOffset =
-        with(density) {
-            -(WindowInsets.systemBars.asPaddingValues()
-                .calculateTopPadding() + AppBarHeight).roundToPx()
-        }
+    with(density) {
+        -(WindowInsets.systemBars.asPaddingValues()
+            .calculateTopPadding() + AppBarHeight).roundToPx()
+    }
     var subscribeButtonText by remember { mutableStateOf(if (artistInfo!!.isSubscribed) "Subscribed" else "Subscribe") }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                top = paddingValues.calculateTopPadding(),
-                start =
-                    paddingValues.calculateStartPadding(
-                        LocalLayoutDirection.current,
-                    ),
-                end =
-                    paddingValues.calculateEndPadding(
-                        LocalLayoutDirection.current,
-                    ),
-            ),
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        /* TODO: make the image compatible with larger screens such as tablets */
         Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .offset {
-                        IntOffset(x = 0, y = headerOffset)
-                    }
-                    .fadingEdge(
-                        top = WindowInsets.systemBars.asPaddingValues()
-                            .calculateTopPadding() + AppBarHeight,
-                    ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height((400.dp / (maxWidth / 300.dp)) + paddingValues.calculateTopPadding())
         ) {
             AsyncImage(
-                model = artistInfo?.thumbnail!!.resize(1200, 1200),
+                model = artistInfo?.thumbnail!!.resize(),
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -238,106 +219,84 @@ fun ArtistScreenSections(
                         .align(Alignment.TopCenter)
             )
         }
+    }
 
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = LocalResources.current.displayMetrics.widthPixels.let { screenWidth ->
-                            with(density) {
-                                ((screenWidth / 1.2f) - 144).toDp() + 32.dp
-                            }
-                        },
-                        start =
-                            paddingValues.calculateStartPadding(
-                                LocalLayoutDirection.current,
-                            ),
-                        end =
-                            paddingValues.calculateEndPadding(
-                                LocalLayoutDirection.current,
-                            ),
-                        bottom = paddingValues.calculateBottomPadding()
-                    ),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 32.dp, start = 16.dp, end = 16.dp)
+    ) {
+        Text(
+            text = artistInfo?.title ?: "Unknown",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            fontSize = 32.sp,
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = {
+                if (artistInfo!!.isSubscribed) {
+                    viewModel.subscribe(artistInfo!!.id, false)
+                    subscribeButtonText = "Subscribe"
+                } else {
+                    viewModel.subscribe(artistInfo!!.id, true)
+                    subscribeButtonText = "Subscribed"
+                }
+            }
         ) {
-            Column(
-                modifier = Modifier.padding(start = 16.dp)
+            Text(subscribeButtonText)
+        }
+
+        songs.takeIf { it.isNotEmpty() }?.let { songs ->
+            SectionTitle(title = "Songs", useAdditionalHorizontalPadding = false)
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = artistInfo?.title ?: "Unknown",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontSize = 32.sp,
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        if (artistInfo!!.isSubscribed) {
-                            viewModel.subscribe(artistInfo!!.id, false)
-                            subscribeButtonText = "Subscribe"
-                        } else {
-                            viewModel.subscribe(artistInfo!!.id, true)
-                            subscribeButtonText = "Subscribed"
-                        }
-                    }
-                ) {
-                    Text(subscribeButtonText)
+                itemsIndexed(songs) { _, item ->
+                    YtGridItem(
+                        item = item,
+                        onClick = {
+                            handleItemClick(
+                                item,
+                                onNavigateToAlbum,
+                                onNavigateToArtist,
+                                onNavigateToPlaylist,
+                                onNavigateToPodcast,
+                                playerConnection,
+                                scope
+                            )
+                        },
+                    )
                 }
             }
+        }
 
-            songs.takeIf { it.isNotEmpty() }?.let { songs ->
-                SectionTitle(title = "Songs")
+        albums.takeIf { it.isNotEmpty() }?.let { albums ->
+            SectionTitle(title = "Albums", useAdditionalHorizontalPadding = false)
 
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    itemsIndexed(songs) { _, item ->
-                        YtGridItem(
-                            item = item,
-                            onClick = {
-                                handleItemClick(
-                                    item,
-                                    onNavigateToAlbum,
-                                    {},
-                                    onNavigateToPlaylist,
-                                    {},
-                                    playerConnection,
-                                    scope
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-
-            albums.takeIf { it.isNotEmpty() }?.let { albums ->
-                SectionTitle(title = "Albums")
-
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    itemsIndexed(albums) { _, item ->
-                        YtGridItem(
-                            item = item,
-                            onClick = {
-                                handleItemClick(
-                                    item,
-                                    onNavigateToAlbum,
-                                    {},
-                                    onNavigateToPlaylist,
-                                    {},
-                                    playerConnection,
-                                    scope
-                                )
-                            },
-                        )
-                    }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                itemsIndexed(albums) { _, item ->
+                    YtGridItem(
+                        item = item,
+                        onClick = {
+                            handleItemClick(
+                                item,
+                                onNavigateToAlbum,
+                                onNavigateToArtist,
+                                onNavigateToPlaylist,
+                                onNavigateToPodcast,
+                                playerConnection,
+                                scope
+                            )
+                        },
+                    )
                 }
             }
         }

@@ -346,7 +346,10 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
-                }
+                },
+                onNavigateToArtist = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
             )
         }
 
