@@ -36,6 +36,8 @@ interface MpvLib : Library {
         private var loadedLib: MpvLib? = null
 
         fun load(): MpvLib? {
+            logger.info("loading this stupit player")
+
             val currentLib = loadedLib
             if (currentLib != null) {
                 logger.info("returning stupit currentlub") /* TOOD: make this better */
@@ -44,7 +46,9 @@ interface MpvLib : Library {
             
             val userDir = System.getProperty("user.dir")
             val appDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
-            
+
+            logger.info("setting the directories!!")
+
             val searchPaths = mutableListOf<String>()
             
             appDir?.let { searchPaths.add(it.absolutePath) }
@@ -60,6 +64,8 @@ interface MpvLib : Library {
                 searchPaths.add("/usr/lib/")
             }
 
+            logger.info("adding the search paths so this stupit can find uhhh libs!!!")
+
             val combinedPath = searchPaths.joinToString(File.pathSeparator)
             System.setProperty("jna.library.path", combinedPath)
             
@@ -69,14 +75,17 @@ interface MpvLib : Library {
                 osName.contains("linux") -> listOf("libmpv.so", "libmpv.so.2", "libmpv.so.2.5.0", "mpv", "mpv.so.2", "mpv.so.1")
                 else -> listOf("mpv")
             }
+
+            logger.info("loading the mpv lib!!11")
             
             for (name in names) {
                 try {
                     val lib = Native.load(name, MpvLib::class.java) as MpvLib
                     loadedLib = lib
+                    logger.info("going to work!!")
                     return lib
-                } catch (_: UnsatisfiedLinkError) {
-                    logger.info("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA") /* TOOD: make this better */
+                } catch (e: UnsatisfiedLinkError) {
+                    logger.error("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA", e) /* TOOD: make this better */
                 }
             }
             return null
