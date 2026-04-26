@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.screens.settings
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.music.R
@@ -41,6 +42,12 @@ fun AppearanceSettingsScreen(
                         title = stringResource(R.string.enable_dynamic_theme),
                         checked = prefs.dynamicTheme.value,
                         onCheckedChange = { prefs.dynamicTheme.value = it },
+                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                        description = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                            "Dynamic theme is only available on Android 11 or higher :("
+                        } else {
+                            null
+                        }
                     ),
                 ),
         )
