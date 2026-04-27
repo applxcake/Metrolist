@@ -14,6 +14,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import com.metrolist.desktop.ui.components.webViewFactory
 import com.multiplatform.webview.jsbridge.rememberWebViewJsBridge
+import com.multiplatform.webview.cookie.Cookie
 import com.multiplatform.webview.web.LoadingState
 import com.multiplatform.webview.web.WebView
 import com.multiplatform.webview.web.rememberWebViewNavigator
@@ -32,6 +33,7 @@ fun LoginScreen(
     var restartRequired by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(0F) }
     var initialized by remember { mutableStateOf(false) }
+    val browserUserAgent = remember { buildBrowserUserAgent() }
 
     /* TODO: dont actually store the cookies after logging in */
     LaunchedEffect(Unit) {
@@ -50,8 +52,7 @@ fun LoginScreen(
                 settings {
                     cachePath = File("cache").absolutePath
                     persistSessionCookies = true
-                    userAgent =
-                        "Mozilla/5.0 (X11; Linux x86_64; rv:149.0) Gecko/20100101 Firefox/149.0"
+                    userAgent = browserUserAgent
                     locale = "en-CA"
 
                 }
@@ -86,51 +87,47 @@ fun webView(
 ) {
     val webViewState =
         rememberWebViewState("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")
+    var hasCompletedLogin by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         webViewState.webSettings.apply {
             isJavaScriptEnabled = true
-            customUserAgentString =
-                "Mozilla/5.0 (X11; Linux x86_64; rv:149.0) Gecko/20100101 Firefox/149.0"
+            customUserAgentString = buildBrowserUserAgent()
         }
 
         onDispose { }
     }
 
-    var syncId: String?
-    var visitorData: String?
     val navigator = rememberWebViewNavigator()
     rememberWebViewJsBridge(navigator)
 
-    LaunchedEffect(webViewState.lastLoadedUrl?.contains("https://music.youtube.com")) {
+    LaunchedEffect(webViewState) {
         snapshotFlow { webViewState.loadingState }
             .filter { it is LoadingState.Finished }
             .collect {
-                val chocolateChipCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
+                if (hasCompletedLogin) return@collect
+                val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
+                if (!lastLoadedUrl.startsWith("https://music.youtube.com")) return@collect
 
-                visitorData = webViewState.nativeWebView.evaluateJavaScript("window.yt.config_.VISITOR_DATA") ?: ""
-                syncId = webViewState.nativeWebView.evaluateJavaScript("window.yt.config_.DATASYNC_ID") ?: ""
+                val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
+                val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
+                val cookieString = buildCookieString(musicCookies, youtubeCookies)
 
-                /* TODO: remove these test logs once login is actually implemented properly */
-                println(
-                    chocolateChipCookies.filter { it.name.contains("\\b(__Secure|APISID|HSID|LOGIN_INFO|PREF|SID|SIDCC|SOCS|SSID|VISITOR_PRIVACY_METADATA)\\b".toRegex()) }
-                        .joinToString(separator = "; ") { "${it.name}=${it.value}" }
+                val visitorData = normalizeJsValue(
+                    webViewState.nativeWebView.evaluateJavaScript("window.yt.config_.VISITOR_DATA"),
                 )
+                val dataSyncId = normalizeJsValue(
+                    webViewState.nativeWebView.evaluateJavaScript("window.yt.config_.DATASYNC_ID"),
+                ).substringBefore("||")
 
-                println(
-                    visitorData
-                )
-
-                println(
-                    syncId
-                )
-
-                onAuthDataExtracted(
-                    chocolateChipCookies.filter { it.name.contains("\\b(__Secure|APISID|HSID|LOGIN_INFO|PREF|SID|SIDCC|SOCS|SSID|VISITOR_PRIVACY_METADATA)\\b".toRegex()) }
-                        .joinToString(separator = "; ") { "${it.name}=${it.value}" },
-                    visitorData,
-                    syncId
-                )
+                if (cookieString.contains("SAPISID") && visitorData.isNotBlank()) {
+                    hasCompletedLogin = true
+                    onAuthDataExtracted(
+                        cookieString,
+                        visitorData,
+                        dataSyncId,
+                    )
+                }
             }
     }
 
@@ -146,4 +143,37 @@ fun webView(
             factory = { param -> webViewFactory(param) }
         )
     }
+}
+
+private fun normalizeJsValue(value: String?): String {
+    val raw = value?.trim()?.trim('"') ?: ""
+    return if (raw == "null" || raw == "undefined") "" else raw
+}
+
+private fun buildBrowserUserAgent(): String {
+    val osName = System.getProperty("os.name")?.lowercase().orEmpty()
+    val platformToken = when {
+        osName.contains("win") -> "Windows NT 10.0; Win64; x64"
+        osName.contains("mac") -> "Macintosh; Intel Mac OS X 10_15_7"
+        else -> "X11; Linux x86_64"
+    }
+    return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+}
+
+private fun buildCookieString(
+    primaryCookies: List<Cookie>,
+    fallbackCookies: List<Cookie>,
+): String {
+    val cookieByName = LinkedHashMap<String, String>()
+    for (cookie in primaryCookies) {
+        if (cookie.name.isNotBlank()) {
+            cookieByName[cookie.name] = cookie.value
+        }
+    }
+    for (cookie in fallbackCookies) {
+        if (cookie.name.isNotBlank() && !cookieByName.containsKey(cookie.name)) {
+            cookieByName[cookie.name] = cookie.value
+        }
+    }
+    return cookieByName.entries.joinToString(separator = "; ") { "${it.key}=${it.value}" }
 }
