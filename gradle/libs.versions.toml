@@ -35,13 +35,8 @@ jna = "5.18.1"
 koin = "4.2.0"
 quickjs = "1.0.5"
 splashscreen = "1.0.1"
-<<<<<<< HEAD
 uiDesktop = "1.10.3"
-slf4j = "2.0.13"
-systemTray = "4.4"
-=======
 
->>>>>>> 185ede3 (multi: use only ktor for networking, enable r8, move protobuf to gradle)
 
 [libraries]
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
@@ -101,8 +96,6 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
-dorkbox-systemTray = { module = "com.dorkbox:SystemTray", version.ref = "systemTray" }
-slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

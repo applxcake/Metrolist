@@ -88,7 +88,7 @@ fun WindowScope.App(
     MetrolistTheme(seedColor = animatedPrimary) {
         val colorScheme = MaterialTheme.colorScheme
         LaunchedEffect(colorScheme) {
-/*            try {
+            try {
                 val bg = colorScheme.background.toArgb()
                 val fg = colorScheme.onSurface.toArgb()
                 val border = colorScheme.outline.toArgb()
@@ -96,10 +96,6 @@ fun WindowScope.App(
                 TrayManager.setThemeColors(bg, fg, border, dark)
             } catch (_: Exception) {
             }
-
-            - Theme color tracking for tray icons - reserved for future use
-            TODO: Implement themed tray icons some time.
-*/
         }
         val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
         val outlineColor =
