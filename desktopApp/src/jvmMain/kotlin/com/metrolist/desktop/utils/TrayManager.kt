@@ -132,43 +132,34 @@ object TrayManager {
     /**
      * Detect system dark/light theme
      */
-    private fun detectSystemTheme(): Boolean {
-        if (cachedDarkTheme != null) return cachedDarkTheme!!
+    private fun detectSystemTheme() {
+        if (cachedDarkTheme != null) return
 
         cachedDarkTheme = try {
             val osName = System.getProperty("os.name").lowercase()
             when {
                 osName.contains("windows") -> {
-                    val process = Runtime.getRuntime()
+                    val result = Runtime.getRuntime()
                         .exec("reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme")
-                    process.inputStream.bufferedReader().use { reader ->
-                        val result = reader.readText()
-                        process.waitFor()
-                        result.contains("0x0")
-                    }
+                        .inputStream.bufferedReader().readText()
+                    result.contains("0x0")
                 }
                 osName.contains("mac") -> {
-                    val process = Runtime.getRuntime()
+                    val result = Runtime.getRuntime()
                         .exec("defaults read -g AppleInterfaceStyle")
-                    process.inputStream.bufferedReader().use { reader ->
-                        val result = reader.readText()
-                        process.waitFor()
-                        result.trim().equals("Dark", ignoreCase = true)
-                    }
+                        .inputStream.bufferedReader().readText()
+                    result.trim().equals("Dark", ignoreCase = true)
                 }
                 osName.contains("linux") -> {
-                    val process = Runtime.getRuntime()
+                    val result = Runtime.getRuntime()
                         .exec("gsettings get org.gnome.desktop.interface color-scheme")
-                    process.inputStream.bufferedReader().use { reader ->
-                        val result = reader.readText()
-                        process.waitFor()
-                        result.contains("dark", ignoreCase = true)
-                    }
+                        .inputStream.bufferedReader().readText()
+                    result.contains("dark", ignoreCase = true)
                 }
                 else -> false
             }
-        } catch (e: RuntimeException) {
-            logger.warn("Failed to detect system theme", e)
+        } catch (e: Exception) {
+            logger.warn("Failed to detect system theme: ${e.message}")
             false
         }
     }
