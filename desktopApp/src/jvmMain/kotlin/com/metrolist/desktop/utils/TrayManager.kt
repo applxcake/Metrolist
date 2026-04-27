@@ -4,7 +4,6 @@ import com.metrolist.desktop.state.AppState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -15,7 +14,6 @@ import java.awt.Point
 import java.awt.RenderingHints
 import java.awt.Toolkit
 import java.awt.Window
-import java.io.IOException
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
@@ -24,7 +22,7 @@ import dorkbox.systemTray.MenuItem
 import dorkbox.systemTray.Separator
 import kotlin.math.roundToInt
 
-private val logger = LoggerFactory.getLogger(TrayManager::class.java)
+private val logger = LoggerFactory.getLogger(TrayManager.javaClass)
 
 private const val ICON_SIZE = 64
 private val ACCENT_COLOR = Color(0x6200EA)
@@ -34,19 +32,9 @@ private const val INDICATOR_SCALE = 0.3f
 /**
  * Modern system tray manager for Metrolist Desktop
  * Uses the actual app icon with subtle state indicators
- *
- * Thread safety: All public methods (initialize, updateTrayIcon, cleanup) enforce EDT
- * via requireEDT() assertions. Internal state access is protected by @Volatile for
- * cross-thread reads.
  */
 object TrayManager {
-    private fun requireEDT(methodName: String) {
-        check(SwingUtilities.isEventDispatchThread()) {
-            "TrayManager.$methodName() must be called from EDT"
-        }
-    }
-
-    private var scope: CoroutineScope? = null
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private var systemTray: SystemTray? = null
     private var window: Window? = null
@@ -55,66 +43,54 @@ object TrayManager {
     private var cachedAppIcon: Image? = null
     private var cachedPlayingIcon: Image? = null
     private var cachedPausedIcon: Image? = null
-    private var tempIconFile: java.io.File? = null
+    private var cachedDarkTheme: Boolean? = null
 
     private var trackInfoItem: MenuItem? = null
     private var playPauseItem: MenuItem? = null
-    @Volatile private var prevTrackId: String? = null
-    @Volatile private var prevIsPlaying: Boolean? = null
+    private var prevTrackId: String? = null
+    private var prevIsPlaying: Boolean? = null
 
-/*
     private val isDarkTheme: Boolean
-        get() = detectSystemTheme()
-
-    TODO: Use this.
-*/
+        get() = cachedDarkTheme ?: false
 
     /**
-     * Initialize the system tray. Must be called from the Swing EDT.
+     * Initialize the system tray
      */
     fun initialize(mainWindow: Window) {
-        requireEDT("initialize")
         try {
             window = mainWindow
-            scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
             val projectRoot = System.getProperty("user.dir")
             val libsDir = java.io.File(projectRoot, "libs").absolutePath
             System.setProperty("jna.library.path", libsDir)
             logger.debug("JNA library path set to: $libsDir")
 
+            detectSystemTheme()
             loadAppIcon()
 
             val iconFile = saveIconToTempFile()
 
+            logger.debug("Calling SystemTray.get()")
             systemTray = if (iconFile != null) {
                 SystemTray.get(iconFile.absolutePath)
             } else {
                 SystemTray.get()
             }
-
+            
             if (systemTray == null) {
-                logger.warn("Failed to get SystemTray - trying Gtk fallback...")
+                logger.warn("Failed to get SystemTray instance - returned null. Trying Gtk fallback...")
                 SystemTray.FORCE_TRAY_TYPE = SystemTray.TrayType.Gtk
-                systemTray = if (iconFile != null) {
-                    SystemTray.get(iconFile.absolutePath)
-                } else {
-                    SystemTray.get()
-                }
+                systemTray = SystemTray.get()
             }
 
             if (systemTray == null) {
-                logger.warn("Failed to get SystemTray - trying Swing fallback...")
+                logger.warn("Failed to get SystemTray instance - returned null. Trying Swing fallback...")
                 SystemTray.FORCE_TRAY_TYPE = SystemTray.TrayType.Swing
-                systemTray = if (iconFile != null) {
-                    SystemTray.get(iconFile.absolutePath)
-                } else {
-                    SystemTray.get()
-                }
+                systemTray = SystemTray.get()
             }
-
+            
             if (systemTray == null) {
-                logger.error("SystemTray initialization failed - no fallback available")
+                logger.error("SystemTray still null after all fallbacks")
                 return
             }
 
@@ -124,7 +100,7 @@ object TrayManager {
             createTrayIcon()
 
             logger.info("Dorkbox initialized successfully")
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
             logger.error("Failed to initialize system tray: ${e.message}", e)
         }
     }
@@ -136,7 +112,7 @@ object TrayManager {
         return try {
             val icon = cachedAppIcon ?: return null
             val tempFile = java.io.File.createTempFile("metrolist_tray", ".png")
-            tempIconFile = tempFile
+            tempFile.deleteOnExit()
             val bufferedIcon = if (icon is BufferedImage) icon else {
                 val b = BufferedImage(icon.getWidth(null), icon.getHeight(null), BufferedImage.TYPE_INT_ARGB)
                 val g = b.createGraphics()
@@ -147,8 +123,8 @@ object TrayManager {
             ImageIO.write(bufferedIcon, "png", tempFile)
             logger.debug("Saved tray icon to temp file: ${tempFile.absolutePath}")
             tempFile
-        } catch (e: RuntimeException) {
-            logger.warn("Failed to save icon to temp file", e)
+        } catch (e: Exception) {
+            logger.warn("Failed to save icon to temp file: ${e.message}")
             null
         }
     }
@@ -157,39 +133,42 @@ object TrayManager {
      * Detect system dark/light theme
      */
     private fun detectSystemTheme(): Boolean {
-        return try {
+        if (cachedDarkTheme != null) return cachedDarkTheme!!
+
+        cachedDarkTheme = try {
             val osName = System.getProperty("os.name").lowercase()
-            val command = when {
-                osName.contains("windows") ->
-                    arrayOf("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme")
-                osName.contains("mac") ->
-                    arrayOf("defaults", "read", "-g", "AppleInterfaceStyle")
-                osName.contains("linux") ->
-                    arrayOf("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
-                else -> return false
-            }
-
-            val process = ProcessBuilder(*command).start()
-            val result = process.inputStream.bufferedReader().use { it.readText() }
-            val exitCode = process.waitFor()
-
-            if (exitCode != 0) {
-                logger.warn("Theme detection command failed with exit code $exitCode")
-                return false
-            }
-
             when {
-                osName.contains("windows") -> result.contains("0x0")
-                osName.contains("mac") -> result.trim().equals("Dark", ignoreCase = true)
-                osName.contains("linux") -> result.contains("dark", ignoreCase = true)
+                osName.contains("windows") -> {
+                    val process = Runtime.getRuntime()
+                        .exec("reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme")
+                    process.inputStream.bufferedReader().use { reader ->
+                        val result = reader.readText()
+                        process.waitFor()
+                        result.contains("0x0")
+                    }
+                }
+                osName.contains("mac") -> {
+                    val process = Runtime.getRuntime()
+                        .exec("defaults read -g AppleInterfaceStyle")
+                    process.inputStream.bufferedReader().use { reader ->
+                        val result = reader.readText()
+                        process.waitFor()
+                        result.trim().equals("Dark", ignoreCase = true)
+                    }
+                }
+                osName.contains("linux") -> {
+                    val process = Runtime.getRuntime()
+                        .exec("gsettings get org.gnome.desktop.interface color-scheme")
+                    process.inputStream.bufferedReader().use { reader ->
+                        val result = reader.readText()
+                        process.waitFor()
+                        result.contains("dark", ignoreCase = true)
+                    }
+                }
                 else -> false
             }
-        } catch (e: IOException) {
-            logger.warn("Failed to detect system theme (IO error)", e)
-            false
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            logger.warn("Theme detection interrupted", e)
+        } catch (e: RuntimeException) {
+            logger.warn("Failed to detect system theme", e)
             false
         }
     }
@@ -334,8 +313,8 @@ object TrayManager {
                 val newText = if (currentIsPlaying) "Pause" else "Play"
                 try {
                     playPauseItem?.setText(newText)
-                } catch (e: RuntimeException) {
-                    logger.warn("Failed to update play/pause text", e)
+                } catch (e: Exception) {
+                    logger.warn("Failed to update play/pause text: ${e.message}")
                 }
                 prevIsPlaying = currentIsPlaying
             }
@@ -349,13 +328,13 @@ object TrayManager {
                 }
                 try {
                     trackInfoItem?.setText(newText)
-                } catch (e: RuntimeException) {
-                    logger.warn("Failed to update track info", e)
+                } catch (e: Exception) {
+                    logger.warn("Failed to update track info: ${e.message}")
                 }
                 prevTrackId = currentTrack?.id
             }
-        } catch (e: RuntimeException) {
-            logger.warn("Error refreshing menu", e)
+        } catch (e: Exception) {
+            logger.warn("Error refreshing menu: ${e.message}")
         }
     }
 
@@ -397,12 +376,13 @@ object TrayManager {
     }
 
     /**
-     * Update tray icon when playback state changes. Must be called from the Swing EDT.
+     * Update tray icon when playback state changes
      */
     fun updateTrayIcon() {
-        requireEDT("updateTrayIcon")
-        createTrayIcon(forceRefresh = true)
-        refreshMenu()
+        SwingUtilities.invokeLater {
+            createTrayIcon(forceRefresh = true)
+            refreshMenu()
+        }
     }
 
     /**
@@ -426,10 +406,14 @@ object TrayManager {
      */
     private fun toggleWindowVisibility() {
         window?.let { win ->
-            win.isVisible = !win.isVisible
-            if (win.isVisible) {
-                win.toFront()
-                win.requestFocus()
+            scope.launch {
+                if (win.isVisible) {
+                    win.isVisible = false
+                } else {
+                    win.isVisible = true
+                    win.toFront()
+                    win.requestFocus()
+                }
             }
         }
     }
@@ -444,26 +428,18 @@ object TrayManager {
     }
 
     /**
-     * Clean up system tray resources. Must be called on the Swing EDT.
+     * Clean up system tray resources
      */
     fun cleanup() {
-        requireEDT("cleanup")
         try {
             systemTray?.shutdown()
             systemTray = null
-            scope?.cancel()
-            scope = null
-            tempIconFile?.delete()
-            tempIconFile = null
             cachedAppIcon = null
             cachedPlayingIcon = null
             cachedPausedIcon = null
-            prevTrackId = null
-            prevIsPlaying = null
-            isMenuInitialized = false
             logger.info("System tray cleaned up")
-        } catch (e: RuntimeException) {
-            logger.warn("Error cleaning up system tray", e)
+        } catch (e: Exception) {
+            logger.warn("Error cleaning up system tray: ${e.message}")
         }
     }
 }
