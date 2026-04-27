@@ -20,7 +20,9 @@ local.properties
 # Desktop
 *.dll
 *.so
+*.so.*
 *.dylib
+cache/
 
 # Native libraries
 !external/*.dll
