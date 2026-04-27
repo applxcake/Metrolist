@@ -4,12 +4,13 @@ import java.util.Properties
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
         val arch = System.getProperty("os.arch").lowercase()
-        val classifier = when {
-            os.isWindows -> "win"
-            os.isMacOsX -> if (arch.contains("aarch64") || arch.contains("arm64")) "mac-aarch64" else "mac"
-            os.isLinux -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-aarch64" else "linux"
-            else -> error("Unknown OS")
-        }
+        val classifier =
+            when {
+                os.isWindows -> "win"
+                os.isMacOsX -> if (arch.contains("aarch64") || arch.contains("arm64")) "mac-aarch64" else "mac"
+                os.isLinux -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-aarch64" else "linux"
+                else -> error("Unknown OS")
+            }
         classifier
     }
 
@@ -34,7 +35,7 @@ plugins {
     id("org.jetbrains.compose")
     kotlin("plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.protobuf") version "0.9.6"
+    alias(libs.plugins.protobuf)
 }
 
 group = "com.metrolist"
@@ -67,11 +68,11 @@ dependencies {
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.websockets)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.swing)
-    implementation(libs.okhttp)
     implementation(libs.koin.core)
 
     implementation(libs.protobuf.java)
@@ -81,7 +82,7 @@ dependencies {
 
 protobuf {
     protoc {
-        artifact = "com.google.protobuf:protoc:4.34.1"
+        artifact = libs.protoc.get().toString()
     }
 }
 
@@ -161,7 +162,7 @@ tasks.withType<JavaExec>().configureEach {
 compose.desktop {
     application {
         mainClass = "com.metrolist.desktop.MainKt"
-        
+
         nativeDistributions {
             val formats =
                 when (platform) {
@@ -223,7 +224,6 @@ compose.desktop {
 sourceSets {
     main {
         kotlin.srcDirs("src/jvmMain/kotlin", generateConfig)
-        java.srcDirs("build/generated/source/proto/main/java")
         resources.srcDirs("src/jvmMain/resources")
         proto {
             srcDir("${rootProject.rootDir}/metroproto")

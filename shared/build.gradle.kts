@@ -58,7 +58,7 @@ kotlin {
                 api(libs.room.runtime)
                 implementation(libs.appcompat)
                 implementation(libs.activity)
-                implementation(libs.ktor.client.okhttp)
+                implementation(libs.ktor.client.android)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
             }

@@ -5,21 +5,27 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.client.network.sockets.ConnectTimeoutException
+import io.ktor.client.network.sockets.SocketTimeoutException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import timber.log.Timber
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
-import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import androidx.core.content.edit
 
 private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 private val X_SUPER_PROPERTIES: String by lazy {
@@ -32,10 +38,14 @@ class DiscordTokenManager(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    private val verifyClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
+    private val verifyClient = HttpClient(Android) {
+        install(HttpTimeout) {
+            connectTimeoutMillis = 10_000
+            socketTimeoutMillis = 10_000
+            requestTimeoutMillis = 10_000
+        }
+        expectSuccess = false
+    }
 
     init {
         if (!keyStore.containsAlias(KEY_ALIAS)) {
@@ -115,42 +125,47 @@ class DiscordTokenManager(context: Context) {
     }
 
     fun cleanup() {
-        verifyClient.dispatcher.executorService.shutdown()
+        verifyClient.close()
     }
 
-    fun verifyToken(token: String): TokenValidationResult {
+    suspend fun verifyToken(token: String): TokenValidationResult {
         if (!hasBasicTokenStructure(token)) return TokenValidationResult.InvalidFormat
         return try {
             val masked = maskToken(token)
             Timber.tag(TAG).d("Verifying token: $masked")
-            val request = Request.Builder()
-                .url("https://discord.com/api/v9/users/@me")
-                .header("Authorization", token)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "*/*")
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .header("Content-Type", "application/json")
-                .header("X-Discord-Locale", "en-US")
-                .header("X-Super-Properties", X_SUPER_PROPERTIES)
-                .header("Origin", "https://discord.com")
-                .header("Sec-Fetch-Dest", "empty")
-                .header("Sec-Fetch-Mode", "cors")
-                .header("Sec-Fetch-Site", "same-origin")
-                .build()
-
             Timber.tag("DiscordTokenManager").d("Executing verify request...")
-            verifyClient.newCall(request).execute().use { response ->
-                val body = response.body.string()
-                Timber.tag("DiscordTokenManager")
-                    .d("Verify response: ${response.code} body=${body.take(200)}")
-                when (response.code) {
-                    200 -> TokenValidationResult.Valid
-                    401 -> TokenValidationResult.Invalid
-                    403 -> TokenValidationResult.Invalid
-                    429 -> TokenValidationResult.RateLimited
-                    else -> TokenValidationResult.UnknownError(response.code, response.message)
-                }
+            val response = verifyClient.get("https://discord.com/api/v9/users/@me") {
+                header("Authorization", token)
+                header("User-Agent", USER_AGENT)
+                header("Accept", "*/*")
+                header("Accept-Language", "en-US,en;q=0.9")
+                header("Content-Type", "application/json")
+                header("X-Discord-Locale", "en-US")
+                header("X-Super-Properties", X_SUPER_PROPERTIES)
+                header("Origin", "https://discord.com")
+                header("Sec-Fetch-Dest", "empty")
+                header("Sec-Fetch-Mode", "cors")
+                header("Sec-Fetch-Site", "same-origin")
             }
+            val body = response.bodyAsText()
+            Timber.tag("DiscordTokenManager")
+                .d("Verify response: ${response.status.value} body=${body.take(200)}")
+            when (response.status.value) {
+                200 -> TokenValidationResult.Valid
+                401 -> TokenValidationResult.Invalid
+                403 -> TokenValidationResult.Invalid
+                429 -> TokenValidationResult.RateLimited
+                else -> TokenValidationResult.UnknownError(response.status.value, response.status.description)
+            }
+        } catch (e: HttpRequestTimeoutException) {
+            Timber.tag("DiscordTokenManager").e(e, "Timeout during token verification")
+            TokenValidationResult.NoInternet
+        } catch (e: ConnectTimeoutException) {
+            Timber.tag("DiscordTokenManager").e(e, "Connect timeout during token verification")
+            TokenValidationResult.NoInternet
+        } catch (e: SocketTimeoutException) {
+            Timber.tag("DiscordTokenManager").e(e, "Socket timeout during token verification")
+            TokenValidationResult.NoInternet
         } catch (e: java.io.IOException) {
             Timber.tag("DiscordTokenManager").e(e, "Network error during token verification")
             TokenValidationResult.NoInternet
@@ -181,39 +196,37 @@ class DiscordTokenManager(context: Context) {
         return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
     }
 
-    fun getUserInfo(): DiscordUser? {
+    suspend fun getUserInfo(): DiscordUser? {
         val token = getToken() ?: return null
         return try {
-            val request = Request.Builder()
-                .url("https://discord.com/api/v9/users/@me")
-                .header("Authorization", token)
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "*/*")
-                .header("Content-Type", "application/json")
-                .build()
+            val response = verifyClient.get("https://discord.com/api/v9/users/@me") {
+                header("Authorization", token)
+                header("User-Agent", USER_AGENT)
+                header("Accept", "*/*")
+                header("Content-Type", "application/json")
+            }
 
-            verifyClient.newCall(request).execute().use { response ->
-                if (response.code == 200) {
-                    val body = response.body.string()
-                    val json = Json { ignoreUnknownKeys = true; isLenient = true }
-                    val parsed = json.parseToJsonElement(body).jsonObject
-                    
-                    val id = parsed["id"]?.jsonPrimitive?.content
-                    val username = parsed["username"]?.jsonPrimitive?.content
-                    
-                    // Validate required fields
-                    if (id.isNullOrBlank() || username.isNullOrBlank()) {
-                        return null
-                    }
-                    
-                    DiscordUser(
-                        id = id,
-                        username = username,
-                        globalName = parsed["global_name"]?.jsonPrimitive?.content,
-                        avatar = parsed["avatar"]?.jsonPrimitive?.content,
-                        discriminator = parsed["discriminator"]?.jsonPrimitive?.content
-                    )
-                } else null
+            if (response.status.value == 200) {
+                val body = response.bodyAsText()
+                val json = Json { ignoreUnknownKeys = true; isLenient = true }
+                val parsed = json.parseToJsonElement(body).jsonObject
+
+                val id = parsed["id"]?.jsonPrimitive?.content
+                val username = parsed["username"]?.jsonPrimitive?.content
+
+                if (id.isNullOrBlank() || username.isNullOrBlank()) {
+                    return null
+                }
+
+                DiscordUser(
+                    id = id,
+                    username = username,
+                    globalName = parsed["global_name"]?.jsonPrimitive?.content,
+                    avatar = parsed["avatar"]?.jsonPrimitive?.content,
+                    discriminator = parsed["discriminator"]?.jsonPrimitive?.content
+                )
+            } else {
+                null
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to get user info")

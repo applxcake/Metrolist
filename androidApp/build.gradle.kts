@@ -3,7 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.koin.compiler)
 }
 
 android {
@@ -17,6 +16,8 @@ android {
         versionCode = 145
         versionName = "14.0.0-a1"
 
+        androidResources.localeFilters += listOf("en")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -24,6 +25,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -64,7 +66,6 @@ dependencies {
     // Core Android / Compose
     implementation(libs.activity)
     implementation(libs.appcompat)
-    implementation(libs.viewmodel.compose)
     implementation(libs.material3)
     implementation(libs.material.icons.core)
     implementation(libs.material.icons.extended)
@@ -74,17 +75,15 @@ dependencies {
     // Dependency Injection
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
-    implementation(libs.koin.core)
 
     // Media Playback
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.media3.okhttp)
     implementation(libs.media3.datasource)
 
     // Image Loading
     implementation(libs.coil)
-    implementation(libs.coil.network.okhttp)
+    implementation(libs.coil.network.ktor3)
 
     // Database & Storage
     implementation(libs.room.runtime)
@@ -103,8 +102,8 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.kotlinx.serialization.json)
 
-    // OkHttp (WebSocket)
-    implementation(libs.okhttp)
+    implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.websockets)
     implementation(libs.splashscreen)
 
     coreLibraryDesugaring(libs.desugaring)

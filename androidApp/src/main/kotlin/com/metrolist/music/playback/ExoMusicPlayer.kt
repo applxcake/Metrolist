@@ -8,8 +8,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.shared.model.SongItem
@@ -81,14 +84,18 @@ class ExoMusicPlayer {
 
         Timber.tag(TAG).d("initialize player")
 
-        val okHttpDataSourceFactory =
-            OkHttpDataSource.Factory(
-                okhttp3.OkHttpClient
-                    .Builder()
-                    .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                    .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                    .addNetworkInterceptor { chain ->
-                        val response = chain.proceed(chain.request())
+        val defaultHttpDataSourceFactory =
+            DefaultHttpDataSource
+                .Factory()
+                .setConnectTimeoutMs(30_000)
+                .setReadTimeoutMs(30_000)
+
+        val httpDataSourceFactory =
+            DataSource.Factory {
+                val httpDataSource = defaultHttpDataSourceFactory.createDataSource()
+                object : DataSource by httpDataSource {
+                    override fun open(dataSpec: DataSpec): Long {
+                        val openedLength = httpDataSource.open(dataSpec)
                         val res = currentResource
                         if (res != null) {
                             val key = "${res.videoId}:${res.profileId}"
@@ -99,19 +106,22 @@ class ExoMusicPlayer {
                                     res.videoId,
                                     res.clientName,
                                     res.profileId,
-                                    response.request.url.host,
-                                    response.code,
-                                    response.request.header("Range") ?: "none",
+                                    kotlin.runCatching {
+                                        (httpDataSource.uri ?: dataSpec.uri).host
+                                    }.getOrNull() ?: "unknown",
+                                    (httpDataSource as? HttpDataSource)?.responseCode ?: -1,
+                                    dataSpec.httpRequestHeaders["Range"] ?: "none",
                                 )
                             }
                         }
-                        response
-                    }.build(),
-            )
+                        return openedLength
+                    }
+                }
+            }
 
         val resolvingDataSourceFactory =
             ResolvingDataSource.Factory(
-                okHttpDataSourceFactory,
+                httpDataSourceFactory,
             ) { dataSpec ->
                 val res = currentResource
                 val uriString = dataSpec.uri.toString()

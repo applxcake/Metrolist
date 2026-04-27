@@ -82,10 +82,20 @@ jobs:
       #      cp /usr/local/lib/libmpv.dylib external/
       #    fi
 
+      - name: Cache mpv-dev libraries
+        uses: actions/cache@v4
+        with:
+          path: external/
+          key: mpv-dev-${{ runner.os }}-${{ hashFiles('.github/workflows/build-desktop.yml') }}
+
       - name: Prepare external libraries (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          if (Test-Path "external/libmpv.dll") {
+            Write-Host "Using cached mpv-dev libraries"
+            exit 0
+          }
           New-Item -ItemType Directory -Force -Path external
           $release = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest"
           $asset = $release.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*" } | Select-Object -First 1

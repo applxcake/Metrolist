@@ -5,6 +5,20 @@
 
 package com.metrolist.desktop.listentogether
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.url
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readBytes
+import io.ktor.websocket.readReason
+import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,14 +31,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
 
 /**
  * Connection state for the Listen Together feature
@@ -259,7 +267,7 @@ class ListenTogetherClient {
     // Message codec - uses Protobuf with compression enabled
     private val codec = MessageCodec(true)
 
-    private var webSocket: WebSocket? = null
+    private var webSocketSession: DefaultClientWebSocketSession? = null
     private var pingJob: Job? = null
     private var reconnectAttempts = 0
 
@@ -277,13 +285,14 @@ class ListenTogetherClient {
     private var serverUrl: String = DEFAULT_SERVER_URL
 
     private val client =
-        OkHttpClient
-            .Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .pingInterval(60, TimeUnit.SECONDS)
-            .build()
+        HttpClient(CIO) {
+            install(WebSockets)
+            install(HttpTimeout) {
+                connectTimeoutMillis = 30_000
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = 60_000
+            }
+        }
 
     /**
      * Set server URL
@@ -333,71 +342,64 @@ class ListenTogetherClient {
         _connectionState.value = ConnectionState.CONNECTING
         log(LogLevel.INFO, "Connecting to server", serverUrl)
 
-        val request =
-            Request
-                .Builder()
-                .url(serverUrl)
-                .build()
-
-        webSocket =
-            client.newWebSocket(
-                request,
-                object : WebSocketListener() {
-                    override fun onOpen(
-                        webSocket: WebSocket,
-                        response: Response,
-                    ) {
-                        log(LogLevel.INFO, "Connected to server")
-                        _connectionState.value = ConnectionState.CONNECTED
-                        reconnectAttempts = 0
-                        startPingJob()
-                        executePendingAction()
+        scope.launch {
+            try {
+                val session =
+                    client.webSocketSession {
+                        url(serverUrl)
                     }
+                webSocketSession = session
+                log(LogLevel.INFO, "Connected to server")
+                _connectionState.value = ConnectionState.CONNECTED
+                reconnectAttempts = 0
+                startPingJob()
+                executePendingAction()
 
-                    override fun onMessage(
-                        webSocket: WebSocket,
-                        text: String,
-                    ) {
-                        // Server shouldn't send text messages, but handle just in case
-                        log(LogLevel.DEBUG, "Received text message (unexpected)", text)
+                try {
+                    for (frame in session.incoming) {
+                        when (frame) {
+                            is Frame.Text -> {
+                                log(LogLevel.DEBUG, "Received text message (unexpected)", frame.readText())
+                            }
+
+                            is Frame.Binary -> {
+                                handleMessage(frame.readBytes())
+                            }
+
+                            is Frame.Close -> {
+                                val reason = frame.readReason()
+                                val closeCode = reason?.code?.toInt() ?: 1000
+                                val closeReason = reason?.message ?: ""
+                                log(LogLevel.INFO, "Server closing connection", "Code: $closeCode, Reason: $closeReason")
+                            }
+
+                            else -> {}
+                        }
                     }
-
-                    override fun onMessage(
-                        webSocket: WebSocket,
-                        bytes: okio.ByteString,
-                    ) {
-                        // Handle binary protobuf messages
-                        handleMessage(bytes.toByteArray())
-                    }
-
-                    override fun onClosing(
-                        webSocket: WebSocket,
-                        code: Int,
-                        reason: String,
-                    ) {
-                        log(LogLevel.INFO, "Server closing connection", "Code: $code, Reason: $reason")
-                        webSocket.close(1000, null)
-                    }
-
-                    override fun onClosed(
-                        webSocket: WebSocket,
-                        code: Int,
-                        reason: String,
-                    ) {
-                        log(LogLevel.INFO, "Connection closed", "Code: $code, Reason: $reason")
+                    val reason = session.closeReason.await()
+                    val closeCode = reason?.code?.toInt() ?: 1000
+                    val closeMessage = reason?.message ?: ""
+                    log(LogLevel.INFO, "Connection closed", "Code: $closeCode, Reason: $closeMessage")
+                    handleDisconnect()
+                } catch (e: Exception) {
+                    val reason = runCatching { session.closeReason.await() }.getOrNull()
+                    if (reason != null) {
+                        log(LogLevel.INFO, "Connection closed", "Code: ${reason.code}, Reason: ${reason.message}")
                         handleDisconnect()
+                    } else {
+                        log(LogLevel.ERROR, "Connection failure", e.message)
+                        handleConnectionFailure(e)
                     }
-
-                    override fun onFailure(
-                        webSocket: WebSocket,
-                        t: Throwable,
-                        response: Response?,
-                    ) {
-                        log(LogLevel.ERROR, "Connection failure", t.message)
-                        handleConnectionFailure(t)
+                } finally {
+                    if (webSocketSession === session) {
+                        webSocketSession = null
                     }
-                },
-            )
+                }
+            } catch (e: Exception) {
+                log(LogLevel.ERROR, "Connection failure", e.message)
+                handleConnectionFailure(e)
+            }
+        }
     }
 
     private fun executePendingAction() {
@@ -424,8 +426,11 @@ class ListenTogetherClient {
         log(LogLevel.INFO, "Disconnecting from server")
         pingJob?.cancel()
         pingJob = null
-        webSocket?.close(1000, "User disconnected")
-        webSocket = null
+        val session = webSocketSession
+        webSocketSession = null
+        scope.launch {
+            runCatching { session?.close(CloseReason(CloseReason.Codes.NORMAL, "User disconnected")) }
+        }
         _connectionState.value = ConnectionState.DISCONNECTED
 
         sessionToken = null
@@ -816,9 +821,17 @@ class ListenTogetherClient {
             val data = codec.encode(type, payload)
             log(LogLevel.DEBUG, "Sending message", "$type (protobuf)")
 
-            val success = webSocket?.send(okio.ByteString.of(*data)) ?: false
-            if (!success) {
-                log(LogLevel.ERROR, "Failed to send message", type)
+            val session = webSocketSession
+            if (session == null) {
+                log(LogLevel.ERROR, "Failed to send message", "$type: socket not connected")
+                return
+            }
+            scope.launch {
+                runCatching {
+                    session.send(Frame.Binary(fin = true, data = data))
+                }.onFailure {
+                    log(LogLevel.ERROR, "Failed to send message", "$type: ${it.message}")
+                }
             }
         } catch (e: Exception) {
             log(LogLevel.ERROR, "Error encoding message", "$type: ${e.message}")

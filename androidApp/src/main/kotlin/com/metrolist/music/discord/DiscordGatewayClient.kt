@@ -6,6 +6,24 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.util.Base64
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readReason
+import io.ktor.websocket.readText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +32,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -28,15 +47,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import timber.log.Timber
-import java.util.concurrent.TimeUnit
 
 private const val TAG = "DiscordGateway"
 
@@ -54,11 +65,10 @@ private object GatewayOp {
 
 class DiscordGatewayClient(
     context: Context,
-    private val tokenManager: DiscordTokenManager
+    private val tokenManager: DiscordTokenManager,
 ) {
     private val applicationContext = context.applicationContext
-    private var webSocket: WebSocket? = null
-    private var wsClient: OkHttpClient? = null
+    private var webSocketSession: DefaultClientWebSocketSession? = null
     private var heartbeatJob: Job? = null
     private var reconnectJob: Job? = null
     private var sessionId: String? = null
@@ -74,60 +84,50 @@ class DiscordGatewayClient(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
-
-    private val restClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .build()
-
-    private val resolvedImageCache = object : LinkedHashMap<String, String>(MAX_CACHE_SIZE, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
-            return size > MAX_CACHE_SIZE
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
         }
-    }
+
+    private val wsClient =
+        HttpClient(Android) {
+            install(WebSockets)
+            install(HttpTimeout) {
+                connectTimeoutMillis = 10_000
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+            }
+            expectSuccess = false
+        }
+
+    private val restClient =
+        HttpClient(Android) {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 10_000
+                requestTimeoutMillis = 10_000
+                socketTimeoutMillis = 10_000
+            }
+            expectSuccess = false
+        }
+
+    private val resolvedImageCache =
+        object : LinkedHashMap<String, String>(MAX_CACHE_SIZE, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > MAX_CACHE_SIZE
+        }
 
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
-    private val webSocketListener = object : WebSocketListener() {
-        override fun onOpen(webSocket: WebSocket, response: Response) {
-            Timber.tag(TAG).d("WebSocket opened")
-            wsOpen = true
-            isGatewayReady = false
-        }
+    private fun takeWebSocketSession(): DefaultClientWebSocketSession? {
+        val session = webSocketSession
+        webSocketSession = null
+        return session
+    }
 
-        override fun onMessage(webSocket: WebSocket, text: String) {
-            scope.launch {
-                try {
-                    val payload = parsePayload(text)
-                    if (payload != null) {
-                        handlePayload(payload)
-                    }
-                } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Error parsing message")
-                }
-            }
-        }
-
-        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-            Timber.tag(TAG).d("WebSocket closing: $code $reason")
-            handleDisconnect(code)
-        }
-
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            Timber.tag(TAG).d("WebSocket closed: $code $reason")
-            handleDisconnect(code)
-        }
-
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            Timber.tag(TAG).e(t, "WebSocket failure")
-            wsOpen = false
-            isGatewayReady = false
-            stopHeartbeat()
-            scheduleReconnect()
+    private fun launchCloseWebSocket(reason: CloseReason) {
+        val session = takeWebSocketSession()
+        scope.launch {
+            runCatching { session?.close(reason) }
         }
     }
 
@@ -143,30 +143,73 @@ class DiscordGatewayClient(
 
         Timber.tag(TAG).d("Connecting to Discord gateway...")
         reconnectJob?.cancel()
-        reconnectJob = scope.launch {
-            try {
-                wsClient?.dispatcher?.executorService?.shutdown()
-                val client = OkHttpClient.Builder()
-                    .readTimeout(0, TimeUnit.MILLISECONDS)
-                    .build()
-                wsClient = client
+        reconnectJob =
+            scope.launch {
+                try {
+                    val url = resumeGatewayUrl ?: "wss://gateway.discord.gg/?v=9&encoding=json"
+                    val session =
+                        wsClient.webSocketSession {
+                            url(url)
+                            header("User-Agent", "Discord-Android/314013;RNA")
+                            header("Accept-Language", "en-US")
+                            header("Cache-Control", "no-cache")
+                            header("Pragma", "no-cache")
+                        }
 
-                val url = resumeGatewayUrl ?: "wss://gateway.discord.gg/?v=9&encoding=json"
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Discord-Android/314013;RNA")
-                    .header("Accept-Language", "en-US")
-                    .header("Cache-Control", "no-cache")
-                    .header("Pragma", "no-cache")
-                    .build()
+                    webSocketSession = session
+                    wsOpen = true
+                    isGatewayReady = false
+                    Timber.tag(TAG).d("WebSocket opened")
 
-                webSocket = client.newWebSocket(request, webSocketListener)
-                Timber.tag(TAG).d("WebSocket creation initiated")
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to create WebSocket")
-                scheduleReconnect()
+                    try {
+                        for (frame in session.incoming) {
+                            when (frame) {
+                                is Frame.Text -> {
+                                    try {
+                                        val payload = parsePayload(frame.readText())
+                                        if (payload != null) {
+                                            handlePayload(payload)
+                                        }
+                                    } catch (e: Exception) {
+                                        Timber.tag(TAG).e(e, "Error parsing message")
+                                    }
+                                }
+
+                                is Frame.Close -> {
+                                    val reason = frame.readReason()
+                                    Timber.tag(TAG).d(
+                                        "WebSocket closing: %d %s",
+                                        reason?.code?.toInt() ?: 1000,
+                                        reason?.message ?: "",
+                                    )
+                                }
+
+                                else -> {}
+                            }
+                        }
+                        val reason = session.closeReason.await()
+                        handleDisconnect(reason?.code?.toInt() ?: 1000)
+                    } catch (e: Exception) {
+                        val reason = runCatching { session.closeReason.await() }.getOrNull()
+                        if (reason != null) {
+                            handleDisconnect(reason.code.toInt())
+                        } else {
+                            Timber.tag(TAG).e(e, "WebSocket failure")
+                            wsOpen = false
+                            isGatewayReady = false
+                            stopHeartbeat()
+                            scheduleReconnect()
+                        }
+                    } finally {
+                        if (webSocketSession === session) {
+                            webSocketSession = null
+                        }
+                    }
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "Failed to create WebSocket")
+                    scheduleReconnect()
+                }
             }
-        }
     }
 
     fun disconnect() {
@@ -174,18 +217,20 @@ class DiscordGatewayClient(
         isDormant = true
         stopHeartbeat()
         reconnectJob?.cancel()
-        scope.cancel()
         unregisterNetworkCallback()
-        webSocket?.close(1000, "User disconnect")
-        webSocket = null
-        wsClient?.dispatcher?.executorService?.shutdownNow()
-        wsClient = null
+        val session = takeWebSocketSession()
         wsOpen = false
         isGatewayReady = false
         sessionId = null
         lastSeq = 0
         currentActivity = null
         resumeGatewayUrl = null
+        runBlocking(Dispatchers.IO) {
+            runCatching { session?.close(CloseReason(CloseReason.Codes.NORMAL, "User disconnect")) }
+        }
+        restClient.close()
+        wsClient.close()
+        scope.cancel()
     }
 
     fun updatePresence(activity: GatewayActivity) {
@@ -216,8 +261,7 @@ class DiscordGatewayClient(
         isDormant = true
         stopHeartbeat()
         reconnectJob?.cancel()
-        webSocket?.close(1000, "Network lost")
-        webSocket = null
+        launchCloseWebSocket(CloseReason(CloseReason.Codes.NORMAL, "Network lost"))
         wsOpen = false
         isGatewayReady = false
     }
@@ -232,35 +276,37 @@ class DiscordGatewayClient(
 
     fun registerNetworkCallback() {
         val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        networkCallback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                Timber.tag(TAG).d("Network available")
-                if (isDormant) {
-                    reconnect()
+        networkCallback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    Timber.tag(TAG).d("Network available")
+                    if (isDormant) {
+                        reconnect()
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    Timber.tag(TAG).d("Network lost")
+                    enterDormant()
                 }
             }
-
-            override fun onLost(network: Network) {
-                Timber.tag(TAG).d("Network lost")
-                enterDormant()
-            }
-        }
-        val request = NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .build()
+        val request =
+            NetworkRequest
+                .Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
         networkCallback?.let { callback ->
             connectivityManager.registerNetworkCallback(request, callback)
         }
     }
 
-    private fun parsePayload(text: String): GatewayPayload? {
-        return try {
+    private fun parsePayload(text: String): GatewayPayload? =
+        try {
             json.decodeFromString(text)
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to parse payload")
             null
         }
-    }
 
     private fun handlePayload(payload: GatewayPayload) {
         Timber.tag(TAG).d("RX op=${payload.op} t=${payload.t} s=${payload.s}")
@@ -300,7 +346,12 @@ class DiscordGatewayClient(
     }
 
     private fun handleInvalidSession(payload: GatewayPayload) {
-        val canResume = payload.d?.jsonObject?.get("resume")?.jsonPrimitive?.booleanOrNull == true
+        val canResume =
+            payload.d
+                ?.jsonObject
+                ?.get("resume")
+                ?.jsonPrimitive
+                ?.booleanOrNull == true
         if (canResume && !sessionId.isNullOrEmpty()) {
             Timber.tag(TAG).d("Invalid session, resuming")
             sendResume()
@@ -315,8 +366,7 @@ class DiscordGatewayClient(
     private fun handleReconnect() {
         Timber.tag(TAG).d("Server requested reconnect")
         stopHeartbeat()
-        webSocket?.close(1000, "Server requested reconnect")
-        webSocket = null
+        launchCloseWebSocket(CloseReason(CloseReason.Codes.NORMAL, "Server requested reconnect"))
         wsOpen = false
         isGatewayReady = false
         scheduleReconnect()
@@ -340,6 +390,7 @@ class DiscordGatewayClient(
                     }
                 }
             }
+
             "RESUMED" -> {
                 isGatewayReady = true
                 reconnectAttempts = 0
@@ -364,6 +415,7 @@ class DiscordGatewayClient(
         when (code) {
             1000 -> {
             }
+
             4004 -> {
                 Timber.tag(TAG).e("Authentication failed (4004), clearing token")
                 scope.launch {
@@ -371,17 +423,21 @@ class DiscordGatewayClient(
                 }
                 isDormant = true
             }
+
             1006 -> {
                 enterDormant()
             }
+
             4000, 4001, 4002, 4005, 4008 -> {
                 scheduleReconnect()
             }
+
             4003, 4007, 4009, 4010 -> {
                 sessionId = null
                 lastSeq = 0
                 scheduleReconnect()
             }
+
             else -> {
                 scheduleReconnect()
             }
@@ -390,39 +446,55 @@ class DiscordGatewayClient(
 
     private fun sendIdentify() {
         val token = tokenManager.getToken() ?: return
-        val payload = buildJsonObject {
-            put("op", GatewayOp.IDENTIFY)
-            put("d", buildJsonObject {
-                put("token", token)
-                put("capabilities", 16381)
-                put("compress", false)
-                put("large_threshold", 100)
-                put("properties", buildJsonObject {
-                    put("os", "Android")
-                    put("browser", "Discord Android")
-                    put("device", "Generic Android Device")
-                })
-                put("client_state", buildJsonObject {
-                    put("guild_versions", buildJsonObject {})
-                    put("highest_last_message_id", "0")
-                    put("read_state_version", 0)
-                    put("user_guild_settings_version", -1)
-                    put("user_settings_version", -1)
-                    put("private_channels_version", "0")
-                    put("api_code_version", 0)
-                })
-                put("presence", buildJsonObject {
-                    put("status", "online")
-                    put("since", 0)
-                    put("activities", buildJsonArray {})
-                    put("afk", false)
-                })
-                put("shard", buildJsonArray {
-                    add(0)
-                    add(1)
-                })
-            })
-        }
+        val payload =
+            buildJsonObject {
+                put("op", GatewayOp.IDENTIFY)
+                put(
+                    "d",
+                    buildJsonObject {
+                        put("token", token)
+                        put("capabilities", 16381)
+                        put("compress", false)
+                        put("large_threshold", 100)
+                        put(
+                            "properties",
+                            buildJsonObject {
+                                put("os", "Android")
+                                put("browser", "Discord Android")
+                                put("device", "Generic Android Device")
+                            },
+                        )
+                        put(
+                            "client_state",
+                            buildJsonObject {
+                                put("guild_versions", buildJsonObject {})
+                                put("highest_last_message_id", "0")
+                                put("read_state_version", 0)
+                                put("user_guild_settings_version", -1)
+                                put("user_settings_version", -1)
+                                put("private_channels_version", "0")
+                                put("api_code_version", 0)
+                            },
+                        )
+                        put(
+                            "presence",
+                            buildJsonObject {
+                                put("status", "online")
+                                put("since", 0)
+                                put("activities", buildJsonArray {})
+                                put("afk", false)
+                            },
+                        )
+                        put(
+                            "shard",
+                            buildJsonArray {
+                                add(0)
+                                add(1)
+                            },
+                        )
+                    },
+                )
+            }
         sendMessage(payload.toString())
         Timber.tag(TAG).d("Sent IDENTIFY")
     }
@@ -430,80 +502,101 @@ class DiscordGatewayClient(
     private fun sendResume() {
         val token = tokenManager.getToken() ?: return
         val sid = sessionId ?: return
-        val payload = buildJsonObject {
-            put("op", GatewayOp.RESUME)
-            put("d", buildJsonObject {
-                put("token", token)
-                put("session_id", sid)
-                put("seq", lastSeq)
-            })
-        }
+        val payload =
+            buildJsonObject {
+                put("op", GatewayOp.RESUME)
+                put(
+                    "d",
+                    buildJsonObject {
+                        put("token", token)
+                        put("session_id", sid)
+                        put("seq", lastSeq)
+                    },
+                )
+            }
         sendMessage(payload.toString())
         Timber.tag(TAG).d("Sent RESUME")
     }
 
     private fun sendPresenceUpdate() {
         val activity = currentActivity ?: return
-        val payload = buildJsonObject {
-            put("op", GatewayOp.PRESENCE_UPDATE)
-            put("d", buildJsonObject {
-                put("since", JsonNull)
-                put("activities", buildJsonArray {
-                    add(buildActivityJsonObject(activity))
-                })
-                put("status", "online")
-                put("afk", false)
-            })
-        }
+        val payload =
+            buildJsonObject {
+                put("op", GatewayOp.PRESENCE_UPDATE)
+                put(
+                    "d",
+                    buildJsonObject {
+                        put("since", JsonNull)
+                        put(
+                            "activities",
+                            buildJsonArray {
+                                add(buildActivityJsonObject(activity))
+                            },
+                        )
+                        put("status", "online")
+                        put("afk", false)
+                    },
+                )
+            }
         sendMessage(payload.toString())
         Timber.tag(TAG).d("Sent presence update: ${activity.details}")
     }
 
     private fun sendClearPresence() {
-        val payload = buildJsonObject {
-            put("op", GatewayOp.PRESENCE_UPDATE)
-            put("d", buildJsonObject {
-                put("since", JsonNull)
-                put("activities", buildJsonArray {})
-                put("status", "online")
-                put("afk", false)
-            })
-        }
+        val payload =
+            buildJsonObject {
+                put("op", GatewayOp.PRESENCE_UPDATE)
+                put(
+                    "d",
+                    buildJsonObject {
+                        put("since", JsonNull)
+                        put("activities", buildJsonArray {})
+                        put("status", "online")
+                        put("afk", false)
+                    },
+                )
+            }
         sendMessage(payload.toString())
         Timber.tag(TAG).d("Cleared presence")
     }
 
     private fun sendHeartbeat() {
-        val payload = buildJsonObject {
-            put("op", GatewayOp.HEARTBEAT)
-            put("d", lastSeq)
-        }
+        val payload =
+            buildJsonObject {
+                put("op", GatewayOp.HEARTBEAT)
+                put("d", lastSeq)
+            }
         sendMessage(payload.toString())
     }
 
     private fun startHeartbeat() {
         stopHeartbeat()
-        heartbeatJob = scope.launch {
-            var firstBeat = true
-            while (isActive && wsOpen) {
-                val delayMs = if (firstBeat) {
-                    firstBeat = false
-                    (heartbeatInterval * Math.random()).toLong()
-                } else {
-                    heartbeatInterval
-                }
-                delay(delayMs)
+        heartbeatJob =
+            scope.launch {
+                var firstBeat = true
+                while (isActive && wsOpen) {
+                    val delayMs =
+                        if (firstBeat) {
+                            firstBeat = false
+                            (heartbeatInterval * Math.random()).toLong()
+                        } else {
+                            heartbeatInterval
+                        }
+                    delay(delayMs)
 
-                val now = System.currentTimeMillis()
-                if (now - lastHeartbeatAck > heartbeatInterval * 2) {
-                    Timber.tag(TAG).w("Heartbeat timeout, reconnecting")
-                    webSocket?.close(1001, "Heartbeat timeout")
-                    break
-                }
+                    val now = System.currentTimeMillis()
+                    if (now - lastHeartbeatAck > heartbeatInterval * 2) {
+                        Timber.tag(TAG).w("Heartbeat timeout, reconnecting")
+                        val session = takeWebSocketSession()
+                        scope.launch {
+                            runCatching { session?.close(CloseReason(CloseReason.Codes.GOING_AWAY, "Heartbeat timeout")) }
+                        }
+                        break
+                    }
 
-                sendHeartbeat()
+                    sendHeartbeat()
+                }
             }
-        }
     }
 
     private fun stopHeartbeat() {
@@ -520,34 +613,38 @@ class DiscordGatewayClient(
         }
 
         reconnectJob?.cancel()
-        reconnectJob = scope.launch {
-            val backoff = (2L shl reconnectAttempts) * 1000
-            reconnectAttempts++
-            Timber.tag(TAG).d("Reconnect attempt $reconnectAttempts in ${backoff}ms")
-            delay(backoff)
-            if (!isDormant) {
-                connect()
+        reconnectJob =
+            scope.launch {
+                val backoff = (2L shl reconnectAttempts) * 1000
+                reconnectAttempts++
+                Timber.tag(TAG).d("Reconnect attempt $reconnectAttempts in ${backoff}ms")
+                delay(backoff)
+                if (!isDormant) {
+                    connect()
+                }
             }
-        }
     }
 
     private fun sendMessage(jsonString: String) {
-        val ws = webSocket
+        val ws = webSocketSession
         if (ws == null) {
             Timber.tag(TAG).w("Cannot send: WebSocket is null")
             return
         }
-        val success = ws.send(jsonString)
-        val safePreview = if (jsonString.contains("\"token\"")) {
-            jsonString.replace(Regex("\"token\":\"[^\"]*\""), "\"token\":\"***\"")
-        } else {
-            jsonString
+        val safePreview =
+            if (jsonString.contains("\"token\"")) {
+                jsonString.replace(Regex("\"token\":\"[^\"]*\""), "\"token\":\"***\"")
+            } else {
+                jsonString
+            }
+        scope.launch {
+            val success = runCatching { ws.send(Frame.Text(jsonString)) }.isSuccess
+            Timber.tag(TAG).d("TX ($success): ${safePreview.take(120)}...")
         }
-        Timber.tag(TAG).d("TX ($success): ${safePreview.take(120)}...")
     }
 
-    private fun buildActivityJsonObject(activity: GatewayActivity): JsonObject {
-        return buildJsonObject {
+    private fun buildActivityJsonObject(activity: GatewayActivity): JsonObject =
+        buildJsonObject {
             put("name", activity.name)
             put("type", activity.type)
             activity.details?.let { put("details", it) }
@@ -571,9 +668,8 @@ class DiscordGatewayClient(
             activity.applicationId?.let { put("application_id", it) }
             put("instance", activity.instance)
         }
-    }
 
-    private fun resolveActivityImages(activity: GatewayActivity): GatewayActivity {
+    private suspend fun resolveActivityImages(activity: GatewayActivity): GatewayActivity {
         val assets = activity.assets ?: return activity
         val largeImageUrl = assets.largeImage?.takeIf { it.startsWith("http") }
         val smallImageUrl = assets.smallImage?.takeIf { it.startsWith("http") }
@@ -586,7 +682,10 @@ class DiscordGatewayClient(
         val resolved = mutableMapOf<String, String>()
         val failed = mutableSetOf<String>()
         for (url in imageUrls) {
-            resolvedImageCache[url]?.let { resolved[url] = it; continue }
+            resolvedImageCache[url]?.let {
+                resolved[url] = it
+                continue
+            }
             val mpPath = fetchExternalAsset(token, appId, url)
             if (mpPath != null) {
                 resolved[url] = mpPath
@@ -598,51 +697,55 @@ class DiscordGatewayClient(
 
         if (resolved.isEmpty() && failed.isEmpty()) return activity
 
-        val newAssets = assets.copy(
-            largeImage = assets.largeImage?.let { url -> resolved[url] ?: "1447278780795064401" },
-            smallImage = assets.smallImage?.let { url -> resolved[url] ?: "1447278780795064401" },
-        )
+        val newAssets =
+            assets.copy(
+                largeImage = assets.largeImage?.let { url -> resolved[url] ?: "1447278780795064401" },
+                smallImage = assets.smallImage?.let { url -> resolved[url] ?: "1447278780795064401" },
+            )
 
         return activity.copy(assets = newAssets)
     }
 
-    private fun fetchExternalAsset(token: String, applicationId: String, imageUrl: String): String? {
+    private suspend fun fetchExternalAsset(
+        token: String,
+        applicationId: String,
+        imageUrl: String,
+    ): String? {
         return try {
-            val body = buildJsonObject {
-                putJsonArray("urls") {
-                    add(imageUrl)
+            val body =
+                buildJsonObject {
+                    putJsonArray("urls") {
+                        add(imageUrl)
+                    }
                 }
+            val superProps =
+                Base64.encodeToString(
+                    """{"os":"Android","browser":"Discord Android","device":"Generic Android Device"}""".toByteArray(Charsets.UTF_8),
+                    Base64.NO_WRAP,
+                )
+            val response =
+                restClient.post("https://discord.com/api/v9/applications/$applicationId/external-assets") {
+                    header("Authorization", token)
+                    header("User-Agent", "Discord-Android/314013;RNA")
+                    header("Content-Type", "application/json")
+                    header("X-Super-Properties", superProps)
+                    setBody(body.toString())
+                }
+            if (!response.status.isSuccess()) {
+                Timber.tag(TAG).w("External asset fetch failed: ${response.status.value} for $imageUrl")
+                return null
             }
-            val superProps = Base64.encodeToString(
-                """{"os":"Android","browser":"Discord Android","device":"Generic Android Device"}""".toByteArray(Charsets.UTF_8),
-                Base64.NO_WRAP
-            )
-            val request = Request.Builder()
-                .url("https://discord.com/api/v9/applications/$applicationId/external-assets")
-                .header("Authorization", token)
-                .header("User-Agent", "Discord-Android/314013;RNA")
-                .header("Content-Type", "application/json")
-                .header("X-Super-Properties", superProps)
-                .post(body.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            restClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Timber.tag(TAG).w("External asset fetch failed: ${response.code} for $imageUrl")
-                    return null
-                }
-                val text = response.body.string()
-                Timber.tag(TAG).d("External asset response for $imageUrl: $text")
-                val arr = json.parseToJsonElement(text).jsonArray
-                val first = arr.firstOrNull()?.jsonObject
-                val path = first?.get("external_asset_path")?.jsonPrimitive?.content
-                if (path != null) {
-                    Timber.tag(TAG).d("Resolved external image: $imageUrl -> mp:$path")
-                    "mp:$path"
-                } else {
-                    Timber.tag(TAG).w("No external_asset_path in response for $imageUrl")
-                    null
-                }
+            val text = response.bodyAsText()
+            Timber.tag(TAG).d("External asset response for $imageUrl: $text")
+            val arr = json.parseToJsonElement(text).jsonArray
+            val first = arr.firstOrNull()?.jsonObject
+            val path = first?.get("external_asset_path")?.jsonPrimitive?.content
+            if (path != null) {
+                Timber.tag(TAG).d("Resolved external image: $imageUrl -> mp:$path")
+                "mp:$path"
+            } else {
+                Timber.tag(TAG).w("No external_asset_path in response for $imageUrl")
+                null
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to fetch external asset: $imageUrl")
