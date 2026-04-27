@@ -220,7 +220,7 @@ fun ArtistScreenSections(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 32.dp, start = 16.dp, end = 16.dp)
+            .padding(start = 16.dp)
     ) {
         Text(
             text = artistInfo?.title ?: "Unknown",
