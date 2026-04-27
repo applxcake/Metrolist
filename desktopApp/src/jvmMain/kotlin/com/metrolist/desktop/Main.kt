@@ -957,9 +957,8 @@ fun MainContentArea(
         ) { key ->
             when (key) {
                 "signIn" -> {
-                    EmbeddedSignInView(
+                    LoginScreen(
                         onAuthDataExtracted = { cookie, visitorData, dataSyncId -> AppState.updateAuth(cookie, visitorData, dataSyncId) },
-                        modifier = Modifier.fillMaxSize(),
                     )
                 }
                 "artist" -> {

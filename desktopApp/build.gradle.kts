@@ -50,6 +50,7 @@ java {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    api("io.github.kevinnzou:compose-webview-multiplatform:2.0.3")
 
     implementation(libs.material.icons.extended.desktop)
     implementation(libs.material3.desktop)

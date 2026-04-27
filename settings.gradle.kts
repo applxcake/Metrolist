@@ -30,6 +30,7 @@ dependencyResolutionManagement {
         mavenCentral()
         maven { setUrl("https://jitpack.io") }
         maven { setUrl("https://maven.aliyun.com/repository/public") }
+        maven("https://jogamp.org/deployment/maven")
         maven {
             name = "FDD Maven"
             url = uri("https://maven.firstdark.dev/releases")
