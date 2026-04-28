@@ -1,7 +1,16 @@
 package com.metrolist.desktop.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -11,7 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.ui.components.webViewFactory
 import com.multiplatform.webview.jsbridge.rememberWebViewJsBridge
 import com.multiplatform.webview.cookie.Cookie
@@ -30,10 +42,52 @@ import kotlin.math.max
 fun LoginScreen(
     onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit
 ) {
-    var restartRequired by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(0F) }
+    var startWebView by remember { mutableStateOf(false) }
+
+    var visible by remember {
+        mutableStateOf(true)
+    }
+
+    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "Additional resources may need to be downloaded",
+                fontSize = 20.sp
+            )
+
+            Text(
+                "Metrolist Desktop needs to start Kotlin implementation of CEF (Chrome Embedded Framework) in order to display the Login webview, this may start to download if you haven't downloaded it earlier and take up some data, continue?",
+                fontSize = 16.sp
+            )
+
+            Button(
+                onClick = {
+                    visible = false
+                    startWebView = true
+                }
+            ) {
+                Text("Start WebView/CEF")
+            }
+        }
+    }
+
+    if (startWebView) {
+        KCEFInit(onAuthDataExtracted)
+    }
+}
+
+@Composable
+fun KCEFInit(
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit
+) {
+    var downloading by remember { mutableStateOf(0) }
     var initialized by remember { mutableStateOf(false) }
     val browserUserAgent = remember { buildBrowserUserAgent() }
+    var progressText by remember { mutableStateOf("Starting the webview...") }
 
     /* TODO: dont actually store the cookies after logging in */
     LaunchedEffect(Unit) {
@@ -43,34 +97,41 @@ fun LoginScreen(
 
                 progress {
                     onDownloading {
-                        downloading = max(it, 0F)
+                        progressText = "Downloading the webview, progress: ${downloading}%"
+                        downloading = max(it.toInt(), 0)
                     }
                     onInitialized {
                         initialized = true
                     }
                 }
                 settings {
-                    cachePath = File("cache").absolutePath
-                    persistSessionCookies = true
                     userAgent = browserUserAgent
                     locale = "en-CA"
-
                 }
             }, onError = {
                 it?.printStackTrace()
             }, onRestartRequired = {
-                restartRequired = true
+                progressText = "Please restart to continue."
             })
         }
     }
 
-    if (restartRequired) {
-        Text(text = "Restart required.")
-    } else {
-        if (initialized) {
+    when {
+        !initialized -> {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(progressText, fontSize = 20.sp)
+                Spacer(Modifier.height(16.dp))
+
+                LinearProgressIndicator()
+            }
+        }
+
+        initialized -> {
             webView(onAuthDataExtracted)
-        } else {
-            Text(text = "Downloading $downloading%")
         }
     }
 
@@ -97,9 +158,6 @@ fun webView(
 
         onDispose { }
     }
-
-    val navigator = rememberWebViewNavigator()
-    rememberWebViewJsBridge(navigator)
 
     LaunchedEffect(webViewState) {
         snapshotFlow { webViewState.loadingState }
@@ -132,14 +190,9 @@ fun webView(
     }
 
     Column(Modifier.fillMaxSize()) {
-        val text = webViewState.let {
-            "${it.pageTitle ?: ""} ${it.loadingState} ${it.lastLoadedUrl ?: ""}"
-        }
-        Text(text)
         WebView(
             state = webViewState,
             modifier = Modifier.fillMaxSize(),
-            navigator = navigator,
             factory = { param -> webViewFactory(param) }
         )
     }
