@@ -80,7 +80,11 @@ data class Preferences(
     val queueEditLock: MutableState<Boolean>,
     val enableDiscordIntegration: MutableState<Boolean>,
     val warnedAboutDiscordIntegration: MutableState<Boolean>,
-    val isQueueLocked: MutableState<Boolean>
+    val isQueueLocked: MutableState<Boolean>,
+    val enableLrcLib: MutableState<Boolean>,
+    val enableLyricsPlus: MutableState<Boolean>,
+    val lyricsProviderOrder: MutableState<String>,
+    val lyricsEnabledProviders: MutableState<String>,
 )
 
 // TODO: some of the options here including the screens that use it don't really work
@@ -163,5 +167,10 @@ fun getPreferences(): Preferences =
         rememberPreference(EnableDiscordRPCKey, false),
         rememberPreference(DiscordInfoDismissedKey, false),
         // Queue
-        rememberPreference(QueueEditLockKey, true)
+        rememberPreference(QueueEditLockKey, true),
+        // Lyrics
+        rememberPreference(EnableLrcLibKey, true),
+        rememberPreference(EnableLyricsPlus, true),
+        rememberPreference(LyricsProviderOrderKey, "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"),
+        rememberPreference(LyricsEnabledProvidersKey, "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube")
     )

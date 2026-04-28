@@ -118,8 +118,9 @@ fun SettingsSubScreen(
 @Composable
 fun SettingsSubScreenGroup(
     title: String? = null,
+    description: String? = null,
     isBeta: Boolean = false,
-    items: List<SettingsSubScreenItem>,
+    content: @Composable () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -131,7 +132,7 @@ fun SettingsSubScreenGroup(
                 color = MaterialTheme.colorScheme.primary,
                 modifier =
                     Modifier.padding(
-                        bottom = 12.dp,
+                        bottom = if (description == null) 12.dp else 4.dp,
                         top = 24.dp,
                         start = 24.dp,
                         end = 24.dp,
@@ -139,6 +140,42 @@ fun SettingsSubScreenGroup(
             )
         }
 
+        description?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier.padding(
+                        bottom = 12.dp,
+                        start = 24.dp,
+                        end = 24.dp,
+                    ),
+            )
+        }
+
+        content()
+    }
+}
+
+/**
+ * A group of settings items within a sub-screen.
+ * Follows Material 3 Expressive design with rounded corners and grouped cards.
+ *
+ * @param title Optional group title displayed in primary color
+ * @param isBeta Whether this category is in BETA - shows [BETA] tag after title
+ * @param items List of settings items to display
+ */
+@Composable
+fun SettingsSubScreenGroup(
+    title: String? = null,
+    isBeta: Boolean = false,
+    items: List<SettingsSubScreenItem>,
+) {
+    SettingsSubScreenGroup(
+        title = title,
+        isBeta = isBeta,
+    ) {
         if (items.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -160,7 +197,7 @@ fun SettingsSubScreenGroup(
  * Individual settings item row without icons
  */
 @Composable
-private fun SettingsSubScreenItemRow(
+internal fun SettingsSubScreenItemRow(
     item: SettingsSubScreenItem,
     isFirst: Boolean = false,
     isLast: Boolean = false,

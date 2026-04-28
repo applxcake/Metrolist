@@ -47,7 +47,7 @@ fun SettingsScreen(
     onNavigateToAndroidAuto: () -> Unit,
     onNavigateToPlayerAudio: () -> Unit,
     onNavigateToContentFilters: () -> Unit,
-    onNavigateToAiTranslation: () -> Unit,
+    onNavigateToLyrics: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToStorage: () -> Unit,
     onNavigateToBackupRestore: () -> Unit,
@@ -179,7 +179,7 @@ fun SettingsScreen(
                                 description = { Text("Lyric fetching and translation") },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
-                                onClick = onNavigateToAiTranslation,
+                                onClick = onNavigateToLyrics,
                             ),
                         ),
                 )

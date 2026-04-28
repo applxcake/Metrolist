@@ -6,9 +6,12 @@
 package com.metrolist.music.lyrics
 
 import android.content.Context
+import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider as SharedLrcLibProvider
+import com.metrolist.shared.state.GlobalYouTube
 
 object LrcLibLyricsProvider : LyricsProvider {
     override val name = "LrcLib"
+    private val provider = SharedLrcLibProvider(GlobalYouTube.client)
 
     override fun isEnabled(context: Context): Boolean = true
 
@@ -19,20 +22,6 @@ object LrcLibLyricsProvider : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> = runCatching {
-        // TODO: Implement LrcLib API calls using existing networking in shared module
-        // For now, return a placeholder to allow compilation
-        throw IllegalStateException("LrcLib provider not yet implemented")
-    }
-
-    override suspend fun getAllLyrics(
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        // TODO: Implement LrcLib API calls
-        // For now, do nothing to allow compilation
+        provider.getLyrics(title, artist, duration.toLong() * 1000, album) ?: throw Exception("Lyrics not found")
     }
 }

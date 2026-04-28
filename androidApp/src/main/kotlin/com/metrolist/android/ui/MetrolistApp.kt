@@ -61,6 +61,7 @@ import com.metrolist.music.ui.screens.SearchScreen
 import com.metrolist.music.ui.screens.SettingsScreen
 import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
+import com.metrolist.music.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
@@ -363,7 +364,7 @@ fun getEntryProvider(
                 onNavigateToAndroidAuto = { navigator.navigate(Screen.AndroidAuto) },
                 onNavigateToPlayerAudio = { navigator.navigate(Screen.PlayerAudio) },
                 onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
-                onNavigateToAiTranslation = { navigator.navigate(Screen.AiTranslation) },
+                onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
                 onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
                 onNavigateToStorage = { navigator.navigate(Screen.Storage) },
                 onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
@@ -446,8 +447,8 @@ fun getEntryProvider(
             // TODO: content filters
         }
 
-        entry<Screen.AiTranslation>(metadata = navTabMetadata) {
-            // TODO: ai translation
+        entry<Screen.Lyrics>(metadata = navTabMetadata) {
+            LyricsSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Updates>(metadata = navTabMetadata) {

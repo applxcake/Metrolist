@@ -1147,6 +1147,7 @@ fun LyricsDrawer(
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     BeautifulLyricsView()
+
                 }
             }
         }

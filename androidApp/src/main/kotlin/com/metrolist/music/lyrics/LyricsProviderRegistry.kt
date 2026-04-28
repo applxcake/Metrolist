@@ -9,6 +9,7 @@ object LyricsProviderRegistry {
     private val providerMap = mapOf(
         "LrcLib" to LrcLibLyricsProvider,
         "YouTube" to YouTubeLyricsProvider,
+        "LyricsPlus" to LyricsPlusLyricsProvider,
     )
 
     val providerNames = providerMap.keys.toList()
@@ -32,6 +33,7 @@ object LyricsProviderRegistry {
     fun getDefaultProviderOrder(): List<String> = listOf(
         "LrcLib",
         "YouTube",
+        "LyricsPlus",
     )
 
     fun getOrderedProviders(orderString: String): List<LyricsProvider> {

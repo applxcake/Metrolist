@@ -60,7 +60,8 @@ val viewModelsModule = module {
         PlayerViewModel(
             get(),
             get(),
-            androidContext()
+            androidContext(),
+            get()
         )
     }
 

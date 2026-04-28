@@ -29,11 +29,16 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.metrolist.music.utils.dataStore
+import com.metrolist.music.utils.get
+import com.metrolist.music.constants.LyricsProviderOrderKey
+import com.metrolist.music.constants.LyricsEnabledProvidersKey
 
 class PlayerViewModel(
     private val playerConnection: PlayerConnection,
     private val imageLoader: ImageLoader,
     private val context: Context,
+    private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -59,6 +64,17 @@ class PlayerViewModel(
                     )
                 // Extract dominant color when song changes
                 song?.thumbnail?.let { extractDominantColor(it) }
+
+                // Load lyrics when song changes
+                song?.let {
+                    loadLyrics(
+                        songId = it.id,
+                        title = it.title,
+                        artist = it.artists.firstOrNull()?.name ?: "Unknown",
+                        duration = it.duration.toDurationMillis(),
+                        album = it.album?.name
+                    )
+                }
             }.launchIn(viewModelScope)
 
         // Collect playback state
@@ -177,6 +193,10 @@ class PlayerViewModel(
         playerConnection.seekTo(position)
     }
 
+    fun seekToPosition(positionMs: Long) {
+        playerConnection.seekTo(positionMs)
+    }
+
     fun retry() {
         // Retry playback - could reload the current song or restart the player
         _uiState.value = _uiState.value.copy(error = null)
@@ -232,15 +252,45 @@ class PlayerViewModel(
         return playerConnection.queueSongs.value.getOrNull(index)
     }
 
-    // TODO: Load lyrics from providers
-    fun loadLyrics(songId: String) {
+    fun loadLyrics(
+        songId: String,
+        title: String,
+        artist: String,
+        duration: Long,
+        album: String? = null,
+    ) {
         viewModelScope.launch {
-            // Integrate with LyricsProviderRegistry
-            // This is a placeholder implementation
+            _uiState.value = _uiState.value.copy(isLyricsLoading = true)
+
+            val orderStr = context.dataStore.get(LyricsProviderOrderKey) ?: "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"
+            val enabledStr = context.dataStore.get(LyricsEnabledProvidersKey) ?: "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"
+            
+            val order = com.metrolist.shared.api.lyrics.LyricsProviderRegistry.deserializeProviderOrder(orderStr)
+            val enabled = enabledStr.split(",").toSet()
+            
+            val providers = order.filter { it in enabled }.mapNotNull { name ->
+                com.metrolist.shared.model.LyricsProvider.entries.find { it.name.equals(name, ignoreCase = true) }
+            }
+
+            val result = lyricsRepository.getLyrics(
+                videoId = songId,
+                title = title,
+                artist = artist,
+                duration = duration,
+                album = album,
+                preferredProviders = providers.ifEmpty { listOf(com.metrolist.shared.model.LyricsProvider.YOUTUBE) }
+            )
+
+            if (_uiState.value.currentSong?.id != songId) return@launch
+
+            val parsedLyrics = result?.lyrics?.let { com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(it) } ?: emptyList()
+
             _uiState.value =
                 _uiState.value.copy(
-                    lyrics = emptyList(), // Load actual lyrics
+                    lyrics = parsedLyrics,
+                    isLyricsLoading = false,
                     currentLyricLine = 0,
+                    lyricsProvider = result?.provider
                 )
         }
     }
@@ -249,10 +299,7 @@ class PlayerViewModel(
         val lyrics = _uiState.value.lyrics
         if (lyrics.isEmpty()) return
 
-        val lineIndex =
-            lyrics
-                .indexOfLast { it.timeMs <= positionMs }
-                .coerceIn(0, lyrics.size - 1)
+        val lineIndex = com.metrolist.shared.api.lyrics.LyricsUtils.findCurrentLineIndex(lyrics, positionMs)
 
         if (lineIndex != _uiState.value.currentLyricLine) {
             _uiState.value = _uiState.value.copy(currentLyricLine = lineIndex)
@@ -265,7 +312,9 @@ class PlayerViewModel(
         val progress: Float = 0f,
         val duration: Long = 0L,
         val error: String? = null,
-        val lyrics: List<LyricLineUiModel> = emptyList(),
+        val lyrics: List<LyricsEntry> = emptyList(),
+        val isLyricsLoading: Boolean = false,
+        val lyricsProvider: String? = null,
         val currentLyricLine: Int = 0,
         val dominantColor: Color = Color(0xFF4ECDC4),
         val gradientColors: List<Color> = emptyList(),

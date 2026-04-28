@@ -292,17 +292,6 @@ fun DesktopLyricsView(
                                 state = lazyListState,
                                 contentPadding = PaddingValues(top = 72.dp, bottom = 96.dp)
                             ) {
-                                if (provider != null) {
-                                    item {
-                                        Text(
-                                            text = "Source · $provider",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colorScheme.primary.copy(alpha = 0.85f),
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(bottom = 16.dp)
-                                        )
-                                    }
-                                }
                                 itemsIndexed(
                                     lyrics,
                                     key = { idx, e -> "${idx}_${e.time}_${e.text.take(32)}" }) { idx, entry ->
@@ -320,6 +309,20 @@ fun DesktopLyricsView(
                                             if (isLrcSynced) AppState.player.seekTo(entry.time)
                                         }
                                     )
+                                }
+
+                                if (provider != null) {
+                                    item {
+                                        Text(
+                                            text = "Lyrics provided by $provider",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colorScheme.onSurface.copy(alpha = 0.4f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 16.dp, bottom = 32.dp),
+                                            textAlign = TextAlign.Start
+                                        )
+                                    }
                                 }
                             }
                             

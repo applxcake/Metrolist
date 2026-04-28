@@ -297,7 +297,7 @@ fun SettingsActionRow(
     }
 }
 
-private fun lyricsProviderLabel(provider: LyricsProvider) = when (provider) {
+internal fun lyricsProviderLabel(provider: LyricsProvider) = when (provider) {
     LyricsProvider.AUTO -> "Auto"
     LyricsProvider.BETTERLYRICS -> "BetterLyrics"
     LyricsProvider.SIMPMUSIC -> "SimpMusic"
@@ -309,63 +309,94 @@ private fun lyricsProviderLabel(provider: LyricsProvider) = when (provider) {
 }
 
 @Composable
-fun LyricsProviderList(colorScheme: ColorScheme) {
+fun LyricsProviderPriorityDialog(
+    onDismiss: () -> Unit,
+    colorScheme: ColorScheme
+) {
     val listState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        AppState.updateLyricsProviderOrder(
-            AppState.lyricsProviderOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
-        )
-    }
+    
+    var localOrder by remember { mutableStateOf(AppState.lyricsProviderOrder) }
 
-    LazyColumn(
-        state = listState,
-        userScrollEnabled = false,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height((AppState.lyricsProviderOrder.size * 56).dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        items(AppState.lyricsProviderOrder, key = { it.name }) { provider ->
-            ReorderableItem(reorderableState, key = provider.name) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    shadowElevation = elevation,
-                    color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    AppState.updateLyricsProviderOrder(localOrder)
+                    onDismiss()
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        title = {
+            Text("Lyrics Provider Priority")
+        },
+        text = {
+            Column {
+                Text(
+                    "Drag to reorder providers by preference. Higher position -> higher priority.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+
+                val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+                    localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                }
+
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.DragIndicator,
-                            contentDescription = "Drag to reorder",
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(20.dp).draggableHandle()
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            lyricsProviderLabel(provider),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f)
-                        )
-                        val checked = provider in AppState.lyricsEnabledProviders
-                        Switch(
-                            checked = checked,
-                            onCheckedChange = { AppState.toggleLyricsProvider(provider, it) },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
+                    items(localOrder, key = { it.name }) { provider ->
+                        ReorderableItem(reorderableState, key = provider.name) { isDragging ->
+                            val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                shadowElevation = elevation,
+                                color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        Icons.Default.DragIndicator,
+                                        contentDescription = "Drag to reorder",
+                                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(20.dp).draggableHandle()
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        lyricsProviderLabel(provider),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+        containerColor = colorScheme.surface,
+        modifier = Modifier.widthIn(max = 400.dp)
+    )
+}
+
+@Composable
+@Deprecated("Use LyricsProviderPriorityDialog and individual switches in ContentSettings instead")
+fun LyricsProviderList(colorScheme: ColorScheme) {
+    // Kept for binary compatibility during migration if needed, but we will remove it from ContentSettings
 }
 
 @Composable

@@ -90,7 +90,7 @@ sealed class Screen(
     data object ContentFilters : Screen()
 
     @Serializable
-    data object AiTranslation : Screen()
+    data object Lyrics : Screen()
 
     @Serializable
     data object Privacy : Screen()

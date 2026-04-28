@@ -35,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.ui.screens.settings.AiSettingsScreen
+import com.metrolist.desktop.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.ContentSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.PlayerSettingsScreen
@@ -44,6 +44,7 @@ import com.metrolist.desktop.ui.screens.settings.SettingsGroup
 import com.metrolist.desktop.ui.screens.settings.SettingsNavigationWithIcon
 import com.metrolist.desktop.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.ThemeSettingsScreen
+
 
 @Composable
 fun SettingsScreen(colorScheme: ColorScheme) {
@@ -65,8 +66,8 @@ fun SettingsScreen(colorScheme: ColorScheme) {
             ContentSettingsScreen(colorScheme)
         }
 
-        AppState.showAiSettings -> {
-            AiSettingsScreen(colorScheme)
+        AppState.showLyricsSettings -> {
+            LyricsSettingsScreen(colorScheme)
         }
 
         AppState.showPrivacySettings -> {
@@ -140,11 +141,11 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         onClick = { AppState.showContentSettings = true },
                     )
                     SettingsNavigationWithIcon(
-                        title = "AI & Translation",
-                        subtitle = "AI-powered lyrics translation settings",
+                        title = "Lyrics",
+                        subtitle = "Lyrics providers and priority settings",
                         icon = Icons.Outlined.Translate,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAiSettings = true },
+                        onClick = { AppState.showLyricsSettings = true },
                     )
                 }
 

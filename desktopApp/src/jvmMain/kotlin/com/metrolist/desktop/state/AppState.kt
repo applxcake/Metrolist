@@ -425,7 +425,7 @@ object AppState {
     var isSearchFocused by mutableStateOf(false)
     var showLyricsDrawer by mutableStateOf(false)
     var showContentSettings by mutableStateOf(false)
-    var showAiSettings by mutableStateOf(false)
+    var showLyricsSettings by mutableStateOf(false)
     var showPrivacySettings by mutableStateOf(false)
     var showStorageSettings by mutableStateOf(false)
     var showAboutSettings by mutableStateOf(false)
@@ -568,6 +568,9 @@ object AppState {
         }
     }
 
+    private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository by lazy {
+        org.koin.core.context.GlobalContext.get().get()
+    }
     var currentLyrics by mutableStateOf<String?>(null)
     var isLyricsLoading by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
@@ -3200,41 +3203,27 @@ object AppState {
         scope.launch {
             try {
                 val orderedEnabled = lyricsProviderOrder.filter { it in lyricsEnabledProviders }
-                var bestResult: LyricsWithProvider? = null
-                var fallbackResult: LyricsWithProvider? = null
+                val result = lyricsRepository.getLyrics(
+                    videoId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString { it.name },
+                    duration = (song.duration ?: 0) * 1000,
+                    album = song.album?.name,
+                    preferredProviders = orderedEnabled
+                )
 
-                for (provider in orderedEnabled) {
-                    val candidate =
-                        GlobalYouTubeRepository.instance.getLyrics(
-                            title = song.title,
-                            artist = song.artists.joinToString { it.name },
-                            duration = song.duration,
-                            album = song.album?.name,
-                            videoId = song.id,
-                            provider = provider,
-                        )
-                    if (candidate.lyrics != null) {
-                        val parsed = parseLrc(candidate.lyrics!!)
-                        val hasWordSync = parsed.any { it.words != null }
+                if (currentTrack?.id != song.id) return@launch
 
-                        if (hasWordSync) {
-                            // Prefer first provider with word-level timing
-                            bestResult = candidate
-                            break
-                        } else if (fallbackResult == null) {
-                            // Keep first provider with any lyrics as fallback
-                            fallbackResult = candidate
-                        }
-                    }
-                }
-
-                val result = bestResult ?: fallbackResult
                 currentLyrics = result?.lyrics
-                currentLyricsProvider = if (result?.lyrics != null) result.provider else null
+                currentLyricsProvider = result?.provider
             } catch (_: Exception) {
-                currentLyrics = "Lyrics not found"
+                if (currentTrack?.id == song.id) {
+                    currentLyrics = "Lyrics not found"
+                }
             } finally {
-                isLyricsLoading = false
+                if (currentTrack?.id == song.id) {
+                    isLyricsLoading = false
+                }
             }
         }
     }

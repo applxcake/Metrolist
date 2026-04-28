@@ -328,8 +328,6 @@
     <string name="use_login_for_browse_desc">This can influence what content you see and for example shows premium-only albums if you are logged in with a Premium account</string>
     <string name="disable_screenshot">Disable screenshot</string>
     <string name="disable_screenshot_desc">When this option is on, screenshots and the app\'s view in Recents are disabled.</string>
-    <string name="enable_lrclib">Enable LrcLib lyrics provider</string>
-    <string name="enable_kugou">Enable KuGou lyrics provider</string>
     <string name="hide_explicit">Hide explicit content</string>
 
     <string name="backup_restore">Backup and restore</string>
@@ -472,4 +470,18 @@
     <string name="player_settings_audio_quality_auto">Auto</string>
     <string name="player_settings_audio_quality_high">High</string>
     <string name="player_settings_audio_quality_low">Low</string>
+
+    <!-- Lyrics Settings -->
+    <string name="lyrics_settings_title">Lyrics</string>
+    <string name="lyrics_fetching">Lyrics fetching</string>
+    <string name="lyrics_providers">Lyrics providers</string>
+    <string name="lyrics_providers_description">Configure and reorder lyrics sources</string>
+    <string name="lyrics_display">Display</string>
+    <string name="lyrics_font_weight">Lyrics font weight</string>
+    <string name="lyrics_show_source">Show lyrics source</string>
+    <string name="enable_lrclib">Enable LrcLib lyrics provider</string>
+    <string name="enable_kugou">Enable KuGou lyrics provider</string>
+    <string name="enable_lyrics_plus">Enable LyricsPlus provider</string>
+    <string name="enable_betterlyrics">Enable BetterLyrics provider</string>
+    <string name="enable_paxsenix">Enable Paxsenix provider</string>
 </resources>

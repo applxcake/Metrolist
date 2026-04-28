@@ -63,6 +63,7 @@ private data class ParsedWord(
 private data class ParsedLine(
     val text: String,
     val startTime: Double,
+    val endTime: Double? = null,
     val words: List<ParsedWord>,
     val agent: String?,
     val isBackground: Boolean
@@ -81,6 +82,9 @@ private fun parseTtmlToLrc(ttml: String): String {
         // Get line begin time (try both plain and namespace-prefixed)
         val pBegin = getAttr(pAttrs, "begin") ?: return@forEach
         val lineStartSec = parseTime(pBegin) + globalOffset
+        
+        val pEnd = getAttr(pAttrs, "end")
+        val lineEndSec = pEnd?.let { parseTime(it) + globalOffset }
         
         // Get agent/vocalist info
         val agent = getAttr(pAttrs, "agent")?.takeIf { it.isNotEmpty() }
@@ -123,7 +127,7 @@ private fun parseTtmlToLrc(ttml: String): String {
                 val bgWords = parseNestedSpans(innerContent, globalOffset)
                 if (bgWords.isNotEmpty()) {
                     val bgText = bgWords.joinToString(" ") { it.text }
-                    backgroundLines.add(ParsedLine(bgText, wordStart, bgWords, null, true))
+                    backgroundLines.add(ParsedLine(bgText, wordStart, wordEnd, bgWords, null, true))
                 }
             } else {
                 // Regular word (or bg word if p is already marked as bg)
@@ -148,6 +152,7 @@ private fun parseTtmlToLrc(ttml: String): String {
             lines.add(ParsedLine(
                 text = lineText,
                 startTime = lineStartSec,
+                endTime = lineEndSec,
                 words = mergedWords,
                 agent = agent,
                 isBackground = isPBackground
@@ -158,17 +163,33 @@ private fun parseTtmlToLrc(ttml: String): String {
         }
     }
     
+    // Agent mapping
+    val agentMap = mutableMapOf<String, String>()
+    val typeCounts = mutableMapOf<String, Int>()
+    val headEnd = ttml.indexOf("<body>")
+    if (headEnd != -1) {
+        val header = ttml.substring(0, headEnd)
+        Regex("""<ttm:agent\s+([^>]+)/>""", RegexOption.IGNORE_CASE).findAll(header).forEach { match ->
+            val attrs = match.groupValues[1]
+            val id = getAttr(attrs, "xml:id") ?: return@forEach
+            val type = getAttr(attrs, "type")?.lowercase() ?: "person"
+            val prefix = when (type) {
+                "person" -> "v"
+                "other" -> "o"
+                "group" -> "g"
+                else -> "v"
+            }
+            val count = typeCounts.getOrDefault(prefix, 0) + 1
+            typeCounts[prefix] = count
+            agentMap[id] = "$prefix$count"
+        }
+    }
+
     // Sort by start time
     val sortedLines = lines.sortedBy { it.startTime }
     
-    // Check if multiple vocalists
-    val mainAgents = sortedLines
-        .filter { !it.isBackground }
-        .mapNotNull { it.agent }
-        .filter { it.isNotEmpty() && it != "v1000" }
-        .distinct()
-    val hasMultipleVocalists = mainAgents.size > 1 || 
-        (mainAgents.size == 1 && mainAgents.first() != "v1")
+    // Check if we need to show agent tags
+    val isMultiAgent = agentMap.size > 1 || (agentMap.size == 1 && agentMap.values.first() != "v1")
     
     // Generate LRC output
     return buildString {
@@ -179,18 +200,27 @@ private fun parseTtmlToLrc(ttml: String): String {
             val centiseconds = (timeMs % 1000) / 10
             val timestamp = "[${minutes.pad()}:${seconds.pad()}.${centiseconds.pad()}]"
             
+            val mappedAgent = line.agent?.let { agentMap[it] }
             val agentTag = when {
                 line.isBackground || line.agent == "v1000" -> "{bg}"
-                hasMultipleVocalists && line.agent != null -> "{agent:${line.agent}}"
+                isMultiAgent && mappedAgent != null -> "{agent:$mappedAgent}"
                 else -> ""
             }
             
+            val endTimestamp = if (line.words.isEmpty() && line.endTime != null && line.endTime > line.startTime) {
+                val endMs = (line.endTime * 1000).toLong()
+                val eMin = endMs / 60000
+                val eSec = (endMs % 60000) / 1000
+                val eCs = (endMs % 1000) / 10
+                "[${eMin.pad()}:${eSec.pad()}.${eCs.pad()}]"
+            } else ""
+
             if (line.words.isNotEmpty()) {
-                appendLine("$timestamp$agentTag${line.text}")
+                appendLine("$timestamp$agentTag${line.text}$endTimestamp")
                 val wordData = line.words.joinToString("|") { "${it.text}:${it.startSec}:${it.endSec}" }
                 appendLine("<$wordData>")
             } else {
-                appendLine("$timestamp$agentTag${line.text}")
+                appendLine("$timestamp$agentTag${line.text}$endTimestamp")
             }
         }
     }

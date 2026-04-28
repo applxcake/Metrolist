@@ -7,11 +7,18 @@ package com.metrolist.music.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -42,6 +49,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -96,6 +105,7 @@ import com.metrolist.music.ui.component.BottomSheetState
 import com.metrolist.music.ui.component.collapsedAnchor
 import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.menu.PlayerMenu
+import com.metrolist.music.ui.components.LyricsView
 import com.metrolist.music.viewmodels.PlayerViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -132,6 +142,8 @@ fun PlayerScreen(
     var showSleepTimer by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
+    var isLyricsVisible by remember { mutableStateOf(false) }
+    var isLyricsExpanded by remember { mutableStateOf(false) }
 
     BackHandler {
         onClose()
@@ -256,21 +268,37 @@ fun PlayerScreen(
                             .weight(1f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (currentSong?.thumbnail != null) {
-                        AsyncImage(
-                            model = currentSong.thumbnail,
-                            contentDescription = "Album Art",
-                            modifier =
-                                Modifier
-                                    .size(300.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .graphicsLayer {
-                                        val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                        scaleX = scale
-                                        scaleY = scale
-                                    },
-                            contentScale = ContentScale.Crop,
-                        )
+                    AnimatedContent(
+                        targetState = isLyricsVisible,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "lyricsToggle",
+                    ) { showLyrics ->
+                        if (showLyrics) {
+                            LyricsView(
+                                lyrics = uiState.lyrics,
+                                provider = uiState.lyricsProvider,
+                                currentPosition = (progress * duration).toLong(),
+                                onSeek = viewModel::seekToPosition,
+                                isLoading = uiState.isLyricsLoading,
+                            )
+                        } else {
+                            if (currentSong?.thumbnail != null) {
+                                AsyncImage(
+                                    model = currentSong.thumbnail,
+                                    contentDescription = "Album Art",
+                                    modifier =
+                                        Modifier
+                                            .size(300.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .graphicsLayer {
+                                                val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                scaleX = scale
+                                                scaleY = scale
+                                            },
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -281,65 +309,122 @@ fun PlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        AnimatedContent(
-                            targetState = currentSong?.title ?: "Unknown",
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "titleAnimation",
-                        ) { title ->
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Always show album art next to title if lyrics are visible
+                        AnimatedVisibility(
+                            visible = isLyricsVisible && currentSong?.thumbnail != null,
+                            enter = fadeIn() + expandHorizontally(),
+                            exit = fadeOut() + shrinkHorizontally()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AsyncImage(
+                                    model = currentSong?.thumbnail,
+                                    contentDescription = "Small Art",
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                            }
+                        }
+                        
+                        Column(modifier = Modifier.weight(1f)) {
+                            AnimatedContent(
+                                targetState = currentSong?.title ?: "Unknown",
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "titleAnimation",
+                            ) { title ->
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textBackgroundColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.basicMarquee(),
+                                )
+                            }
                             Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = textBackgroundColor,
+                                text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textBackgroundColor.copy(alpha = 0.7f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.basicMarquee(),
                             )
                         }
-                        Text(
-                            text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = textBackgroundColor.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
 
-                    // TODO: make these work
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledIconButton(
-                            onClick = { viewModel.shareSong() },
-                            shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
-                            colors =
-                                IconButtonDefaults.filledIconButtonColors(
+                        if (isLyricsVisible) {
+                            // Expand/Collapse Button
+                            FilledIconButton(
+                                onClick = { isLyricsExpanded = !isLyricsExpanded },
+                                shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
-                            modifier = Modifier.size(42.dp),
-                        ) {
-                            Icon(
-                                Icons.Rounded.Share,
-                                contentDescription = "Share",
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                        FilledIconButton(
-                            onClick = { viewModel.toggleLike() },
-                            shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
-                            colors =
-                                IconButtonDefaults.filledIconButtonColors(
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Icon(
+                                    if (isLyricsExpanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                    contentDescription = "Expand",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            // More Lyrics Options Button
+                            FilledIconButton(
+                                onClick = { /* TODO: Implement options in next iteration */ },
+                                shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
-                            modifier = Modifier.size(42.dp),
-                        ) {
-                            Icon(
-                                if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = if (isLiked) "Unlike" else "Like",
-                                modifier = Modifier.size(24.dp),
-                                tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
-                            )
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.MoreVert,
+                                    contentDescription = "More options",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        } else {
+                            // Original Share/Like buttons
+                            FilledIconButton(
+                                onClick = { viewModel.shareSong() },
+                                shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Share,
+                                    contentDescription = "Share",
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                            FilledIconButton(
+                                onClick = { viewModel.toggleLike() },
+                                shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                                modifier = Modifier.size(42.dp),
+                            ) {
+                                Icon(
+                                    if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = if (isLiked) "Unlike" else "Like",
+                                    modifier = Modifier.size(24.dp),
+                                    tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
                         }
                     }
                 }
@@ -381,59 +466,77 @@ fun PlayerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                AnimatedVisibility(
+                    visible = !isLyricsExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column {
+                        Spacer(modifier = Modifier.height(24.dp))
 
-                PlaybackControlCluster(
-                    isPlaying = isPlaying,
-                    sideButtonContainerColor = sideButtonContainerColor,
-                    sideButtonContentColor = sideButtonContentColor,
-                    onPrevious = viewModel::previous,
-                    onTogglePlayPause = viewModel::togglePlayPause,
-                    onNext = viewModel::next,
-                    showLabel = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                        PlaybackControlCluster(
+                            isPlaying = isPlaying,
+                            sideButtonContainerColor = sideButtonContainerColor,
+                            sideButtonContentColor = sideButtonContentColor,
+                            onPrevious = viewModel::previous,
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::next,
+                            showLabel = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
-                Spacer(modifier = Modifier.height(32.dp))
+                        Spacer(modifier = Modifier.height(32.dp))
+                    }
+                }
 
                 // Spacer for queue sheet collapsed content
-                Spacer(modifier = Modifier.height(QueuePeekHeight))
+                AnimatedVisibility(visible = !isLyricsExpanded) {
+                    Spacer(modifier = Modifier.height(QueuePeekHeight))
+                }
             }
 
             // Nested Queue BottomSheet
-            BottomSheet(
-                state = queueSheetState,
-                modifier = Modifier.fillMaxSize(),
-                background = {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .background(Color.Transparent),
-                    )
-                },
-                onDismiss = null,
-                collapsedContent = {
-                    BottomControlButtons(
-                        showSleepTimer = showSleepTimer,
-                        onShowSleepTimerChange = { showSleepTimer = it },
-                        isShuffleOn = isShuffleOn,
-                        onToggleShuffle = viewModel::toggleShuffle,
-                        repeatMode = repeatMode,
-                        onToggleRepeat = viewModel::toggleRepeat,
-                        navigationBarBottomPadding = navigationBarBottomPadding,
-                        onOpenQueue = { queueSheetState.expandSoft() },
-                        onShowPlayerMenu = { showPlayerMenu = true },
-                    )
-                },
+            AnimatedVisibility(
+                visible = !isLyricsExpanded,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
             ) {
-                QueueScreen(
-                    onClose = { queueSheetState.collapseSoft() },
-                    onNavigateToAlbum = onNavigateToAlbum,
-                    onNavigateToArtist = onNavigateToArtist,
+                BottomSheet(
+                    state = queueSheetState,
                     modifier = Modifier.fillMaxSize(),
-                    nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
-                )
+                    background = {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Transparent),
+                        )
+                    },
+                    onDismiss = null,
+                    collapsedContent = {
+                        BottomControlButtons(
+                            showSleepTimer = showSleepTimer,
+                            onShowSleepTimerChange = { show -> showSleepTimer = show },
+                            isShuffleOn = isShuffleOn,
+                            onToggleShuffle = viewModel::toggleShuffle,
+                            repeatMode = repeatMode,
+                            onToggleRepeat = viewModel::toggleRepeat,
+                            navigationBarBottomPadding = navigationBarBottomPadding,
+                            onOpenQueue = { queueSheetState.expandSoft() },
+                            onShowPlayerMenu = { showPlayerMenu = true },
+                            isLyricsVisible = isLyricsVisible,
+                            onIsLyricsVisibleChange = { visible -> isLyricsVisible = visible },
+                        )
+                    },
+                ) {
+                    QueueScreen(
+                        onClose = { queueSheetState.collapseSoft() },
+                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToArtist = onNavigateToArtist,
+                        modifier = Modifier.fillMaxSize(),
+                        nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
+                    )
+                }
             }
 
             if (showPlayerMenu) {
@@ -459,6 +562,8 @@ private fun BottomControlButtons(
     navigationBarBottomPadding: Dp,
     onOpenQueue: () -> Unit,
     onShowPlayerMenu: () -> Unit,
+    isLyricsVisible: Boolean,
+    onIsLyricsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bottomSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -606,8 +711,8 @@ private fun BottomControlButtons(
                 }
 
                 ToggleButton(
-                    checked = false,
-                    onCheckedChange = { /* TODO: lyrics */ },
+                    checked = isLyricsVisible,
+                    onCheckedChange = onIsLyricsVisibleChange,
                     modifier =
                         Modifier
                             .height(40.dp)

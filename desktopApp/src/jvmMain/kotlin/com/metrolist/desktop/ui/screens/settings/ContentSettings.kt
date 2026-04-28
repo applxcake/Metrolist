@@ -302,29 +302,8 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(
-            title = "Lyrics",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("lyrics", "sync", "translation", "ai")
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    "Providers: drag to reorder, toggle to enable/disable",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                LyricsProviderList(colorScheme)
-            }
-        }
+        SettingsGroup(title = "Home Page", colorScheme = colorScheme, searchKeywords = listOf("home", "page", "sections", "quick", "picks")) {
 
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Home Page",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("home", "page", "sections", "quick", "picks")
-        ) {
             SettingsToggle(
                 title = "Randomize home order",
                 subtitle = "Randomizes the order of content sections on the home screen",

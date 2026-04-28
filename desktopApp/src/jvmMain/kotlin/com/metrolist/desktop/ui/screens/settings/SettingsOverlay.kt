@@ -82,7 +82,7 @@ private enum class SettingsSection(
     APPEARANCE("Appearance", "Theme, colors, and visual preferences", Icons.Outlined.Palette, { cs -> AppearanceSettingsScreen(cs) }),
     PLAYER("Player & Audio", "Playback settings and audio preferences", Icons.Outlined.PlayArrow, { cs -> PlayerSettingsScreen(cs) }),
     CONTENT("Content & Filters", "Content filtering and display options", Icons.Outlined.Language, { cs -> ContentSettingsScreen(cs) }),
-    AI("AI & Translation", "AI-powered lyrics translation settings", Icons.Outlined.Translate, { cs -> AiSettingsScreen(cs) }),
+    LYRICS("Lyrics", "Lyrics providers and priority settings", Icons.Outlined.Translate, { cs -> LyricsSettingsScreen(cs) }),
     PRIVACY("Privacy", "History and data privacy controls", Icons.Outlined.Security, { cs -> PrivacySettingsScreen(cs) }),
     STORAGE("Storage", "Cache management and storage settings", Icons.Outlined.Storage, { cs -> StorageSettingsScreen(cs) }),
     ABOUT("About", "App information and updates", Icons.Outlined.Info, { _ -> AboutScreen() }),

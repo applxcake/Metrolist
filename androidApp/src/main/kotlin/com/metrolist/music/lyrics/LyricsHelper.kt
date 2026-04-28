@@ -8,6 +8,7 @@ package com.metrolist.music.lyrics
 import android.content.Context
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import com.metrolist.shared.model.LyricsEntry
 import java.util.regex.Pattern
 
 object LyricsHelper {
@@ -80,41 +81,6 @@ object LyricsHelper {
     }
 
     fun parseLyrics(lyricsText: String): List<LyricsEntry> {
-        val entries = mutableListOf<LyricsEntry>()
-
-        // Add head entry
-        entries.add(LyricsEntry.HEAD_LYRICS_ENTRY)
-
-        val lines = lyricsText.trim().lines()
-
-        for (line in lines) {
-            if (line.isBlank()) continue
-
-            val timeMatch = timePattern.matcher(line)
-            if (timeMatch.find()) {
-                // Parse time-synced lyrics [mm:ss.xx]
-                val minutes = timeMatch.group(1)?.toIntOrNull() ?: 0
-                val seconds = timeMatch.group(2)?.toIntOrNull() ?: 0
-                val centiseconds = timeMatch.group(3)?.toIntOrNull() ?: 0
-
-                val timeMs = (minutes * 60 + seconds) * 1000L + centiseconds * 10
-                val text = line.substring(timeMatch.end()).trim()
-
-                entries.add(LyricsEntry(
-                    time = timeMs,
-                    text = text
-                ))
-            } else {
-                // Plain text lyrics without timing
-                entries.add(LyricsEntry(
-                    time = entries.size * 1000L, // Fake timing for plain lyrics
-                    text = line.trim()
-                ))
-            }
-        }
-
-        return entries.sorted()
+        return com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
     }
-
-    private val timePattern = Pattern.compile("""\[(\d{1,2}):(\d{2})\.(\d{2})\]""")
 }
