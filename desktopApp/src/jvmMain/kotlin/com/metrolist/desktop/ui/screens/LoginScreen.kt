@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.metrolist.desktop.ui.components.webViewFactory
 import com.multiplatform.webview.jsbridge.rememberWebViewJsBridge
 import com.multiplatform.webview.cookie.Cookie
@@ -56,12 +57,23 @@ fun LoginScreen(
         ) {
             Text(
                 "Additional resources may need to be downloaded",
-                fontSize = 20.sp
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
             )
 
+            Spacer(Modifier.height(8.dp))
+
             Text(
-                "Metrolist Desktop needs to start Kotlin implementation of CEF (Chrome Embedded Framework) in order to display the Login webview, this may start to download if you haven't downloaded it earlier and take up some data, continue?",
+                "Metrolist Desktop needs to start Kotlin implementation of CEF\n(Chrome Embedded Framework) in order to display the Login webview.\n\nThis may start to download if you haven't downloaded it earlier\nand take up some data.",
                 fontSize = 16.sp
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                "Continue?",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
             )
 
             Button(
