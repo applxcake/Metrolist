@@ -67,6 +67,7 @@ import com.metrolist.desktop.ui.screens.*
 import com.metrolist.desktop.ui.screens.settings.*
 import com.metrolist.desktop.ui.theme.*
 import com.metrolist.desktop.utils.TrayManager
+import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.*
 import sh.calvin.reorderable.ReorderableItem
@@ -1037,6 +1038,11 @@ fun MainContentAreaWithFloatingControls(
 
 fun main() {
     val isLinux = System.getProperty("os.name").contains("Linux", ignoreCase = true)
+
+    // Apply Wayland scale detection for Linux
+    if (isLinux) {
+        WaylandScale.detectAndApply()
+    }
 
     val logDir = java.io.File(System.getProperty("user.home"), ".metrolist")
     logDir.mkdirs()

@@ -151,9 +151,12 @@ val syncExternalResources by tasks.registering(Sync::class) {
 tasks.withType<JavaExec>().configureEach {
     if (platform == "linux") {
         environment("LC_NUMERIC", "C")
-        environment("GDK_BACKEND", "x11")
+        environment("GDK_BACKEND", "wayland")
         environment("_JAVA_AWT_WM_NONREPARENTING", "1")
-        environment("SKIKO_RENDER_API", "SOFTWARE")
+        // Use OpenGL rendering to fix lag in focused/expanded player
+        environment("SKIKO_RENDER_API", "OPENGL")
+        // Enable Wayland support in Skiko
+        environment("SKIKO_WAYLAND", "1")
     }
 }
 
