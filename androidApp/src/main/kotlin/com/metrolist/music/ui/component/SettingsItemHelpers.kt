@@ -5,9 +5,12 @@
 
 package com.metrolist.music.ui.component
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 
 /**
  * Helper functions to reduce code duplication in settings screens.
@@ -142,6 +145,25 @@ fun InfoSettingsItem(
         },
         onClick = onClick,
     )
+
+@Composable
+fun rememberSettingsIconTones(): Map<String, Pair<Color, Color>> {
+    val palette = MaterialTheme.colorScheme
+
+    return remember(palette) {
+        mapOf(
+            "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
+            "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
+            "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
+            "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
+            "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
+            "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
+            "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
+            "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
+            "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
+        )
+    }
+}
 
 /**
  * Enum to specify which type of switch component to use in settings items.

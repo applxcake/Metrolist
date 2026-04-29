@@ -248,7 +248,7 @@ fun ArtistScreenSections(
         }
 
         songs.takeIf { it.isNotEmpty() }?.let { songs ->
-            SectionTitle(title = "Songs", useAdditionalHorizontalPadding = false)
+            SectionTitle(title = "Songs")
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -273,7 +273,7 @@ fun ArtistScreenSections(
         }
 
         albums.takeIf { it.isNotEmpty() }?.let { albums ->
-            SectionTitle(title = "Albums", useAdditionalHorizontalPadding = false)
+            SectionTitle(title = "Albums")
 
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),

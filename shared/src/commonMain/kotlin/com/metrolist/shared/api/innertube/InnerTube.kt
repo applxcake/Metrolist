@@ -67,9 +67,13 @@ class InnerTube(
 
     var useLoginForBrowse: Boolean = false
 
+    private fun resolveSapisidValue(): String? =
+        cookieMap["SAPISID"]
+            ?: cookieMap["__Secure-3PAPISID"]
+            ?: cookieMap["__Secure-1PAPISID"]
+
     /** SAPISID present so SAPISIDHASH auth can be sent for [YouTubeClient.loginSupported] clients. */
-    fun hasSapCookieAuth(): Boolean =
-        !cookie.isNullOrBlank() && cookieMap.containsKey("SAPISID")
+    fun hasSapCookieAuth(): Boolean = !cookie.isNullOrBlank() && !resolveSapisidValue().isNullOrBlank()
 
     private fun HttpRequestBuilder.ytClient(
         client: YouTubeClient,
@@ -97,9 +101,10 @@ class InnerTube(
             if (setLogin && client.loginSupported) {
                 cookie?.let { cookieValue ->
                     append("cookie", cookieValue)
-                    if ("SAPISID" in cookieMap) {
+                    val sapisid = resolveSapisidValue()
+                    if (!sapisid.isNullOrBlank()) {
                         val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
-                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
+                        val sapisidHash = sha1("$currentTime $sapisid $origin")
                         append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
                     }
                 }
@@ -175,43 +180,45 @@ class InnerTube(
     ) = withRetry(operation = "player:${client.clientName}:$videoId") {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val hasCookie = !cookie.isNullOrBlank()
-        val hasSapisid = "SAPISID" in cookieMap
+        val hasSapisid = !resolveSapisidValue().isNullOrBlank()
         val authHeaderEligible = client.loginSupported
         YtLogger.d(
             TAG,
-            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null} loginSupported=${client.loginSupported} loginRequired=${client.loginRequired} hasCookie=$hasCookie hasSapisid=$hasSapisid authEligible=$authHeaderEligible hasDataSync=${!dataSyncId.isNullOrBlank()}",
+            "player request client=${client.clientName} version=${client.clientVersion} videoId=$videoId poToken=${poToken != null} sts=${signatureTimestamp != null} loginSupported=${client.loginSupported} loginRequired=${client.loginRequired} hasCookie=$hasCookie hasSapisid=$hasSapisid authEligible=$authHeaderEligible hasDataSync=${!dataSyncId
+                .isNullOrBlank()}",
         )
-        val response = httpClient.post("player") {
-            ytClient(client, setLogin = true)
-            setBody(
-                PlayerBody(
-                    context = client.toContext(locale, visitorData, dataSyncId),
-                    videoId = videoId,
-                    playlistId = playlistId,
-                    playbackContext =
-                        if (client.useSignatureTimestamp && signatureTimestamp != null) {
-                            PlayerBody.PlaybackContext(
-                                PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp),
-                            )
-                        } else {
-                            null
-                        },
-                    thirdParty =
-                        if (client.isEmbedded) {
-                            PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
-                        } else {
-                            null
-                        },
-                    serviceIntegrityDimensions =
-                        if (client.useWebPoTokens && poToken != null) {
-                            PlayerBody.ServiceIntegrityDimensions(poToken)
-                        } else {
-                            null
-                        },
-                ),
-            )
-            userAgent(client.userAgent)
-        }
+        val response =
+            httpClient.post("player") {
+                ytClient(client, setLogin = true)
+                setBody(
+                    PlayerBody(
+                        context = client.toContext(locale, visitorData, dataSyncId),
+                        videoId = videoId,
+                        playlistId = playlistId,
+                        playbackContext =
+                            if (client.useSignatureTimestamp && signatureTimestamp != null) {
+                                PlayerBody.PlaybackContext(
+                                    PlayerBody.PlaybackContext.ContentPlaybackContext(signatureTimestamp),
+                                )
+                            } else {
+                                null
+                            },
+                        thirdParty =
+                            if (client.isEmbedded) {
+                                PlayerBody.ThirdParty(embedUrl = "https://www.youtube.com/embed/$videoId")
+                            } else {
+                                null
+                            },
+                        serviceIntegrityDimensions =
+                            if (client.useWebPoTokens && poToken != null) {
+                                PlayerBody.ServiceIntegrityDimensions(poToken)
+                            } else {
+                                null
+                            },
+                    ),
+                )
+                userAgent(client.userAgent)
+            }
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(TAG, "player response client=${client.clientName} videoId=$videoId elapsed=${elapsed}ms")
         response

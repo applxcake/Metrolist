@@ -35,6 +35,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -95,7 +96,8 @@ class YouTubeRepository(
 
     suspend fun getAccountInfo(): AccountInfo? =
         try {
-            val response = innerTube.accountMenu(YouTubeClient.WEB_REMIX).body<AccountMenuResponse>()
+            val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+            val response = httpResponse.body<AccountMenuResponse>()
             val info =
                 response.actions
                     .firstOrNull()
@@ -107,7 +109,90 @@ class YouTubeRepository(
                     ?.toAccountInfo()
             if (info != null) lastAccountInfo = info
             info
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            com.metrolist.shared.youtube.logging.YtLogger
+                .e(TAG, "getAccountInfo typed parse failed: ${e.message}", e)
+            try {
+                val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
+                val rawBody = httpResponse.bodyAsText()
+                com.metrolist.shared.youtube.logging.YtLogger
+                    .d(TAG, "getAccountInfo raw response (first 500 chars): ${rawBody.take(500)}")
+                val json =
+                    kotlinx.serialization.json.Json
+                        .parseToJsonElement(rawBody)
+                        .jsonObject
+                val header =
+                    json["actions"]
+                        ?.jsonArray
+                        ?.getOrNull(0)
+                        ?.jsonObject
+                        ?.get("openPopupAction")
+                        ?.jsonObject
+                        ?.get("popup")
+                        ?.jsonObject
+                        ?.get("multiPageMenuRenderer")
+                        ?.jsonObject
+                        ?.get("header")
+                        ?.jsonObject
+                        ?.get("activeAccountHeaderRenderer")
+                        ?.jsonObject
+                if (header != null) {
+                    val name =
+                        header["accountName"]
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.getOrNull(0)
+                            ?.jsonObject
+                            ?.get("text")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    val thumbnailUrl =
+                        header["accountPhoto"]
+                            ?.jsonObject
+                            ?.get("thumbnails")
+                            ?.jsonArray
+                            ?.lastOrNull()
+                            ?.jsonObject
+                            ?.get("url")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                    if (name != null) {
+                        val info =
+                            AccountInfo(
+                                name = name,
+                                email =
+                                    header["email"]
+                                        ?.jsonObject
+                                        ?.get("runs")
+                                        ?.jsonArray
+                                        ?.getOrNull(0)
+                                        ?.jsonObject
+                                        ?.get("text")
+                                        ?.jsonPrimitive
+                                        ?.contentOrNull,
+                                channelHandle =
+                                    header["channelHandle"]
+                                        ?.jsonObject
+                                        ?.get("runs")
+                                        ?.jsonArray
+                                        ?.getOrNull(0)
+                                        ?.jsonObject
+                                        ?.get("text")
+                                        ?.jsonPrimitive
+                                        ?.contentOrNull,
+                                thumbnailUrl = thumbnailUrl,
+                            )
+                        lastAccountInfo = info
+                        return info
+                    }
+                }
+                com.metrolist.shared.youtube.logging.YtLogger
+                    .w(TAG, "getAccountInfo: no activeAccountHeaderRenderer in response")
+            } catch (e2: Exception) {
+                com.metrolist.shared.youtube.logging.YtLogger
+                    .e(TAG, "getAccountInfo raw parse also failed: ${e2.message}", e2)
+            }
             null
         }
 
@@ -1400,16 +1485,26 @@ class YouTubeRepository(
         }
 
     suspend fun getStreamUrl(videoId: String): String? {
-        val startTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val startTime =
+            kotlin.time.Clock.System
+                .now()
+                .toEpochMilliseconds()
         YtLogger.d(TAG, "getStreamUrl start videoId=$videoId")
         // Phase 1: delegate to new StreamResolver if available
         val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
         if (resolver != null) {
             return try {
-                val resource = resolver.resolve(videoId, com.metrolist.shared.youtube.extraction.models.ContentHints())
+                val resource =
+                    resolver.resolve(
+                        videoId,
+                        com.metrolist.shared.youtube.extraction.models
+                            .ContentHints(),
+                    )
                 YtLogger.d(
                     TAG,
-                    "getStreamUrl resolved via StreamResolver videoId=$videoId elapsed=${kotlin.time.Clock.System.now().toEpochMilliseconds() - startTime}ms",
+                    "getStreamUrl resolved via StreamResolver videoId=$videoId elapsed=${kotlin.time.Clock.System
+                        .now()
+                        .toEpochMilliseconds() - startTime}ms",
                 )
                 resource.url
             } catch (_: Exception) {
@@ -1469,7 +1564,9 @@ class YouTubeRepository(
         val resolvedUrl = audioFormat?.url
         YtLogger.d(
             TAG,
-            "getStreamUrl legacy success videoId=$videoId hasUrl=${resolvedUrl != null} elapsed=${kotlin.time.Clock.System.now().toEpochMilliseconds() - startTime}ms",
+            "getStreamUrl legacy success videoId=$videoId hasUrl=${resolvedUrl != null} elapsed=${kotlin.time.Clock.System
+                .now()
+                .toEpochMilliseconds() - startTime}ms",
         )
         return resolvedUrl
     }
@@ -2296,6 +2393,38 @@ class YouTubeRepository(
                 return Triple(artists, album, duration)
             }
 
+            // Check for musicMultiRowListItemRenderer first (has duration in playbackProgress)
+            if (item.containsKey("playbackProgress")) {
+                // musicMultiRowListItemRenderer
+                val title = item["title"]?.jsonObject?.get("runs")?.jsonArray?.getOrNull(0)?.jsonObject?.get("text")?.jsonPrimitive?.content
+                    ?: item["secondTitle"]?.jsonObject?.get("runs")?.jsonArray?.getOrNull(0)?.jsonObject?.get("text")?.jsonPrimitive?.content
+                    ?: return null
+
+                val videoId = item["onTap"]?.jsonObject?.get("watchEndpoint")?.jsonObject?.get("videoId")?.jsonPrimitive?.content
+
+                var thumbnail = item["thumbnail"]?.jsonObject?.get("musicThumbnailRenderer")?.jsonObject
+                    ?.get("thumbnail")?.jsonObject?.get("thumbnails")?.jsonArray?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.content
+                thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+
+                // Extract duration from playbackProgress
+                val durationText = item["playbackProgress"]?.jsonObject?.get("musicPlaybackProgressRenderer")?.jsonObject
+                    ?.get("durationText")?.jsonObject?.get("runs")?.jsonArray?.getOrNull(1)?.jsonObject?.get("text")?.jsonPrimitive?.content
+                val duration = durationText?.let { parseDuration(it) }
+
+                val artists = mutableListOf<ArtistTiny>()
+                item["secondTitle"]?.jsonObject?.get("runs")?.jsonArray?.forEach { run ->
+                    val text = run.jsonObject["text"]?.jsonPrimitive?.content
+                    val aBrowseId = run.jsonObject["navigationEndpoint"]?.jsonObject?.get("browseEndpoint")?.jsonObject?.get("browseId")?.jsonPrimitive?.content
+                    if (text != null) {
+                        artists.add(ArtistTiny(aBrowseId, text, null))
+                    }
+                }
+
+                if (videoId != null) {
+                    return SongItem(videoId, title, thumbnail, artists, null, duration)
+                }
+            }
+
             val flexColumns = item["flexColumns"]?.jsonArray
             if (flexColumns != null) {
                 // musicResponsiveListItemRenderer
@@ -2406,7 +2535,10 @@ class YouTubeRepository(
                         if (browseId.startsWith("FEmusic_library_") || browseId.startsWith("VL") || browseId.startsWith("PL") ||
                             browseId.startsWith("RD")
                         ) {
-                            PlaylistItem(browseId, title, thumbnail)
+                            // Extract songCount from subtitle if available
+                            val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
+                            val songCountText = subtitleRuns?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content ?: "" }
+                            PlaylistItem(browseId, title, thumbnail, songCount = songCountText)
                         } else if (browseId.startsWith("UC")) {
                             ArtistItem(browseId, title, thumbnail)
                         } else {
@@ -2481,7 +2613,10 @@ class YouTubeRepository(
                         if (browseId.startsWith("FEmusic_library_") || browseId.startsWith("VL") || browseId.startsWith("PL") ||
                             browseId.startsWith("RD")
                         ) {
-                            PlaylistItem(browseId, title, thumbnail)
+                            // Extract songCount from subtitle if available
+                            val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
+                            val songCountText = subtitleRuns?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content ?: "" }
+                            PlaylistItem(browseId, title, thumbnail, songCount = songCountText)
                         } else if (browseId.startsWith("UC")) {
                             ArtistItem(browseId, title, thumbnail)
                         } else {

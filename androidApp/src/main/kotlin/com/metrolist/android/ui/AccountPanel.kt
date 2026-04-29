@@ -1,226 +1,353 @@
 package com.metrolist.android.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.metrolist.android.auth.AuthManager
+import com.metrolist.music.R
+import com.metrolist.music.ui.component.Material3SettingsGroup
+import com.metrolist.music.ui.component.Material3SettingsItem
+import com.metrolist.music.ui.component.rememberSettingsIconTones
+import kotlinx.coroutines.launch
 
 @Composable
 fun AccountPanel(
     isLoggedIn: Boolean,
     onDismiss: () -> Unit,
     onNavigateToLogin: () -> Unit,
+    onNavigateToTokenLogin: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToStatistics: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    val authManager = AuthManager(LocalContext.current)
+    val context = LocalContext.current
+    val authManager = remember(context) { AuthManager(context) }
     val accountName by authManager.accountName.collectAsState(initial = "")
     val accountImageUrl by authManager.accountThumbnail.collectAsState(initial = "")
+    val coroutineScope = rememberCoroutineScope()
+    val iconTones = rememberSettingsIconTones()
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnClickOutside = true
-        )
+    var showLoginChoice by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 72.dp, start = 16.dp, end = 16.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 16.dp, bottom = 16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
-            // Header with account info
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (isLoggedIn && accountImageUrl != null) {
-                    AsyncImage(
-                        model = accountImageUrl,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
+                Spacer(modifier = Modifier.weight(1f))
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.close),
                     )
-                    Spacer(modifier = Modifier.width(16.dp))
-                } else {
-                    // Guest avatar placeholder
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "G",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(16.dp))
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isLoggedIn) accountName else "Guest",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (isLoggedIn) {
-                        Text(
-                            text = "Signed in",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        Text(
-                            text = "Not signed in",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider()
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Login option when not logged in
-            if (!isLoggedIn) {
-                AccountMenuItem(
-                    icon = Icons.AutoMirrored.Outlined.Login,
-                    title = "Sign in to YouTube Music",
-                    subtitle = "Access your library and playlists",
-                    onClick = onNavigateToLogin
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-
-            // Settings
-            AccountMenuItem(
-                icon = Icons.Outlined.Settings,
-                title = "Settings",
-                subtitle = "App preferences and configuration",
-                onClick = onNavigateToSettings
+            AccountHeaderCard(
+                isLoggedIn = isLoggedIn,
+                accountName = accountName,
+                accountImageUrl = accountImageUrl,
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Integrations
-            AccountMenuItem(
-                icon = Icons.Outlined.Sync,
-                title = "Integrations",
-                subtitle = "Discord RPC, Last.fm, and more",
-                onClick = onNavigateToIntegrations
+            Material3SettingsGroup(
+                items =
+                    buildList {
+                        if (!isLoggedIn) {
+                            add(
+                                Material3SettingsItem(
+                                    icon = Icons.AutoMirrored.Outlined.Login,
+                                    iconContainerColor = iconTones.getValue("orange").second,
+                                    iconTint = iconTones.getValue("orange").first,
+                                    title = { Text(stringResource(R.string.action_login)) },
+                                    description = {
+                                        Text(stringResource(R.string.account_login_google_description))
+                                    },
+                                    onClick = { showLoginChoice = true },
+                                ),
+                            )
+                        } else {
+                            add(
+                                Material3SettingsItem(
+                                    icon = Icons.Outlined.Key,
+                                    iconContainerColor = iconTones.getValue("rose").second,
+                                    iconTint = iconTones.getValue("rose").first,
+                                    title = { Text(stringResource(R.string.advanced_login)) },
+                                    description = {
+                                        Text(stringResource(R.string.account_login_token_description))
+                                    },
+                                    onClick = onNavigateToTokenLogin,
+                                ),
+                            )
+                            add(
+                                Material3SettingsItem(
+                                    icon = Icons.AutoMirrored.Outlined.Logout,
+                                    iconContainerColor = iconTones.getValue("amber").second,
+                                    iconTint = iconTones.getValue("amber").first,
+                                    title = {
+                                        Text(
+                                            text = stringResource(R.string.action_logout),
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    },
+                                    onClick = { showLogoutDialog = true },
+                                ),
+                            )
+                        }
+                    },
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // About
-            AccountMenuItem(
-                icon = Icons.Outlined.Info,
-                title = "About",
-                subtitle = "Version info and credits",
-                onClick = { /* TODO: Show about dialog */ }
+            Material3SettingsGroup(
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = Icons.Outlined.History,
+                            iconContainerColor = iconTones.getValue("purple").second,
+                            iconTint = iconTones.getValue("purple").first,
+                            title = { Text(stringResource(R.string.history)) },
+                            onClick = onNavigateToHistory,
+                        ),
+                        Material3SettingsItem(
+                            icon = Icons.Outlined.BarChart,
+                            iconContainerColor = iconTones.getValue("blue").second,
+                            iconTint = iconTones.getValue("blue").first,
+                            title = { Text(stringResource(R.string.statistics)) },
+                            onClick = onNavigateToStatistics,
+                        ),
+                    ),
             )
 
-            if (isLoggedIn) {
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-                // Logout
-                AccountMenuItem(
-                    icon = Icons.AutoMirrored.Outlined.Logout,
-                    title = "Logout",
-                    subtitle = "Sign out of your account",
-                    onClick = onLogout,
-                    isDestructive = true
-                )
-            }
+            Material3SettingsGroup(
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = Icons.Outlined.Sync,
+                            iconContainerColor = iconTones.getValue("cyan").second,
+                            iconTint = iconTones.getValue("cyan").first,
+                            title = { Text(stringResource(R.string.integrations)) },
+                            onClick = onNavigateToIntegrations,
+                        ),
+                    ),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Material3SettingsGroup(
+                items =
+                    listOf(
+                        Material3SettingsItem(
+                            icon = Icons.Outlined.Settings,
+                            iconContainerColor = iconTones.getValue("neutral").second,
+                            iconTint = iconTones.getValue("neutral").first,
+                            title = { Text(stringResource(R.string.settings)) },
+                            onClick = onNavigateToSettings,
+                        ),
+                    ),
+            )
+        }
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text(stringResource(R.string.action_logout)) },
+            text = { Text(stringResource(R.string.logout_dialog_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_logout),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showLoginChoice) {
+        AlertDialog(
+            onDismissRequest = { showLoginChoice = false },
+            title = { Text(stringResource(R.string.action_login)) },
+            text = { Text(stringResource(R.string.account_login_choice_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLoginChoice = false
+                        onNavigateToLogin()
+                    },
+                ) {
+                    Text(stringResource(R.string.account_login_choice_google))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showLoginChoice = false
+                        onNavigateToTokenLogin()
+                    },
+                ) {
+                    Text(stringResource(R.string.account_login_choice_token))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AccountHeaderCard(
+    isLoggedIn: Boolean,
+    accountName: String,
+    accountImageUrl: String,
+) {
+    ElevatedCard(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AccountAvatar(
+                isLoggedIn = isLoggedIn,
+                accountImageUrl = accountImageUrl,
+            )
+
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Text(
+                text =
+                    if (isLoggedIn && accountName.isNotBlank()) {
+                        accountName
+                    } else {
+                        stringResource(R.string.guest)
+                    },
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
 
 @Composable
-private fun AccountMenuItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    isDestructive: Boolean = false
+private fun AccountAvatar(
+    isLoggedIn: Boolean,
+    accountImageUrl: String,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+    if (isLoggedIn && accountImageUrl.isNotEmpty()) {
+        AsyncImage(
+            model = accountImageUrl,
+            contentDescription = null,
+            modifier =
+                Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        )
+        return
+    }
+
+    Box(
+        modifier =
+            Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            imageVector = Icons.Outlined.Person,
             contentDescription = null,
-            tint = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(32.dp),
         )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }

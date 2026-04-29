@@ -1,6 +1,7 @@
 package com.metrolist.android.ui
 
 import android.content.Intent
+import android.content.Context
 import android.os.Build
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
@@ -66,6 +67,7 @@ import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.state.GlobalYouTube
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -125,7 +127,6 @@ fun MetrolistApp() {
         val playerConnection = playbackViewModel.playerConnection
 
         val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
-        var showAccountPanel by remember { mutableStateOf(false) }
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
@@ -179,7 +180,9 @@ fun MetrolistApp() {
                                 navigationState.toEntries(
                                     getEntryProvider(
                                         navigator,
-                                        onToggleAccountPanel = { showAccountPanel = !showAccountPanel },
+                                        authManager,
+                                        context,
+                                        coroutineScope,
                                     ),
                                 ),
                             onBack = { navigator.goBack() },
@@ -253,35 +256,6 @@ fun MetrolistApp() {
                     )
                 }
 
-                if (showAccountPanel) {
-                    AccountPanel(
-                        isLoggedIn = isLoggedIn,
-                        onDismiss = { showAccountPanel = false },
-                        onNavigateToLogin = {
-                            showAccountPanel = false
-                            navigator.navigate(Screen.Login)
-                        },
-                        onNavigateToSettings = {
-                            showAccountPanel = false
-                            navigator.navigate(Screen.Settings)
-                        },
-                        onNavigateToIntegrations = {
-                            showAccountPanel = false
-                            navigator.navigate(Screen.Integrations)
-                        },
-                        onLogout = {
-                            showAccountPanel = false
-                            coroutineScope.launch {
-                                authManager.clearAllCredentials()
-                                val intent =
-                                    context.packageManager.getLaunchIntentForPackage(context.packageName)
-                                intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                context.startActivity(intent)
-                                Runtime.getRuntime().exit(0)
-                            }
-                        },
-                    )
-                }
             }
         }
     }
@@ -294,7 +268,9 @@ val navTabMetadata =
 
 fun getEntryProvider(
     navigator: Navigator,
-    onToggleAccountPanel: () -> Unit,
+    authManager: AuthManager,
+    context: Context,
+    coroutineScope: CoroutineScope,
 ): (NavKey) -> (NavEntry<NavKey>) =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -308,8 +284,9 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
-                onNavigateToAccount = {
-                    onToggleAccountPanel()
+                onNavigateToAccount = { navigator.navigate(Screen.Account) },
+                onNavigateToHistory = {
+                    navigator.navigate(Screen.History)
                 },
             )
         }
@@ -328,6 +305,10 @@ fun getEntryProvider(
 
         entry<Screen.Login>(metadata = navTabMetadata) {
             LoginScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.TokenLogin>(metadata = navTabMetadata) {
+            TokenLoginScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Album>(metadata = navTabMetadata) { album ->
@@ -392,6 +373,42 @@ fun getEntryProvider(
         }
 
         entry<Screen.Account>(metadata = navTabMetadata) {
+            val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
+            AccountPanel(
+                isLoggedIn = isLoggedIn,
+                onDismiss = { navigator.goBack() },
+                onNavigateToLogin = {
+                    navigator.navigate(Screen.Login)
+                },
+                onNavigateToTokenLogin = {
+                    navigator.navigate(Screen.TokenLogin)
+                },
+                onNavigateToHistory = {
+                    navigator.navigate(Screen.History)
+                },
+                onNavigateToStatistics = {
+                    navigator.navigate(Screen.Statistics)
+                },
+                onNavigateToSettings = {
+                    navigator.navigate(Screen.Settings)
+                },
+                onNavigateToIntegrations = {
+                    navigator.navigate(Screen.Integrations)
+                },
+                onLogout = {
+                    coroutineScope.launch {
+                        authManager.clearAllCredentials()
+                        val intent =
+                            context.packageManager.getLaunchIntentForPackage(context.packageName)
+                        intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        context.startActivity(intent)
+                        Runtime.getRuntime().exit(0)
+                    }
+                },
+            )
+        }
+
+        entry<Screen.Statistics>(metadata = navTabMetadata) {
             AccountScreen(
                 onNavigateBack = { navigator.goBack() },
                 onNavigateToLogin = { navigator.navigate(Screen.Login) },

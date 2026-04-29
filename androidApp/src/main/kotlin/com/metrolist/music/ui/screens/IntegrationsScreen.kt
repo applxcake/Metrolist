@@ -23,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
+import com.metrolist.music.ui.component.rememberSettingsIconTones
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,22 +44,7 @@ fun IntegrationsScreen(
     onNavigateToListenTogether: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val palette = MaterialTheme.colorScheme
-
-    val iconTones =
-        remember(palette) {
-            mapOf(
-                "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
-                "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
-                "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
-                "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
-                "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
-                "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
-                "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
-                "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
-                "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
-            )
-        }
+    val iconTones = rememberSettingsIconTones()
 
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 

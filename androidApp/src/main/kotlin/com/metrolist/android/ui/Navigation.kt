@@ -43,7 +43,13 @@ sealed class Screen(
     data object Account : Screen()
 
     @Serializable
+    data object Statistics : Screen()
+
+    @Serializable
     data object Login : Screen()
+
+    @Serializable
+    data object TokenLogin : Screen()
 
     // Album, artist and the playlist screen
     @Serializable

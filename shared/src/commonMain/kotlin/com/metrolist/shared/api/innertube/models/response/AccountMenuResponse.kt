@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AccountMenuResponse(
-    val actions: List<Action>,
+    val actions: List<Action> = emptyList(),
 ) {
     @Serializable
     data class Action(

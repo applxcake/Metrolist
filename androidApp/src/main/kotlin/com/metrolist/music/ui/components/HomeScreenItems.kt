@@ -1,11 +1,24 @@
 package com.metrolist.music.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalFlexBoxApi
+import androidx.compose.foundation.layout.ExperimentalGridApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,33 +34,45 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.metrolist.music.R
+import com.metrolist.android.HomeViewModel
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
@@ -59,6 +84,8 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import timber.log.Timber
 
 val ListItemHeight = 64.dp
 val ThumbnailCornerRadius = 8.dp
@@ -70,7 +97,7 @@ fun handleItemClick(
     onNavigateToPlaylist: (String) -> Unit,
     onNavigateToPodcast: (String) -> Unit,
     playerConnection: PlayerConnection?,
-    scope: CoroutineScope
+    scope: CoroutineScope,
 ) {
     when (item) {
         is SongItem -> {
@@ -98,6 +125,7 @@ fun handleItemClick(
         }
     }
 }
+
 @Composable
 fun ChipsRow(
     chips: List<Chip>,
@@ -105,39 +133,65 @@ fun ChipsRow(
     onValueUpdate: (Chip?) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .background(MaterialTheme.colorScheme.surface),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            FilterChip(
-                selected = currentValue == null,
-                onClick = { onValueUpdate(null) },
-                label = { Text("All") },
-                leadingIcon =
-                    if (currentValue == null) {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else {
-                        null
-                    },
-            )
-        }
         itemsIndexed(chips) { _, chip ->
-            FilterChip(
+            AnimatedChip(
+                text = chip.title,
                 selected = currentValue == chip,
-                onClick = { onValueUpdate(if (currentValue == chip) null else chip) },
-                label = { Text(chip.title) },
-                leadingIcon =
-                    if (currentValue == chip) {
-                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
-                    } else {
-                        null
-                    },
+                onClick = { onValueUpdate(if (currentValue == chip) null else chip) }
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AnimatedChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val backgroundColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(
+            alpha = 0.5f
+        ),
+        animationSpec = tween(durationMillis = 200),
+        label = "backgroundColor"
+    )
+
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = tween(durationMillis = 200),
+        label = "contentColor"
+    )
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50.dp),
+        color = backgroundColor,
+        modifier = Modifier.height(36.dp)
+    ) {
+        Box(
+            modifier = Modifier.padding(
+                horizontal = 16.dp,
+                vertical = 0.dp
+            ), // Adjust vertical padding for fixed height
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor
+            )
+        }
+    }
+}
+
 @Composable
 fun SectionTitle(
     title: String,
@@ -147,14 +201,14 @@ fun SectionTitle(
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
     /* TODO: make the codebase not need 16.dp on section title so we dont need this horror */
-    useAdditionalHorizontalPadding: Boolean = true
+    onShuffleClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(enabled = onClick != null, onClick = onClick ?: {})
-                .padding(horizontal = if (useAdditionalHorizontalPadding) 16.dp else 0.dp, vertical = 8.dp),
+                .height(64.dp)
+                .clickable(enabled = onClick != null, onClick = onClick ?: {}),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (thumbnailUrl != null) {
@@ -181,9 +235,9 @@ fun SectionTitle(
         Column(modifier = Modifier.weight(1f)) {
             if (label != null) {
                 Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primaryFixedDim,
+                    text = label,
+                    style = MaterialTheme.typography.labelSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -193,11 +247,37 @@ fun SectionTitle(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
         }
 
-        if (onPlayAllClick != null) {
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.Outlined.ChevronRight,
+                contentDescription = "See all",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        } else if (onShuffleClick != null) {
+            Surface(
+                onClick = onShuffleClick,
+                modifier = Modifier.size(40.dp, 32.dp),
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Shuffle,
+                        contentDescription = "Shuffle",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+        } else if (onPlayAllClick != null) {
             IconButton(onClick = onPlayAllClick) {
                 Icon(
                     Icons.Default.PlayArrow,
@@ -208,7 +288,7 @@ fun SectionTitle(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalGridApi::class, ExperimentalFlexBoxApi::class)
 @Composable
 fun SpeedDialGrid(
     items: List<YTItem>,
@@ -219,91 +299,83 @@ fun SpeedDialGrid(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
 ) {
-    /* TOOD: make this compatible with larger screens */
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
-    Column {
-        HorizontalPager(
-            state = pagerState,
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            pageSpacing = 16.dp,
-        ) { page ->
-            val pageStartIndex = page * 9
-            val pageItems = items.drop(pageStartIndex).take(9)
+    HorizontalPager(
+        state = pagerState,
+        pageSpacing = 16.dp
+    ) { page ->
+        val pageStartIndex = page * 9
+        val pageItems = items.drop(pageStartIndex).take(9)
+        val itemWidth = (LocalWindowInfo.current.containerDpSize.width.value / 3).toInt().dp - 16.dp
 
-            LazyHorizontalGrid(
-                modifier = Modifier.height(364.dp),
-                rows = GridCells.Fixed(3),
-            ) {
-                items(pageItems.size) { count ->
-                    if (count == 8 && page == 0) {
-                        Dice(
-                            items, modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .width(120.dp)
-                                    .padding(4.dp),
-                            playerConnection = playerConnection,
-                            scope = scope,
-                            onNavigateToAlbum = onNavigateToAlbum,
-                            onNavigateToArtist = onNavigateToArtist,
-                            onNavigateToPlaylist = onNavigateToPlaylist,
-                            onNavigateToPodcast = onNavigateToPodcast,
-                        )
-                    } else {
-                        SpeedDialGridItem(
-                            item = pageItems[count],
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .width(120.dp)
-                                    .padding(4.dp),
-                            playerConnection = playerConnection,
-                            scope = scope,
-                            onNavigateToAlbum = onNavigateToAlbum,
-                            onNavigateToArtist = onNavigateToArtist,
-                            onNavigateToPlaylist = onNavigateToPlaylist,
-                            onNavigateToPodcast = onNavigateToPodcast,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (pagerState.pageCount > 1) {
-            Row(
-                modifier =
-                    Modifier
-                        .height(24.dp)
-                        .fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(pagerState.pageCount) { iteration ->
-                    val color =
-                        if (pagerState.currentPage ==
-                            iteration
-                        ) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                alpha = 0.5f,
-                            )
-                        }
-                    Box(
+        LazyHorizontalGrid(
+            modifier = Modifier.height(366.dp),
+            rows = GridCells.Fixed(3),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(pageItems.size) { count ->
+                if (count == 8 && page == 0) {
+                    Dice(
+                        items,
                         modifier =
                             Modifier
-                                .padding(4.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .size(8.dp),
+                                .width(itemWidth),
+                        playerConnection = playerConnection,
+                        scope = scope,
+                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToPlaylist = onNavigateToPlaylist,
+                        onNavigateToPodcast = onNavigateToPodcast,
+                    )
+                } else {
+                    SpeedDialGridItem(
+                        item = pageItems[count],
+                        modifier =
+                            Modifier
+                                .width(itemWidth),
+                        playerConnection = playerConnection,
+                        scope = scope,
+                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToPlaylist = onNavigateToPlaylist,
+                        onNavigateToPodcast = onNavigateToPodcast,
                     )
                 }
             }
         }
+    }
 
+    if (pagerState.pageCount > 1) {
+        Row(
+            modifier =
+                Modifier
+                    .height(24.dp)
+                    .fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(pagerState.pageCount) { iteration ->
+                val color =
+                    if (pagerState.currentPage == iteration) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    }
+                Box(
+                    modifier =
+                        Modifier
+                            .padding(4.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .size(8.dp),
+                )
+            }
+        }
     }
 }
+
 
 @Composable
 fun SpeedDialGridItem(
@@ -318,14 +390,12 @@ fun SpeedDialGridItem(
 ) {
     val shape =
         when (item) {
-            is ArtistItem -> CircleShape
             is PodcastItem -> CircleShape
             else -> RoundedCornerShape(ThumbnailCornerRadius)
         }
     Box(
         modifier =
             modifier
-                .aspectRatio(1f)
                 .clip(shape)
                 .clickable {
                     handleItemClick(
@@ -335,7 +405,7 @@ fun SpeedDialGridItem(
                         onNavigateToPlaylist,
                         onNavigateToPodcast,
                         playerConnection,
-                        scope
+                        scope,
                     )
                 },
     ) {
@@ -364,18 +434,32 @@ fun SpeedDialGridItem(
                     ),
         )
 
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        Row(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(8.dp),
-        )
+                    .padding(8.dp)
+                    .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (item is ArtistItem) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -390,31 +474,156 @@ fun Dice(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
 ) {
+    var isLoading by remember { mutableStateOf(false) }
+    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
+        ?: remember { mutableStateOf(null) }
+
+    LaunchedEffect(currentSong?.id) {
+        isLoading = false
+    }
+
+    LaunchedEffect(isLoading) {
+        if (isLoading) {
+            delay(3000)
+            isLoading = false
+        }
+    }
+
+    // Generate a die face (1-6) based on the current song ID, or random if no song
+    val diceFace = remember(currentSong?.id) {
+        val seed = currentSong?.id?.hashCode() ?: System.currentTimeMillis().toInt()
+        kotlin.math.abs(seed % 6) + 1
+    }
+
+    // Animation state for dot appearance
+    val animationProgress by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(
+            durationMillis = 400,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        ),
+        label = "diceAnimation"
+    )
+
     Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(ThumbnailCornerRadius))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable {
-                val randomItem = items.random()
-                handleItemClick(
-                    randomItem,
-                    onNavigateToAlbum,
-                    onNavigateToArtist,
-                    onNavigateToPlaylist,
-                    onNavigateToPodcast,
-                    playerConnection,
-                    scope
-                )
-            },
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .clickable {
+                    if (isLoading) return@clickable
+                    val randomItem = items.random()
+                    if (randomItem is SongItem) {
+                        isLoading = true
+                    }
+                    handleItemClick(
+                        randomItem,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope,
+                    )
+                },
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painter = painterResource(R.drawable.dice),
-            modifier = Modifier.size(128.dp),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer
-        )
+        AnimatedContent(
+            targetState = isLoading,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(250)) + scaleIn(
+                    initialScale = 0.92f,
+                    animationSpec = tween(250)
+                ))
+                    .togetherWith(
+                        fadeOut(animationSpec = tween(250)) + scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = tween(250)
+                        )
+                    )
+            },
+            contentAlignment = Alignment.Center,
+            label = "diceLoadingTransition"
+        ) { loading ->
+            if (loading) {
+                LoadingIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            } else {
+                AnimatedDiceFace(
+                    face = diceFace,
+                    modifier = Modifier.fillMaxSize(),
+                    dotColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    animationProgress = animationProgress,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimatedDiceFace(
+    face: Int,
+    modifier: Modifier = Modifier,
+    dotColor: Color,
+    animationProgress: Float,
+) {
+    val dotPositions = remember(face) {
+        when (face) {
+            1 -> listOf(4)
+            2 -> listOf(0, 8)
+            3 -> listOf(0, 4, 8)
+            4 -> listOf(0, 2, 6, 8)
+            5 -> listOf(0, 2, 4, 6, 8)
+            6 -> listOf(0, 2, 3, 5, 6, 8)
+            else -> listOf(4)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        val size = minOf(maxWidth, maxHeight)
+
+        // Scaling factors based on the 123px design (123px container, 15px dots, 10px gaps)
+        val dotSize = size * (15f / 123f)
+        val gapSize = size * (10f / 123f)
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(gapSize),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            repeat(3) { row ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(gapSize),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(3) { col ->
+                        val index = row * 3 + col
+                        val hasDot = index in dotPositions
+                        Box(
+                            modifier = Modifier.size(dotSize),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (hasDot) {
+                                val dotDelay = (dotPositions.indexOf(index) * 50).coerceAtMost(250)
+                                val dotScale =
+                                    ((animationProgress * 1000 - dotDelay) / 200f).coerceIn(0f, 1f)
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize(dotScale)
+                                            .clip(CircleShape)
+                                            .background(dotColor),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -423,9 +632,8 @@ fun QuickPicksHorizontalGrid(
     songs: List<SongItem>,
     gridState: LazyGridState,
     onPlaySong: (SongItem) -> Unit,
+    rows: Int = 4,
 ) {
-    val rows = 4
-
     Box(
         modifier =
             Modifier
@@ -435,7 +643,6 @@ fun QuickPicksHorizontalGrid(
         LazyHorizontalGrid(
             state = gridState,
             rows = GridCells.Fixed(rows),
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -492,15 +699,21 @@ fun QuickPickSongItem(
             )
 
             Text(
-                text = song.artists.joinToString { it.name },
+                text = buildString {
+                    append(song.artists.joinToString { it.name })
+                    song.duration?.let { duration ->
+                        append(" · ")
+                        val minutes = duration / 60
+                        val secs = duration % 60
+                        append("$minutes:${secs.toString().padStart(2, '0')}")
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
             Icon(Icons.Default.MoreVert, contentDescription = "More options")
@@ -515,6 +728,7 @@ fun ForgottenFavoritesHorizontalGrid(
     onPlaySong: (SongItem) -> Unit,
 ) {
     val rows = minOf(4, songs.size)
+    val snapBehavior = rememberSnapFlingBehavior(lazyGridState = gridState)
     Box(
         modifier =
             Modifier
@@ -524,9 +738,9 @@ fun ForgottenFavoritesHorizontalGrid(
         LazyHorizontalGrid(
             state = gridState,
             rows = GridCells.Fixed(rows),
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
+            flingBehavior = snapBehavior,
         ) {
             val distinctSongs = songs.distinctBy { it.id }
             items(
@@ -546,19 +760,17 @@ fun ForgottenFavoritesHorizontalGrid(
 fun YtGridItem(
     item: YTItem,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    imageSize: androidx.compose.ui.unit.Dp = 140.dp,
 ) {
     val shape =
         when (item) {
-            is ArtistItem -> CircleShape
             is PodcastItem -> CircleShape
             else -> RoundedCornerShape(ThumbnailCornerRadius)
         }
 
     Column(
-        modifier =
-            Modifier
-                .width(140.dp)
-                .clickable(onClick = onClick),
+        modifier = modifier.clickable(onClick = onClick),
     ) {
         if (item.thumbnail != null) {
             AsyncImage(
@@ -566,7 +778,7 @@ fun YtGridItem(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(140.dp)
+                        .size(imageSize)
                         .clip(shape),
                 contentScale = ContentScale.Crop,
             )
@@ -574,12 +786,26 @@ fun YtGridItem(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (item is ArtistItem) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
 
         val subtitle =
             when (item) {
@@ -599,6 +825,493 @@ fun YtGridItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+fun SquareImageCarousel(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        val contentPadding = 16.dp
+        val itemSpacing = 8.dp
+        val peekWidth = 32.dp
+        val itemWidth = (maxWidth - contentPadding * 2 - itemSpacing * 2 - peekWidth) / 2.5f
+        val itemHeight = itemWidth + 52.dp // Fixed height based on image + text
+
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(itemHeight),
+            contentPadding = PaddingValues(horizontal = contentPadding),
+            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+            flingBehavior = snapBehavior,
+        ) {
+            itemsIndexed(items) { _, item ->
+                YtGridItem(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    modifier = Modifier
+                        .width(itemWidth)
+                        .height(itemHeight),
+                    imageSize = itemWidth,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickPickVerticalItem(
+    song: SongItem,
+    onPlaySong: (SongItem) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(ListItemHeight)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onPlaySong(song) }
+                .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (song.thumbnail != null) {
+            AsyncImage(
+                model = song.thumbnail,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                contentScale = ContentScale.Crop,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Text(
+                text =
+                    buildString {
+                        append(song.artists.joinToString { it.name })
+                        song.duration?.let { duration ->
+                            append(" · ")
+                            val minutes = duration / 60
+                            val secs = duration % 60
+                            append("$minutes:${secs.toString().padStart(2, '0')}")
+                        }
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+        }
+    }
+}
+
+/**
+ * Track/Item card component for horizontal carousels.
+ * 115px width, 115px thumbnail with 12px radius, title (14px medium),
+ * artist/metadata (10px secondary), metadata icons for explicit/favorite/etc.
+ */
+@Composable
+fun TrackItemCard(
+    item: YTItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val thumbnailSize = 115.dp
+    val thumbnailRadius = 12.dp
+
+    Column(
+        modifier = modifier
+            .width(thumbnailSize)
+            .height(180.dp) // Forced fixed height
+            .clickable(onClick = onClick),
+    ) {
+        val shape = when (item) {
+            is PodcastItem -> CircleShape
+            else -> RoundedCornerShape(thumbnailRadius)
+        }
+
+        Box(
+            modifier = Modifier.size(thumbnailSize),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            if (item.thumbnail != null) {
+                AsyncImage(
+                    model = item.thumbnail,
+                    contentDescription = item.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(shape),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
+            if (item is ArtistItem) {
+                Box(
+                    modifier = Modifier
+                        .padding(4.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+
+            // Metadata icons
+            when (item) {
+                is SongItem -> {
+                    if (item.isExplicit) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(2.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "E",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 6.sp),
+                                color = MaterialTheme.colorScheme.surface,
+                                lineHeight = 8.sp,
+                            )
+                        }
+                    }
+                }
+
+                is AlbumItem -> {
+                    if (item.isExplicit) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    shape = RoundedCornerShape(2.dp),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "E",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 6.sp),
+                                color = MaterialTheme.colorScheme.surface,
+                                lineHeight = 8.sp,
+                            )
+                        }
+                    }
+                }
+
+                else -> {}
+            }
+        }
+
+        val subtitle = when (item) {
+            is SongItem -> item.artists.joinToString { it.name }
+            is AlbumItem -> item.artists.joinToString { it.name }
+            is ArtistItem -> "Artist"
+            is PlaylistItem -> item.author ?: "Playlist"
+            is PodcastItem -> item.author ?: "Podcast"
+            is EpisodeItem -> item.author?.name ?: "Episode"
+        }
+
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Horizontal carousel using TrackItemCard.
+ * M3 expressive carousel that follows user's finger, last item clipped.
+ */
+@Composable
+fun TrackItemCarousel(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+
+    LazyRow(
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        flingBehavior = snapBehavior,
+    ) {
+        itemsIndexed(items) { _, item ->
+            TrackItemCard(
+                item = item,
+                onClick = { onItemClick(item) },
+            )
+        }
+    }
+}
+
+/**
+ * SimilarTo section header with circular artist thumbnail,
+ * "Similar to" label, artist name in primary color,
+ * forward arrow button in primary container.
+ */
+@Composable
+fun SimilarToSection(
+    artist: ArtistItem,
+    onNavigateToArtist: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp) // Forced fixed height
+            .clickable { onNavigateToArtist(artist.id) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Circular artist thumbnail
+        if (artist.thumbnail != null) {
+            AsyncImage(
+                model = artist.thumbnail,
+                contentDescription = artist.title,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Similar to",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = artist.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        // Forward arrow button in primary container
+        Surface(
+            onClick = { onNavigateToArtist(artist.id) },
+            modifier = Modifier.size(40.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = "See all",
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Mood And Genres horizontal scrolling carousel with expressive shapes.
+ * Shows 2-column label chips with varying corner radius.
+ */
+@Composable
+fun MoodAndGenresCarousel(
+    genres: List<HomeViewModel.Genre>,
+    onGenreClick: (HomeViewModel.Genre) -> Unit,
+) {
+    val listState = rememberLazyListState()
+
+    val rows = genres.chunked(2)
+    val cornerRadius = listOf(12.dp, 5.dp, 8.dp, 16.dp, 4.dp, 14.dp)
+
+    LazyRow(
+        state = listState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(120.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(rows) { rowIndex, rowGenres ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowGenres.forEachIndexed { colIndex, genre ->
+                    val radiusIndex = (rowIndex * 2 + colIndex) % cornerRadius.size
+                    val cornerRadius = cornerRadius[radiusIndex]
+
+                    Surface(
+                        onClick = { onGenreClick(genre) },
+                        modifier = Modifier
+                            .width(160.dp)
+                            .height(56.dp),
+                        shape = RoundedCornerShape(cornerRadius),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = genre.name,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun NewReleaseItem(
+    album: AlbumItem,
+    onClick: () -> Unit,
+    onPlayClick: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+    ) {
+        if (album.thumbnail != null) {
+            AsyncImage(
+                model = album.thumbnail,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                contentScale = ContentScale.Crop,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = album.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = album.artists.joinToString { it.name } + " · Album",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            IconButton(onClick = { /* TODO: like album */ }) {
+                Icon(
+                    imageVector = Icons.Outlined.FavoriteBorder,
+                    contentDescription = "Like",
+                )
+            }
+
+            androidx.compose.material3.FilledIconButton(
+                onClick = onPlayClick,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Play",
+                )
+            }
         }
     }
 }

@@ -426,11 +426,10 @@ class ListenTogetherClient {
         log(LogLevel.INFO, "Disconnecting from server")
         pingJob?.cancel()
         pingJob = null
-        val session = webSocketSession
-        webSocketSession = null
         scope.launch {
-            runCatching { session?.close(CloseReason(CloseReason.Codes.NORMAL, "User disconnected")) }
+            webSocketSession?.close(CloseReason(CloseReason.Codes.NORMAL, "User disconnected"))
         }
+        webSocketSession = null
         _connectionState.value = ConnectionState.DISCONNECTED
 
         sessionToken = null

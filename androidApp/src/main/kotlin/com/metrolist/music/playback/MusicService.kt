@@ -20,12 +20,16 @@ import com.metrolist.android.MainActivity
 import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.DisableLoadMoreWhenRepeatAllKey
 import com.metrolist.music.constants.EnableDiscordRPCKey
+import com.metrolist.music.constants.HistoryDuration
+import com.metrolist.music.constants.PauseListenHistoryKey
 import com.metrolist.music.constants.SimilarContent
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
 import com.metrolist.music.discord.DiscordTokenManager
 import com.metrolist.music.utils.dataStore
 import com.metrolist.music.utils.get
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
@@ -49,12 +53,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
 import timber.log.Timber
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.sql.SQLException
 
 @UnstableApi
 class MusicService : MediaSessionService(), KoinComponent {
@@ -70,6 +78,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamResolver: StreamResolver by inject()
+    private val database: MusicDatabase by inject()
 
     lateinit var player: ExoMusicPlayer
         private set
@@ -101,6 +110,12 @@ class MusicService : MediaSessionService(), KoinComponent {
 
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
+
+    // Playback event tracking
+    private var currentPlaybackSongId: String? = null
+    private var playbackStartTimeMs: Long = 0L
+    private var accumulatedPlayTimeMs: Long = 0L
+    private var isCurrentlyPlaying: Boolean = false
 
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
@@ -396,6 +411,7 @@ class MusicService : MediaSessionService(), KoinComponent {
 
     override fun onDestroy() {
         super.onDestroy()
+        recordPlaybackEvent()
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
         recommendationPrefetchJob?.cancel()
@@ -629,6 +645,9 @@ class MusicService : MediaSessionService(), KoinComponent {
         exoPlayer.addListener(
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    // Record playback for the previous song before switching
+                    recordPlaybackEvent()
+                    resetPlaybackTracking(mediaItem?.mediaId)
                     triggerQueuePrefetch(reason = "mediaTransition:$reason")
                 }
 
@@ -641,8 +660,69 @@ class MusicService : MediaSessionService(), KoinComponent {
                     lastReadyMediaId = mediaId
                     triggerQueuePrefetch(reason = "playbackReady")
                 }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) {
+                        // Playback resumed
+                        if (!isCurrentlyPlaying) {
+                            isCurrentlyPlaying = true
+                            playbackStartTimeMs = SystemClock.elapsedRealtime()
+                        }
+                    } else {
+                        // Playback paused or stopped
+                        if (isCurrentlyPlaying) {
+                            val elapsed = SystemClock.elapsedRealtime() - playbackStartTimeMs
+                            accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
+                            isCurrentlyPlaying = false
+                        }
+                    }
+                }
             },
         )
+    }
+
+    private fun resetPlaybackTracking(songId: String?) {
+        currentPlaybackSongId = songId
+        playbackStartTimeMs = 0L
+        accumulatedPlayTimeMs = 0L
+        isCurrentlyPlaying = false
+    }
+
+    private fun recordPlaybackEvent() {
+        val songId = currentPlaybackSongId ?: return
+
+        // Add any ongoing playback time
+        var totalPlayTime = accumulatedPlayTimeMs
+        if (isCurrentlyPlaying) {
+            val elapsed = SystemClock.elapsedRealtime() - playbackStartTimeMs
+            totalPlayTime += elapsed.coerceAtLeast(0L)
+        }
+
+        if (totalPlayTime <= 0L) return
+
+        val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+        if (totalPlayTime < historyDurationMs) return
+
+        val pauseHistory = dataStore[PauseListenHistoryKey] ?: false
+        if (pauseHistory) return
+
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                database.dao().incrementTotalPlayTime(songId, totalPlayTime)
+                database.dao().insert(
+                    Event(
+                        songId = songId,
+                        timestamp = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        playTime = totalPlayTime,
+                    ),
+                )
+                Timber.tag(TAG).d("Recorded playback event songId=%s playTime=%dms", songId, totalPlayTime)
+            } catch (_: SQLException) {
+                // Song may not exist in database yet, ignore
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to record playback event for songId=%s", songId)
+            }
+        }
     }
 
     private fun triggerQueuePrefetch(reason: String) {

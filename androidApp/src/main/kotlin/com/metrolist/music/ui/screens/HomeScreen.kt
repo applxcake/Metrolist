@@ -12,23 +12,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,22 +63,26 @@ import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ChipsRow
 import com.metrolist.music.ui.components.ErrorBox
 import com.metrolist.music.ui.components.ForgottenFavoritesHorizontalGrid
+import com.metrolist.music.ui.components.MoodAndGenresCarousel
+import com.metrolist.music.ui.components.NewReleaseItem
 import com.metrolist.music.ui.components.QuickPicksHorizontalGrid
 import com.metrolist.music.ui.components.SectionTitle
+import com.metrolist.music.ui.components.SimilarToSection
 import com.metrolist.music.ui.components.SpeedDialGrid
-import com.metrolist.music.ui.components.YtGridItem
+import com.metrolist.music.ui.components.SquareImageCarousel
+import com.metrolist.music.ui.components.TrackItemCarousel
 import com.metrolist.music.ui.components.handleItemClick
 import com.metrolist.music.ui.utils.playQueue
 import com.metrolist.music.ui.utils.playSong
-import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.PlaylistItem
 import kotlinx.coroutines.CoroutineScope
 import org.koin.compose.viewmodel.koinViewModel
 import java.util.Calendar
 
 @OptIn(
-    ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class,
-    ExperimentalMaterial3ExpressiveApi::class
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
 fun HomeScreen(
@@ -86,8 +91,10 @@ fun HomeScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToAccount: () -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToHistory: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
+
     val authManager = AuthManager(LocalContext.current)
     val accountName by authManager.accountName.collectAsState(initial = "")
     val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
@@ -98,7 +105,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val isLoggedIn = AuthManager(LocalContext.current).isLoggedIn.collectAsState(false).value
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -114,8 +121,16 @@ fun HomeScreen(
 
     val selectedChip = uiState.selectedChip
 
-    LaunchedEffect(uiState.quickPicks) { quickPicksGridState.scrollToItem(0) }
-    LaunchedEffect(uiState.forgottenFavorites) { forgottenFavoritesGridState.scrollToItem(0) }
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+        }.collect { lastVisibleIndex ->
+            val len = listState.layoutInfo.totalItemsCount
+            if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
+                viewModel.loadMoreSections()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -138,10 +153,17 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { }) {
+                    IconButton(onClick = { /* TODO: make this work */ }) {
                         Icon(
                             Icons.Outlined.Notifications,
                             contentDescription = "Notifications",
+                        )
+                    }
+
+                    IconButton(onClick = onNavigateToHistory) {
+                        Icon(
+                            Icons.Outlined.History,
+                            contentDescription = "History",
                         )
                     }
 
@@ -191,39 +213,62 @@ fun HomeScreen(
                 isRefreshing = true
                 viewModel.refresh { isRefreshing = false }
             },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding()),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding()),
         ) {
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(
-                    bottom = padding.calculateBottomPadding() + NavigationBarHeight
-                ),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                contentPadding =
+                    PaddingValues(
+                        bottom = padding.calculateBottomPadding() + NavigationBarHeight,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 when {
                     uiState.isLoading -> {
                         item {
                             Column(
-                                modifier = Modifier
-                                    .fillParentMaxSize(),
+                                modifier =
+                                    Modifier
+                                        .fillParentMaxSize(),
                                 verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 ContainedLoadingIndicator()
                             }
                         }
                     }
 
-                    /* TODO: implement recap playlists and also new releases (it's already in the view model) */
-                    !uiState.isLoading && uiState.error.isNullOrBlank() -> {
-                        renderHomeSections(
+                    !uiState.error.isNullOrBlank() -> {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                            ) {
+                                Text("An error occurred :(")
+                                ErrorBox(uiState.error!!)
+                            }
+                        }
+                    }
+
+                    else -> {
+                        item {
+                            Column(modifier = Modifier.height(56.dp)) {
+                                ChipsRow(
+                                    chips = uiState.chips,
+                                    currentValue = selectedChip,
+                                    onValueUpdate = { chip -> viewModel.toggleChip(chip) },
+                                )
+                            }
+                        }
+
+                        renderHomeContent(
                             uiState = uiState,
-                            selectedChip = selectedChip,
-                            viewModel = viewModel,
                             onNavigateToAlbum = onNavigateToAlbum,
                             onNavigateToArtist = onNavigateToArtist,
                             onNavigateToPlaylist = onNavigateToPlaylist,
@@ -232,19 +277,8 @@ fun HomeScreen(
                             forgottenFavoritesGridState = forgottenFavoritesGridState,
                             playerConnection = playerConnection,
                             scope = scope,
-                            isLoggedIn = isLoggedIn
+                            isLoggedIn = isLoggedIn,
                         )
-                    }
-
-                    !uiState.error.isNullOrBlank() -> {
-                        item {
-                            Column(
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                Text("An error occurred :(")
-                                ErrorBox(uiState.error!!)
-                            }
-                        }
                     }
                 }
             }
@@ -252,11 +286,9 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-private fun LazyListScope.renderHomeSections(
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun LazyListScope.renderHomeContent(
     uiState: HomeViewModel.HomeUiState,
-    selectedChip: Chip?,
-    viewModel: HomeViewModel,
     onNavigateToAlbum: (String) -> Unit,
     onNavigateToArtist: (String) -> Unit,
     onNavigateToPlaylist: (String) -> Unit,
@@ -267,22 +299,21 @@ private fun LazyListScope.renderHomeSections(
     scope: CoroutineScope,
     isLoggedIn: Boolean,
 ) {
-    /* TODO: implement podcasts maybe? */
-
-    item {
-        ChipsRow(
-            chips = uiState.chips,
-            currentValue = selectedChip,
-            onValueUpdate = { chip -> viewModel.toggleChip(chip) },
-        )
+    fun playAll(items: List<com.metrolist.shared.model.YTItem>, title: String) {
+        val songs = items.filterIsInstance<com.metrolist.shared.model.SongItem>()
+        if (songs.isNotEmpty()) {
+            playQueue(songs, 0, playerConnection, queueTitle = title)
+        }
     }
 
-    if (uiState.quickPicks.isNotEmpty()) {
-        item { SectionTitle(title = "Speed dial") }
+    item {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp)
+        ) {
+            SectionTitle(title = "Speed dial")
 
-        item {
             SpeedDialGrid(
-                items = uiState.quickPicks,
+                items = uiState.speedDialItems,
                 playerConnection = playerConnection,
                 scope = scope,
                 onNavigateToAlbum = onNavigateToAlbum,
@@ -290,157 +321,38 @@ private fun LazyListScope.renderHomeSections(
                 onNavigateToPlaylist = onNavigateToPlaylist,
                 onNavigateToPodcast = onNavigateToPodcast,
             )
-        }
-    }
 
-    uiState.keepListening.takeIf { it.isNotEmpty() }?.let { kl ->
-        item { SectionTitle(title = "Keep listening") }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(kl) { _, item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = {
-                            handleItemClick(
-                                item,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope
-                            )
-                        },
-                    )
-                }
+            uiState.quickPicks.takeIf { it.isNotEmpty() }?.let { qp ->
+                SectionTitle(
+                    title = "Quick picks",
+                    onShuffleClick = {
+                        playQueue(
+                            qp.shuffled(),
+                            0,
+                            playerConnection,
+                            queueTitle = "Quick picks"
+                        )
+                    },
+                )
+
+                QuickPicksHorizontalGrid(
+                    songs = qp,
+                    gridState = quickPicksGridState,
+                    onPlaySong = { song ->
+                        playSong(song, playerConnection, scope)
+                    },
+                )
             }
-        }
-    }
 
-    uiState.quickPicks.takeIf { it.isNotEmpty() }?.let { qp ->
-        item {
-            SectionTitle(
-                title = "Quick picks",
-                onPlayAllClick = { playQueue(qp, 0, playerConnection, queueTitle = "Quick picks") },
-            )
-        }
+            uiState.keepListening.takeIf { it.isNotEmpty() }?.let { kl ->
+                SectionTitle(
+                    title = "Keep listening",
+                    onClick = { playAll(kl, "Keep listening") },
+                )
 
-        item {
-            QuickPicksHorizontalGrid(
-                songs = qp,
-                gridState = quickPicksGridState,
-                onPlaySong = { song ->
-                    playSong(song, playerConnection, scope)
-                },
-            )
-        }
-    }
-
-    /* TODO: make this a carousel */
-    uiState.userPlaylists.takeIf { it.isNotEmpty() && isLoggedIn }?.let { ap ->
-        item { SectionTitle(title = "Your YouTube library") }
-
-        // Prevent duplicate "Liked Music" playlists
-        val playlist = ap.filter { it.name !== "Liked Music" && !it.thumbnailUrl.isNullOrBlank() }
-
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(playlist.distinctBy { it.id }) { _, item ->
-                    YtGridItem(
-                        item = PlaylistItem(
-                            title = item.name,
-                            thumbnail = item.thumbnailUrl,
-                            id = item.id,
-                            author = item.author,
-                            songCount = item.songCount.toString()
-                        ),
-                        onClick = { onNavigateToPlaylist(item.id) },
-                    )
-                }
-            }
-        }
-    }
-
-    /* TODO: add a new releases section as shown on the figma riight here */
-
-    uiState.forgottenFavorites.takeIf { it.isNotEmpty() }?.let { ff ->
-        item {
-            SectionTitle(
-                title = "Forgotten favorites",
-                onPlayAllClick = { playQueue(ff, 0, playerConnection, queueTitle = "Forgotten favorites") },
-            )
-        }
-        item {
-            ForgottenFavoritesHorizontalGrid(
-                songs = ff,
-                gridState = forgottenFavoritesGridState,
-                onPlaySong = { song ->
-                    playSong(song, playerConnection, scope)
-                },
-            )
-        }
-    }
-
-    /* TODO: add support for "Music channels you may like" aswell as on the view model */
-
-    uiState.moodsAndGenres.takeIf { it.isNotEmpty() }?.let { mg ->
-        item { SectionTitle(title = "Mood and genres") }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(mg) { _, item ->
-                    FilterChip(
-                        selected = false,
-                        onClick = {
-                            handleItemClick(
-                                PlaylistItem(
-                                    id = item.id,
-                                    thumbnail = item.thumbnail,
-                                    title = item.name
-                                ),
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope
-                            )
-                        },
-                        label = { Text(item.name) },
-                    )
-                }
-            }
-        }
-    }
-
-    uiState.similarRecommendations.forEach { (artist, song) ->
-        item {
-            SectionTitle(
-                title = artist.title,
-                label = "Similar to",
-                thumbnailUrl = artist.thumbnail,
-                isArtistEndpoint = true,
-                onClick = {
-                    onNavigateToArtist(artist.id)
-                },
-            )
-        }
-
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(song) { _, item ->
-                    YtGridItem(item = item, onClick = {
+                SquareImageCarousel(
+                    items = kl,
+                    onItemClick = { item ->
                         handleItemClick(
                             item,
                             onNavigateToAlbum,
@@ -448,23 +360,175 @@ private fun LazyListScope.renderHomeSections(
                             onNavigateToPlaylist,
                             onNavigateToPodcast,
                             playerConnection,
-                            scope
+                            scope,
                         )
-                    })
-                }
+                    },
+                )
             }
-        }
-    }
 
-    uiState.communityPlaylist.takeIf { it.isNotEmpty() }?.let { cp ->
-        item { SectionTitle(title = "From the community") }
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(cp) { _, cpi ->
-                    YtGridItem(item = cpi, onClick = {
+            uiState.userPlaylists.takeIf { it.isNotEmpty() && isLoggedIn }?.let { ap ->
+                SectionTitle(title = "Your YouTube library")
+
+                SquareImageCarousel(
+                    items = ap.distinctBy { it.id }.map { item ->
+                        val subtitle =
+                            when {
+                                item.isAutoPlaylist -> "Auto playlist${item.songCount?.let { " · $it tracks" } ?: ""}"
+                                item.author != null -> "${item.author}${item.songCount?.let { " · $it tracks" } ?: ""}"
+                                else -> item.songCount?.let { "$it tracks" } ?: ""
+                            }
+
+                        val thumbnail =
+                            item.thumbnailUrl ?: when (item.name) {
+                                "Liked Music" -> "https://music.youtube.com/placeholder/liked_music"
+                                else -> null
+                            }
+
+                        PlaylistItem(
+                            title = item.name,
+                            thumbnail = thumbnail,
+                            id = item.id,
+                            author = subtitle,
+                            songCount = item.songCount?.toString(),
+                        )
+                    },
+                    onItemClick = { item -> onNavigateToPlaylist(item.id) },
+                )
+            }
+
+            uiState.newReleases.takeIf { it.isNotEmpty() }?.let { nr ->
+                SectionTitle(
+                    title = "New releases",
+                    onClick = { onNavigateToAlbum(nr.first().id) },
+                )
+
+                NewReleaseItem(
+                    album = nr.first(),
+                    onClick = { onNavigateToAlbum(nr.first().id) },
+                    onPlayClick = {
+                        nr.first().playlistId?.let { playlistId ->
+                            onNavigateToPlaylist(playlistId)
+                        } ?: onNavigateToAlbum(nr.first().id)
+                    },
+                )
+            }
+
+            uiState.forgottenFavorites.takeIf { it.isNotEmpty() }?.let { ff ->
+                SectionTitle(
+                    title = "Forgotten favorites",
+                    onShuffleClick = {
+                        val shuffled = ff.shuffled()
+                        playQueue(
+                            shuffled,
+                            0,
+                            playerConnection,
+                            queueTitle = "Forgotten favorites"
+                        )
+                    },
+                )
+
+                ForgottenFavoritesHorizontalGrid(
+                    songs = ff,
+                    gridState = forgottenFavoritesGridState,
+                    onPlaySong = { song ->
+                        playSong(song, playerConnection, scope)
+                    },
+                )
+            }
+
+            uiState.podcasts.takeIf { it.isNotEmpty() }?.let { pc ->
+                SectionTitle(title = "Podcasts for you")
+
+                SquareImageCarousel(
+                    items = pc,
+                    onItemClick = { item -> onNavigateToPodcast(item.id) },
+                )
+            }
+
+            uiState.recapPlaylists.takeIf { it.isNotEmpty() }?.let { rp ->
+                SectionTitle(title = "Recap")
+
+                SquareImageCarousel(
+                    items = rp,
+                    onItemClick = { item -> onNavigateToPlaylist(item.id) },
+                )
+            }
+
+            uiState.moodsAndGenres.takeIf { it.isNotEmpty() }?.let { mg ->
+                SectionTitle(title = "Mood and genres")
+
+                MoodAndGenresCarousel(
+                    genres = mg,
+                    onGenreClick = { genre ->
+                        handleItemClick(
+                            PlaylistItem(
+                                id = genre.id,
+                                thumbnail = genre.thumbnail,
+                                title = genre.name,
+                            ),
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                )
+            }
+
+            uiState.similarRecommendations.forEach { (artist, items) ->
+                SimilarToSection(
+                    artist = artist,
+                    onNavigateToArtist = onNavigateToArtist,
+                )
+                TrackItemCarousel(
+                    items = items,
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                )
+            }
+
+            uiState.trending.takeIf { it.isNotEmpty() }?.let { tr ->
+                SectionTitle(
+                    title = "Pop tube of the moment",
+                    onClick = { playAll(tr, "Pop tube of the moment") },
+                )
+
+                TrackItemCarousel(
+                    items = tr,
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                )
+            }
+
+            uiState.communityPlaylist.takeIf { it.isNotEmpty() }?.let { cp ->
+                SectionTitle(
+                    title = "From the community",
+                    onClick = { playAll(cp, "From the community") },
+                )
+
+                TrackItemCarousel(
+                    items = cp,
+                    onItemClick = { cpi ->
                         handleItemClick(
                             cpi,
                             onNavigateToAlbum,
@@ -472,39 +536,46 @@ private fun LazyListScope.renderHomeSections(
                             onNavigateToPlaylist,
                             onNavigateToPodcast,
                             playerConnection,
-                            scope
+                            scope,
                         )
-                    })
+                    },
+                )
+            }
+
+            uiState.sections.forEach { section ->
+                SectionTitle(
+                    title = section.title,
+                    label = section.subtitle,
+                    onClick = { playAll(section.items, section.title) },
+                )
+
+                TrackItemCarousel(
+                    items = section.items,
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                )
+            }
+
+            if (uiState.isLoadingMore) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ContainedLoadingIndicator()
                 }
             }
-        }
-    }
 
-    uiState.sections.forEach { section ->
-        item { SectionTitle(title = section.title, label = section.subtitle) }
-
-        item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                itemsIndexed(section.items) { _, item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = {
-                            handleItemClick(
-                                item,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope
-                            )
-                        },
-                    )
-                }
-            }
         }
     }
 }

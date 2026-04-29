@@ -73,6 +73,11 @@ object YouTubeMusicParser {
     private fun parseItem(item: JsonObject?): YTItem? {
         if (item == null) return null
         return try {
+            // Handle musicMultiRowListItemRenderer
+            if (item.containsKey("musicMultiRowListItemRenderer")) {
+                return parseMultiRowItem(item["musicMultiRowListItemRenderer"]?.jsonObject)
+            }
+            
             val flexColumns = item["flexColumns"]?.jsonArray
             val titleColumn = flexColumns?.getOrNull(0)?.jsonObject?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
             val title = titleColumn?.get("text")?.jsonObject?.get("runs")?.jsonArray?.get(0)?.jsonObject?.get("text")?.jsonPrimitive?.content ?: return null
@@ -88,7 +93,7 @@ object YouTubeMusicParser {
                 ?.get("thumbnail")?.jsonObject?.get("thumbnails")?.jsonArray?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.content
             
             // Enhance thumbnail quality by removing size constraints (e.g., =w120-h120-l90-rj)
-            thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=w1000-h1000")
 
             when {
                 videoId != null -> {
@@ -100,7 +105,7 @@ object YouTubeMusicParser {
                         val aBrowseId = run.jsonObject["navigationEndpoint"]?.jsonObject
                             ?.get("browseEndpoint")?.jsonObject?.get("browseId")?.jsonPrimitive?.content
                         val thumb = run.jsonObject["thumbnail"]?.jsonObject?.get("thumbnails")?.jsonArray?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.content
-                        if (text != null && text != " & " && text != ", " && text != " • ") {
+                        if (text != null && text != " & " && text != ", " && text != " \u2022 ") {
                             artists.add(ArtistTiny(aBrowseId, text, thumb))
                         }
                     }
@@ -116,6 +121,95 @@ object YouTubeMusicParser {
                     }
                 }
                 else -> null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+    
+    private fun parseMultiRowItem(item: JsonObject?): YTItem? {
+        if (item == null) return null
+        return try {
+            val title = item["title"]?.jsonObject?.get("runs")?.jsonArray?.get(0)?.jsonObject?.get("text")?.jsonPrimitive?.content
+                ?: item["secondTitle"]?.jsonObject?.get("runs")?.jsonArray?.get(0)?.jsonObject?.get("text")?.jsonPrimitive?.content
+                ?: return null
+            
+            val navigationEndpoint = item["onTap"]?.jsonObject
+                ?: item["navigationEndpoint"]?.jsonObject
+            
+            val videoId = navigationEndpoint?.get("watchEndpoint")?.jsonObject?.get("videoId")?.jsonPrimitive?.content
+            val browseId = navigationEndpoint?.get("browseEndpoint")?.jsonObject?.get("browseId")?.jsonPrimitive?.content
+            
+            var thumbnail = item["thumbnail"]?.jsonObject?.get("musicThumbnailRenderer")?.jsonObject
+                ?.get("thumbnail")?.jsonObject?.get("thumbnails")?.jsonArray?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.content
+            thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=w1000-h1000")
+            
+            // Extract duration from playbackProgress
+            val durationText = item["playbackProgress"]?.jsonObject
+                ?.get("musicPlaybackProgressRenderer")?.jsonObject
+                ?.get("durationText")?.jsonObject
+                ?.get("runs")?.jsonArray?.getOrNull(1)?.jsonObject
+                ?.get("text")?.jsonPrimitive?.content
+            val duration = durationText?.let { parseDuration(it) }
+            
+            when {
+                videoId != null -> {
+                    val artists = mutableListOf<ArtistTiny>()
+                    item["secondTitle"]?.jsonObject?.get("runs")?.jsonArray?.forEach { run ->
+                        val text = run.jsonObject["text"]?.jsonPrimitive?.content
+                        val aBrowseId = run.jsonObject["navigationEndpoint"]?.jsonObject
+                            ?.get("browseEndpoint")?.jsonObject?.get("browseId")?.jsonPrimitive?.content
+                        if (text != null) {
+                            artists.add(ArtistTiny(aBrowseId, text, null))
+                        }
+                    }
+                    SongItem(videoId, title, thumbnail, artists, null, duration)
+                }
+                browseId != null -> {
+                    if (browseId.startsWith("UC")) {
+                        ArtistItem(browseId, title, thumbnail)
+                    } else {
+                        PlaylistItem(browseId, title, thumbnail)
+                    }
+                }
+                else -> null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+    
+    private fun parseDuration(text: String): Long? {
+        // Parse duration strings like "15 min", "14 min 28 sec", "3:05"
+        return try {
+            when {
+                text.contains("hour") -> {
+                    val hours = Regex("(\\d+)\\s*hour").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    val mins = Regex("(\\d+)\\s*min").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    (hours * 3600 + mins * 60)
+                }
+                text.contains("min") && text.contains("sec") -> {
+                    val mins = Regex("(\\d+)\\s*min").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    val secs = Regex("(\\d+)\\s*sec").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    (mins * 60 + secs)
+                }
+                text.contains("min") -> {
+                    val mins = Regex("(\\d+)\\s*min").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    (mins * 60)
+                }
+                text.contains("sec") -> {
+                    val secs = Regex("(\\d+)\\s*sec").find(text)?.groupValues?.get(1)?.toLong() ?: 0
+                    secs
+                }
+                text.contains(":") -> {
+                    val parts = text.split(":")
+                    when (parts.size) {
+                        2 -> parts[0].toLong() * 60 + parts[1].toLong()
+                        3 -> parts[0].toLong() * 3600 + parts[1].toLong() * 60 + parts[2].toLong()
+                        else -> null
+                    }
+                }
+                else -> text.toLongOrNull()
             }
         } catch (e: Exception) {
             null

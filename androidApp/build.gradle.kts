@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "com.metrolist.music"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.metrolist.music"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 145
         versionName = "14.0.0-a1"
 
