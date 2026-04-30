@@ -11,7 +11,7 @@ kotlin {
     // Standard KMP configuration for Android
     android {
         namespace = "com.metrolist.shared"
-        compileSdk = 36
+        compileSdk = 37
         minSdk = 26
     }
 
