@@ -170,6 +170,15 @@ tasks.withType<JavaExec>().configureEach {
     }
 }
 
+val downloadKcef by tasks.registering(JavaExec::class) {
+    group = "Compose desktop tasks"
+    description = "Downloads the KCEF bundle used by the login webview."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.metrolist.desktop.tools.KcefDownloadMainKt")
+    workingDir = rootProject.projectDir
+    dependsOn(tasks.named("classes"))
+}
+
 compose.desktop {
     application {
         mainClass = "com.metrolist.desktop.MainKt"
