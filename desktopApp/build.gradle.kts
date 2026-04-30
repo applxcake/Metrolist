@@ -50,7 +50,7 @@ java {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
-    api("io.github.kevinnzou:compose-webview-multiplatform:2.0.3")
+    api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
     implementation(libs.material.icons.extended.desktop)
     implementation(libs.material3.desktop)
@@ -170,18 +170,10 @@ tasks.withType<JavaExec>().configureEach {
     }
 }
 
-val downloadKcef by tasks.registering(JavaExec::class) {
-    group = "Compose desktop tasks"
-    description = "Downloads the KCEF bundle used by the login webview."
-    classpath = sourceSets["main"].runtimeClasspath
-    mainClass.set("com.metrolist.desktop.tools.KcefDownloadMainKt")
-    workingDir = rootProject.projectDir
-    dependsOn(tasks.named("classes"))
-}
-
 compose.desktop {
     application {
         mainClass = "com.metrolist.desktop.MainKt"
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
         nativeDistributions {
             val formats =
