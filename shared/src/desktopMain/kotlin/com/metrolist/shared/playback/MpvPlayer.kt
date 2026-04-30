@@ -103,6 +103,9 @@ class MpvPlayer {
     val onEOF = _onEOF.asSharedFlow()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    
+    // Prevent EOF emission immediately after loading a file
+    private var lastLoadTime = 0L
 
     init {
         try {
@@ -129,7 +132,9 @@ class MpvPlayer {
                 val wasPlaying = _isPlaying.value
                 val currentlyPlaying = !idle && !paused
                 
-                if (wasPlaying && idle) {
+                val timeSinceLoad = System.currentTimeMillis() - lastLoadTime
+                // Only emit EOF if we're past the minimum load time (2 seconds for metadata/buffering)
+                if (wasPlaying && idle && timeSinceLoad > 2000) {
                     _onEOF.tryEmit(Unit)
                 }
                 
@@ -162,6 +167,7 @@ class MpvPlayer {
             println("[MpvPlayer] ERROR: handle is null")
             return
         }
+        lastLoadTime = System.currentTimeMillis()
         val result = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
         if (result != 0) {
             println("[MpvPlayer] ERROR: mpv_command failed with code $result")
@@ -205,6 +211,7 @@ class MpvPlayer {
             lib.mpv_set_property_string(h, "replaygain", "no")
         }
 
+        lastLoadTime = System.currentTimeMillis()
         val result = lib.mpv_command(h, arrayOf("loadfile", resource.url, "replace"))
         if (result != 0) {
             println("[MpvPlayer] ERROR: mpv_command failed with code $result")
@@ -212,18 +219,19 @@ class MpvPlayer {
             return
         } else if (appliedHeaders) {
             // Some mpv builds fail URL playback with injected headers; retry once without headers.
-            scheduleHeaderlessRetry(resource.url)
+            scheduleHeaderlessRetry(resource.url, lib, h)
         }
         _isPlaying.value = true
     }
 
-    private fun scheduleHeaderlessRetry(url: String) {
+    private fun scheduleHeaderlessRetry(url: String, lib: MpvLib, h: Pointer) {
         scope.launch {
-            delay(700)
-            val h = handle ?: return@launch
-            val lib = MpvLib.load() ?: return@launch
+            delay(1000)
             val idle = getPropertyString("idle-active") == "yes"
             val position = getPosition()
+            val duration = getDuration()
+            
+            // Only retry if still idle AND no progress has been made.
             if (idle && position <= 0.0) {
                 println("[MpvPlayer] load appears idle after headered request, retrying without headers")
                 lib.mpv_set_property_string(h, "http-header-fields", "")
