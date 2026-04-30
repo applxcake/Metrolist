@@ -13,7 +13,7 @@ android {
         applicationId = "com.metrolist.music"
         minSdk = 26
         targetSdk = 37
-        versionCode = 145
+        versionCode = 200 // high version code, since legacy android operates on <200 version codes
         versionName = "14.0.0-a1"
 
         androidResources.localeFilters += listOf("en")
