@@ -1,3 +1,7 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
 @file:OptIn(InternalCoroutinesApi::class)
 @file:Suppress("FunctionName")
 package com.metrolist.shared.playback
@@ -333,10 +337,26 @@ class MpvPlayer {
     fun getDuration(): Double = getPropertyString("duration")?.toDoubleOrNull() ?: 0.0
 
     fun release() {
-        scope.cancel()
-        handle?.let {
-            MpvLib.load()?.mpv_terminate_destroy(it)
+        val h = handle
+        if (h != null) {
+            try {
+                val lib = MpvLib.load()
+                if (lib != null) {
+                    // Stop playback first
+                    lib.mpv_command(h, arrayOf("stop"))
+                    // Give mpv time to clean up internal state
+                    Thread.sleep(100)
+                }
+            } catch (_: Exception) {
+            }
+            scope.cancel()
+            try {
+                MpvLib.load()?.mpv_terminate_destroy(h)
+            } catch (_: Exception) {
+            }
             handle = null
+        } else {
+            scope.cancel()
         }
     }
 }

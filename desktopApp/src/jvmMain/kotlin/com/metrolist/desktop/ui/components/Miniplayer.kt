@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -11,18 +16,7 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
@@ -34,14 +28,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +62,7 @@ fun MiniplayerWindow() {
     }
 
     val seedColor = AppState.seedColor
-    val isNightMode = AppState.pureBlackMiniPlayer
+    val isNightMode = AppState.pureBlack
 
     Window(
         onCloseRequest = { AppState.showMiniplayer = false },
@@ -117,7 +104,7 @@ private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
                 modifier = Modifier.fillMaxSize().blur(250.dp),
                 shape = RoundedCornerShape(0.dp)
             )
-            
+
             // Tint/Opacity layer - Increased alpha for lower transparency
             // Remove overlay in expanded mode (focus mode) so album art is not hidden
             if (!AppState.miniplayerFocusMode) {
@@ -169,7 +156,11 @@ private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
                         )
                         val album = AppState.currentTrack?.album
                         if (album != null && album.name.isNotBlank()) {
-                            Text(" • ", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+                            Text(
+                                " • ",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 text = album.name,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -196,13 +187,23 @@ private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
                     onClick = { AppState.toggleMiniplayerFocusMode() },
                     modifier = Modifier.size(24.dp)
                 ) {
-                    Icon(Icons.Outlined.Fullscreen, null, modifier = Modifier.size(16.dp), tint = colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Outlined.Fullscreen,
+                        null,
+                        modifier = Modifier.size(16.dp),
+                        tint = colorScheme.onSurfaceVariant
+                    )
                 }
                 IconButton(
                     onClick = { AppState.showMiniplayer = false },
                     modifier = Modifier.size(24.dp)
                 ) {
-                    Icon(Icons.Outlined.Close, null, modifier = Modifier.size(16.dp), tint = colorScheme.onSurfaceVariant)
+                    Icon(
+                        Icons.Outlined.Close,
+                        null,
+                        modifier = Modifier.size(16.dp),
+                        tint = colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -268,7 +269,12 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
                             onClick = { AppState.toggleMiniplayerFocusMode() },
                             modifier = Modifier.size(24.dp)
                         ) {
-                            Icon(Icons.Outlined.FullscreenExit, null, modifier = Modifier.size(18.dp), tint = Color.White)
+                            Icon(
+                                Icons.Outlined.FullscreenExit,
+                                null,
+                                modifier = Modifier.size(18.dp),
+                                tint = Color.White
+                            )
                         }
                         IconButton(
                             onClick = { AppState.showMiniplayer = false },
@@ -308,7 +314,12 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
                             horizontalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             IconButton(onClick = { AppState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(28.dp), tint = Color.White)
+                                Icon(
+                                    Icons.Rounded.SkipPrevious,
+                                    null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = Color.White
+                                )
                             }
 
                             Surface(
@@ -379,7 +390,11 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             onClick = { AppState.skipPrevious() },
             shape = RoundedCornerShape(50),
             interactionSource = backInteractionSource,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colorScheme.surfaceContainerHighest.copy(alpha = 1.0f), contentColor = colorScheme.onSurface),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = colorScheme.surfaceContainerHighest.copy(
+                    alpha = 1.0f
+                ), contentColor = colorScheme.onSurface
+            ),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight)
         ) { Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
 
@@ -400,7 +415,11 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             onClick = { AppState.skipNext() },
             shape = RoundedCornerShape(50),
             interactionSource = nextInteractionSource,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colorScheme.surfaceContainerHighest.copy(alpha = 1.0f), contentColor = colorScheme.onSurface),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = colorScheme.surfaceContainerHighest.copy(
+                    alpha = 1.0f
+                ), contentColor = colorScheme.onSurface
+            ),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight)
         ) { Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
     }

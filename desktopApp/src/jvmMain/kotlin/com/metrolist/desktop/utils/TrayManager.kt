@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.AppState
@@ -5,19 +10,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import java.awt.*
-import java.awt.image.BufferedImage
-import javax.imageio.ImageIO
-import javax.swing.SwingUtilities
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.awt.MouseInfo
-import javax.swing.JPopupMenu
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
 import javax.swing.JMenuItem
-import javax.swing.BorderFactory
 import javax.swing.JWindow
-import javax.swing.PopupFactory
-import javax.swing.plaf.ColorUIResource
+import javax.swing.SwingUtilities
 import javax.swing.UIManager
+import javax.swing.plaf.ColorUIResource
 import kotlin.math.roundToInt
 
 /**
@@ -34,6 +35,7 @@ object TrayManager {
     private var cachedPlayingIcon: Image? = null
     private var cachedPausedIcon: Image? = null
     private var isDarkTheme: Boolean = false
+
     // Optional theme override (set from Compose side)
     private var useThemeColors: Boolean = false
     private var themeBgColor: Color? = null
@@ -104,6 +106,7 @@ object TrayManager {
 
                     result.contains("0x0") // Dark theme = 0, Light theme = 1
                 }
+
                 osName.contains("mac") -> {
                     // Check macOS appearance
                     val result = Runtime.getRuntime()
@@ -112,6 +115,7 @@ object TrayManager {
 
                     result.trim().equals("Dark", ignoreCase = true)
                 }
+
                 else -> {
                     // Linux/other - Default to light theme
                     false
@@ -318,8 +322,14 @@ object TrayManager {
                 // Transparent window so our rounded content defines corners
                 background = Color(0, 0, 0, 0)
                 // Make window focusable so focus loss events fire when user clicks other apps
-                try { setFocusableWindowState(true) } catch (_: Exception) {}
-                try { setType(Window.Type.POPUP) } catch (_: Exception) {}
+                try {
+                    setFocusableWindowState(true)
+                } catch (_: Exception) {
+                }
+                try {
+                    setType(Window.Type.POPUP)
+                } catch (_: Exception) {
+                }
             }
 
             // Content panel paints rounded background
@@ -344,21 +354,30 @@ object TrayManager {
             }
 
             // Selection background color
-            val selectionBg = if (isDarkTheme || (useThemeColors && ((themeBgColor?.let { it.rgb and 0xFFFFFF }?.let { Color(it).red } ?: 0) < 128))) {
-                bgColor.brighter()
-            } else {
-                bgColor.darker()
-            }
+            val selectionBg =
+                if (isDarkTheme || (useThemeColors && ((themeBgColor?.let { it.rgb and 0xFFFFFF }?.let { Color(it).red }
+                        ?: 0) < 128))) {
+                    bgColor.brighter()
+                } else {
+                    bgColor.darker()
+                }
 
             // Helper to add a labeled row with hover and click
-            fun addRow(text: String, enabled: Boolean = true, action: (() -> Unit)? = null, fontStyle: Int = Font.PLAIN, fgOverride: Color? = null) {
+            fun addRow(
+                text: String,
+                enabled: Boolean = true,
+                action: (() -> Unit)? = null,
+                fontStyle: Int = Font.PLAIN,
+                fgOverride: Color? = null
+            ) {
                 val label = javax.swing.JLabel(text).apply {
                     foreground = fgOverride ?: fgColor
                     font = Font("Segoe UI", fontStyle, 12)
                     isOpaque = false
                     alignmentX = java.awt.Component.LEFT_ALIGNMENT
                     border = javax.swing.border.EmptyBorder(6, 6, 6, 6)
-                    cursor = if (enabled && action != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
+                    cursor =
+                        if (enabled && action != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
                 }
                 if (enabled && action != null) {
                     label.addMouseListener(object : java.awt.event.MouseAdapter() {
@@ -367,15 +386,23 @@ object TrayManager {
                             label.isOpaque = true
                             label.repaint()
                         }
+
                         override fun mouseExited(e: java.awt.event.MouseEvent?) {
                             label.isOpaque = false
                             label.repaint()
                         }
+
                         override fun mousePressed(e: java.awt.event.MouseEvent?) {
-                            try { action() } catch (_: Exception) {}
+                            try {
+                                action()
+                            } catch (_: Exception) {
+                            }
                             // hide
                             SwingUtilities.invokeLater {
-                                try { menuWindow.isVisible = false } catch (_: Exception) {}
+                                try {
+                                    menuWindow.isVisible = false
+                                } catch (_: Exception) {
+                                }
                             }
                         }
                     })
@@ -420,7 +447,9 @@ object TrayManager {
 
             // separator
             content.add(javax.swing.JSeparator(javax.swing.SwingConstants.HORIZONTAL).apply {
-                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize = java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize =
+                java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX =
+                java.awt.Component.LEFT_ALIGNMENT
             })
 
             // Window controls
@@ -430,13 +459,17 @@ object TrayManager {
 
             // separator
             content.add(javax.swing.JSeparator(javax.swing.SwingConstants.HORIZONTAL).apply {
-                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize = java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize =
+                java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX =
+                java.awt.Component.LEFT_ALIGNMENT
             })
 
             // App controls
             addRow("Settings", action = { showSettings() })
             content.add(javax.swing.JSeparator(javax.swing.SwingConstants.HORIZONTAL).apply {
-                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize = java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                foreground = borderColor; background = borderColor; isOpaque = true; preferredSize =
+                java.awt.Dimension(1, 1); maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2); alignmentX =
+                java.awt.Component.LEFT_ALIGNMENT
             })
             addRow("Quit Metrolist", action = { quitApplication() })
 
@@ -457,7 +490,8 @@ object TrayManager {
                 menuWindow.requestFocus()
                 content.isFocusable = true
                 content.requestFocusInWindow()
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
 
             // Add global mouse listener to dismiss the menu when clicking outside
             var awtListener: java.awt.event.AWTEventListener? = null
@@ -467,28 +501,45 @@ object TrayManager {
                         if (ev is java.awt.event.MouseEvent && ev.id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
                             val ex = ev.xOnScreen
                             val ey = ev.yOnScreen
-                            val bounds = java.awt.Rectangle(menuWindow.x, menuWindow.y, menuWindow.width, menuWindow.height)
+                            val bounds =
+                                java.awt.Rectangle(menuWindow.x, menuWindow.y, menuWindow.width, menuWindow.height)
                             if (!bounds.contains(ex, ey)) {
                                 SwingUtilities.invokeLater {
-                                    try { menuWindow.isVisible = false } catch (_: Exception) {}
-                                    try { java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) } catch (_: Exception) {}
+                                    try {
+                                        menuWindow.isVisible = false
+                                    } catch (_: Exception) {
+                                    }
+                                    try {
+                                        java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener)
+                                    } catch (_: Exception) {
+                                    }
                                 }
                             }
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                    }
                 }
             }
             try {
-                java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(awtListener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
-            } catch (_: Exception) {}
+                java.awt.Toolkit.getDefaultToolkit()
+                    .addAWTEventListener(awtListener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
+            } catch (_: Exception) {
+            }
 
             // Also hide when the menu window loses focus (robust fallback)
             menuWindow.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
                 override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {}
                 override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
                     SwingUtilities.invokeLater {
-                        try { menuWindow.isVisible = false } catch (_: Exception) {}
-                        try { if (awtListener != null) java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener) } catch (_: Exception) {}
+                        try {
+                            menuWindow.isVisible = false
+                        } catch (_: Exception) {
+                        }
+                        try {
+                            if (awtListener != null) java.awt.Toolkit.getDefaultToolkit()
+                                .removeAWTEventListener(awtListener)
+                        } catch (_: Exception) {
+                        }
                     }
                 }
             })

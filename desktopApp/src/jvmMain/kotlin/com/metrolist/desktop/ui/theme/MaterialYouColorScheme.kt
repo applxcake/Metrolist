@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.theme
 
 import androidx.compose.material3.ColorScheme
@@ -6,10 +11,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 
-// Reference: https://github.com/material-foundation/material-color-utilities
+
 
 object MaterialYouColorScheme {
-    // Converts ARGB int to Compose Color
+    
     private fun argbToColor(argb: Int): Color = Color(
         red = ((argb shr 16) and 0xFF) / 255f,
         green = ((argb shr 8) and 0xFF) / 255f,
@@ -17,7 +22,7 @@ object MaterialYouColorScheme {
         alpha = ((argb ushr 24) and 0xFF) / 255f
     )
 
-    // Converts Compose Color to ARGB int
+    
     private fun colorToArgb(color: Color): Int {
         val a = (color.alpha * 255).roundToInt()
         val r = (color.red * 255).roundToInt()
@@ -26,7 +31,7 @@ object MaterialYouColorScheme {
         return (a shl 24) or (r shl 16) or (g shl 8) or b
     }
 
-    // Helper: Convert Compose Color to HCT
+    
     private fun colorToHct(color: Color): FloatArray {
         val r = color.red
         val g = color.green
@@ -45,7 +50,7 @@ object MaterialYouColorScheme {
         return floatArrayOf((h + 360f) % 360f, s * 100f, l * 100f)
     }
 
-    // Convert HCT to Compose Color
+    
     private fun hctToColor(hue: Float, chroma: Float, tone: Float): Color {
         val c = (1f - Math.abs(2 * (tone / 100f) - 1f)) * (chroma / 100f)
         val x = c * (1f - Math.abs((hue / 60f) % 2 - 1f))
@@ -61,11 +66,11 @@ object MaterialYouColorScheme {
         return Color((r1 + m).coerceIn(0f, 1f), (g1 + m).coerceIn(0f, 1f), (b1 + m).coerceIn(0f, 1f), 1f)
     }
 
-    // Generate from a seed color
+    
     fun darkScheme(seed: Color): ColorScheme {
         val hct = colorToHct(seed)
         val hue = hct[0]
-        val chroma = hct[1].coerceIn(16f, 48f) 
+        val chroma = hct[1].coerceIn(16f, 48f)
 
         val primary = hctToColor(hue, chroma, 80f)
         val onPrimary = hctToColor(hue, 8f, 20f)
@@ -108,7 +113,7 @@ object MaterialYouColorScheme {
         )
     }
 
-    // Light mode, unused
+    
     fun lightScheme(seed: Color): ColorScheme {
         val hct = colorToHct(seed)
         val hue = hct[0]

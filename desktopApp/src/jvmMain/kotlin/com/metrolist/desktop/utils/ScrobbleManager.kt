@@ -1,13 +1,14 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.SongItem
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import kotlin.math.min
 
 class ScrobbleManager(
@@ -96,7 +97,7 @@ class ScrobbleManager(
 
     private fun scrobbleSong(song: SongItem) {
         if (!AppState.prefs.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
-        
+
         scope.launch(Dispatchers.IO) {
             LastFM.scrobble(
                 httpClient = AppState.client,

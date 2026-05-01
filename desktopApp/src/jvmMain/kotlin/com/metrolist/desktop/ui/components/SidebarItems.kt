@@ -1,17 +1,29 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 @file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -22,18 +34,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.NavItem
+import com.metrolist.shared.model.PlaylistItem
 
-/**
- * Sidebar item components extracted from Main.kt
- * Provides various playlist and navigation item display modes
- */
 
-/**
- * Navigation item for editing mode with drag handle and visibility toggle
- */
+
+
 @Composable
 fun EditingSidebarNavItem(
     navItem: NavItem,
@@ -78,9 +85,7 @@ fun EditingSidebarNavItem(
     }
 }
 
-/**
- * Playlist item for editing mode with drag handle and visibility toggle
- */
+
 @Composable
 fun EditingPlaylistItem(
     playlist: PlaylistItem,
@@ -122,9 +127,7 @@ fun EditingPlaylistItem(
     }
 }
 
-/**
- * Standard playlist entry for list view with hover effects
- */
+
 @Composable
 fun SidebarPlaylistEntry(
     playlist: PlaylistItem,
@@ -153,7 +156,7 @@ fun SidebarPlaylistEntry(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Thumbnail with hover play overlay
+        
         PlaylistThumbnailWithOverlay(
             thumbnailUrl = playlist.thumbnail,
             shape = thumbShape,
@@ -194,9 +197,7 @@ fun SidebarPlaylistEntry(
     }
 }
 
-/**
- * Grid view playlist entry with square thumbnail
- */
+
 @Composable
 fun SidebarPlaylistGridEntry(
     playlist: PlaylistItem,
@@ -249,9 +250,7 @@ fun SidebarPlaylistGridEntry(
     }
 }
 
-/**
- * Collapsed playlist thumbnail for compact sidebar
- */
+
 @Composable
 fun CollapsedPlaylistThumb(
     playlist: PlaylistItem,
@@ -288,9 +287,7 @@ fun CollapsedPlaylistThumb(
     }
 }
 
-/**
- * Reusable component for playlist thumbnail with hover play overlay
- */
+
 @Composable
 private fun PlaylistThumbnailWithOverlay(
     thumbnailUrl: String?,
@@ -317,9 +314,7 @@ private fun PlaylistThumbnailWithOverlay(
     }
 }
 
-/**
- * Play overlay box for hover effects
- */
+
 @Composable
 private fun BoxScope.PlayOverlayBox(
     hoverAlpha: Float,

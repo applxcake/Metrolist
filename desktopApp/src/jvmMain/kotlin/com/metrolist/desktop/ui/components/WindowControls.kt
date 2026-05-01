@@ -1,4 +1,10 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 @file:OptIn(ExperimentalMaterial3Api::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.background
@@ -6,22 +12,26 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.FilterNone
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.unit.IntOffset
 import com.metrolist.desktop.state.AppState
 
-/**
- * Standard Windows-style controls for title bar
- * Extracted from Main.kt to reduce file size and improve reusability
- */
+
 @Composable
 fun WindowControls(
     onClose: () -> Unit,
@@ -80,9 +90,7 @@ fun WindowControls(
     }
 }
 
-/**
- * Floating circular window controls for layouts without title bar
- */
+
 @Composable
 fun FloatingWindowControls(
     onClose: () -> Unit,
@@ -137,9 +145,7 @@ fun FloatingWindowControls(
     }
 }
 
-/**
- * Floating sidebar controls for layouts without title bar
- */
+
 @Composable
 fun FloatingSidebarControls(
     onToggleSidebar: () -> Unit,
@@ -158,7 +164,12 @@ fun FloatingSidebarControls(
             onClick = onToggleSidebar
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Menu, "Toggle sidebar", modifier = Modifier.size(16.dp), tint = colorScheme.onSurface)
+                Icon(
+                    Icons.Default.Menu,
+                    "Toggle sidebar",
+                    modifier = Modifier.size(16.dp),
+                    tint = colorScheme.onSurface
+                )
             }
         }
         if (isSidebarExpanded) {
@@ -183,10 +194,7 @@ fun FloatingSidebarControls(
     }
 }
 
-/**
- * Overlay window controls that appear in fullscreen/expanded mode
- * Semi-transparent buttons positioned at top-right corner
- */
+
 @Composable
 fun OverlayWindowControls(
     onClose: () -> Unit,
@@ -253,10 +261,7 @@ fun OverlayWindowControls(
     }
 }
 
-/**
- * Floating account panel popup
- * Extracted from Main.kt for better organization
- */
+
 @Composable
 fun FloatingAccountPanel(
     colorScheme: ColorScheme,
@@ -272,7 +277,7 @@ fun FloatingAccountPanel(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.PopupProperties(focusable = false)
     ) {
-        // Use the FullAccountMenuPanel component that already exists
+        
         com.metrolist.desktop.ui.layouts.FullAccountMenuPanel(
             colorScheme = colorScheme,
             onDismiss = onDismiss

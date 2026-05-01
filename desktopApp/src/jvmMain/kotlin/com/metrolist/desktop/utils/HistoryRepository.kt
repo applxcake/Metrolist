@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.model.SongItem
@@ -10,7 +15,7 @@ data class HistoryEntry(
     val title: String,
     val artists: String,
     val thumbnailUrl: String?,
-    val playedAt: Long  // epoch millis
+    val playedAt: Long  
 )
 
 data class HistoryStat(
@@ -38,7 +43,8 @@ object HistoryRepository {
         Class.forName("org.sqlite.JDBC")
         DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").also { conn ->
             conn.createStatement().use { stmt ->
-                stmt.execute("""
+                stmt.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS play_history (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         song_id TEXT NOT NULL,
@@ -47,7 +53,8 @@ object HistoryRepository {
                         thumbnail_url TEXT,
                         played_at INTEGER NOT NULL
                     )
-                """.trimIndent())
+                """.trimIndent()
+                )
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
             }
@@ -66,13 +73,14 @@ object HistoryRepository {
                 stmt.setLong(5, System.currentTimeMillis())
                 stmt.executeUpdate()
             }
-            // Keep only the most recent 2000 entries
+            
             connection.createStatement().use { stmt ->
                 stmt.execute(
                     "DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played_at DESC LIMIT 2000)"
                 )
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = try {
@@ -84,19 +92,22 @@ object HistoryRepository {
             buildList {
                 while (rs.next()) add(
                     HistoryEntry(
-                        songId      = rs.getString("song_id"),
-                        title       = rs.getString("title"),
-                        artists     = rs.getString("artists"),
+                        songId = rs.getString("song_id"),
+                        title = rs.getString("title"),
+                        artists = rs.getString("artists"),
                         thumbnailUrl = rs.getString("thumbnail_url"),
-                        playedAt    = rs.getLong("played_at")
+                        playedAt = rs.getLong("played_at")
                     )
                 )
             }
         }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     fun getMostPlayed(limit: Int = 20, sinceMs: Long = 0L): List<HistoryStat> = try {
-        connection.prepareStatement("""
+        connection.prepareStatement(
+            """
             SELECT song_id, title, artists, thumbnail_url,
                    COUNT(*) AS play_count, MAX(played_at) AS last_played
             FROM play_history
@@ -104,24 +115,27 @@ object HistoryRepository {
             GROUP BY song_id
             ORDER BY play_count DESC, last_played DESC
             LIMIT ?
-        """.trimIndent()).use { stmt ->
+        """.trimIndent()
+        ).use { stmt ->
             stmt.setLong(1, sinceMs)
             stmt.setInt(2, limit)
             val rs = stmt.executeQuery()
             buildList {
                 while (rs.next()) add(
                     HistoryStat(
-                        songId      = rs.getString("song_id"),
-                        title       = rs.getString("title"),
-                        artists     = rs.getString("artists"),
+                        songId = rs.getString("song_id"),
+                        title = rs.getString("title"),
+                        artists = rs.getString("artists"),
                         thumbnailUrl = rs.getString("thumbnail_url"),
-                        playCount   = rs.getInt("play_count"),
+                        playCount = rs.getInt("play_count"),
                         lastPlayedAt = rs.getLong("last_played")
                     )
                 )
             }
         }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     fun getArtistStats(limit: Int = 20, sinceMs: Long = 0L): List<ArtistStat> = try {
         val rows = connection.prepareStatement(
@@ -138,14 +152,17 @@ object HistoryRepository {
             .sortedByDescending { it.value }
             .take(limit)
             .map { ArtistStat(it.key, it.value) }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     fun clearHistory() {
         try {
             connection.createStatement().use { stmt ->
                 stmt.execute("DELETE FROM play_history")
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     fun getRecentHistorySince(sinceMs: Long, limit: Int = 2000): List<HistoryEntry> = try {
@@ -158,14 +175,16 @@ object HistoryRepository {
             buildList {
                 while (rs.next()) add(
                     HistoryEntry(
-                        songId       = rs.getString("song_id"),
-                        title        = rs.getString("title"),
-                        artists      = rs.getString("artists"),
+                        songId = rs.getString("song_id"),
+                        title = rs.getString("title"),
+                        artists = rs.getString("artists"),
                         thumbnailUrl = rs.getString("thumbnail_url"),
-                        playedAt     = rs.getLong("played_at")
+                        playedAt = rs.getLong("played_at")
                     )
                 )
             }
         }
-    } catch (_: Exception) { emptyList() }
+    } catch (_: Exception) {
+        emptyList()
+    }
 }

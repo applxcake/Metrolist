@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.theme
 
 import androidx.compose.ui.graphics.Color
@@ -6,7 +11,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-// All icons use Color.Black as fill so they can be tinted by Icon composable
+
 
 val MetrolistShareIcon: ImageVector
     get() = ImageVector.Builder(
@@ -46,7 +51,7 @@ val MetrolistSkipPreviousIcon: ImageVector
         viewportWidth = 24f,
         viewportHeight = 24f
     ).path(fill = SolidColor(Color.Black)) {
-        // Thick rounded pill bar
+        
         moveTo(7f, 5f)
         curveTo(5.34f, 5f, 4f, 6.34f, 4f, 8f)
         verticalLineToRelative(8f)
@@ -55,7 +60,7 @@ val MetrolistSkipPreviousIcon: ImageVector
         verticalLineTo(8f)
         curveTo(10f, 6.34f, 8.66f, 5f, 7f, 5f)
         close()
-        // Rounded triangle pointing left
+        
         moveTo(20f, 5f)
         curveTo(20.5f, 5f, 21f, 5.3f, 21f, 5.8f)
         verticalLineToRelative(12.4f)
@@ -76,7 +81,7 @@ val MetrolistSkipNextIcon: ImageVector
         viewportWidth = 24f,
         viewportHeight = 24f
     ).path(fill = SolidColor(Color.Black)) {
-        // Thick rounded pill bar
+        
         moveTo(17f, 5f)
         curveTo(18.66f, 5f, 20f, 6.34f, 20f, 8f)
         verticalLineToRelative(8f)
@@ -85,7 +90,7 @@ val MetrolistSkipNextIcon: ImageVector
         verticalLineTo(8f)
         curveTo(14f, 6.34f, 15.34f, 5f, 17f, 5f)
         close()
-        // Rounded triangle pointing right
+        
         moveTo(4f, 5f)
         curveTo(4.5f, 5f, 5f, 5.3f, 5f, 5.8f)
         verticalLineToRelative(12.4f)
@@ -106,8 +111,8 @@ val MetrolistPauseIcon: ImageVector
         viewportWidth = 24f,
         viewportHeight = 24f
     ).path(fill = SolidColor(Color.Black)) {
-        // Thick rounded pill-shaped bars for pause
-        // Left bar
+        
+        
         moveTo(6f, 4f)
         curveTo(4.9f, 4f, 4f, 4.9f, 4f, 6f)
         verticalLineTo(18f)
@@ -116,7 +121,7 @@ val MetrolistPauseIcon: ImageVector
         verticalLineTo(6f)
         curveTo(8f, 4.9f, 7.1f, 4f, 6f, 4f)
         close()
-        // Right bar
+        
         moveTo(18f, 4f)
         curveTo(16.9f, 4f, 16f, 4.9f, 16f, 6f)
         verticalLineTo(18f)
@@ -135,7 +140,7 @@ val MetrolistPlayArrowIcon: ImageVector
         viewportWidth = 24f,
         viewportHeight = 24f
     ).path(fill = SolidColor(Color.Black)) {
-        // Thick rounded play triangle
+        
         moveTo(8f, 4f)
         curveTo(6.5f, 3f, 4.5f, 4f, 4.5f, 5.5f)
         verticalLineTo(18.5f)

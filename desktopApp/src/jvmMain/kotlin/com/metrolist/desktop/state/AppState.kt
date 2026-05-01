@@ -1,6 +1,12 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 @file:Suppress("UNUSED_VARIABLE", "NAME_SHADOWING", "UNUSED_PARAMETER")
 
 package com.metrolist.desktop.state
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,13 +19,7 @@ import com.metrolist.desktop.listentogether.ListenTogetherClient
 import com.metrolist.desktop.listentogether.ListenTogetherManager
 import com.metrolist.desktop.ui.components.parseLrc
 import com.metrolist.desktop.ui.screens.LibraryViewType
-import com.metrolist.desktop.utils.DiscordRPCManager
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.DownloadedFile
-import com.metrolist.desktop.utils.HistoryEntry
-import com.metrolist.desktop.utils.HistoryRepository
-import com.metrolist.desktop.utils.HistoryStat
-import com.metrolist.desktop.utils.ScrobbleManager
+import com.metrolist.desktop.utils.*
 import com.metrolist.shared.api.LyricsWithProvider
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.*
@@ -30,14 +30,9 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import java.awt.Desktop
 import java.awt.Toolkit
@@ -50,6 +45,7 @@ enum class ThemeMode {
     LIGHT,
     DARK,
     AUTO, // Follows system theme
+    PURE_BLACK, // Pure black dark mode
 }
 
 enum class AppLayout {
@@ -424,7 +420,8 @@ object AppState {
         artistBannerCache.remove(artistId)
     }
 
-    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
+    fun getCustomArtistBanner(artistId: String): String? =
+        customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
 
     val player = MusicPlayer()
     val queue = MusicQueue()
@@ -541,7 +538,7 @@ object AppState {
     var discordRpcButton1Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
     var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
     var shuffleEnabled by mutableStateOf(prefs.getBoolean("SHUFFLE_ENABLED", false))
-    
+
     fun toggleShuffle() {
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
@@ -552,6 +549,7 @@ object AppState {
         } catch (_: Exception) {
         }
     }
+
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     fun cycleRepeatMode() {
@@ -627,14 +625,27 @@ object AppState {
     var discordRpcButton1Text by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON1_TEXT", "Listen on YouTube Music"))
     var discordRpcButton2Text by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON2_TEXT", "Visit Metrolist"))
     var discordRpcAppIdPref by mutableStateOf(prefs.get("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
-    var discordRpcButton1Url by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON1_URL", "https://music.youtube.com/watch?v={video_id}"))
-    var discordRpcButton2Url by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON2_URL", "https://github.com/MetrolistGroup/Metrolist"))
+    var discordRpcButton1Url by mutableStateOf(
+        prefs.get(
+            "DISCORD_RPC_BUTTON1_URL",
+            "https://music.youtube.com/watch?v={video_id}"
+        )
+    )
+    var discordRpcButton2Url by mutableStateOf(
+        prefs.get(
+            "DISCORD_RPC_BUTTON2_URL",
+            "https://github.com/MetrolistGroup/Metrolist"
+        )
+    )
     var discordRpcShowArtistIcon by mutableStateOf(prefs.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
 
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled
         prefs.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
-        try { prefs.flush() } catch (_: Exception) {}
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
     }
 
     // Sidebar Navigation items
@@ -677,10 +688,10 @@ object AppState {
             }
         }
     }
-    
+
     var likedSongs by mutableStateOf(loadLikedSongs())
         private set
-    
+
     private fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
@@ -696,7 +707,7 @@ object AppState {
             }
         }
     }
-    
+
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
@@ -801,14 +812,14 @@ object AppState {
                                     ArtistSource.YOUTUBE -> {
                                         existingThumb
                                             ?: (
-                                                if (!artistId.isNullOrEmpty()) {
-                                                    GlobalYouTubeRepository.instance.fetchArtistThumbnail(
-                                                        artistId,
+                                                    if (!artistId.isNullOrEmpty()) {
+                                                        GlobalYouTubeRepository.instance.fetchArtistThumbnail(
+                                                            artistId,
+                                                        )
+                                                    } else {
+                                                        null
+                                                    }
                                                     )
-                                                } else {
-                                                    null
-                                                }
-                                            )
                                     }
 
                                     ArtistSource.ITUNES -> {
@@ -1029,7 +1040,8 @@ object AppState {
     private suspend fun fetchDuckDuckGoIcon(name: String): String? =
         try {
             val encodedName = name.replace(" ", "+")
-            val response = client.get("https://duckduckgo.com/i.js?q=$encodedName+artist+music&o=json&p=1&s=0").bodyAsText()
+            val response =
+                client.get("https://duckduckgo.com/i.js?q=$encodedName+artist+music&o=json&p=1&s=0").bodyAsText()
             val regex = Regex("\"image\":\"([^\"]+)\"")
             regex
                 .find(response)
@@ -1311,7 +1323,6 @@ object AppState {
 
     // Theme Settings
     var pureBlack by mutableStateOf(prefs.getBoolean("PURE_BLACK", false))
-    var pureBlackMiniPlayer by mutableStateOf(prefs.getBoolean("PURE_BLACK_MINI_PLAYER", false))
     var autoNightMode by mutableStateOf(prefs.getBoolean("AUTO_NIGHT_MODE", false))
 
     // Modern theme system (replaces pure black with proper dark/light/auto modes)
@@ -1319,15 +1330,29 @@ object AppState {
         when (prefs.get("THEME_MODE", "AUTO")) {
             "LIGHT" -> ThemeMode.LIGHT
             "DARK" -> ThemeMode.DARK
+            "PURE_BLACK" -> ThemeMode.DARK
             else -> ThemeMode.AUTO
         },
     )
+
+    // Set pureBlack based on saved theme mode
+    init {
+        if (prefs.get("THEME_MODE", "AUTO") == "PURE_BLACK") {
+            pureBlack = true
+        }
+    }
 
     var themeMode: ThemeMode
         get() = _themeMode
         set(value) {
             _themeMode = value
             prefs.put("THEME_MODE", value.name)
+            // Update pureBlack based on theme mode
+            if (value == ThemeMode.PURE_BLACK) {
+                pureBlack = true
+            } else if (value == ThemeMode.DARK) {
+                pureBlack = false
+            }
             try {
                 prefs.flush()
             } catch (_: Exception) {
@@ -1595,7 +1620,7 @@ object AppState {
                 queue.setQueue(listOf(track), 0)
                 println("[AppState] Set up single-song queue for: ${track.title}")
             }
-            
+
             // Check for downloaded local file first, otherwise stream
             val localPath = DownloadManager.getLocalAudioPath(track.id)
             if (localPath != null) {
@@ -1635,7 +1660,7 @@ object AppState {
                     println("[AppState] Set up single-song queue for: ${track.title} (suspend)")
                 }
             }
-            
+
             val localPath = DownloadManager.getLocalAudioPath(track.id)
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
@@ -1680,7 +1705,7 @@ object AppState {
         }
         scope.launch {
             crossfadeOutTriggered = false // reset for incoming track
-            
+
             // Handle repeat one mode: replay current song when it ends naturally
             if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
                 val resource = fetchPlaybackResource(currentTrack!!)
@@ -1845,7 +1870,7 @@ object AppState {
             if (token != null) {
                 GlobalYouTubeRepository.instance.sendFeedback(listOf(token))
             }
-            
+
             // Update local liked songs list
             val newLikedSongs = likedSongs.toMutableList()
             if (isLiked) {
@@ -1855,7 +1880,7 @@ object AppState {
                 newLikedSongs.add(song)
             }
             likedSongs = newLikedSongs
-            
+
             // Persist the updated list
             saveLikedSongs()
         }
@@ -2079,6 +2104,14 @@ object AppState {
     fun togglePureBlack(enabled: Boolean) {
         pureBlack = enabled
         prefs.putBoolean("PURE_BLACK", enabled)
+        // Update theme mode based on pure black setting
+        if (enabled) {
+            _themeMode = ThemeMode.DARK
+            prefs.put("THEME_MODE", "PURE_BLACK")
+        } else if (themeMode == ThemeMode.DARK) {
+            _themeMode = ThemeMode.DARK
+            prefs.put("THEME_MODE", "DARK")
+        }
         try {
             prefs.flush()
         } catch (_: Exception) {
@@ -2102,24 +2135,6 @@ object AppState {
     /** Called after each track's album art is decoded; no-op when autoNightMode is off. */
     fun applyAutoNightMode(isBright: Boolean) {
         if (autoNightMode) pureBlack = !isBright
-    }
-
-    fun toggleMiniplayerNightMode(enabled: Boolean) {
-        miniplayerNightMode = enabled
-        prefs.putBoolean("MINIPLAYER_NIGHT_MODE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-    }
-
-    fun togglePureBlackMiniPlayer(enabled: Boolean) {
-        pureBlackMiniPlayer = enabled
-        prefs.putBoolean("PURE_BLACK_MINI_PLAYER", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
     }
 
     fun toggleAnimatedGradient(enabled: Boolean) {
@@ -2251,6 +2266,10 @@ object AppState {
             }
 
             ThemeMode.DARK -> {
+                true
+            }
+
+            ThemeMode.PURE_BLACK -> {
                 true
             }
 
@@ -2694,7 +2713,9 @@ object AppState {
                     val allSections = result.sections.toMutableList()
                     var continuation = result.continuation
                     while (continuation != null) {
-                        val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
+                        val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                            continuation
+                        )
                         allSections.addAll(moreSections)
                         continuation = nextToken
                     }
@@ -2891,7 +2912,9 @@ object AppState {
                         val bannerUrl =
                             when (artistBannerSource) {
                                 ArtistSource.ITUNES -> itunesPhoto
-                                ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: photos.firstOrNull { it.source == "Last.fm" }?.url
+                                ArtistSource.LASTFM -> selectedLastFmPhotoUrl
+                                    ?: photos.firstOrNull { it.source == "Last.fm" }?.url
+
                                 ArtistSource.SOUNDCLOUD -> soundcloudIcon
                                 ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null

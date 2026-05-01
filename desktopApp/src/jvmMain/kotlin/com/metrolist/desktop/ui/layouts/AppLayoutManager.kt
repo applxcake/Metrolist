@@ -1,21 +1,18 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.HorizontalRule
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.*
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppLayout
-import com.metrolist.desktop.state.AppState
 
 /**
  * Layout manager for Material 3 Expressive layouts
@@ -60,7 +57,7 @@ fun ExpressLayoutMockup(colorScheme: ColorScheme) {
                 .height(12.dp)
                 .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(2.dp))
         )
-        
+
         Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Sidebar
             Box(
@@ -77,7 +74,7 @@ fun ExpressLayoutMockup(colorScheme: ColorScheme) {
                     .background(colorScheme.surfaceVariant.copy(alpha = 0.3f), RoundedCornerShape(2.dp))
             )
         }
-        
+
         // Player bar
         Box(
             modifier = Modifier
@@ -156,7 +153,7 @@ fun ComfortableLayoutMockup(colorScheme: ColorScheme) {
                 }
             }
         }
-        
+
         // Player bar
         Box(
             modifier = Modifier
@@ -183,7 +180,7 @@ fun FocusedLayoutMockup(colorScheme: ColorScheme) {
                 .height(16.dp)
                 .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(2.dp))
         )
-        
+
         Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Expanded sidebar with search below player
             Column(
@@ -253,7 +250,7 @@ fun DynamicLayoutMockup(colorScheme: ColorScheme) {
                     .background(colorScheme.surfaceContainerHigh, RoundedCornerShape(2.dp))
             )
         }
-        
+
         Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Expanded sidebar
             Box(

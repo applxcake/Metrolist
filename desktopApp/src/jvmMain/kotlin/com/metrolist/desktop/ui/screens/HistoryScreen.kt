@@ -1,33 +1,19 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,12 +51,17 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(Icons.Outlined.History, null, modifier = Modifier.size(64.dp),
-                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+                Icon(
+                    Icons.Outlined.History, null, modifier = Modifier.size(64.dp),
+                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                )
                 Spacer(Modifier.height(16.dp))
-                Text("No play history yet", color = colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "No play history yet", color = colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
+
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
@@ -146,11 +137,11 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
     for (entry in entries) {
         val date = Instant.ofEpochMilli(entry.playedAt).atZone(tz).toLocalDate()
         val bucket = when {
-            date == now                     -> "Today"
-            date == now.minusDays(1)        -> "Yesterday"
-            date.isAfter(now.minusDays(7))  -> "This Week"
+            date == now -> "Today"
+            date == now.minusDays(1) -> "Yesterday"
+            date.isAfter(now.minusDays(7)) -> "This Week"
             date.isAfter(now.minusDays(14)) -> "Last Week"
-            else                            -> date.format(monthFmt)
+            else -> date.format(monthFmt)
         }
         @Suppress("UNCHECKED_CAST")
         (result.getOrPut(bucket) { mutableListOf<HistoryEntry>() } as MutableList<HistoryEntry>).add(entry)
@@ -161,9 +152,9 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
 private fun historyRelativeTime(ms: Long): String {
     val diff = System.currentTimeMillis() - ms
     return when {
-        diff < 60_000L     -> "just now"
-        diff < 3_600_000L  -> "${diff / 60_000}m ago"
+        diff < 60_000L -> "just now"
+        diff < 3_600_000L -> "${diff / 60_000}m ago"
         diff < 86_400_000L -> "${diff / 3_600_000}h ago"
-        else               -> "${diff / 86_400_000}d ago"
+        else -> "${diff / 86_400_000}d ago"
     }
 }

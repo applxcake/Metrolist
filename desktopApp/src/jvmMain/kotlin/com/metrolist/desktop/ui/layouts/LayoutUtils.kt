@@ -1,48 +1,51 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.ColorScheme
+import com.metrolist.desktop.constants.SideRailCollapsedWidth
+import com.metrolist.desktop.constants.SideRailExpandThreshold
+import com.metrolist.desktop.constants.SideRailWidth
+import com.metrolist.desktop.state.AppState
 import java.awt.Cursor
 import kotlin.math.abs
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.constants.*
 
-/**
- * Shared utilities for layout components to reduce duplication
- */
+
 object LayoutUtils {
 
-    /**
-     * Calculates sidebar expansion progress efficiently
-     */
+    
     @Composable
     fun rememberExpansionProgress(sidebarWidth: Float): State<Float> {
         return remember(sidebarWidth) {
             derivedStateOf {
                 ((sidebarWidth - SideRailCollapsedWidth.value) /
-                 (SideRailWidth.value - SideRailCollapsedWidth.value)).coerceIn(0f, 1f)
+                        (SideRailWidth.value - SideRailCollapsedWidth.value)).coerceIn(0f, 1f)
             }
         }
     }
 
-    /**
-     * Determines if sidebar is expanded based on width
-     */
+    
     fun isSidebarExpanded(sidebarWidth: Float): Boolean =
         sidebarWidth > SideRailExpandThreshold.value
 
-    /**
-     * Gets filtered visible navigation items efficiently
-     */
+    
     @Composable
     fun rememberVisibleNavItems(): State<List<com.metrolist.desktop.state.NavItem>> {
         return remember {
@@ -56,20 +59,20 @@ object LayoutUtils {
         }
     }
 
-    /**
-     * Generates page key based on current app state
-     */
+    
     @Composable
     fun rememberPageKey(
         searchText: String,
         visibleItems: List<com.metrolist.desktop.state.NavItem>,
         selectedNavIndex: Int
     ): State<String> {
-        return remember(searchText, AppState.showSignIn, AppState.showIntegrations,
-                       AppState.selectedLocalPlaylist, AppState.selectedArtistId,
-                       AppState.selectedPlaylistId, AppState.selectedAlbumId,
-                       AppState.searchSummaryPage, AppState.searchResultPage,
-                       visibleItems, selectedNavIndex) {
+        return remember(
+            searchText, AppState.showSignIn, AppState.showIntegrations,
+            AppState.selectedLocalPlaylist, AppState.selectedArtistId,
+            AppState.selectedPlaylistId, AppState.selectedAlbumId,
+            AppState.searchSummaryPage, AppState.searchResultPage,
+            visibleItems, selectedNavIndex
+        ) {
             derivedStateOf {
                 when {
                     AppState.showSignIn -> LayoutConstants.PageKeys.SIGN_IN
@@ -79,16 +82,15 @@ object LayoutUtils {
                     AppState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
                     AppState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
                     searchText.isNotEmpty() || AppState.searchSummaryPage != null ||
-                    AppState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
+                            AppState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
+
                     else -> visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
                 }
             }
         }
     }
 
-    /**
-     * Gets current title based on app state
-     */
+    
     @Composable
     fun rememberCurrentTitle(
         visibleItems: List<com.metrolist.desktop.state.NavItem>,
@@ -102,15 +104,13 @@ object LayoutUtils {
                     LayoutConstants.PlaylistTypes.CACHED -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED]!!
                     LayoutConstants.PlaylistTypes.UPLOADED -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED]!!
                     else -> if (AppState.showIntegrations) "Integrations"
-                            else visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
+                    else visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
                 }
             }
         }
     }
 
-    /**
-     * Centralized navigation clearing logic to avoid duplication
-     */
+    
     fun clearNavigationAndReturn(
         mainTabIndex: Int? = null,
         clearSearch: () -> Unit = {},
@@ -132,9 +132,7 @@ object LayoutUtils {
     }
 }
 
-/**
- * Reusable sidebar drag handle component to eliminate duplication
- */
+
 @Composable
 fun SidebarDragHandle(
     sidebarWidth: Float,
@@ -194,8 +192,10 @@ fun SidebarDragHandle(
                             when {
                                 abs(dragStartWidth - SideRailCollapsedWidth.value) <= snapThreshold ->
                                     SideRailCollapsedWidth.value
+
                                 abs(dragStartWidth - SideRailWidth.value) <= snapThreshold ->
                                     SideRailWidth.value
+
                                 else -> dragStartWidth.coerceIn(
                                     SideRailCollapsedWidth.value,
                                     SideRailWidth.value

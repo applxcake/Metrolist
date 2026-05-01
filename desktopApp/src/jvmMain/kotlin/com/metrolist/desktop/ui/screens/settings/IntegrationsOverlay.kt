@@ -1,29 +1,16 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens.settings
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,32 +24,9 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Update
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -115,7 +79,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         .background(colorScheme.surfaceContainerLowest)
                         .padding(16.dp)
                 ) {
-                    // Header
+                    
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -132,14 +96,14 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
 
                     Spacer(Modifier.height(24.dp))
 
-                    // Integration categories
+                    
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IntegrationSection.entries.forEach { section ->
                             val isSelected = selectedSection == section
 
-                            // Animated colors for selection state
+                            
                             val animatedIconColor by animateColorAsState(
                                 targetValue = if (isSelected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh,
                                 animationSpec = tween(300, easing = FastOutSlowInEasing),
@@ -160,7 +124,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Square icon container that lights up when selected
+                                
                                 Surface(
                                     modifier = Modifier.size(40.dp),
                                     shape = RoundedCornerShape(10.dp),
@@ -193,7 +157,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                     }
                 }
 
-                // Vertical divider
+                
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -201,13 +165,13 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         .background(colorScheme.outlineVariant)
                 )
 
-                // Content area with close button at top right
+                
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
-                    // Animated content transition when switching categories
+                    
                     AnimatedContent(
                         targetState = selectedSection,
                         transitionSpec = {
@@ -229,7 +193,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                         section.screen(colorScheme)
                     }
 
-                    // Close button at top right corner
+                    
                     IconButton(
                         onClick = { AppState.showIntegrationsSettings = false },
                         modifier = Modifier
@@ -273,9 +237,12 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
             )
 
             if (AppState.discordRpcEnabled) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-                // App ID
+                
                 var appIdInput by remember { mutableStateOf(AppState.discordRpcAppId) }
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
@@ -306,9 +273,12 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                     )
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-                // Activity Type
+                
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("Activity Type", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
@@ -329,7 +299,10 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                     }
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
                 SettingsToggle(
                     title = "Show artist icons",
@@ -364,7 +337,10 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 if (AppState.discordRpcShowButtons) {
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
 
                     DiscordButtonConfig(
                         number = 1,
@@ -377,7 +353,10 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                         colorScheme = colorScheme
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.3f))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
 
                     DiscordButtonConfig(
                         number = 2,
@@ -532,7 +511,14 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
 
             var scrobblingEnabled by remember { mutableStateOf(AppState.prefs.getBoolean("LASTFM_ENABLED", true)) }
             var useNowPlaying by remember { mutableStateOf(AppState.prefs.getBoolean("LASTFM_USE_NOW_PLAYING", true)) }
-            var scrobbleDelayPercent by remember { mutableStateOf(AppState.prefs.getFloat("LASTFM_DELAY_PERCENT", 0.5f)) }
+            var scrobbleDelayPercent by remember {
+                mutableStateOf(
+                    AppState.prefs.getFloat(
+                        "LASTFM_DELAY_PERCENT",
+                        0.5f
+                    )
+                )
+            }
             var scrobbleMinDuration by remember { mutableStateOf(AppState.prefs.getInt("LASTFM_MIN_DURATION", 30)) }
             var scrobbleMaxDelay by remember { mutableStateOf(AppState.prefs.getInt("LASTFM_MAX_DELAY", 180)) }
 
@@ -561,13 +547,23 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
                 Column(Modifier.padding(16.dp)) {
-                    Text("Scrobble Sensitivity", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
+                    Text(
+                        "Scrobble Sensitivity",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colorScheme.primary
+                    )
                     Spacer(Modifier.height(8.dp))
 
-                    Text("Percentage: ${(scrobbleDelayPercent * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Percentage: ${(scrobbleDelayPercent * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                     Slider(
                         value = scrobbleDelayPercent,
                         onValueChange = {

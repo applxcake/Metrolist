@@ -1,9 +1,6 @@
 /**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
- * 
- * Squiggly Slider - ported from mpvEx project
- * https://github.com/marlboro-advance/mpvEx
  */
 
 package com.metrolist.desktop.ui.components
@@ -19,15 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -58,27 +47,27 @@ fun SquigglySlider(
 
     var isDragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(value) }
-    
+
     val currentValue = if (isDragging) dragPosition else value
     val duration = valueRange.endInclusive - valueRange.start
     val position = currentValue - valueRange.start
 
-    // Animation state
+    
     var phaseOffset by remember { mutableFloatStateOf(0f) }
     var heightFraction by remember { mutableFloatStateOf(if (isPlaying) 1f else 0f) }
 
     val scope = rememberCoroutineScope()
 
-    // Wave parameters - tighter waves
-    val waveLength = 40f  // Shorter wavelength = more waves per pixel
-    val lineAmplitude = 4f  // Less amplitude = subtler waves
+    
+    val waveLength = 40f  
+    val lineAmplitude = 4f  
     val phaseSpeed = 20f
     val transitionPeriods = 1.5f
     val minWaveEndpoint = 0f
     val matchedWaveEndpoint = 1f
     val transitionEnabled = true
 
-    // Animate height fraction based on playing state and dragging state
+    
     LaunchedEffect(isPlaying, isDragging) {
         scope.launch {
             val shouldFlatten = !isPlaying || isDragging
@@ -101,7 +90,7 @@ fun SquigglySlider(
         }
     }
 
-    // Animate wave movement only when playing
+    
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
 
@@ -171,7 +160,7 @@ fun SquigglySlider(
             val totalProgressPx = totalWidth * progress
             val centerY = size.height / 2f
 
-            // Calculate wave progress
+            
             val waveProgressPx = if (!transitionEnabled || progress > matchedWaveEndpoint) {
                 totalWidth * progress
             } else {
@@ -179,7 +168,7 @@ fun SquigglySlider(
                 totalWidth * (minWaveEndpoint + (matchedWaveEndpoint - minWaveEndpoint) * t)
             }
 
-            // Helper function to compute amplitude
+            
             fun computeAmplitude(x: Float, sign: Float): Float {
                 return if (transitionEnabled) {
                     val length = transitionPeriods * waveLength
@@ -190,7 +179,7 @@ fun SquigglySlider(
                 }
             }
 
-            // Build wavy path for played portion
+            
             val path = Path()
             val waveStart = -phaseOffset - waveLength / 2f
             val waveEnd = if (transitionEnabled) totalWidth else waveProgressPx
@@ -221,7 +210,7 @@ fun SquigglySlider(
                 currentX = nextX
             }
 
-            // Draw path up to progress position using clipping
+            
             val clipTop = lineAmplitude + strokeWidth
             val inactiveTrackColor = inactiveColor
             val capRadius = strokeWidth / 2f
@@ -242,36 +231,36 @@ fun SquigglySlider(
                 }
             }
 
-            // Played segment
+            
             drawPathSegment(0f, totalProgressPx, primaryColor)
 
-            // Unplayed segment
+            
             drawPathSegment(totalProgressPx, totalWidth, inactiveTrackColor)
 
-            // Helper function to get wave Y position at any X
+            
             fun getWaveY(x: Float): Float {
                 val phase = (x - waveStart) / waveLength
                 val waveCycle = phase - kotlin.math.floor(phase)
                 val waveValue = kotlin.math.cos(waveCycle * 2f * kotlin.math.PI.toFloat())
-                
+
                 val ampCoeff = if (transitionEnabled) {
                     val length = transitionPeriods * waveLength
                     ((waveProgressPx + length / 2f - x) / length).coerceIn(0f, 1f)
                 } else {
                     1f
                 }
-                
+
                 return centerY + waveValue * lineAmplitude * heightFraction * ampCoeff
             }
 
-            // Draw round cap at start (synced with wave)
+            
             drawCircle(
                 color = primaryColor,
                 radius = capRadius,
                 center = Offset(0f, getWaveY(0f)),
             )
 
-            // Draw round cap at end
+            
             val endWaveY = getWaveY(totalWidth)
             clipRect(
                 left = totalWidth,
@@ -286,7 +275,7 @@ fun SquigglySlider(
                 )
             }
 
-            // Vertical Bar Thumb
+            
             val barHalfHeight = (lineAmplitude + strokeWidth)
             val barWidth = 4.dp.toPx()
 

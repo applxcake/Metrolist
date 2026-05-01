@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import java.io.File
@@ -24,28 +29,28 @@ object WaylandScale {
     }
 
     private fun detectScale(): Float {
-        // KDE Plasma: read KWin config directly
+        
         readKWinConfigScale()?.let { return it }
 
-        // KDE Plasma: kscreen-doctor
+        
         detectScaleFromKScreen()?.let { return it }
 
-        // wlroots compositors: wlr-randr
+        
         detectScaleFromWlrRandr()?.let { return it }
 
-        // Sway: swaymsg
+        
         detectScaleFromSway()?.let { return it }
 
-        // Hyprland: hyprctl
+        
         detectScaleFromHyprctl()?.let { return it }
 
-        // GNOME Mutter
+        
         detectScaleFromGnome()?.let { return it }
 
-        // AWT toolkit
+        
         getScaleFromAWT()?.let { return it }
 
-        // Environment variables
+        
         getScaleFromEnv()?.let { return it }
 
         return 1.0f
@@ -59,7 +64,9 @@ object WaylandScale {
                 val scaleRegex = """^\s*Scale\s*=\s*(\d+)""".toRegex(RegexOption.MULTILINE)
                 scaleRegex.find(content)?.groupValues?.get(1)?.toFloatOrNull()
             } else null
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun runCommand(vararg cmd: String): String? {
@@ -70,7 +77,9 @@ object WaylandScale {
             val output = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor()
             output
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun detectScaleFromKScreen(): Float? {
@@ -146,7 +155,9 @@ object WaylandScale {
             val transform = gd.defaultConfiguration.defaultTransform
             val scaleX = transform.scaleX.toFloat()
             if (scaleX > 0) scaleX else null
-        } catch (_: Exception) { null }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun getScaleFromEnv(): Float? {
@@ -170,6 +181,7 @@ object WaylandScale {
         try {
             LOG_FILE.parentFile?.mkdirs()
             LOG_FILE.appendText("[${System.currentTimeMillis()}] $message\n")
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 }

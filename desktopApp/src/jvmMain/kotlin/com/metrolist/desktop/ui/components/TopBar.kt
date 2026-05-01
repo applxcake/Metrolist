@@ -1,116 +1,49 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.NavigateNext
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FilterNone
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.HorizontalRule
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Compress
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Upgrade
-import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -173,16 +106,16 @@ fun WindowScope.CustomTitleBar(
                 }
             }
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), 
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left side: Back/Forward + Menu button + Edit button (only when sidebar expanded)
+                
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Three-dot menu button (opens account menu)
+                    
                     Box {
                         IconButton(
                             onClick = { showAccountPanel = !showAccountPanel },
@@ -195,7 +128,7 @@ fun WindowScope.CustomTitleBar(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        
+
                         if (showAccountPanel) {
                             var showAuthDialog by remember { mutableStateOf(false) }
                             AccountMenuPanel(
@@ -205,7 +138,14 @@ fun WindowScope.CustomTitleBar(
                             )
                             if (showAuthDialog) {
                                 var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
-                                var visitorDataText by remember { mutableStateOf(AppState.prefs.get("VISITOR_DATA", "")) }
+                                var visitorDataText by remember {
+                                    mutableStateOf(
+                                        AppState.prefs.get(
+                                            "VISITOR_DATA",
+                                            ""
+                                        )
+                                    )
+                                }
                                 var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
                                 var errorText by remember { mutableStateOf("") }
                                 AlertDialog(
@@ -242,7 +182,7 @@ fun WindowScope.CustomTitleBar(
                                             }
                                         }
                                     },
-confirmButton = {
+                                    confirmButton = {
                                         Button(onClick = {
                                             if (!cookieText.contains("SAPISID")) {
                                                 errorText = "Cookie must contain SAPISID."
@@ -258,19 +198,19 @@ confirmButton = {
                                 )
                             }
                         }
-                    } // End Box for menu button
+                    } 
 
-                    // Back/Forward navigation buttons (always visible)
+                    
                     IconButton(
                         onClick = {
                             AppState.goBack()?.let { entry ->
-                                // Clear UI overlays first
+                                
                                 AppState.isExpanded = false
                                 AppState.showSignIn = false
                                 AppState.showSettings = false
                                 AppState.showIntegrations = false
 
-                                // Apply navigation entry
+                                
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
@@ -283,7 +223,9 @@ confirmButton = {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Go back",
-                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.38f
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -291,13 +233,13 @@ confirmButton = {
                     IconButton(
                         onClick = {
                             AppState.goForward()?.let { entry ->
-                                // Clear UI overlays first
+                                
                                 AppState.isExpanded = false
                                 AppState.showSignIn = false
                                 AppState.showSettings = false
                                 AppState.showIntegrations = false
 
-                                // Apply navigation entry
+                                
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
@@ -310,12 +252,14 @@ confirmButton = {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Go forward",
-                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.38f
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }
+
                     
-                    // Toggle sidebar menu button
                     IconButton(
                         onClick = onToggleSidebar,
                         modifier = Modifier.size(32.dp)
@@ -327,8 +271,8 @@ confirmButton = {
                             modifier = Modifier.size(20.dp)
                         )
                     }
+
                     
-                    // Edit sidebar button (only show when expanded)
                     if (isSidebarExpanded) {
                         IconButton(
                             onClick = onToggleEdit,
@@ -343,103 +287,131 @@ confirmButton = {
                         }
                     }
                 }
+
                 
-                // Middle: Search Bar
                 if (hideSearch) {
-                    // Empty space to maintain layout when search is hidden
+                    
                     Spacer(Modifier.weight(2f))
                 } else {
-                Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
-                    Box {
-                        BasicTextField(
-                            value = searchText, 
-                            onValueChange = onSearchChange,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                            modifier = Modifier
-                                .width(searchWidth)
-                                .height(32.dp)
-                                .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                .onFocusChanged {
-                                    isSearchFocused = it.isFocused
-                                    onSearchFocusChange(it.isFocused)
-                                    AppState.isSearchFocused = it.isFocused
-                                }
-                                .onKeyEvent {
-                                    if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
-                                        AppState.isExpanded = false
-                                        AppState.addSearchQuery(searchText)
-                                        AppState.search(searchText)
-                                        focusManager.clearFocus()
-                                        false
-                                    } else false
-                                },
-                            singleLine = true,
-                            cursorBrush = SolidColor(colorScheme.primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                AppState.isExpanded = false
-                                AppState.addSearchQuery(searchText)
-                                AppState.search(searchText)
-                                focusManager.clearFocus()
-                            }),
-                            decorationBox = { innerTextField ->
-                                Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
-                                    Spacer(Modifier.width(8.dp))
-                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                        if (searchText.isEmpty()) Text("Search music...", color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
-                                        innerTextField()
+                    Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
+                        Box {
+                            BasicTextField(
+                                value = searchText,
+                                onValueChange = onSearchChange,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
+                                modifier = Modifier
+                                    .width(searchWidth)
+                                    .height(32.dp)
+                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .onFocusChanged {
+                                        isSearchFocused = it.isFocused
+                                        onSearchFocusChange(it.isFocused)
+                                        AppState.isSearchFocused = it.isFocused
                                     }
-                                    if (searchText.isNotEmpty()) {
+                                    .onKeyEvent {
+                                        if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                                            AppState.isExpanded = false
+                                            AppState.addSearchQuery(searchText)
+                                            AppState.search(searchText)
+                                            focusManager.clearFocus()
+                                            false
+                                        } else false
+                                    },
+                                singleLine = true,
+                                cursorBrush = SolidColor(colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = {
+                                    AppState.isExpanded = false
+                                    AppState.addSearchQuery(searchText)
+                                    AppState.search(searchText)
+                                    focusManager.clearFocus()
+                                }),
+                                decorationBox = { innerTextField ->
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Icon(
-                                            Icons.Default.Close, 
-                                            null, 
-                                            modifier = Modifier.size(16.dp).clickable { onSearchChange("") }, 
+                                            Icons.Default.Search,
+                                            null,
+                                            modifier = Modifier.size(18.dp),
                                             tint = colorScheme.onSurfaceVariant
                                         )
-                                    }
-                                }
-                            }
-                        )
-
-                        DropdownMenu(
-                            expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
-                            onDismissRequest = { isSearchFocused = false }, 
-                            properties = androidx.compose.ui.window.PopupProperties(focusable = false),
-                            modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh)
-                        ) {
-                            AppState.searchHistory.forEach { query ->
-                                DropdownMenuItem(
-                                    text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
-                                    onClick = {
-                                        AppState.isExpanded = false
-                                        onSearchChange(query)
-                                        AppState.addSearchQuery(query)
-                                        AppState.search(query)
-                                        focusManager.clearFocus()
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.History, null, modifier = Modifier.size(18.dp)) },
-                                    trailingIcon = {
-                                        IconButton(onClick = { AppState.removeSearchQuery(query) }, modifier = Modifier.size(24.dp)) {
-                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                            if (searchText.isEmpty()) Text(
+                                                "Search music...",
+                                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            innerTextField()
+                                        }
+                                        if (searchText.isNotEmpty()) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                null,
+                                                modifier = Modifier.size(16.dp).clickable { onSearchChange("") },
+                                                tint = colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
-                                )
+                                }
+                            )
+
+                            DropdownMenu(
+                                expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
+                                onDismissRequest = { isSearchFocused = false },
+                                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh)
+                            ) {
+                                AppState.searchHistory.forEach { query ->
+                                    DropdownMenuItem(
+                                        text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = {
+                                            AppState.isExpanded = false
+                                            onSearchChange(query)
+                                            AppState.addSearchQuery(query)
+                                            AppState.search(query)
+                                            focusManager.clearFocus()
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.History,
+                                                null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            IconButton(
+                                                onClick = { AppState.removeSearchQuery(query) },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-                }
-                } // End of else block for search
+                } 
 
-                // Right side: Window Controls only
+                
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Spacer(Modifier.width(12.dp))
 
                         Spacer(Modifier.width(8.dp))
 
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(
+                            if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                            onMaximize,
+                            colorScheme.onSurfaceVariant
+                        )
                         WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
                     }
                 }
@@ -448,7 +420,7 @@ confirmButton = {
     }
 }
 
-// ── Account Menu Panel ────────────────────────────────────────────────────
+
 
 @Composable
 private fun AccountMenuPanel(
@@ -478,7 +450,7 @@ private fun AccountMenuPanel(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header
+                
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -491,11 +463,16 @@ private fun AccountMenuPanel(
                         color = colorScheme.primary
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, null, modifier = Modifier.size(16.dp), tint = colorScheme.onSurfaceVariant)
+                        Icon(
+                            Icons.Default.Close,
+                            null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
-                // Account card
+                
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -513,7 +490,12 @@ private fun AccountMenuPanel(
                                 modifier = Modifier.size(46.dp).background(colorScheme.surfaceVariant, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.AccountCircle, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
+                                Icon(
+                                    Icons.Outlined.AccountCircle,
+                                    null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(32.dp)
+                                )
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -527,10 +509,20 @@ private fun AccountMenuPanel(
                                 )
                                 val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
                                 if (email != null) {
-                                    Text(text = email, style = MaterialTheme.typography.bodySmall, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             } else {
-                                Text("Not signed in", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+                                Text(
+                                    "Not signed in",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                         if (AppState.isSignedIn) {
@@ -559,7 +551,7 @@ private fun AccountMenuPanel(
                     }
                 }
 
-                // Token + toggles card
+                
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
@@ -574,7 +566,12 @@ private fun AccountMenuPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Outlined.VpnKey, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Outlined.VpnKey,
+                                null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Text(
                                 text = when {
                                     !AppState.isSignedIn -> "Login with token"
@@ -592,8 +589,18 @@ private fun AccountMenuPanel(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
-                            Icon(Icons.Outlined.Cached, null, tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha), modifier = Modifier.size(20.dp))
-                            Text("More content", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), color = colorScheme.onSurface.copy(alpha = enabledAlpha))
+                            Icon(
+                                Icons.Outlined.Cached,
+                                null,
+                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "More content",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                                color = colorScheme.onSurface.copy(alpha = enabledAlpha)
+                            )
                             Switch(
                                 checked = AppState.useLoginForBrowse,
                                 onCheckedChange = { if (AppState.isSignedIn) AppState.toggleUseLoginForBrowse(it) },
@@ -614,8 +621,18 @@ private fun AccountMenuPanel(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
-                            Icon(Icons.Outlined.Sync, null, tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha), modifier = Modifier.size(20.dp))
-                            Text("Auto sync with account", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), color = colorScheme.onSurface.copy(alpha = enabledAlpha))
+                            Icon(
+                                Icons.Outlined.Sync,
+                                null,
+                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "Auto sync with account",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                                color = colorScheme.onSurface.copy(alpha = enabledAlpha)
+                            )
                             Switch(
                                 checked = AppState.ytmSync,
                                 onCheckedChange = { if (AppState.isSignedIn) AppState.toggleYtmSync(it) },
@@ -632,31 +649,65 @@ private fun AccountMenuPanel(
                     }
                 }
 
-                // Navigation card
+                
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { onDismiss(); AppState.showIntegrationsSettings = true; AppState.showSettings = false; AppState.showSignIn = false; AppState.isExpanded = false }
+                                .clickable {
+                                    onDismiss(); AppState.showIntegrationsSettings = true; AppState.showSettings =
+                                    false; AppState.showSignIn = false; AppState.isExpanded = false
+                                }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Outlined.Extension, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            Text("Integrations", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Icon(Icons.AutoMirrored.Outlined.NavigateNext, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Outlined.Extension,
+                                null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "Integrations",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { onDismiss(); AppState.showSettings = true; AppState.showSignIn = false; AppState.showIntegrations = false; AppState.isExpanded = false }
+                                .clickable {
+                                    onDismiss(); AppState.showSettings = true; AppState.showSignIn =
+                                    false; AppState.showIntegrations = false; AppState.isExpanded = false
+                                }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(Icons.Outlined.Settings, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            Text("Settings", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Icon(Icons.AutoMirrored.Outlined.NavigateNext, null, tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(
+                                Icons.Outlined.Settings,
+                                null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                "Settings",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                null,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         val pendingUpdate = AppState.availableUpdate
                         if (pendingUpdate != null) {
@@ -665,15 +716,35 @@ private fun AccountMenuPanel(
                                 modifier = Modifier.fillMaxWidth()
                                     .clickable {
                                         onDismiss()
-                                        try { java.awt.Desktop.getDesktop().browse(java.net.URI("https://github.com/LampDelivery/Metrolist-Desktop/releases/latest")) } catch (_: Exception) {}
+                                        try {
+                                            java.awt.Desktop.getDesktop()
+                                                .browse(java.net.URI("https://github.com/LampDelivery/Metrolist-Desktop/releases/latest"))
+                                        } catch (_: Exception) {
+                                        }
                                     }
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Outlined.Upgrade, null, tint = colorScheme.primary, modifier = Modifier.size(20.dp))
-                                Text("v$pendingUpdate available", style = MaterialTheme.typography.bodyMedium, color = colorScheme.primary, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                Icon(Icons.AutoMirrored.Outlined.NavigateNext, null, tint = colorScheme.primary, modifier = Modifier.size(20.dp))
+                                Icon(
+                                    Icons.Outlined.Upgrade,
+                                    null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    "v$pendingUpdate available",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.NavigateNext,
+                                    null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }
@@ -708,9 +779,9 @@ fun WindowControlButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            icon, 
-            contentDescription = null, 
-            modifier = Modifier.size(16.dp), 
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
             tint = contentColor
         )
     }
@@ -767,7 +838,7 @@ fun WindowScope.TopBarWithPlayer(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left: Navigation buttons
+                
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -786,45 +857,53 @@ fun WindowScope.TopBarWithPlayer(
                     }
 
                     IconButton(
-                        onClick = { AppState.goBack()?.let { entry ->
-                            AppState.isExpanded = false
-                            AppState.selectedLocalPlaylist = entry.localPlaylist
-                            AppState.selectedArtistId = entry.artistId
-                            AppState.selectedPlaylistId = entry.playlistId
-                            AppState.selectedAlbumId = entry.albumId
-                        }},
+                        onClick = {
+                            AppState.goBack()?.let { entry ->
+                                AppState.isExpanded = false
+                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                AppState.selectedArtistId = entry.artistId
+                                AppState.selectedPlaylistId = entry.playlistId
+                                AppState.selectedAlbumId = entry.albumId
+                            }
+                        },
                         enabled = AppState.canGoBack,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Back",
-                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            tint = if (AppState.canGoBack) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.38f
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }
 
                     IconButton(
-                        onClick = { AppState.goForward()?.let { entry ->
-                            AppState.isExpanded = false
-                            AppState.selectedLocalPlaylist = entry.localPlaylist
-                            AppState.selectedArtistId = entry.artistId
-                            AppState.selectedPlaylistId = entry.playlistId
-                            AppState.selectedAlbumId = entry.albumId
-                        }},
+                        onClick = {
+                            AppState.goForward()?.let { entry ->
+                                AppState.isExpanded = false
+                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                AppState.selectedArtistId = entry.artistId
+                                AppState.selectedPlaylistId = entry.playlistId
+                                AppState.selectedAlbumId = entry.albumId
+                            }
+                        },
                         enabled = AppState.canGoForward,
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Forward",
-                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                            tint = if (AppState.canGoForward) colorScheme.onSurfaceVariant else colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.38f
+                            ),
                             modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                // Center: Player controls + Card
+                
                 if (currentTrack != null) {
                     Row(
                         modifier = Modifier.weight(2f),
@@ -832,7 +911,7 @@ fun WindowScope.TopBarWithPlayer(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (swapControls) {
-                            // Swapped: Card on left, controls centered
+                            
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(
@@ -842,31 +921,61 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Column {
                                     Row(
-                                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                                        modifier = Modifier.padding(
+                                            start = 8.dp,
+                                            end = 8.dp,
+                                            top = 8.dp,
+                                            bottom = 4.dp
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                                            AsyncImage(url = currentTrack.thumbnail ?: "", modifier = Modifier.fillMaxSize())
+                                            AsyncImage(
+                                                url = currentTrack.thumbnail ?: "",
+                                                modifier = Modifier.fillMaxSize()
+                                            )
                                         }
-                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                            Text(currentTrack.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer)
-                                            Text(currentTrack.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                currentTrack.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = colorScheme.onPrimaryContainer
+                                            )
+                                            Text(
+                                                currentTrack.artists.joinToString { it.name },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                            )
                                         }
                                     }
-                                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))) {
-                                        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).background(colorScheme.onPrimaryContainer))
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(3.dp)
+                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxHeight().fillMaxWidth(progress)
+                                                .background(colorScheme.onPrimaryContainer)
+                                        )
                                     }
                                 }
                             }
 
-                            // Controls centered
+                            
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                // Previous button
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
@@ -883,7 +992,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Play/Pause button with text
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
@@ -916,7 +1025,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Next button
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
@@ -932,13 +1041,13 @@ fun WindowScope.TopBarWithPlayer(
                                 }
                             }
                         } else {
-                            // Default: Controls on left, card on right
+                            
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Start
                             ) {
-                                // Shuffle button
+                                
                                 IconButton(
                                     onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled },
                                     modifier = Modifier.size(32.dp)
@@ -953,7 +1062,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Previous button
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
@@ -970,7 +1079,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Play/Pause button with text
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
@@ -1003,7 +1112,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Next button
+                                
                                 FilledTonalButton(
                                     onClick = { AppState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
@@ -1020,7 +1129,7 @@ fun WindowScope.TopBarWithPlayer(
 
                                 Spacer(Modifier.width(4.dp))
 
-                                // Repeat button
+                                
                                 IconButton(
                                     onClick = { AppState.cycleRepeatMode() },
                                     modifier = Modifier.size(32.dp)
@@ -1034,7 +1143,7 @@ fun WindowScope.TopBarWithPlayer(
                                 }
                             }
 
-                            // Player card with album art, song info, and progress bar
+                            
                             Card(
                                 shape = RoundedCornerShape(16.dp),
                                 colors = CardDefaults.cardColors(
@@ -1044,27 +1153,57 @@ fun WindowScope.TopBarWithPlayer(
                             ) {
                                 Column {
                                     Row(
-                                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                                        modifier = Modifier.padding(
+                                            start = 8.dp,
+                                            end = 8.dp,
+                                            top = 8.dp,
+                                            bottom = 4.dp
+                                        ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))) {
-                                            AsyncImage(url = currentTrack.thumbnail ?: "", modifier = Modifier.fillMaxSize())
+                                            AsyncImage(
+                                                url = currentTrack.thumbnail ?: "",
+                                                modifier = Modifier.fillMaxSize()
+                                            )
                                         }
-                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                            Text(currentTrack.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer)
-                                            Text(currentTrack.artists.joinToString { it.name }, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                currentTrack.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = colorScheme.onPrimaryContainer
+                                            )
+                                            Text(
+                                                currentTrack.artists.joinToString { it.name },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                            )
                                         }
                                     }
-                                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))) {
-                                        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).background(colorScheme.onPrimaryContainer))
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().height(3.dp)
+                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxHeight().fillMaxWidth(progress)
+                                                .background(colorScheme.onPrimaryContainer)
+                                        )
                                     }
                                 }
                             }
 
                             Spacer(Modifier.width(4.dp))
 
-                            // Lyrics button
+                            
                             val isLyricsOpen = AppState.showLyricsDrawer
                             IconButton(
                                 onClick = {
@@ -1085,7 +1224,7 @@ fun WindowScope.TopBarWithPlayer(
                                 )
                             }
 
-                            // Queue button
+                            
                             val isQueueOpen = AppState.showPersistentPlayerDrawer
                             IconButton(
                                 onClick = {
@@ -1106,7 +1245,7 @@ fun WindowScope.TopBarWithPlayer(
                                 )
                             }
 
-                            // Fullscreen button
+                            
                             IconButton(
                                 onClick = { AppState.isExpanded = !AppState.isExpanded },
                                 modifier = Modifier.size(28.dp)
@@ -1124,7 +1263,7 @@ fun WindowScope.TopBarWithPlayer(
                     Spacer(Modifier.weight(2f))
                 }
 
-                // Right: Window controls
+                
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.End,
@@ -1132,7 +1271,11 @@ fun WindowScope.TopBarWithPlayer(
                 ) {
                     Spacer(Modifier.weight(1f))
                     WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                    WindowControlButton(if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                    WindowControlButton(
+                        if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                        onMaximize,
+                        colorScheme.onSurfaceVariant
+                    )
                     WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
                 }
             }

@@ -1,67 +1,69 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import java.awt.Cursor
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
+import com.metrolist.desktop.constants.SideRailCollapsedWidth
 import com.metrolist.desktop.state.AppState
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import com.metrolist.shared.model.*
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.desktop.ui.layouts.LayoutConstants
 import com.metrolist.desktop.ui.layouts.LayoutUtils
-import com.metrolist.desktop.constants.*
+import com.metrolist.shared.model.PlaylistItem
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import java.awt.Cursor
+import androidx.compose.foundation.lazy.grid.items as gridItems
 
-/**
- * Main sidebar content component with search, navigation items, and library
- * Extracted from Main.kt to reduce code duplication and improve maintainability
- */
+
 @Composable
 fun SidebarContent(
     selectedNavIndex: Int,
@@ -77,7 +79,7 @@ fun SidebarContent(
     val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    // Use constants instead of magic strings
+    
     val iconMap = mapOf(
         LayoutConstants.NavIds.HOME to (Icons.Outlined.Home to Icons.Default.Home),
         LayoutConstants.NavIds.LIBRARY to (Icons.Outlined.LibraryMusic to Icons.Default.LibraryMusic),
@@ -86,11 +88,11 @@ fun SidebarContent(
         LayoutConstants.NavIds.TOGETHER to (MyTogetherIcon to MyTogetherIcon)
     )
 
-    // Use optimized visible items calculation
+    
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Search in sidebar
+        
         if (showSearchInSidebar) {
             SidebarSearchField(
                 searchText = searchText,
@@ -101,7 +103,7 @@ fun SidebarContent(
             )
         }
 
-        // Navigation items (editing mode or normal mode)
+        
         if (AppState.isEditingSidebar) {
             EditableSidebarNavigation(
                 iconMap = iconMap,
@@ -118,7 +120,7 @@ fun SidebarContent(
             )
         }
 
-        // Library section
+        
         if (isSidebarExpanded && !AppState.isEditingSidebar) {
             SidebarLibrarySection(
                 expansionProgress = expansionProgress,
@@ -134,9 +136,7 @@ fun SidebarContent(
     }
 }
 
-/**
- * Search field component for the sidebar
- */
+
 @Composable
 private fun SidebarSearchField(
     searchText: String,
@@ -180,7 +180,9 @@ private fun SidebarSearchField(
                         onValueChange = onSearchChange,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
                         modifier = Modifier.fillMaxSize()
-                            .onFocusChanged { onSearchFocusChange(it.isFocused); AppState.isSearchFocused = it.isFocused },
+                            .onFocusChanged {
+                                onSearchFocusChange(it.isFocused); AppState.isSearchFocused = it.isFocused
+                            },
                         singleLine = true,
                         cursorBrush = SolidColor(colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -233,9 +235,7 @@ private fun SidebarSearchField(
     }
 }
 
-/**
- * Editable sidebar navigation (when in edit mode)
- */
+
 @Composable
 private fun ColumnScope.EditableSidebarNavigation(
     iconMap: Map<String, Pair<ImageVector, ImageVector>>,
@@ -284,9 +284,7 @@ private fun ColumnScope.EditableSidebarNavigation(
     EditablePlaylistsSection(colorScheme = colorScheme)
 }
 
-/**
- * Standard sidebar navigation (normal mode)
- */
+
 @Composable
 private fun StandardSidebarNavigation(
     visibleItems: List<com.metrolist.desktop.state.NavItem>,
@@ -300,12 +298,12 @@ private fun StandardSidebarNavigation(
         visibleItems.forEachIndexed { idx, navItem ->
             val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
             val selected = selectedNavIndex == idx && !AppState.showSignIn && !AppState.showSettings &&
-                          !AppState.showIntegrations && AppState.selectedArtistId == null &&
-                          AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
+                    !AppState.showIntegrations && AppState.selectedArtistId == null &&
+                    AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 
             if (isSidebarExpanded) {
-                // Android-style navigation item with proper Material 3 styling
+                
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -331,7 +329,7 @@ private fun StandardSidebarNavigation(
                     )
                 }
             } else {
-                // Collapsed mode - circular icon with indicator
+                
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -389,7 +387,7 @@ private fun ColumnScope.SidebarLibrarySection(
         else -> AppState.getOrderedPlaylists(rawPlaylists)
     }
 
-    // Library header with expand/collapse
+    
     SidebarSectionHeader(
         title = "Library",
         isExpanded = isLibraryExpanded,
@@ -401,7 +399,7 @@ private fun ColumnScope.SidebarLibrarySection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    // Sort dropdown
+                    
                     Box {
                         TextButton(
                             onClick = { showSortMenu = true },
@@ -435,7 +433,7 @@ private fun ColumnScope.SidebarLibrarySection(
                         }
                     }
 
-                    // View mode toggle
+                    
                     IconButton(
                         onClick = { libraryViewMode = if (libraryViewMode == "List") "Grid" else "List" },
                         modifier = Modifier.size(32.dp)
@@ -452,7 +450,7 @@ private fun ColumnScope.SidebarLibrarySection(
         }
     )
 
-    // Playlist display (grid or list) - only show if expanded
+    
     if (isLibraryExpanded) {
         if (libraryViewMode == "Grid") {
             LazyVerticalGrid(
@@ -482,9 +480,7 @@ private fun ColumnScope.SidebarLibrarySection(
     }
 }
 
-/**
- * Collapsed library section for compact sidebar
- */
+
 @Composable
 private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
@@ -510,9 +506,7 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     }
 }
 
-/**
- * Editable playlists section when in edit mode
- */
+
 @Composable
 private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
     val editPlaylists = AppState.librarySections["Library"]
@@ -549,9 +543,7 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
     }
 }
 
-/**
- * Sidebar with player and search (used in certain layouts)
- */
+
 @Composable
 fun SidebarWithPlayerAndSearch(
     selectedNavIndex: Int,
@@ -561,7 +553,7 @@ fun SidebarWithPlayerAndSearch(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
 
-        // Search at top
+        
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -602,9 +594,7 @@ fun SidebarWithPlayerAndSearch(
     }
 }
 
-/**
- * Mini player component for sidebar
- */
+
 @Composable
 fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
     val track = AppState.currentTrack
@@ -651,15 +641,11 @@ fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
     }
 }
 
-/**
- * Placeholder icons for stats and together (these need to be imported from their actual location)
- */
+
 private val MyStatsIcon = Icons.Outlined.BarChart
 private val MyTogetherIcon = Icons.Outlined.Group
 
-/**
- * Collapsible section header for sidebar sections - Android style
- */
+
 @Composable
 fun SidebarSectionHeader(
     title: String,
@@ -712,9 +698,7 @@ fun SidebarSectionHeader(
     }
 }
 
-/**
- * Draggable handle for sidebar resizing
- */
+
 @Composable
 fun SidebarDragHandle(
     sidebarWidth: Float,
@@ -730,13 +714,13 @@ fun SidebarDragHandle(
                 detectDragGestures { change ->
                     val newWidth = (sidebarWidth + change.x).coerceIn(
                         SideRailCollapsedWidth.value,
-                        400f // Max width
+                        400f 
                     )
                     onWidthChange(newWidth)
                 }
             }
             .drawBehind {
-                // Optional visual indicator
+                
                 drawLine(
                     color = colorScheme.outline.copy(alpha = 0.3f),
                     start = Offset(size.width / 2, 0f),

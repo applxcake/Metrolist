@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.theme
 
 import androidx.compose.material3.ColorScheme
@@ -14,12 +19,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.desktop.constants.DefaultThemeColor
 import com.metrolist.desktop.state.AppState
-import org.jetbrains.skia.Bitmap
-import org.jetbrains.skia.Canvas
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.*
 
 @Composable
 fun InterFontFamily(): FontFamily {
@@ -40,9 +40,21 @@ fun AppTypography(): Typography {
         headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
         headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
         headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
-        titleLarge = defaultTypography.titleLarge.copy(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 22.sp),
-        titleMedium = defaultTypography.titleMedium.copy(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 18.sp),
-        titleSmall = defaultTypography.titleSmall.copy(fontFamily = inter, fontWeight = FontWeight.Medium, fontSize = 14.sp),
+        titleLarge = defaultTypography.titleLarge.copy(
+            fontFamily = inter,
+            fontWeight = FontWeight.Medium,
+            fontSize = 22.sp
+        ),
+        titleMedium = defaultTypography.titleMedium.copy(
+            fontFamily = inter,
+            fontWeight = FontWeight.Medium,
+            fontSize = 18.sp
+        ),
+        titleSmall = defaultTypography.titleSmall.copy(
+            fontFamily = inter,
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp
+        ),
         bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = inter, fontSize = 16.sp),
         bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = inter, fontSize = 14.sp),
         bodySmall = defaultTypography.bodySmall.copy(fontFamily = inter, fontSize = 12.sp),
@@ -53,8 +65,11 @@ fun AppTypography(): Typography {
 }
 
 fun Color.toHsv(): FloatArray {
-    val r = red; val g = green; val b = blue
-    val max = maxOf(r, maxOf(g, b)); val min = minOf(r, minOf(g, b))
+    val r = red;
+    val g = green;
+    val b = blue
+    val max = maxOf(r, maxOf(g, b));
+    val min = minOf(r, minOf(g, b))
     val d = max - min
     val h = when {
         max == min -> 0f
@@ -64,7 +79,7 @@ fun Color.toHsv(): FloatArray {
     }
     val s = if (max == 0f) 0f else d / max
     val v = max
-    
+
     val normalizedH = (h * 60f + 360f) % 360f
     return floatArrayOf(normalizedH, s, v)
 }
@@ -112,9 +127,9 @@ object PlayerColorExtractor {
         bitmap.allocPixels(imageInfo)
         val canvas = Canvas(bitmap)
         canvas.drawImage(image, 0f, 0f)
-        
+
         val pixels = bitmap.readPixels(imageInfo, bitmap.rowBytes, 0, 0) ?: return DefaultThemeColor
-        
+
         val colorsToPopulation = mutableMapOf<Int, Int>()
         val step = (image.width * image.height / 2000).coerceAtLeast(1)
         for (i in 0 until (image.width * image.height) step step) {
@@ -124,10 +139,10 @@ object PlayerColorExtractor {
             val g = pixels[offset + 1].toInt() and 0xFF
             val b = pixels[offset + 2].toInt() and 0xFF
             val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-            
+
             val hsv = Color(argb).toHsv()
             if (hsv[2] < 0.1f || hsv[2] > 0.9f || hsv[1] < 0.05f) continue
-            
+
             colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
         }
 
@@ -136,11 +151,11 @@ object PlayerColorExtractor {
             val score = entry.value.toFloat() * (hsv[1] + 0.1f)
             score
         }?.key ?: DefaultThemeColor.toArgb()
-        
+
         return Color(bestColorArgb)
     }
 
-    /** Returns true when the artwork is predominantly bright/light. */
+    
     fun isArtworkBright(image: Image): Boolean {
         val bitmap = Bitmap()
         val imageInfo = ImageInfo(image.width, image.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)

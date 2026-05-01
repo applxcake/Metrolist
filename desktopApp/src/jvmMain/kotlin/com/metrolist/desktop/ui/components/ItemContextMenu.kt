@@ -1,14 +1,15 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.desktop.state.AppState
@@ -56,14 +57,15 @@ fun SongContextMenu(
             onDismiss()
         }
         HorizontalDivider()
-        MenuItem(if (isLiked) "Unlike" else "Like",
+        MenuItem(
+            if (isLiked) "Unlike" else "Like",
             leadingIcon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder
         ) {
             AppState.toggleLike(song)
             onDismiss()
         }
         if (isDownloading) {
-            // Show progress indicator
+            
             val progress = AppState.downloadProgress[song.id] ?: 0f
             MenuItem(
                 text = "Downloading... ${(progress * 100).toInt()}%",
@@ -73,8 +75,10 @@ fun SongContextMenu(
         } else if (isDownloaded) {
             MenuItem("Remove Download", leadingIcon = Icons.Outlined.Download) {
                 com.metrolist.desktop.utils.DownloadManager.removeDownloadMetadata(song.id)
-                com.metrolist.desktop.state.AppState.downloadedFiles = com.metrolist.desktop.utils.DownloadManager.getDownloadedFiles()
-                com.metrolist.desktop.state.AppState.downloadStates = com.metrolist.desktop.utils.DownloadManager.downloadStates.value
+                com.metrolist.desktop.state.AppState.downloadedFiles =
+                    com.metrolist.desktop.utils.DownloadManager.getDownloadedFiles()
+                com.metrolist.desktop.state.AppState.downloadStates =
+                    com.metrolist.desktop.utils.DownloadManager.downloadStates.value
                 onDismiss()
             }
         } else {
@@ -145,7 +149,15 @@ fun AlbumContextMenu(
             HorizontalDivider()
         }
         MenuItem("Start Radio") {
-            AppState.startRadio(SongItem(id = album.id, title = album.title, thumbnail = album.thumbnail, artists = album.artists, album = null))
+            AppState.startRadio(
+                SongItem(
+                    id = album.id,
+                    title = album.title,
+                    thumbnail = album.thumbnail,
+                    artists = album.artists,
+                    album = null
+                )
+            )
             onDismiss()
         }
         MenuItem("Share") {

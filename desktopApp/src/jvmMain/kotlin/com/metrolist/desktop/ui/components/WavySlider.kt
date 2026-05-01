@@ -14,12 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -27,8 +22,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
@@ -46,22 +39,22 @@ fun WavySlider(
 ) {
     val activeColor = colors.activeTrackColor
     val inactiveColor = colors.inactiveTrackColor
-    
+
     val normalizedValue = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
         .coerceIn(0f, 1f)
-    
+
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(normalizedValue) }
-    
+
     val displayValue = if (isDragging) dragValue else normalizedValue
-    
+
     val animatedAmplitude by animateFloatAsState(
         targetValue = if (isPlaying && !isDragging) 1f else 0f,
         label = "amplitude"
     )
-    
+
     val containerHeight = 48.dp
-    
+
     val interactiveModifier = if (enabled) {
         modifier
             .fillMaxWidth()
@@ -109,14 +102,14 @@ fun WavySlider(
             val height = size.height
             val centerY = height / 2
             val progressPx = width * displayValue
-            
+
             val strokeWidth = 5.dp.toPx()
             val waveLength = 40.dp.toPx()
             val amplitude = 6.dp.toPx() * animatedAmplitude
             val thumbWidth = 5.dp.toPx()
             val thumbHalfHeight = (6.dp.toPx() + strokeWidth) / 2f
+
             
-            // Inactive track (straight line)
             drawLine(
                 color = inactiveColor,
                 start = Offset(progressPx, centerY),
@@ -124,25 +117,25 @@ fun WavySlider(
                 strokeWidth = strokeWidth,
                 cap = StrokeCap.Round
             )
+
             
-            // Active track (wavy path)
             val path = Path()
             path.moveTo(0f, centerY)
-            
+
             val segments = (progressPx / 2f).toInt().coerceAtLeast(1)
             for (i in 0..segments) {
                 val x = (i.toFloat() / segments) * progressPx
                 val y = centerY + amplitude * sin(x * 2 * PI.toFloat() / waveLength)
                 path.lineTo(x, y)
             }
-            
+
             drawPath(
                 path = path,
                 color = activeColor,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
+
             
-            // Vertical Bar Thumb (matching Android style)
             val thumbY = centerY + amplitude * sin(progressPx * 2 * PI.toFloat() / waveLength)
             drawLine(
                 color = activeColor,

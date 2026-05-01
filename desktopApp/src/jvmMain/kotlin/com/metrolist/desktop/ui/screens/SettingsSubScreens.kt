@@ -1,22 +1,18 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
-// Import the updated settings screens
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,36 +21,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.ui.screens.settings.AppearanceSettingsScreen
-import com.metrolist.desktop.ui.screens.settings.ContentSettingsScreen
-import com.metrolist.desktop.ui.screens.settings.IntegrationsSettingsScreen
-import com.metrolist.desktop.ui.screens.settings.PlayerSettingsScreen
-import com.metrolist.desktop.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.desktop.ui.screens.settings.*
 import com.metrolist.shared.model.LyricsProvider
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-// Components specific to sub-screens (not duplicates of shared components)
+
 
 @Composable
 fun ThemeColorGrid(colorScheme: ColorScheme) {
@@ -126,7 +105,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                         val colorInt = java.lang.Long.parseLong(newValue.removePrefix("#"), 16)
                         AppState.updateThemeColor(colorInt)
                     } catch (_: Exception) {
-                        // Invalid color format
+                        
                     }
                 },
                 label = { Text("HEX Color") },
@@ -141,7 +120,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
     }
 }
 
-// Lyrics Provider List Component (used in ContentSettings)
+
 @Composable
 fun LyricsProviderList(colorScheme: ColorScheme) {
     val lazyListState = rememberLazyListState()
@@ -223,7 +202,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
     }
 }
 
-// Wrapper functions to call new settings screens
+
 @Composable
 fun AppearanceSettingsWrapper(colorScheme: ColorScheme) {
     AppearanceSettingsScreen(colorScheme)

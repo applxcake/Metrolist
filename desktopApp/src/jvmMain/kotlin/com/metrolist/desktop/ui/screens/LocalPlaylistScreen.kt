@@ -1,23 +1,13 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -27,24 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.OfflinePin
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,13 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AsyncImage
-import com.metrolist.desktop.ui.components.YTListItem
-import com.metrolist.desktop.utils.DownloadedFile
-import com.metrolist.desktop.utils.HistoryStat
-import com.metrolist.shared.model.SongItem
-import com.metrolist.desktop.utils.DownloadManager
-import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.CachedSongEntry
+import com.metrolist.desktop.utils.HistoryStat
+import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.shared.model.SongItem
 
 // ───────────────────────────────────────────────────────────────── Router ──
 
@@ -336,15 +313,21 @@ private fun LikedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: ColorS
 }
 
 @Composable
-private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme, totalCount: Int) {
+private fun PlaylistTrackRowDesktop(
+    index: Int,
+    song: SongItem,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+    totalCount: Int
+) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
     val useAlternateBackground = index % 2 == 1
-    
+
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
     val isSingle = totalCount == 1
-    
+
     // Determine card shape based on position
     val cardShape = when {
         isSingle -> RoundedCornerShape(8.dp)
@@ -360,9 +343,9 @@ private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<Song
             .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) 
+            containerColor = if (useAlternateBackground)
                 colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else 
+            else
                 colorScheme.surface // Keep surface for regular cards
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -374,68 +357,74 @@ private fun PlaylistTrackRowDesktop(index: Int, song: SongItem, songs: List<Song
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-        // Track number or playing indicator
-        Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-            if (isCurrentTrack) {
-                com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
-            } else {
-                Text(
-                    text = (index + 1).toString(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center
-                )
+            // Track number or playing indicator
+            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                if (isCurrentTrack) {
+                    com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
+                } else {
+                    Text(
+                        text = (index + 1).toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(16.dp))
 
-        // Song info
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (song.artists.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
+            // Song info
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = song.artists.joinToString { it.name },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
+                    text = song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (song.artists.isNotEmpty()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = song.artists.joinToString { it.name },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
 
-        // Duration
-        if (song.duration != null) {
-            Text(
-                text = formatDuration(song.duration!!),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(48.dp)
-            )
-        }
+            // Duration
+            if (song.duration != null) {
+                Text(
+                    text = formatDuration(song.duration!!),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(48.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<SongItem>, colorScheme: ColorScheme, totalCount: Int) {
+private fun PlaylistTrackRowCompact(
+    index: Int,
+    song: SongItem,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+    totalCount: Int
+) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
     val useAlternateBackground = index % 2 == 1
-    
+
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
     val isSingle = totalCount == 1
-    
+
     // Determine card shape based on position
     val cardShape = when {
         isSingle -> RoundedCornerShape(8.dp)
@@ -451,9 +440,9 @@ private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<Song
             .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) 
+            containerColor = if (useAlternateBackground)
                 colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else 
+            else
                 colorScheme.surface // Keep surface for regular cards
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -465,52 +454,52 @@ private fun PlaylistTrackRowCompact(index: Int, song: SongItem, songs: List<Song
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-        // Track number or playing indicator
-        Box(modifier = Modifier.width(40.dp), contentAlignment = Alignment.Center) {
-            if (isCurrentTrack) {
-                com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
-            } else {
+            // Track number or playing indicator
+            Box(modifier = Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+                if (isCurrentTrack) {
+                    com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
+                } else {
+                    Text(
+                        text = (index + 1).toString(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(16.dp))
+
+            // Song info
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = (index + 1).toString(),
+                    text = song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = song.artists.joinToString { it.name },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    textAlign = TextAlign.Center
+                    color = colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-        }
 
-        Spacer(Modifier.width(16.dp))
-
-        // Song info
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = song.artists.joinToString { it.name },
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        // Duration
-        if (song.duration != null) {
-            Text(
-                text = formatDuration(song.duration!!),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.widthIn(min = 48.dp),
-                textAlign = TextAlign.End
-            )
-        }
+            // Duration
+            if (song.duration != null) {
+                Text(
+                    text = formatDuration(song.duration!!),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.widthIn(min = 48.dp),
+                    textAlign = TextAlign.End
+                )
+            }
         }
     }
 }
@@ -531,10 +520,12 @@ private fun formatFileSize(bytes: Long?): String {
                 val kb = safeBytes.toDouble() / 1024.0
                 "%.1f KB".format(kb)
             }
+
             safeBytes < 1024 * 1024 * 1024 -> {
                 val mb = safeBytes.toDouble() / (1024.0 * 1024.0)
                 "%.1f MB".format(mb)
             }
+
             else -> {
                 val gb = safeBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
                 "%.1f GB".format(gb)
@@ -651,7 +642,11 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
                         Text("Play", style = MaterialTheme.typography.labelLarge)
                     }
                     OutlinedButton(
-                        onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } },
+                        onClick = {
+                            if (songs.isNotEmpty()) {
+                                val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                            }
+                        },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp)
@@ -679,7 +674,15 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
                         Spacer(Modifier.height(52.dp))
                     }
                     itemsIndexed(stats, key = { _, stat -> stat.songId }) { idx, stat ->
-                        TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs, useAlternateBackground = idx % 2 == 1, totalCount = stats.size, index = idx)
+                        TopSongRow(
+                            rank = idx + 1,
+                            stat = stat,
+                            colorScheme = colorScheme,
+                            songs = songs,
+                            useAlternateBackground = idx % 2 == 1,
+                            totalCount = stats.size,
+                            index = idx
+                        )
                     }
                 }
             }
@@ -713,17 +716,43 @@ private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongIt
                 }
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("My Top 50", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "My Top 50",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text("${songs.size} song${if (songs.size != 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${songs.size} song${if (songs.size != 1) "s" else ""}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        Button(
+                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Play", style = MaterialTheme.typography.labelLarge)
                         }
-                        OutlinedButton(onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (songs.isNotEmpty()) {
+                                    val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                                }
+                            },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
                             Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -742,7 +771,15 @@ private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongIt
             }
         } else {
             itemsIndexed(stats, key = { _, stat -> stat.songId }) { idx, stat ->
-                TopSongRow(rank = idx + 1, stat = stat, colorScheme = colorScheme, songs = songs, useAlternateBackground = idx % 2 == 1, totalCount = stats.size, index = idx)
+                TopSongRow(
+                    rank = idx + 1,
+                    stat = stat,
+                    colorScheme = colorScheme,
+                    songs = songs,
+                    useAlternateBackground = idx % 2 == 1,
+                    totalCount = stats.size,
+                    index = idx
+                )
             }
         }
     }
@@ -868,7 +905,11 @@ private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: Col
                         Text("Play", style = MaterialTheme.typography.labelLarge)
                     }
                     OutlinedButton(
-                        onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } },
+                        onClick = {
+                            if (songs.isNotEmpty()) {
+                                val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                            }
+                        },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp)
@@ -920,17 +961,43 @@ private fun DownloadedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: C
                 }
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Downloaded Songs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "Downloaded Songs",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text("${songs.size} song${if (songs.size != 1) "s" else ""}", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${songs.size} song${if (songs.size != 1) "s" else ""}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        Button(
+                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Play", style = MaterialTheme.typography.labelLarge)
                         }
-                        OutlinedButton(onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (songs.isNotEmpty()) {
+                                    val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                                }
+                            },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
                             Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -947,20 +1014,27 @@ private fun DownloadedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: C
                 )
             }
         } else {
-        itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
-            DownloadedSongRow(idx + 1, song, colorScheme, idx % 2 == 1, songs.size, idx)
+            itemsIndexed(songs, key = { _, song -> song.id }) { idx, song ->
+                DownloadedSongRow(idx + 1, song, colorScheme, idx % 2 == 1, songs.size, idx)
             }
         }
     }
 }
 
 @Composable
-private fun DownloadedSongRow(rank: Int, song: SongItem, colorScheme: ColorScheme, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+private fun DownloadedSongRow(
+    rank: Int,
+    song: SongItem,
+    colorScheme: ColorScheme,
+    useAlternateBackground: Boolean,
+    totalCount: Int,
+    index: Int
+) {
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
     val isSingle = totalCount == 1
-    
+
     // Determine card shape based on position
     val cardShape = when {
         isSingle -> RoundedCornerShape(8.dp)
@@ -975,9 +1049,9 @@ private fun DownloadedSongRow(rank: Int, song: SongItem, colorScheme: ColorSchem
             .padding(vertical = if (isSingle) 2.dp else 0.dp)
             .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) },
         colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) 
+            containerColor = if (useAlternateBackground)
                 colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else 
+            else
                 colorScheme.surface // Keep surface for regular cards
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -1051,6 +1125,7 @@ private fun CachedSongEntry.toSafeSongItem(): SongItem {
                         null
                     }
                 }
+
                 else -> {
                     println("Thumbnail file doesn't exist or is empty: $path (exists: ${file.exists()}, size: ${if (file.exists()) file.length() else "N/A"})")
                     null
@@ -1061,9 +1136,9 @@ private fun CachedSongEntry.toSafeSongItem(): SongItem {
         println("Error processing thumbnail for ${this.songId}: ${e.message}")
         null
     }
-    
+
     println("Final thumbnail URL for ${this.songId}: $safeThumbnail")
-    
+
     return SongItem(
         id = songId,
         title = title,
@@ -1087,6 +1162,7 @@ private fun getSafeCachedSongs(): List<CachedSongEntry> {
                 // Return empty list to prevent crash
                 emptyList()
             }
+
             else -> {
                 println("General error in cache loading: ${e.javaClass.simpleName}")
                 e.printStackTrace()
@@ -1149,7 +1225,11 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun CachedPlaylistWideLayout(cachedEntries: List<CachedSongEntry>, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun CachedPlaylistWideLayout(
+    cachedEntries: List<CachedSongEntry>,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme
+) {
     Box(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -1225,7 +1305,11 @@ private fun CachedPlaylistWideLayout(cachedEntries: List<CachedSongEntry>, songs
                         Text("Play", style = MaterialTheme.typography.labelLarge)
                     }
                     OutlinedButton(
-                        onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } },
+                        onClick = {
+                            if (songs.isNotEmpty()) {
+                                val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                            }
+                        },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 14.dp)
@@ -1251,7 +1335,11 @@ private fun CachedPlaylistWideLayout(cachedEntries: List<CachedSongEntry>, songs
 }
 
 @Composable
-private fun CachedPlaylistNarrowLayout(cachedEntries: List<CachedSongEntry>, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun CachedPlaylistNarrowLayout(
+    cachedEntries: List<CachedSongEntry>,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
             IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
@@ -1275,18 +1363,44 @@ private fun CachedPlaylistNarrowLayout(cachedEntries: List<CachedSongEntry>, son
                 }
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Cached Songs", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "Cached Songs",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(4.dp))
                     val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB())
-                    Text("${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        Button(
+                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
                             Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Play", style = MaterialTheme.typography.labelLarge)
                         }
-                        OutlinedButton(onClick = { if (songs.isNotEmpty()) { val s = songs.shuffled(); AppState.playTrack(s.first(), s) } }, modifier = Modifier.height(36.dp), shape = CircleShape, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                if (songs.isNotEmpty()) {
+                                    val s = songs.shuffled(); AppState.playTrack(s.first(), s)
+                                }
+                            },
+                            modifier = Modifier.height(36.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
                             Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -1300,12 +1414,20 @@ private fun CachedPlaylistNarrowLayout(cachedEntries: List<CachedSongEntry>, son
 }
 
 @Composable
-private fun CachedSongRow(rank: Int, cachedEntry: CachedSongEntry, song: SongItem, colorScheme: ColorScheme, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+private fun CachedSongRow(
+    rank: Int,
+    cachedEntry: CachedSongEntry,
+    song: SongItem,
+    colorScheme: ColorScheme,
+    useAlternateBackground: Boolean,
+    totalCount: Int,
+    index: Int
+) {
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
     val isSingle = totalCount == 1
-    
+
     // Determine card shape based on position
     val cardShape = when {
         isSingle -> RoundedCornerShape(8.dp)
@@ -1318,15 +1440,15 @@ private fun CachedSongRow(rank: Int, cachedEntry: CachedSongEntry, song: SongIte
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable { 
+            .clickable {
                 try {
                     val cachedSongs = getSafeCachedSongs()
-                    val songItems = cachedSongs.mapNotNull { 
-                        try { 
-                            it.toSafeSongItem() 
-                        } catch (e: Exception) { 
-                            null 
-                        } 
+                    val songItems = cachedSongs.mapNotNull {
+                        try {
+                            it.toSafeSongItem()
+                        } catch (e: Exception) {
+                            null
+                        }
                     }
                     AppState.playTrack(song, songItems)
                 } catch (e: Exception) {
@@ -1334,9 +1456,9 @@ private fun CachedSongRow(rank: Int, cachedEntry: CachedSongEntry, song: SongIte
                 }
             },
         colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) 
+            containerColor = if (useAlternateBackground)
                 colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else 
+            else
                 colorScheme.surface // Keep surface for regular cards
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -1549,9 +1671,21 @@ private fun EmptyPlaylistNarrowLayout(
                 }
                 Spacer(Modifier.width(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -1601,12 +1735,20 @@ private fun EmptyState(
 }
 
 @Composable
-private fun TopSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme, songs: List<SongItem>, useAlternateBackground: Boolean, totalCount: Int, index: Int) {
+private fun TopSongRow(
+    rank: Int,
+    stat: HistoryStat,
+    colorScheme: ColorScheme,
+    songs: List<SongItem>,
+    useAlternateBackground: Boolean,
+    totalCount: Int,
+    index: Int
+) {
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
     val isSingle = totalCount == 1
-    
+
     // Determine card shape based on position
     val cardShape = when {
         isSingle -> RoundedCornerShape(8.dp)
@@ -1621,9 +1763,9 @@ private fun TopSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme, s
             .padding(vertical = if (isSingle) 2.dp else 0.dp)
             .clickable { AppState.playTrack(songs[rank - 1], songs) },
         colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) 
+            containerColor = if (useAlternateBackground)
                 colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else 
+            else
                 colorScheme.surface // Keep surface for regular cards
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),

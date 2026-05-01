@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.layout.Box
@@ -33,14 +38,14 @@ fun initCookieManager() {
 private suspend fun extractAuthFromCookies(): Triple<String, String, String>? = withContext(Dispatchers.IO) {
     try {
         delay(1000)
-        
+
         val uri = URI.create("https://music.youtube.com/")
         val cookiesMap = cookieManager.get(uri, emptyMap())
         val cookieStr = cookiesMap["Cookie"]?.joinToString("; ")
-        
+
         val visitorData = extractCookieValue(cookieStr ?: "", "VISITOR_INFO1_LIVE")
         val dataSyncId = extractCookieValue(cookieStr ?: "", "DATASYNC_ID")
-        
+
         if (!cookieStr.isNullOrBlank() && !visitorData.isNullOrBlank() && !dataSyncId.isNullOrBlank()) {
             Triple(cookieStr, visitorData, dataSyncId.substringBefore("||"))
         } else null
@@ -58,37 +63,38 @@ private fun extractCookieValue(cookieString: String, name: String): String? {
 
 @Composable
 fun EmbeddedSignInView(
-    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit, 
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var statusMessage by remember { mutableStateOf("Preparing sign-in...") }
     var signInComplete by remember { mutableStateOf(false) }
-    
+
     LaunchedEffect(Unit) {
         initCookieManager()
-        
+
         val port = findAvailablePort()
         val redirectUri = "http://localhost:$port/callback"
-        val authUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=881714176643.apps.googleusercontent.com&redirect_uri=$redirectUri&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fyoutube.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fytmusic&access_type=offline&prompt=consent"
-        
+        val authUrl =
+            "https://accounts.google.com/o/oauth2/v2/auth?client_id=881714176643.apps.googleusercontent.com&redirect_uri=$redirectUri&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fyoutube.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fytmusic&access_type=offline&prompt=consent"
+
         thread {
             try {
                 val server = ServerSocket(port)
                 statusMessage = "Browser opening..."
-                
+
                 Desktop.getDesktop().browse(URI.create(authUrl))
-                
+
                 statusMessage = "Waiting for sign-in completion..."
-                
+
                 server.accept().use { client ->
                     val request = client.getInputStream().bufferedReader().readText()
-                    
+
                     val redirectUrl = if (request.contains("code=")) {
                         "Location: /success"
                     } else {
                         "Location: /pending"
                     }
-                    
+
                     val response = """
                         HTTP/1.1 302 Found
                         $redirectUrl
@@ -99,7 +105,7 @@ fun EmbeddedSignInView(
                         <p>Sign-in complete! You can close this window.</p>
                         </body></html>
                     """.trimIndent()
-                    
+
                     client.getOutputStream().write(response.toByteArray())
                 }
                 server.close()
@@ -107,7 +113,7 @@ fun EmbeddedSignInView(
                 e.printStackTrace()
             }
         }
-        
+
         delay(2000)
         var attempts = 0
         while (attempts < 30 && !signInComplete) {
@@ -121,7 +127,7 @@ fun EmbeddedSignInView(
             attempts++
             statusMessage = "Waiting for sign-in... ($attempts/30)"
         }
-        
+
         if (!signInComplete) {
             statusMessage = "Sign-in timeout. Please try again."
         }

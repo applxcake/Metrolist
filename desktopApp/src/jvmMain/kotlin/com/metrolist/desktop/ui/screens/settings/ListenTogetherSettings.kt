@@ -5,21 +5,9 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,50 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -89,9 +35,7 @@ import com.metrolist.desktop.listentogether.LogEntry
 import com.metrolist.desktop.listentogether.LogLevel
 import com.metrolist.desktop.state.AppState
 
-/**
- * Settings screen for Listen Together feature - used as a sub-screen in global settings
- */
+
 @Composable
 fun ListenTogetherSettingsScreen() {
     val manager = com.metrolist.desktop.state.AppState.listenTogetherManager
@@ -154,7 +98,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // Server Settings Section
+        
         SettingsSection(title = "Server") {
             SettingsCard {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -184,7 +128,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // Host Settings Section
+        
         SettingsSection(title = "Host Options") {
             SettingsCard {
                 Column {
@@ -207,7 +151,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // Guest Settings Section
+        
         SettingsSection(title = "Guest Options") {
             SettingsCard {
                 Column {
@@ -221,7 +165,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // Privacy Section
+        
         SettingsSection(title = "Privacy") {
             SettingsCard(
                 onClick = { showBlockedUsersDialog = true },
@@ -277,7 +221,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // Info Section
+        
         SettingsSection(title = "About") {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -308,7 +252,7 @@ fun ListenTogetherSettingsScreen() {
 
                     Text(
                         "Listen Together allows you to listen to music in sync with friends. " +
-                            "The host controls playback and guests follow along automatically.",
+                                "The host controls playback and guests follow along automatically.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -317,9 +261,9 @@ fun ListenTogetherSettingsScreen() {
 
                     Text(
                         "• Create a room to become the host\n" +
-                            "• Share your room code with friends\n" +
-                            "• Guests can join using the room code\n" +
-                            "• Only the host can control playback",
+                                "• Share your room code with friends\n" +
+                                "• Guests can join using the room code\n" +
+                                "• Only the host can control playback",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -327,7 +271,7 @@ fun ListenTogetherSettingsScreen() {
             }
         }
 
-        // View Logs
+        
         SettingsCard(
             onClick = { showLogsDialog = true },
         ) {
@@ -408,9 +352,7 @@ fun ListenTogetherSettingsScreen() {
     }
 }
 
-/**
- * Legacy settings screen - kept for compatibility
- */
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListenTogetherSettings(
@@ -457,7 +399,7 @@ fun ListenTogetherSettings(
                     .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Server Settings Section
+            
             SettingsSection(title = "Server") {
                 SettingsCard {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -487,11 +429,11 @@ fun ListenTogetherSettings(
                 }
             }
 
-            // Host Settings Section
+            
             SettingsSection(title = "Host Options") {
                 SettingsCard {
                     Column {
-                        // Auto-approve joins
+                        
                         SettingsSwitchItem(
                             title = "Auto-approve Join Requests",
                             subtitle = "Automatically allow users to join your room",
@@ -501,7 +443,7 @@ fun ListenTogetherSettings(
 
                         HorizontalDivider()
 
-                        // Auto-approve suggestions
+                        
                         SettingsSwitchItem(
                             title = "Auto-approve Suggestions",
                             subtitle = "Automatically add suggested tracks to the queue",
@@ -512,7 +454,7 @@ fun ListenTogetherSettings(
                 }
             }
 
-            // Guest Settings Section
+            
             SettingsSection(title = "Guest Options") {
                 SettingsCard {
                     Column {
@@ -526,7 +468,7 @@ fun ListenTogetherSettings(
                 }
             }
 
-            // Privacy Section
+            
             SettingsSection(title = "Privacy") {
                 SettingsCard(
                     onClick = { showBlockedUsersDialog = true },
@@ -582,7 +524,7 @@ fun ListenTogetherSettings(
                 }
             }
 
-            // Info Section
+            
             SettingsSection(title = "About") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -613,7 +555,7 @@ fun ListenTogetherSettings(
 
                         Text(
                             "Listen Together allows you to listen to music in sync with friends. " +
-                                "The host controls playback and guests follow along automatically.",
+                                    "The host controls playback and guests follow along automatically.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -622,9 +564,9 @@ fun ListenTogetherSettings(
 
                         Text(
                             "• Create a room to become the host\n" +
-                                "• Share your room code with friends\n" +
-                                "• Guests can join using the room code\n" +
-                                "• Only the host can control playback",
+                                    "• Share your room code with friends\n" +
+                                    "• Guests can join using the room code\n" +
+                                    "• Only the host can control playback",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -634,7 +576,7 @@ fun ListenTogetherSettings(
         }
     }
 
-    // Logs Dialog
+    
     if (showLogsDialog) {
         LogsDialog(
             manager = manager,
@@ -642,7 +584,7 @@ fun ListenTogetherSettings(
         )
     }
 
-    // Blocked Users Dialog
+    
     if (showBlockedUsersDialog) {
         BlockedUsersDialog(
             manager = manager,
@@ -650,7 +592,7 @@ fun ListenTogetherSettings(
         )
     }
 
-    // Server URL Dialog
+    
     if (showServerUrlDialog) {
         ServerUrlDialog(
             currentUrl = serverUrl,
@@ -753,7 +695,7 @@ private fun LogsDialog(
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Header
+                
                 Row(
                     modifier =
                         Modifier
@@ -793,7 +735,7 @@ private fun LogsDialog(
 
                 HorizontalDivider()
 
-                // Log entries
+                
                 if (logs.isEmpty()) {
                     Box(
                         modifier =
@@ -903,7 +845,7 @@ private fun BlockedUsersDialog(
         title = { Text("Blocked Users") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // Add new blocked user
+                
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -929,7 +871,7 @@ private fun BlockedUsersDialog(
                     }
                 }
 
-                // List of blocked users
+                
                 if (blockedUsers.isEmpty()) {
                     Text(
                         "No blocked users",

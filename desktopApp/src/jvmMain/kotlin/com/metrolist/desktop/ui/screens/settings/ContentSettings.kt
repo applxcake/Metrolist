@@ -1,57 +1,23 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.DragIndicator
-import androidx.compose.material.icons.outlined.FormatListNumbered
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Photo
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +43,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.padding(bottom = 24.dp)
         )
 
-        SettingsGroup(title = "Localization", colorScheme = colorScheme, searchKeywords = listOf("language", "country", "local", "region")) {
+        SettingsGroup(
+            title = "Localization",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("language", "country", "local", "region")
+        ) {
             var showLanguageDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Default content language",
@@ -121,7 +91,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Content Filtering", colorScheme = colorScheme, searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden")) {
+        SettingsGroup(
+            title = "Content Filtering",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden")
+        ) {
             SettingsToggle(
                 title = "Hide explicit content",
                 subtitle = "Filters songs marked as explicit from search and recommendations",
@@ -141,7 +115,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Artist Page Display", colorScheme = colorScheme, searchKeywords = listOf("artist", "page", "display", "sort", "layout")) {
+        SettingsGroup(
+            title = "Artist Page Display",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("artist", "page", "display", "sort", "layout")
+        ) {
             SettingsToggle(
                 title = "Show artist description",
                 subtitle = "Displays artist biography and description on artist pages",
@@ -169,7 +147,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Artist Sources", colorScheme = colorScheme, searchKeywords = listOf("artist", "source", "icon", "banner")) {
+        SettingsGroup(
+            title = "Artist Sources",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("artist", "source", "icon", "banner")
+        ) {
             var showIconSourceDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Artist icon source",
@@ -208,7 +190,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 )
             }
 
-            // Only show Last.fm auto-cycle options when Last.fm is selected as banner source
+            
             if (AppState.artistBannerSource == ArtistSource.LASTFM) {
                 SettingsToggle(
                     title = "Auto-cycle Last.fm photos",
@@ -231,12 +213,16 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("2s", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
+                            Text(
+                                "2s",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
                             Slider(
                                 value = AppState.lastFmPhotoCycleInterval,
                                 onValueChange = { AppState.updateLastFmPhotoCycleInterval(it) },
                                 valueRange = 2f..15f,
-                                steps = 12, // 2,3,4,5,6,7,8,9,10,11,12,13,14,15
+                                steps = 12, 
                                 modifier = Modifier.weight(1f),
                                 colors = SliderDefaults.colors(
                                     thumbColor = colorScheme.primary,
@@ -244,7 +230,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                     inactiveTrackColor = colorScheme.outline
                                 )
                             )
-                            Text("15s", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
+                            Text(
+                                "15s",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
                         }
                         Text(
                             "${AppState.lastFmPhotoCycleInterval.toInt()} seconds",
@@ -269,25 +259,33 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Language & Proxy", colorScheme = colorScheme, searchKeywords = listOf("language", "proxy", "vpn", "region")) {
+        SettingsGroup(
+            title = "Language & Proxy",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("language", "proxy", "vpn", "region")
+        ) {
             SettingsActionRow(
                 title = "App language",
                 subtitle = "Coming Soon - UI language settings",
                 colorScheme = colorScheme,
-                onClick = { /* Coming Soon */ }
+                onClick = {  }
             )
 
             SettingsActionRow(
                 title = "Proxy settings",
                 subtitle = "Coming Soon - Network proxy configuration",
                 colorScheme = colorScheme,
-                onClick = { /* Coming Soon */ }
+                onClick = {  }
             )
         }
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Lyrics", colorScheme = colorScheme, searchKeywords = listOf("lyrics", "sync", "translation", "ai")) {
+        SettingsGroup(
+            title = "Lyrics",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("lyrics", "sync", "translation", "ai")
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     "Providers: drag to reorder, toggle to enable/disable",
@@ -301,7 +299,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Home Page", colorScheme = colorScheme, searchKeywords = listOf("home", "page", "sections", "quick", "picks")) {
+        SettingsGroup(
+            title = "Home Page",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("home", "page", "sections", "quick", "picks")
+        ) {
             SettingsToggle(
                 title = "Randomize home order",
                 subtitle = "Randomizes the order of content sections on the home screen",
@@ -310,7 +312,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme
             )
 
-            // Show section reordering only if not randomized
+            
             if (!AppState.randomizeHomeOrder && AppState.homePageData.sections.isNotEmpty()) {
                 SettingsToggle(
                     title = "Customize section order",
@@ -318,10 +320,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     checked = AppState.homeSectionOrder.isNotEmpty(),
                     onCheckedChange = { enabled ->
                         if (enabled) {
-                            // Initialize with current order
+                            
                             AppState.updateHomeSectionOrder(AppState.homePageData.sections.indices.toList())
                         } else {
-                            // Clear custom order to use default
+                            
                             AppState.updateHomeSectionOrder(emptyList())
                         }
                     },
@@ -481,7 +483,7 @@ fun SectionVisibilityDialog(
     val sections = AppState.homePageData.sections
 
     if (sections.isEmpty()) {
-        // If no sections available, show a message
+        
         AlertDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
@@ -523,7 +525,7 @@ fun SectionVisibilityDialog(
                     )
                 }
 
-                // Show actual dynamic sections from API
+                
                 items(sections) { section ->
                     val isVisible = AppState.homeSectionVisibility.getOrDefault(section.title, true)
 

@@ -1,33 +1,32 @@
-@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+@file:OptIn(
+    ExperimentalMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    ExperimentalFoundationApi::class
+)
 
 package com.metrolist.desktop
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
-import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.filled.QuestionMark
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -50,39 +49,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.window.*
-import com.metrolist.desktop.constants.*
-import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.state.AppLayout
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.NavItem
-import com.metrolist.desktop.ui.components.*
-import com.metrolist.desktop.ui.layouts.AppLayoutManager
+import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.desktop.ui.components.ExpandedPlayerView
+import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
 import com.metrolist.desktop.ui.layouts.ExpressLayout
 import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.screens.*
 import com.metrolist.desktop.ui.screens.settings.*
-import com.metrolist.desktop.ui.theme.*
+import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.TrayManager
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.shared.api.lastfm.LastFM
-import com.metrolist.shared.model.*
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.metrolist.shared.model.PlaylistItem
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
 fun WindowScope.App(
     onClose: () -> Unit,
     onMinimize: () -> Unit,
     onMaximize: () -> Unit,
+    isLinux: Boolean = false,
 ) {
     val animatedPrimary by animateColorAsState(targetValue = AppState.seedColor, animationSpec = tween(1000))
 
@@ -100,10 +95,12 @@ fun WindowScope.App(
         }
         val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
         val outlineColor =
-            if (AppState.isWindowFocused &&
-                !AppState.isMaximized
-            ) {
-                colorScheme.primary.copy(alpha = 0.15f)
+            if (!AppState.isMaximized) {
+                if (isLinux) {
+                    if (AppState.isWindowFocused) colorScheme.outlineVariant else colorScheme.outlineVariant.copy(alpha = 0.5f)
+                } else {
+                    if (AppState.isWindowFocused) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
+                }
             } else {
                 Color.Transparent
             }
@@ -111,7 +108,7 @@ fun WindowScope.App(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(if (AppState.isMaximized) 0.dp else 1.dp)
+                    .padding(if (AppState.isMaximized || isLinux) 0.dp else 1.dp)
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             if (AppState.showIntegrationsSettings) {
@@ -253,12 +250,36 @@ private enum class SettingsSection(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
     val screen: @Composable (ColorScheme) -> Unit,
 ) {
-    APPEARANCE("Appearance", "Theme, colors, and visual preferences", Icons.Outlined.Palette, { cs -> AppearanceSettingsScreen(cs) }),
-    PLAYER("Player & Audio", "Playback settings and audio preferences", Icons.Outlined.PlayArrow, { cs -> PlayerSettingsScreen(cs) }),
-    CONTENT("Content & Filters", "Content filtering and display options", Icons.Outlined.Language, { cs -> ContentSettingsScreen(cs) }),
-    AI("AI & Translation", "AI-powered lyrics translation settings", Icons.Outlined.Translate, { cs -> AiSettingsScreen(cs) }),
-    PRIVACY("Privacy", "History and data privacy controls", Icons.Outlined.Security, { cs -> PrivacySettingsScreen(cs) }),
-    STORAGE("Storage", "Cache management and storage settings", Icons.Outlined.Storage, { cs -> StorageSettingsScreen(cs) }),
+    APPEARANCE(
+        "Appearance",
+        "Theme, colors, and visual preferences",
+        Icons.Outlined.Palette,
+        { cs -> AppearanceSettingsScreen(cs) }),
+    PLAYER(
+        "Player & Audio",
+        "Playback settings and audio preferences",
+        Icons.Outlined.PlayArrow,
+        { cs -> PlayerSettingsScreen(cs) }),
+    CONTENT(
+        "Content & Filters",
+        "Content filtering and display options",
+        Icons.Outlined.Language,
+        { cs -> ContentSettingsScreen(cs) }),
+    AI(
+        "AI & Translation",
+        "AI-powered lyrics translation settings",
+        Icons.Outlined.Translate,
+        { cs -> AiSettingsScreen(cs) }),
+    PRIVACY(
+        "Privacy",
+        "History and data privacy controls",
+        Icons.Outlined.Security,
+        { cs -> PrivacySettingsScreen(cs) }),
+    STORAGE(
+        "Storage",
+        "Cache management and storage settings",
+        Icons.Outlined.Storage,
+        { cs -> StorageSettingsScreen(cs) }),
     ABOUT("About", "App information and updates", Icons.Outlined.Info, { _ -> AboutScreen() }),
 }
 
@@ -433,22 +454,22 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     transitionSpec = {
                                         val isForward = targetState.ordinal > initialState.ordinal
                                         (
-                                            slideInVertically(
-                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                                initialOffsetY = { if (isForward) it else -it },
-                                            ) +
-                                                fadeIn(
-                                                    animationSpec = tween(300),
+                                                slideInVertically(
+                                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                    initialOffsetY = { if (isForward) it else -it },
+                                                ) +
+                                                        fadeIn(
+                                                            animationSpec = tween(300),
+                                                        )
+                                                ) togetherWith (
+                                                slideOutVertically(
+                                                    animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                    targetOffsetY = { if (isForward) -it else it },
+                                                ) +
+                                                        fadeOut(
+                                                            animationSpec = tween(200),
+                                                        )
                                                 )
-                                        ) togetherWith (
-                                            slideOutVertically(
-                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                                targetOffsetY = { if (isForward) -it else it },
-                                            ) +
-                                                fadeOut(
-                                                    animationSpec = tween(200),
-                                                )
-                                        )
                                     },
                                     label = "settingsContent",
                                 ) { section ->
@@ -847,7 +868,12 @@ fun SidebarPlaylistGridEntry(
                             .background(colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.PlayArrow, null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(15.dp))
+                    Icon(
+                        Icons.Outlined.PlayArrow,
+                        null,
+                        tint = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(15.dp)
+                    )
                 }
             }
         }
@@ -910,7 +936,12 @@ fun CollapsedPlaylistThumb(
                             .background(colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.PlayArrow, null, tint = colorScheme.onPrimaryContainer, modifier = Modifier.size(14.dp))
+                    Icon(
+                        Icons.Outlined.PlayArrow,
+                        null,
+                        tint = colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }
@@ -958,9 +989,16 @@ fun MainContentArea(
             when (key) {
                 "signIn" -> {
                     LoginScreen(
-                        onAuthDataExtracted = { cookie, visitorData, dataSyncId -> AppState.updateAuth(cookie, visitorData, dataSyncId) },
+                        onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
+                            AppState.updateAuth(
+                                cookie,
+                                visitorData,
+                                dataSyncId
+                            )
+                        },
                     )
                 }
+
                 "artist" -> {
                     val artistId = AppState.selectedArtistId
                     if (artistId != null) {
@@ -975,7 +1013,10 @@ fun MainContentArea(
                     if (playlistId != null) {
                         PlaylistScreen(colorScheme)
                     } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No playlist selected") }
+                        Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) { Text("No playlist selected") }
                     }
                 }
 
@@ -1133,7 +1174,8 @@ fun main() {
 
                         with(logoPainter) {
                             val logoSize = size * 0.55f
-                            val offset = Offset((size.width - logoSize.width) / 2f, (size.height - logoSize.height) / 2f)
+                            val offset =
+                                Offset((size.width - logoSize.width) / 2f, (size.height - logoSize.height) / 2f)
                             translate(offset.x, offset.y) {
                                 draw(logoSize, colorFilter = ColorFilter.tint(Color.White))
                             }
@@ -1227,6 +1269,7 @@ fun main() {
                                 )
                             }
                     }
+
                     val resizeListener =
                         object : java.awt.event.ComponentAdapter() {
                             override fun componentResized(e: java.awt.event.ComponentEvent?) = applyShape()
@@ -1270,6 +1313,7 @@ fun main() {
                         }
                     AppState.isMaximized = windowState.placement == WindowPlacement.Maximized
                 },
+                isLinux = isLinux,
             )
 
             MiniplayerWindow()

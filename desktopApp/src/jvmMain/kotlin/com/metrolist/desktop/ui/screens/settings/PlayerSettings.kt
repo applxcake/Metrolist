@@ -1,40 +1,18 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens.settings
 
-// Import settings components
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.HideImage
-import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.VolumeOff
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,7 +31,11 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.padding(bottom = 24.dp)
         )
 
-        SettingsGroup(title = "Audio Quality", colorScheme = colorScheme, searchKeywords = listOf("audio", "quality", "streaming", "download")) {
+        SettingsGroup(
+            title = "Audio Quality",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("audio", "quality", "streaming", "download")
+        ) {
             var showQualityDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Audio quality",
@@ -98,7 +80,11 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Playback Behavior", colorScheme = colorScheme, searchKeywords = listOf("playback", "repeat", "shuffle", "crossfade", "gapless", "behavior")) {
+        SettingsGroup(
+            title = "Playback Behavior",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("playback", "repeat", "shuffle", "crossfade", "gapless", "behavior")
+        ) {
             SettingsToggle(
                 title = "Persistent queue",
                 subtitle = "Remembers queue between app sessions",
@@ -126,7 +112,11 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Player Interface", colorScheme = colorScheme, searchKeywords = listOf("interface", "player", "visualizer", "waveform", "lyrics", "progress")) {
+        SettingsGroup(
+            title = "Player Interface",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("interface", "player", "visualizer", "waveform", "lyrics", "progress")
+        ) {
             SettingsToggle(
                 title = "New player design",
                 subtitle = "Enhanced player interface with improved layout",
@@ -170,7 +160,11 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
 
         Spacer(Modifier.height(16.dp))
 
-        SettingsGroup(title = "Advanced", colorScheme = colorScheme, searchKeywords = listOf("advanced", "cache", "buffer", "audio", "codec")) {
+        SettingsGroup(
+            title = "Advanced",
+            colorScheme = colorScheme,
+            searchKeywords = listOf("advanced", "cache", "buffer", "audio", "codec")
+        ) {
             SettingsToggle(
                 title = "Seek extra seconds",
                 subtitle = "Adds extra seconds when seeking forward/backward",

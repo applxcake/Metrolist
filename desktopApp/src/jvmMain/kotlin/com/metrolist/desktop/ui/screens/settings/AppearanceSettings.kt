@@ -1,67 +1,23 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens.settings
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.HideImage
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.TableRows
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.ViewCompact
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -122,14 +78,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 )
             }
 
-            SettingsToggle(
-                title = "Pure Black",
-                subtitle = "Use pure black background in dark mode (Night Mode)",
-                checked = AppState.pureBlack,
-                onCheckedChange = { AppState.togglePureBlack(it) },
-                colorScheme = colorScheme
-            )
-
             SettingsActionRow(
                 title = "Theme",
                 subtitle = "Color palette and theme customization",
@@ -166,13 +114,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
             )
 
 
-            SettingsToggle(
-                title = "Pure black mini-player",
-                subtitle = "Dark theme mini-player uses pure black background",
-                checked = AppState.pureBlackMiniPlayer,
-                onCheckedChange = { AppState.togglePureBlackMiniPlayer(it) },
-                colorScheme = colorScheme
-            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -236,6 +177,7 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 onCheckedChange = { AppState.toggleSwapPlayerControls(it) },
                 colorScheme = colorScheme
             )
+
         }
 
         // Layout dialog
@@ -310,7 +252,7 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
         SettingsGroup(
             title = "Theme Mode",
             colorScheme = colorScheme,
-            searchKeywords = listOf("mode", "dark", "light", "auto", "theme")
+            searchKeywords = listOf("mode", "dark", "light", "auto", "pure black", "theme")
         ) {
             Row(
                 modifier = Modifier
@@ -333,9 +275,21 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                 )
                 ThemeModeButton(
                     mode = ThemeMode.DARK,
-                    isSelected = AppState.themeMode == ThemeMode.DARK,
+                    isSelected = AppState.themeMode == ThemeMode.DARK && !AppState.pureBlack,
                     colorScheme = colorScheme,
-                    onClick = { AppState.updateThemeMode(ThemeMode.DARK) }
+                    onClick = {
+                        AppState.updateThemeMode(ThemeMode.DARK)
+                        AppState.togglePureBlack(false)
+                    }
+                )
+                ThemeModeButton(
+                    mode = ThemeMode.PURE_BLACK,
+                    isSelected = AppState.pureBlack,
+                    colorScheme = colorScheme,
+                    onClick = {
+                        AppState.updateThemeMode(ThemeMode.DARK)
+                        AppState.togglePureBlack(true)
+                    }
                 )
             }
         }
@@ -665,6 +619,7 @@ fun ThemeModeButton(
         ThemeMode.LIGHT -> androidx.compose.ui.graphics.Color.White
         ThemeMode.DARK -> androidx.compose.ui.graphics.Color.Black
         ThemeMode.AUTO -> colorScheme.surface
+        ThemeMode.PURE_BLACK -> androidx.compose.ui.graphics.Color.Black
     }
 
     val borderColor = if (isSelected) colorScheme.primary else colorScheme.outline
@@ -713,6 +668,15 @@ fun ThemeModeButton(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+
+                ThemeMode.PURE_BLACK -> {
+                    Icon(
+                        Icons.Outlined.Brightness4,
+                        contentDescription = "Pure Black",
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -721,6 +685,7 @@ fun ThemeModeButton(
                 ThemeMode.AUTO -> "Auto"
                 ThemeMode.LIGHT -> "Light"
                 ThemeMode.DARK -> "Dark"
+                ThemeMode.PURE_BLACK -> "Pure Black"
             },
             style = MaterialTheme.typography.labelSmall,
             color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant

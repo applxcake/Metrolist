@@ -1,41 +1,36 @@
-@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+@file:OptIn(
+    ExperimentalMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    ExperimentalFoundationApi::class
+)
+
 package com.metrolist.desktop.ui.layouts
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.detectDragGestures
-import kotlin.math.abs
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import java.awt.Cursor
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
-import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.constants.*
-import com.metrolist.desktop.ui.components.*
-import com.metrolist.desktop.ui.screens.*
+import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.MainContentArea
 import com.metrolist.desktop.MainContentAreaWithFloatingControls
 import com.metrolist.desktop.SettingsOverlay
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.font.FontWeight
+import com.metrolist.desktop.constants.SideRailWidth
+import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.ui.components.*
 
 data class LayoutState(
     val searchText: String,
@@ -62,9 +57,11 @@ fun WindowScope.ExpressLayout(
 
     var searchText by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember { mutableIntStateOf(
-        LayoutUtils.getDefaultNavIndex()
-    ) }
+    var selectedNavIndex by remember {
+        mutableIntStateOf(
+            LayoutUtils.getDefaultNavIndex()
+        )
+    }
     var isSidebarVisible by remember { mutableStateOf(true) }
     var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
     var showAccountPanel by remember { mutableStateOf(false) }
@@ -474,9 +471,11 @@ private fun WindowScope.SidebarSearchLayout(
     // Shared state using utilities
     var searchText by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
-    var selectedNavIndex by remember { mutableIntStateOf(
-        LayoutUtils.getDefaultNavIndex()
-    ) }
+    var selectedNavIndex by remember {
+        mutableIntStateOf(
+            LayoutUtils.getDefaultNavIndex()
+        )
+    }
     var isSidebarVisible by remember { mutableStateOf(true) }
     var sidebarWidth by remember { mutableFloatStateOf(SideRailWidth.value) }
     var showAccountPanel by remember { mutableStateOf(false) }
@@ -572,9 +571,12 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     expansionProgress: Float
 ) {
     val frosted = AppState.useFrostedGlassChrome
-    
+
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))) {
+        Row(
+            modifier = Modifier.fillMaxSize()
+                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))
+        ) {
             // Sidebar with search
             AnimatedVisibility(
                 visible = isSidebarVisible,
@@ -762,7 +764,7 @@ private fun FloatingContentLayout(
 
     val frosted = AppState.useFrostedGlassChrome
     val showPlayer = AppState.currentTrack != null && !AppState.isExpanded
-    
+
     Column(Modifier.fillMaxSize()) {
         if (layoutState.showAccountPanel) {
             FloatingAccountPanel(
@@ -771,7 +773,10 @@ private fun FloatingContentLayout(
             )
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxSize().background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))) {
+        Box(
+            modifier = Modifier.weight(1f).fillMaxSize()
+                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))
+        ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // Expanded sidebar
                 Surface(
@@ -812,7 +817,7 @@ private fun FloatingContentLayout(
                 )
             }
         }
-        
+
 // Bottom player - placed at Column level so it overlays everything properly
         if (showPlayer) {
             StandardBottomPlayer(colorScheme)
@@ -895,10 +900,13 @@ private fun ColumnScope.MainLayoutContent(
     showPlayer: Boolean = false
 ) {
     val frosted = AppState.useFrostedGlassChrome
-    
+
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content area with bottom padding for player
-        Row(modifier = Modifier.fillMaxSize().background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))) {
+        Row(
+            modifier = Modifier.fillMaxSize()
+                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f))
+        ) {
             // Sidebar with animation
             AnimatedVisibility(
                 visible = isSidebarVisible,

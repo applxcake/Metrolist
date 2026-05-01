@@ -1,14 +1,11 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,11 +20,7 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.YTListItem
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.*
 
 @Composable
 fun SearchResultsList(colorScheme: ColorScheme) {
@@ -38,7 +31,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
     val lazyListState = rememberLazyListState()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Filter Chips
+        
         ChipsRow(
             chips = listOf(
                 null to "All",
@@ -59,7 +52,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                     CircularProgressIndicator(color = colorScheme.primary)
                 }
             } else if (selectedFilter == null) {
-                // Summary View (All)
+                
                 if (searchSummary == null || searchSummary.summaries.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("No results found", color = colorScheme.onSurfaceVariant)
@@ -105,7 +98,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                     }
                                 }
                             }
-                            
+
                             item {
                                 Spacer(Modifier.height(16.dp))
                             }
@@ -113,7 +106,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                     }
                 }
             } else {
-                // Filtered View
+                
                 if (searchResult == null || searchResult.items.isEmpty()) {
                     if (!isLoading) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -142,11 +135,14 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                 }
                             }
                         }
-                        
+
                         if (isLoading) {
                             item {
                                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = colorScheme.primary)
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        color = colorScheme.primary
+                                    )
                                 }
                             }
                         }

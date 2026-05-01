@@ -1,26 +1,26 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.jvm.javaio.toInputStream
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.utils.io.jvm.javaio.*
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.*
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -75,17 +75,17 @@ object DownloadManager {
     private val maxConcurrentDownloads = 3
     private val downloadSemaphore = Semaphore(maxConcurrentDownloads)
 
-    // State flows for download progress
+    
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val downloadStates: StateFlow<Map<String, DownloadState>> = _downloadStates.asStateFlow()
 
     private val _downloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloadProgress: StateFlow<Map<String, Float>> = _downloadProgress.asStateFlow()
 
-    // Track active downloads
+    
     private val activeJobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
-    // Base directory for downloads
+    
     private val downloadBaseDir: File by lazy {
         val dir = File(System.getProperty("user.home"), ".metrolist/downloads")
         if (!dir.exists()) dir.mkdirs()
@@ -132,24 +132,26 @@ object DownloadManager {
             }
         }
 
-    // Stub missing methods to resolve compilation errors
+    
     private fun updateState(
         songId: String,
         state: DownloadState,
-    ) {}
+    ) {
+    }
 
     private fun updateProgress(
         songId: String,
         progress: Float?,
-    ) {}
+    ) {
+    }
 
     private suspend fun getAudioStreamUrl(songId: String): String {
-        // Use actual stream URL extraction from shared codebase
+        
         return GlobalYouTubeRepository.instance.getStreamUrl(songId) ?: ""
     }
 
     init {
-        // Load saved download state on initialization
+        
         scope.launch {
             loadDownloadedFiles()
         }
@@ -159,7 +161,8 @@ object DownloadManager {
 
     private fun getAudioFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.audio").absolutePath
 
-    private fun getThumbnailFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.thumb").absolutePath
+    private fun getThumbnailFilePath(songId: String): String =
+        File(getDownloadDirectory(), "$songId.thumb").absolutePath
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
 
@@ -234,7 +237,7 @@ object DownloadManager {
                         updateState(song.id, DownloadState.DOWNLOADING)
                         updateProgress(song.id, 0f)
 
-                        // Download audio
+                        
                         val audioUrl = getAudioStreamUrl(song.id)
                         if (!downloadFile(audioUrl, getAudioFilePath(song.id))) {
                             throw Exception("Failed to download audio")
@@ -242,18 +245,18 @@ object DownloadManager {
 
                         updateProgress(song.id, 0.7f)
 
-                        // Download thumbnail if available
+                        
                         var thumbnailPath: String? = null
                         if (!song.thumbnail.isNullOrEmpty()) {
                             thumbnailPath = getThumbnailFilePath(song.id)
                             if (!downloadFile(song.thumbnail!!, thumbnailPath)) {
-                                thumbnailPath = null // Don't fail if thumbnail fails
+                                thumbnailPath = null 
                             }
                         }
 
                         updateProgress(song.id, 1f)
 
-                        // Save metadata
+                        
                         val downloadedFile =
                             DownloadedFile(
                                 songId = song.id,
@@ -267,7 +270,7 @@ object DownloadManager {
                             )
                         addDownloadMetadata(downloadedFile)
                         updateState(song.id, DownloadState.DOWNLOADED)
-                        // Synchronize AppState with DownloadManager state
+                        
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                             com.metrolist.desktop.state.AppState.downloadedFiles = getDownloadedFiles()
                             com.metrolist.desktop.state.AppState.downloadStates = downloadStates.value
@@ -278,7 +281,7 @@ object DownloadManager {
                     updateState(song.id, DownloadState.FAILED)
                 } finally {
                     activeJobs.remove(song.id)
-                    // Clean up progress after a delay
+                    
                     kotlinx.coroutines.delay(2000)
                     updateProgress(song.id, null)
                 }
@@ -292,11 +295,11 @@ object DownloadManager {
         activeJobs.remove(songId)
 
         getDownloadMetadata(songId)?.let { metadata ->
-            // Delete audio file
+            
             File(metadata.audioFilePath).delete()
-            // Delete thumbnail if exists
+            
             metadata.thumbnailFilePath?.let { File(it).delete() }
-            // Remove metadata
+            
             removeDownloadMetadata(songId)
         }
 

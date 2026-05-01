@@ -1,14 +1,13 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import io.github.kdroidfilter.webview.cookie.Cookie
 import io.github.kdroidfilter.webview.web.LoadingState
@@ -19,7 +18,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-    /* TODO: dont actually store the cookies after logging in */
+/* TODO: dont actually store the cookies after logging in */
 
 @Composable
 fun LoginScreen(

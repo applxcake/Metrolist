@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.AppState
@@ -20,7 +25,7 @@ object DiscordRPCManager {
     private var lastPositionSeconds: Long = 0
     private var lastDurationSeconds: Long = 0
 
-    // Prevent hammering the IPC socket when Discord isn't running
+    
     private var lastInitAttempt = 0L
     private const val INIT_RETRY_INTERVAL_MS = 30_000L
 
@@ -51,10 +56,14 @@ object DiscordRPCManager {
         lastPositionSeconds = 0
         lastDurationSeconds = 0
         lastInitAttempt = 0L
-        try { rpc.shutdown() } catch (_: Exception) {}
+        try {
+            rpc.shutdown()
+        } catch (_: Exception) {
+        }
         try {
             rpc = DiscordRpc()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
         init()
     }
 
@@ -65,7 +74,7 @@ object DiscordRPCManager {
                 lastInitAttempt = now
                 init()
             }
-            if (!initialized) return  // Discord not running; skip until next retry window
+            if (!initialized) return  
         }
 
         if (song == null || (!isPlaying && !AppState.discordRpcShowIdle)) {
@@ -117,7 +126,7 @@ object DiscordRPCManager {
                 .largeImageText(albumName ?: song.title)
                 .activityType(actType)
 
-            // Show artist portrait as small image; no fallback to album art while playing
+            
             if (firstArtist != null) {
                 val artistIconUrl = artistIconOverride ?: firstArtist.thumbnail
                 if (isPlaying) {
@@ -125,7 +134,7 @@ object DiscordRPCManager {
                         builder.smallImageKey(artistIconUrl)
                         builder.smallImageText(firstArtist.name)
                     }
-                    // no small image when artist icon is unavailable during playback
+                    
                 } else {
                     builder.smallImageKey(artistIconUrl ?: "pause")
                     builder.smallImageText("⏸ ${firstArtist.name}")

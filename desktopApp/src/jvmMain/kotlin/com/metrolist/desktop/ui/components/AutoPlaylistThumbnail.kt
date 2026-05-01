@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.components
 
 import androidx.compose.foundation.background
@@ -33,26 +38,31 @@ fun AutoPlaylistThumbnail(
             Color.White,
             colorScheme.error
         )
+
         "auto_playlist_icon_downloaded" -> Triple(
             Icons.Outlined.Download,
             colorScheme.onSecondaryContainer,
             colorScheme.secondaryContainer
         )
+
         "auto_playlist_icon_top50" -> Triple(
             Icons.AutoMirrored.Outlined.TrendingUp,
             colorScheme.onPrimaryContainer,
             colorScheme.primaryContainer
         )
+
         "auto_playlist_icon_uploaded" -> Triple(
             Icons.Outlined.Backup,
             colorScheme.onTertiaryContainer,
             colorScheme.tertiaryContainer
         )
+
         "auto_playlist_icon_cached" -> Triple(
             Icons.Outlined.Storage,
             colorScheme.onSurfaceVariant,
             colorScheme.surfaceVariant
         )
+
         else -> Triple(
             Icons.AutoMirrored.Outlined.QueueMusic,
             colorScheme.onSurfaceVariant,

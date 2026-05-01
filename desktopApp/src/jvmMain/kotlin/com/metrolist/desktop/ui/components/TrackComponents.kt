@@ -1,33 +1,18 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
@@ -39,18 +24,8 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LibraryAddCheck
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -74,16 +49,9 @@ import com.metrolist.desktop.constants.ListThumbnailSize
 import com.metrolist.desktop.constants.ThumbnailCornerRadius
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.theme.MetrolistShareIcon
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.ArtistSource
-import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.*
 
-/** Animated equalizer bars shown on currently playing tracks */
+
 @Composable
 fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifier) {
     if (!isPlaying) {
@@ -91,9 +59,24 @@ fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifi
         return
     }
     val infiniteTransition = rememberInfiniteTransition(label = "bars")
-    val bar1 by infiniteTransition.animateFloat(0.3f, 1f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "b1")
-    val bar2 by infiniteTransition.animateFloat(1f, 0.3f, infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b2")
-    val bar3 by infiniteTransition.animateFloat(0.5f, 1f, infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse), label = "b3")
+    val bar1 by infiniteTransition.animateFloat(
+        0.3f,
+        1f,
+        infiniteRepeatable(tween(400), RepeatMode.Reverse),
+        label = "b1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        1f,
+        0.3f,
+        infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "b2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        0.5f,
+        1f,
+        infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse),
+        label = "b3"
+    )
 
     Row(modifier.size(20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf(bar1, bar2, bar3).forEach { h ->
@@ -107,7 +90,7 @@ fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifi
     }
 }
 
-/** Explicit content E rating badge */
+
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Box(
@@ -153,7 +136,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
 
-    // Resolve thumbnail with source priority for ArtistItem - reactive to cache changes
+    
     val thumbnail = if (item is ArtistItem) {
         val cacheKey = item.id
         val cached = AppState.artistIconCache[cacheKey]
@@ -162,7 +145,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
         item.thumbnail
     }
 
-    // Trigger on-demand icon fetch for ArtistItems when cache is empty and non-YouTube source is selected
+    
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
             if (AppState.artistIconCache[item.id] == null) {
@@ -186,7 +169,10 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         }
                     }
                 }
-                .clickable(onClick = finalOnClick, indication = null, interactionSource = remember { MutableInteractionSource() }),
+                .clickable(
+                    onClick = finalOnClick,
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start
         ) {
             Box {
@@ -203,16 +189,16 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         NowPlayingBars(AppState.isPlaying, Color.White)
                     }
                 }
-                // Hover overlay: play button + action icons (Android app style)
+                
                 if (!isCurrentTrack && item !is ArtistItem) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .alpha(hoverAlpha)
                             .clip(shape)
-                            .background(Color.Black.copy(alpha = 0.6f)) // Android app alpha = 0.6f
+                            .background(Color.Black.copy(alpha = 0.6f)) 
                     ) {
-                        // Play button positioning: center for all items
+                        
                         Box(
                             modifier = Modifier.align(Alignment.Center),
                             contentAlignment = Alignment.Center
@@ -223,13 +209,13 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                                         is SongItem -> AppState.playTrack(item)
                                         is AlbumItem -> AppState.playAlbum(item.id)
                                         is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
-                                        is PodcastItem -> {} // No action defined yet
-                                        is EpisodeItem -> {} // No action defined yet
+                                        is PodcastItem -> {} 
+                                        is EpisodeItem -> {} 
                                     }
                                 },
                                 shape = CircleShape,
                                 color = colorScheme.primaryContainer,
-                                modifier = Modifier.size(36.dp), // Android app size
+                                modifier = Modifier.size(36.dp), 
                                 shadowElevation = 0.dp
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -237,13 +223,13 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                                         Icons.Outlined.PlayArrow,
                                         contentDescription = "Play",
                                         tint = colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(20.dp) // Android app icon size
+                                        modifier = Modifier.size(20.dp) 
                                     )
                                 }
                             }
                         }
 
-                        // Action icons in bottom right corner (only for songs)
+                        
                         if (item is SongItem) {
                             Row(
                                 modifier = Modifier
@@ -254,10 +240,15 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                                     onClick = { AppState.toggleLike(item) },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Outlined.FavoriteBorder, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Outlined.FavoriteBorder,
+                                        null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                                 IconButton(
-                                    onClick = { /* Share functionality not yet implemented */ },
+                                    onClick = {  },
                                     modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(MetrolistShareIcon, null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -266,11 +257,16 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                                     onClick = { showContextMenu = true },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         } else {
-                            // For albums/playlists/etc., show menu icon in top right corner to avoid overlap
+                            
                             IconButton(
                                 onClick = { showContextMenu = true },
                                 modifier = Modifier
@@ -311,18 +307,28 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         }
                         item.album?.let { album ->
                             album.id?.let { pushStringAnnotation("ALBUM", it) }
-                            withStyle(SpanStyle(color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) { append(album.name) }
+                            withStyle(SpanStyle(color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) {
+                                append(
+                                    album.name
+                                )
+                            }
                             if (album.id != null) pop()
                         }
                     }
+
                     is AlbumItem -> {
                         item.artists.forEachIndexed { index, artist ->
                             artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                            withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) { append(artist.name) }
+                            withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) {
+                                append(
+                                    artist.name
+                                )
+                            }
                             if (artist.id != null) pop()
                             if (index < item.artists.lastIndex) append(", ")
                         }
                     }
+
                     is ArtistItem -> append("Artist")
                     is PlaylistItem -> append(item.author ?: "Playlist")
                     is PodcastItem -> append(item.author ?: "Podcast")
@@ -340,19 +346,21 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { offset ->
-                    subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()?.let { AppState.fetchArtistData(it.item) }
-                    subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()?.let { AppState.fetchAlbumData(it.item) }
+                    subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()
+                        ?.let { AppState.fetchArtistData(it.item) }
+                    subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()
+                        ?.let { AppState.fetchAlbumData(it.item) }
                 }
             )
 
-            // Song state badges (for songs only) - compact horizontal layout for grid
+            
             if (item is SongItem) {
                 Row(
                     modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Liked icon
+                    
                     if (AppState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Filled.Favorite,
@@ -362,12 +370,12 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         )
                     }
 
-                    // Explicit content badge
+                    
                     if (item.isExplicit) {
                         ExplicitBadge(modifier = Modifier.padding(end = 2.dp))
                     }
 
-                    // Downloaded icon - demo placeholder
+                    
                     if (item.id.hashCode() % 5 == 0) {
                         Icon(
                             imageVector = Icons.Outlined.Download,
@@ -377,7 +385,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         )
                     }
 
-                    // Library icon
+                    
                     if (AppState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Outlined.LibraryAddCheck,
@@ -390,7 +398,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
             }
         }
 
-        // Context menus
+        
         when (item) {
             is SongItem -> SongContextMenu(item, showContextMenu) { showContextMenu = false }
             is AlbumItem -> AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
@@ -420,7 +428,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
 
-    // Resolve thumbnail with source priority for ArtistItem - reactive to cache changes
+    
     val thumbnail = if (item is ArtistItem) {
         val cacheKey = item.id
         val cached = AppState.artistIconCache[cacheKey]
@@ -429,7 +437,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
         item.thumbnail
     }
 
-    // Trigger on-demand icon fetch for ArtistItems when cache is empty and non-YouTube source is selected
+    
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
             if (AppState.artistIconCache[item.id] == null) {
@@ -469,14 +477,14 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         NowPlayingBars(AppState.isPlaying, Color.White, Modifier.size(ListThumbnailSize.times(0.5f)))
                     }
                 }
-                // Play button overlay on hover for songs/albums (Android app style)
+                
                 if (!isCurrentTrack && (item is SongItem || item is AlbumItem)) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .alpha(iconAlpha)
                             .clip(shape)
-                            .background(Color.Black.copy(alpha = 0.6f)), // Android app alpha = 0.6f
+                            .background(Color.Black.copy(alpha = 0.6f)), 
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(
@@ -488,7 +496,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                             },
                             shape = CircleShape,
                             color = colorScheme.primaryContainer,
-                            modifier = Modifier.size(36.dp), // Android app size
+                            modifier = Modifier.size(36.dp), 
                             shadowElevation = 0.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -496,7 +504,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                                     Icons.Outlined.PlayArrow,
                                     contentDescription = "Play",
                                     tint = colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp) // Android app icon size
+                                    modifier = Modifier.size(20.dp) 
                                 )
                             }
                         }
@@ -519,7 +527,11 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         is SongItem -> {
                             item.artists.forEachIndexed { index, artist ->
                                 artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) { append(artist.name) }
+                                withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) {
+                                    append(
+                                        artist.name
+                                    )
+                                }
                                 if (artist.id != null) pop()
                                 if (index < item.artists.lastIndex || item.album != null) {
                                     append(if (index < item.artists.lastIndex) ", " else " • ")
@@ -527,18 +539,28 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                             }
                             item.album?.let { album ->
                                 album.id?.let { pushStringAnnotation("ALBUM", it) }
-                                withStyle(SpanStyle(color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) { append(album.name) }
+                                withStyle(SpanStyle(color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) {
+                                    append(
+                                        album.name
+                                    )
+                                }
                                 if (album.id != null) pop()
                             }
                         }
+
                         is AlbumItem -> {
                             item.artists.forEachIndexed { index, artist ->
                                 artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) { append(artist.name) }
+                                withStyle(SpanStyle(color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant)) {
+                                    append(
+                                        artist.name
+                                    )
+                                }
                                 if (artist.id != null) pop()
                                 if (index < item.artists.lastIndex) append(", ")
                             }
                         }
+
                         is ArtistItem -> append("Artist")
                         is PlaylistItem -> append(item.author ?: "Playlist")
                         is PodcastItem -> append(item.author ?: "Podcast")
@@ -552,18 +574,20 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     onClick = { offset ->
-                        subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()?.let { AppState.fetchArtistData(it.item) }
-                        subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()?.let { AppState.fetchAlbumData(it.item) }
+                        subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()
+                            ?.let { AppState.fetchArtistData(it.item) }
+                        subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()
+                            ?.let { AppState.fetchAlbumData(it.item) }
                     }
                 )
 
-                // Song state badges (for songs only)
+                
                 if (item is SongItem) {
                     Row(
                         modifier = Modifier.padding(top = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Liked icon - matches Android behavior
+                        
                         if (AppState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
@@ -573,14 +597,14 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                             )
                         }
 
-                        // Explicit content badge
+                        
                         if (item.isExplicit) {
                             ExplicitBadge()
                         }
 
-                        // Downloaded icon - placeholder for when download system is implemented
-                        // TODO: Add actual download state checking when download system is ready
-            if (AppState.downloadStates[item.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED) {
+                        
+                        
+                        if (AppState.downloadStates[item.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED) {
                             Icon(
                                 imageVector = Icons.Outlined.Download,
                                 contentDescription = "Downloaded",
@@ -589,9 +613,9 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                             )
                         }
 
-                        // Library icon - show for songs that are in user's library
-                        // TODO: Add actual library state checking when library system is enhanced
-                        // For now, treat liked songs as library songs
+                        
+                        
+                        
                         if (AppState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Outlined.LibraryAddCheck,
@@ -603,7 +627,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     }
                 }
             }
-            // Duration fades out when hovering to make room for action button
+            
             if (item is SongItem && item.duration != null) {
                 Text(
                     text = formatListDuration(item.duration!!),
@@ -613,7 +637,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     textAlign = TextAlign.End
                 )
             }
-            // Three dots — visible only on hover
+            
             IconButton(
                 onClick = { showContextMenu = true },
                 modifier = Modifier.alpha(iconAlpha)
@@ -622,7 +646,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
             }
         }
 
-        // Context menus
+        
         when (item) {
             is SongItem -> SongContextMenu(item, showContextMenu) { showContextMenu = false }
             is AlbumItem -> AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }

@@ -9,19 +9,8 @@ import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import java.util.prefs.Preferences
 
 /**
@@ -114,7 +103,8 @@ class ListenTogetherManager(
     val pendingSuggestions: StateFlow<List<Suggestion>> = MutableStateFlow(emptyList())
 
     val isInRoom: StateFlow<Boolean> = client.roomState.map { it != null }.stateIn(scope, SharingStarted.Eagerly, false)
-    val isHost: StateFlow<Boolean> = client.role.map { it == RoomRole.HOST }.stateIn(scope, SharingStarted.Eagerly, false)
+    val isHost: StateFlow<Boolean> =
+        client.role.map { it == RoomRole.HOST }.stateIn(scope, SharingStarted.Eagerly, false)
     val hasPersistedSession: Boolean get() = client.hasPersistedSession
 
     // Settings
@@ -312,8 +302,8 @@ class ListenTogetherManager(
                 val actionType = event.action.action
                 val isQueueOp =
                     actionType == PlaybackActions.QUEUE_ADD ||
-                        actionType == PlaybackActions.QUEUE_REMOVE ||
-                        actionType == PlaybackActions.QUEUE_CLEAR
+                            actionType == PlaybackActions.QUEUE_REMOVE ||
+                            actionType == PlaybackActions.QUEUE_CLEAR
                 if (!isHost.value || isQueueOp) {
                     handlePlaybackSync(event.action)
                 }
@@ -393,7 +383,11 @@ class ListenTogetherManager(
                             delay(500)
                             if (AppState.isPlaying) {
                                 val pos = AppState.player.currentPosition.value
-                                client.sendPlaybackAction(PlaybackActions.PLAY, trackId = currentTrack.id, position = pos)
+                                client.sendPlaybackAction(
+                                    PlaybackActions.PLAY,
+                                    trackId = currentTrack.id,
+                                    position = pos
+                                )
                             }
                         }
                     }
@@ -462,7 +456,8 @@ class ListenTogetherManager(
                 }
             }
 
-            else -> { /* Other events handled by UI */ }
+            else -> { /* Other events handled by UI */
+            }
         }
     }
 
@@ -533,17 +528,17 @@ class ListenTogetherManager(
                     if (bufferingTrackId != null) {
                         pendingSyncState =
                             (
-                                pendingSyncState ?: SyncStatePayload(
-                                    currentTrack = roomState.value?.currentTrack,
+                                    pendingSyncState ?: SyncStatePayload(
+                                        currentTrack = roomState.value?.currentTrack,
+                                        isPlaying = true,
+                                        position = adjustedPos,
+                                        lastUpdate = now,
+                                    )
+                                    ).copy(
                                     isPlaying = true,
                                     position = adjustedPos,
                                     lastUpdate = now,
                                 )
-                            ).copy(
-                                isPlaying = true,
-                                position = adjustedPos,
-                                lastUpdate = now,
-                            )
                         applyPendingSyncIfReady()
                         return
                     }
@@ -581,17 +576,17 @@ class ListenTogetherManager(
                     if (bufferingTrackId != null) {
                         pendingSyncState =
                             (
-                                pendingSyncState ?: SyncStatePayload(
-                                    currentTrack = roomState.value?.currentTrack,
+                                    pendingSyncState ?: SyncStatePayload(
+                                        currentTrack = roomState.value?.currentTrack,
+                                        isPlaying = false,
+                                        position = pos,
+                                        lastUpdate = now,
+                                    )
+                                    ).copy(
                                     isPlaying = false,
                                     position = pos,
                                     lastUpdate = now,
                                 )
-                            ).copy(
-                                isPlaying = false,
-                                position = pos,
-                                lastUpdate = now,
-                            )
                         applyPendingSyncIfReady()
                         return
                     }

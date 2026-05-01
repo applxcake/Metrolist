@@ -5,38 +5,18 @@
 
 package com.metrolist.desktop.listentogether
 
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.HttpTimeoutConfig
-import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.client.plugins.websocket.webSocketSession
-import io.ktor.client.request.url
-import io.ktor.websocket.CloseReason
-import io.ktor.websocket.Frame
-import io.ktor.websocket.close
-import io.ktor.websocket.readBytes
-import io.ktor.websocket.readReason
-import io.ktor.websocket.readText
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.client.request.*
+import io.ktor.websocket.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-/**
- * Connection state for the Listen Together feature
- */
+
 enum class ConnectionState {
     DISCONNECTED,
     CONNECTING,
@@ -45,18 +25,14 @@ enum class ConnectionState {
     ERROR,
 }
 
-/**
- * Room role for the current user
- */
+
 enum class RoomRole {
     HOST,
     GUEST,
     NONE,
 }
 
-/**
- * Log entry for debugging
- */
+
 data class LogEntry(
     val timestamp: String,
     val level: LogLevel,
@@ -71,9 +47,7 @@ enum class LogLevel {
     DEBUG,
 }
 
-/**
- * Pending action to execute when connected
- */
+
 sealed class PendingAction {
     data class CreateRoom(
         val username: String,
@@ -85,11 +59,9 @@ sealed class PendingAction {
     ) : PendingAction()
 }
 
-/**
- * Event types for the Listen Together client
- */
+
 sealed class ListenTogetherEvent {
-    // Connection events
+    
     data class Connected(
         val userId: String,
     ) : ListenTogetherEvent()
@@ -105,7 +77,7 @@ sealed class ListenTogetherEvent {
         val maxAttempts: Int,
     ) : ListenTogetherEvent()
 
-    // Room events
+    
     data class RoomCreated(
         val roomCode: String,
         val userId: String,
@@ -162,7 +134,7 @@ sealed class ListenTogetherEvent {
         val username: String,
     ) : ListenTogetherEvent()
 
-    // Playback events
+    
     data class PlaybackSync(
         val action: PlaybackActionPayload,
     ) : ListenTogetherEvent()
@@ -180,7 +152,7 @@ sealed class ListenTogetherEvent {
         val state: SyncStatePayload,
     ) : ListenTogetherEvent()
 
-    // Suggestion events
+    
     data class SuggestionReceived(
         val suggestionId: String,
         val fromUserId: String,
@@ -198,16 +170,14 @@ sealed class ListenTogetherEvent {
         val reason: String?,
     ) : ListenTogetherEvent()
 
-    // Error events
+    
     data class ServerError(
         val code: String,
         val message: String,
     ) : ListenTogetherEvent()
 }
 
-/**
- * WebSocket client for Listen Together feature
- */
+
 class ListenTogetherClient {
     companion object {
         private const val TAG = "ListenTogether"
@@ -217,7 +187,7 @@ class ListenTogetherClient {
         private const val MAX_RECONNECT_DELAY_MS = 120000L
         private const val PING_INTERVAL_MS = 25000L
         private const val MAX_LOG_ENTRIES = 500
-        private const val SESSION_GRACE_PERIOD_MS = 10 * 60 * 1000L // 10 minutes
+        private const val SESSION_GRACE_PERIOD_MS = 10 * 60 * 1000L 
 
         @Volatile
         private var instance: ListenTogetherClient? = null
@@ -230,7 +200,7 @@ class ListenTogetherClient {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    // State flows
+    
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
@@ -249,39 +219,39 @@ class ListenTogetherClient {
     private val _bufferingUsers = MutableStateFlow<List<String>>(emptyList())
     val bufferingUsers: StateFlow<List<String>> = _bufferingUsers.asStateFlow()
 
-    // Suggestions: pending items visible to host
+    
     private val _pendingSuggestions = MutableStateFlow<List<SuggestionReceivedPayload>>(emptyList())
     val pendingSuggestions: StateFlow<List<SuggestionReceivedPayload>> = _pendingSuggestions.asStateFlow()
 
-    // Blocked usernames (internal list for privacy)
+    
     private val _blockedUsernames = MutableStateFlow<Set<String>>(emptySet())
     val blockedUsernames: StateFlow<Set<String>> = _blockedUsernames.asStateFlow()
 
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
 
-    // Event flow
+    
     private val _events = MutableSharedFlow<ListenTogetherEvent>()
     val events: SharedFlow<ListenTogetherEvent> = _events.asSharedFlow()
 
-    // Message codec - uses Protobuf with compression enabled
+    
     private val codec = MessageCodec(true)
 
     private var webSocketSession: DefaultClientWebSocketSession? = null
     private var pingJob: Job? = null
     private var reconnectAttempts = 0
 
-    // Session info for reconnection
+    
     private var sessionToken: String? = null
     private var storedUsername: String? = null
     private var storedRoomCode: String? = null
     private var wasHost: Boolean = false
     private var sessionStartTime: Long = 0
 
-    // Pending actions to execute when connected
+    
     private var pendingAction: PendingAction? = null
 
-    // Server URL - can be changed via settings
+    
     private var serverUrl: String = DEFAULT_SERVER_URL
 
     private val client =
@@ -294,16 +264,12 @@ class ListenTogetherClient {
             }
         }
 
-    /**
-     * Set server URL
-     */
+    
     fun setServerUrl(url: String) {
         serverUrl = url
     }
 
-    /**
-     * Calculate exponential backoff delay with jitter
-     */
+    
     private fun calculateBackoffDelay(attempt: Int): Long {
         val exponentialDelay = INITIAL_RECONNECT_DELAY_MS * (2 shl (minOf(attempt - 1, 4)))
         val cappedDelay = minOf(exponentialDelay, MAX_RECONNECT_DELAY_MS)
@@ -328,9 +294,7 @@ class ListenTogetherClient {
         _logs.value = emptyList()
     }
 
-    /**
-     * Connect to the Listen Together server
-     */
+    
     fun connect() {
         if (_connectionState.value == ConnectionState.CONNECTED ||
             _connectionState.value == ConnectionState.CONNECTING
@@ -370,7 +334,11 @@ class ListenTogetherClient {
                                 val reason = frame.readReason()
                                 val closeCode = reason?.code?.toInt() ?: 1000
                                 val closeReason = reason?.message ?: ""
-                                log(LogLevel.INFO, "Server closing connection", "Code: $closeCode, Reason: $closeReason")
+                                log(
+                                    LogLevel.INFO,
+                                    "Server closing connection",
+                                    "Code: $closeCode, Reason: $closeReason"
+                                )
                             }
 
                             else -> {}
@@ -419,9 +387,7 @@ class ListenTogetherClient {
         }
     }
 
-    /**
-     * Disconnect from the server
-     */
+    
     fun disconnect() {
         log(LogLevel.INFO, "Disconnecting from server")
         pingJob?.cancel()
@@ -576,7 +542,14 @@ class ListenTogetherClient {
 
                     _pendingJoinRequests.value += payload
                     log(LogLevel.INFO, "Join request received", "User: ${payload.username}")
-                    scope.launch { _events.emit(ListenTogetherEvent.JoinRequestReceived(payload.userId, payload.username)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.JoinRequestReceived(
+                                payload.userId,
+                                payload.username
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.JOIN_APPROVED -> {
@@ -591,7 +564,15 @@ class ListenTogetherClient {
                     _roomState.value = payload.state
 
                     log(LogLevel.INFO, "Joined room", "Code: ${payload.roomCode}")
-                    scope.launch { _events.emit(ListenTogetherEvent.JoinApproved(payload.roomCode, payload.userId, payload.state)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.JoinApproved(
+                                payload.roomCode,
+                                payload.userId,
+                                payload.state
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.JOIN_REJECTED -> {
@@ -638,7 +619,14 @@ class ListenTogetherClient {
                         _role.value = RoomRole.GUEST
                     }
                     log(LogLevel.INFO, "Host changed", "New host: ${payload.newHostName}")
-                    scope.launch { _events.emit(ListenTogetherEvent.HostChanged(payload.newHostId, payload.newHostName)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.HostChanged(
+                                payload.newHostId,
+                                payload.newHostName
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.KICKED -> {
@@ -752,7 +740,12 @@ class ListenTogetherClient {
                     log(LogLevel.INFO, "Reconnected to room", "Code: ${payload.roomCode}, isHost: ${payload.isHost}")
                     scope.launch {
                         _events.emit(
-                            ListenTogetherEvent.Reconnected(payload.roomCode, payload.userId, payload.state, payload.isHost),
+                            ListenTogetherEvent.Reconnected(
+                                payload.roomCode,
+                                payload.userId,
+                                payload.state,
+                                payload.isHost
+                            ),
                         )
                     }
                 }
@@ -766,7 +759,14 @@ class ListenTogetherClient {
                 MessageTypes.USER_DISCONNECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserDisconnectedPayload ?: return
                     log(LogLevel.INFO, "User temporarily disconnected", payload.username)
-                    scope.launch { _events.emit(ListenTogetherEvent.UserDisconnected(payload.userId, payload.username)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.UserDisconnected(
+                                payload.userId,
+                                payload.username
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.SUGGESTION_RECEIVED -> {
@@ -787,16 +787,32 @@ class ListenTogetherClient {
 
                 MessageTypes.SUGGESTION_APPROVED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? SuggestionApprovedPayload ?: return
-                    _pendingSuggestions.value = _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
+                    _pendingSuggestions.value =
+                        _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
                     log(LogLevel.INFO, "Suggestion approved", payload.trackInfo.title)
-                    scope.launch { _events.emit(ListenTogetherEvent.SuggestionApproved(payload.suggestionId, payload.trackInfo)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.SuggestionApproved(
+                                payload.suggestionId,
+                                payload.trackInfo
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.SUGGESTION_REJECTED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? SuggestionRejectedPayload ?: return
-                    _pendingSuggestions.value = _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
+                    _pendingSuggestions.value =
+                        _pendingSuggestions.value.filter { it.suggestionId != payload.suggestionId }
                     log(LogLevel.INFO, "Suggestion rejected", payload.suggestionId)
-                    scope.launch { _events.emit(ListenTogetherEvent.SuggestionRejected(payload.suggestionId, payload.reason)) }
+                    scope.launch {
+                        _events.emit(
+                            ListenTogetherEvent.SuggestionRejected(
+                                payload.suggestionId,
+                                payload.reason
+                            )
+                        )
+                    }
                 }
 
                 MessageTypes.ERROR -> {
@@ -810,9 +826,7 @@ class ListenTogetherClient {
         }
     }
 
-    /**
-     * Send message to server using Protocol Buffers
-     */
+    
     private inline fun <reified T> sendMessage(
         type: String,
         payload: T?,
@@ -857,7 +871,7 @@ class ListenTogetherClient {
         sendMessage(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode, username))
     }
 
-    // Public API methods
+    
 
     val isInRoom: Boolean get() = _roomState.value != null
     val isHost: Boolean get() = _role.value == RoomRole.HOST

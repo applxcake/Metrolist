@@ -1,5 +1,5 @@
 /**
- * Metrolist Desktop Project (C) 2026
+ * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
@@ -7,37 +7,15 @@ package com.metrolist.desktop.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Radio
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -53,7 +31,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.desktop.state.AppState
 
-// ── Player Menu Panel ────────────────────────────────────────────────────
+
 
 @Composable
 fun PlayerMenuPanel(
@@ -84,7 +62,7 @@ fun PlayerMenuPanel(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Quick Actions Grid (Android style)
+                
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     modifier = Modifier.fillMaxWidth(),
@@ -92,7 +70,7 @@ fun PlayerMenuPanel(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     userScrollEnabled = false
                 ) {
-                    // Start Radio
+                    
                     item {
                         AndroidStyleActionButton(
                             icon = Icons.Outlined.Radio,
@@ -105,7 +83,7 @@ fun PlayerMenuPanel(
                         }
                     }
 
-                    // Add to Playlist
+                    
                     item {
                         AndroidStyleActionButton(
                             icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
@@ -118,7 +96,7 @@ fun PlayerMenuPanel(
                         }
                     }
 
-                    // Copy Link
+                    
                     item {
                         AndroidStyleActionButton(
                             icon = Icons.Outlined.Link,
@@ -134,7 +112,7 @@ fun PlayerMenuPanel(
                     }
                 }
 
-                // Navigation & Library Actions Card Group
+                
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
@@ -142,7 +120,7 @@ fun PlayerMenuPanel(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         currentTrack?.let { track ->
-                            // View Artist
+                            
                             if (track.artists.isNotEmpty()) {
                                 MenuActionRow(
                                     icon = Icons.Outlined.Person,
@@ -157,7 +135,7 @@ fun PlayerMenuPanel(
                                 }
                             }
 
-                            // View Album
+                            
                             track.album?.let { album ->
                                 MenuActionRow(
                                     icon = Icons.Outlined.Album,
@@ -170,7 +148,7 @@ fun PlayerMenuPanel(
                                 }
                             }
 
-                            // Add/Remove from Library (Like)
+                            
                             val isLiked = AppState.isLiked(track.id)
                             MenuActionRow(
                                 icon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -185,14 +163,14 @@ fun PlayerMenuPanel(
                     }
                 }
 
-                // Advanced Options Card Group
+                
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Song Details - Now properly functional like Android
+                        
                         MenuActionRow(
                             icon = Icons.Outlined.Info,
                             title = "Details",
@@ -202,7 +180,7 @@ fun PlayerMenuPanel(
                             onShowDetailsDialog()
                         }
 
-                        // Sleep Timer
+                        
                         val sleepActive = AppState.sleepTimerEnabled
                         MenuActionRow(
                             icon = Icons.Outlined.Bedtime,
@@ -222,43 +200,49 @@ fun PlayerMenuPanel(
                             }
                         }
 
-                        // Download (Future Implementation)
-                        val isDownloaded = currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED } ?: false
-                        val isDownloading = currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING } ?: false
-                            if (isDownloading && currentTrack != null) {
-                                val progress = AppState.downloadProgress[currentTrack.id] ?: 0f
-                                MenuActionRow(
-                                    icon = Icons.Outlined.Download,
-                                    title = "Downloading... ${(progress * 100).toInt()}%",
-                                    subtitle = "Save for offline listening",
-                                    colorScheme = colorScheme,
-                                    enabled = false
-                                ) {
-                                    onDismiss()
-                                }
-                            } else if (isDownloaded && currentTrack != null) {
-                                MenuActionRow(
-                                    icon = Icons.Outlined.Download,
-                                    title = "Remove Download",
-                                    subtitle = "Remove from offline listening",
-                                    colorScheme = colorScheme
-                                ) {
-                                    com.metrolist.desktop.utils.DownloadManager.removeDownloadMetadata(currentTrack.id)
-                                    AppState.downloadedFiles = com.metrolist.desktop.utils.DownloadManager.getDownloadedFiles()
-                                    AppState.downloadStates = com.metrolist.desktop.utils.DownloadManager.downloadStates.value
-                                    onDismiss()
-                                }
-                            } else if (currentTrack != null) {
-                                MenuActionRow(
-                                    icon = Icons.Outlined.Download,
-                                    title = "Download",
-                                    subtitle = "Save for offline listening",
-                                    colorScheme = colorScheme
-                                ) {
-                                    com.metrolist.desktop.utils.DownloadManager.download(currentTrack)
-                                    onDismiss()
-                                }
+                        
+                        val isDownloaded =
+                            currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED }
+                                ?: false
+                        val isDownloading =
+                            currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING }
+                                ?: false
+                        if (isDownloading && currentTrack != null) {
+                            val progress = AppState.downloadProgress[currentTrack.id] ?: 0f
+                            MenuActionRow(
+                                icon = Icons.Outlined.Download,
+                                title = "Downloading... ${(progress * 100).toInt()}%",
+                                subtitle = "Save for offline listening",
+                                colorScheme = colorScheme,
+                                enabled = false
+                            ) {
+                                onDismiss()
                             }
+                        } else if (isDownloaded && currentTrack != null) {
+                            MenuActionRow(
+                                icon = Icons.Outlined.Download,
+                                title = "Remove Download",
+                                subtitle = "Remove from offline listening",
+                                colorScheme = colorScheme
+                            ) {
+                                com.metrolist.desktop.utils.DownloadManager.removeDownloadMetadata(currentTrack.id)
+                                AppState.downloadedFiles =
+                                    com.metrolist.desktop.utils.DownloadManager.getDownloadedFiles()
+                                AppState.downloadStates =
+                                    com.metrolist.desktop.utils.DownloadManager.downloadStates.value
+                                onDismiss()
+                            }
+                        } else if (currentTrack != null) {
+                            MenuActionRow(
+                                icon = Icons.Outlined.Download,
+                                title = "Download",
+                                subtitle = "Save for offline listening",
+                                colorScheme = colorScheme
+                            ) {
+                                com.metrolist.desktop.utils.DownloadManager.download(currentTrack)
+                                onDismiss()
+                            }
+                        }
                     }
                 }
             }
@@ -302,7 +286,7 @@ private fun AndroidStyleActionButton(
             Text(
                 text = text,
                 style = if (text.length > 12) MaterialTheme.typography.labelSmall
-                       else MaterialTheme.typography.labelMedium,
+                else MaterialTheme.typography.labelMedium,
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

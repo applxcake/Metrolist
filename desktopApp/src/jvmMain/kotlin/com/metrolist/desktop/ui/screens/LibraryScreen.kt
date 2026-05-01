@@ -1,3 +1,8 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.background
@@ -11,11 +16,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -57,7 +63,7 @@ private data class AutoPlaylist(
 
 @Composable
 fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme) {
-    // State management - matching Android exactly
+    
     var currentFilter by remember { mutableStateOf(LibraryFilter.LIBRARY) }
     var viewType by remember { mutableStateOf(AppState.libraryViewType) }
     var sortType by remember { mutableStateOf(LibrarySortType.CREATE_DATE) }
@@ -65,7 +71,7 @@ fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme)
     var showSortMenu by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Header Section - matching Android layout exactly
+        
         LibraryHeader(
             searchQuery = searchQuery,
             onSearchChange = { searchQuery = it },
@@ -82,14 +88,14 @@ fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme)
             currentFilter = currentFilter
         )
 
-        // Filter Chips - exactly like Android
+        
         FilterChipsRow(
             currentFilter = currentFilter,
             onFilterChange = { currentFilter = it },
             colorScheme = colorScheme
         )
 
-        // Content based on current filter
+        
         LibraryContent(
             currentFilter = currentFilter,
             viewType = viewType,
@@ -127,61 +133,11 @@ private fun LibraryHeader(
 
         Spacer(Modifier.width(24.dp))
 
-        // Search Bar - Material 3 style
-        // TODO: make this actually work?
-        /* Surface(
-            modifier = Modifier.width(300.dp).height(48.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = colorScheme.surfaceContainerHighest,
-            shadowElevation = if (searchQuery.isNotEmpty()) 3.dp else 0.dp
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(12.dp))
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = colorScheme.onSurface
-                    ),
-                    decorationBox = { innerTextField ->
-                        if (searchQuery.isEmpty()) {
-                            Text(
-                                "Search your library",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colorScheme.onSurfaceVariant
-                            )
-                        }
-                        innerTextField()
-                    }
-                )
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onSearchChange("") },
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Clear,
-                            contentDescription = "Clear",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-        } */
+        
+        
+        
 
-        // Sort dropdown - only show when not in mix view
+        
         if (currentFilter != LibraryFilter.LIBRARY) {
             Box {
                 ElevatedButton(
@@ -232,7 +188,7 @@ private fun LibraryHeader(
             Spacer(Modifier.width(12.dp))
         }
 
-        // View type toggle
+        
         Surface(
             color = colorScheme.surfaceContainer.copy(alpha = 0.6f),
             shape = RoundedCornerShape(20.dp)
@@ -304,7 +260,7 @@ private fun LibraryMixContent(
     val autoPlaylists = getAutoPlaylists()
     val allItems = sections.values.flatten()
     val filteredItems = if (searchQuery.isEmpty()) allItems
-        else allItems.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    else allItems.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (viewType == LibraryViewType.LIST) {
@@ -313,7 +269,7 @@ private fun LibraryMixContent(
                 contentPadding = PaddingValues(bottom = 100.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Autogenerated playlists first
+                
                 items(autoPlaylists, key = { it.type }) { playlist ->
                     AutoPlaylistListItem(
                         playlist = playlist,
@@ -324,7 +280,7 @@ private fun LibraryMixContent(
                     }
                 }
 
-                // Library content
+                
                 if (sections.isEmpty()) {
                     item {
                         if (AppState.isSignedIn) LoadingItem(colorScheme)
@@ -350,7 +306,7 @@ private fun LibraryMixContent(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // Autogenerated playlists first
+                
                 items(autoPlaylists, key = { it.type }) { playlist ->
                     AutoPlaylistGridItem(
                         playlist = playlist,
@@ -361,7 +317,7 @@ private fun LibraryMixContent(
                     }
                 }
 
-                // Library content
+                
                 if (sections.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         if (AppState.isSignedIn) LoadingItem(colorScheme)
@@ -395,7 +351,7 @@ private fun LibraryPlaylistsContent(
     val playlists = sections.values.flatten().filterIsInstance<PlaylistItem>()
     val sortedPlaylists = sortPlaylists(playlists, sortType)
     val filteredPlaylists = if (searchQuery.isEmpty()) sortedPlaylists
-        else sortedPlaylists.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    else sortedPlaylists.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -403,7 +359,7 @@ private fun LibraryPlaylistsContent(
             contentPadding = PaddingValues(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // Auto playlists first
+            
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistListItem(playlist, colorScheme) {
                     AppState.navigateTo(localPlaylist = playlist.type)
@@ -411,7 +367,7 @@ private fun LibraryPlaylistsContent(
                 }
             }
 
-            // Regular playlists
+            
             items(filteredPlaylists) { playlist ->
                 YTListItem(playlist, colorScheme) {
                     AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
@@ -426,14 +382,14 @@ private fun LibraryPlaylistsContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Auto playlists first
+            
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistGridItem(playlist, colorScheme) {
                     AppState.selectedLocalPlaylist = playlist.type
                 }
             }
 
-            // Regular playlists
+            
             items(filteredPlaylists) { playlist ->
                 YTGridItem(playlist, colorScheme) {
                     AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
@@ -443,7 +399,7 @@ private fun LibraryPlaylistsContent(
     }
 }
 
-// Similar implementations for other filter types...
+
 @Composable
 private fun LibrarySongsContent(
     viewType: LibraryViewType,
@@ -455,7 +411,7 @@ private fun LibrarySongsContent(
     val songs = sections.values.flatten().filterIsInstance<SongItem>()
     val sortedSongs = sortSongs(songs, sortType)
     val filteredSongs = if (searchQuery.isEmpty()) sortedSongs
-        else sortedSongs.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    else sortedSongs.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -493,7 +449,7 @@ private fun LibraryArtistsContent(
     val artists = sections.values.flatten().filterIsInstance<ArtistItem>()
     val sortedArtists = sortArtists(artists, sortType)
     val filteredArtists = if (searchQuery.isEmpty()) sortedArtists
-        else sortedArtists.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    else sortedArtists.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -535,11 +491,11 @@ private fun LibraryAlbumsContent(
     val likedAlbums = AppState.getLikedAlbums()
     val albums = sections.values.flatten().filterIsInstance<AlbumItem>()
 
-    // Combine liked albums with regular albums, avoiding duplicates
+    
     val allAlbums = (likedAlbums + albums).distinctBy { it.id }
     val sortedAlbums = sortAlbums(allAlbums, sortType)
     val filteredAlbums = if (searchQuery.isEmpty()) sortedAlbums
-        else sortedAlbums.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    else sortedAlbums.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -590,7 +546,7 @@ private fun LibraryPodcastsContent(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme
 ) {
-    // Placeholder for podcasts - could be implemented later
+    
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -612,7 +568,7 @@ private fun LibraryPodcastsContent(
     }
 }
 
-// Auto playlist components
+
 @Composable
 private fun AutoPlaylistListItem(
     playlist: AutoPlaylist,
@@ -711,7 +667,7 @@ private fun AutoPlaylistGridItem(
     }
 }
 
-// Custom album components that show like status
+
 @Composable
 private fun AlbumListItem(
     album: AlbumItem,
@@ -727,7 +683,7 @@ private fun AlbumListItem(
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Album thumbnail
+        
         Box(modifier = Modifier.size(56.dp)) {
             com.metrolist.desktop.ui.components.AsyncImage(
                 url = album.thumbnail ?: "",
@@ -735,7 +691,7 @@ private fun AlbumListItem(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(8.dp))
             )
-            // Like indicator
+            
             if (isLiked) {
                 Box(
                     modifier = Modifier
@@ -757,7 +713,7 @@ private fun AlbumListItem(
 
         Spacer(Modifier.width(16.dp))
 
-        // Album info
+        
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 album.title,
@@ -793,7 +749,7 @@ private fun AlbumGridItem(
             .padding(8.dp),
         horizontalAlignment = Alignment.Start
     ) {
-        // Album artwork
+        
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
             com.metrolist.desktop.ui.components.AsyncImage(
                 url = album.thumbnail ?: "",
@@ -801,7 +757,7 @@ private fun AlbumGridItem(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(12.dp))
             )
-            // Like indicator
+            
             if (isLiked) {
                 Box(
                     modifier = Modifier
@@ -823,7 +779,7 @@ private fun AlbumGridItem(
 
         Spacer(Modifier.height(8.dp))
 
-        // Album title
+        
         Text(
             album.title,
             style = MaterialTheme.typography.bodyMedium,
@@ -833,7 +789,7 @@ private fun AlbumGridItem(
             overflow = TextOverflow.Ellipsis
         )
 
-        // Artist name
+        
         Text(
             album.artists.joinToString { it.name },
             style = MaterialTheme.typography.labelSmall,
@@ -843,6 +799,7 @@ private fun AlbumGridItem(
         )
     }
 }
+
 @Composable
 private fun getAutoPlaylists(): List<AutoPlaylist> {
     val colorScheme = MaterialTheme.colorScheme
@@ -913,15 +870,18 @@ private fun getSortOptionsForFilter(filter: LibraryFilter): List<LibrarySortType
             LibrarySortType.LAST_UPDATED,
             LibrarySortType.SONG_COUNT
         )
+
         LibraryFilter.SONGS -> listOf(
             LibrarySortType.CREATE_DATE,
             LibrarySortType.NAME,
             LibrarySortType.ARTIST
         )
+
         LibraryFilter.ARTISTS, LibraryFilter.ALBUMS -> listOf(
             LibrarySortType.CREATE_DATE,
             LibrarySortType.NAME
         )
+
         else -> listOf(LibrarySortType.CREATE_DATE, LibrarySortType.NAME)
     }
 }
@@ -932,6 +892,7 @@ private fun sortPlaylists(playlists: List<PlaylistItem>, sortType: LibrarySortTy
         LibrarySortType.SONG_COUNT -> playlists.sortedByDescending {
             it.songCount?.toIntOrNull() ?: 0
         }
+
         LibrarySortType.LAST_UPDATED, LibrarySortType.CREATE_DATE -> playlists.reversed()
         else -> playlists
     }
@@ -996,7 +957,7 @@ private fun ViewTypeButton(
     }
 }
 
-// Helper components
+
 @Composable
 private fun LoadingItem(colorScheme: ColorScheme) {
     Box(

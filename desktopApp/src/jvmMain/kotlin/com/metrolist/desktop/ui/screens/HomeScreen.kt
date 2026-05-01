@@ -1,15 +1,12 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.desktop.ui.screens
 
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -66,7 +63,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp)
         ) {
-            // Chips Row
+            
             item {
                 ChipsRow(
                     chips = homePageData.chips.map { it to it.title },
@@ -75,7 +72,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                 )
             }
 
-            // Sections - filtered by user visibility preferences
+            
             homePageData.sections
                 .filter { section -> AppState.shouldShowHomeSection(section) }
                 .forEachIndexed { index, section ->
@@ -89,7 +86,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                             CarouselSection(section, sectionSongs, colorScheme)
                         }
                     }
-            }
+                }
         }
     }
 }
@@ -109,7 +106,9 @@ private fun CarouselSection(
         onPlayAllClick = if (sectionSongs.isNotEmpty()) {
             { AppState.playTrack(sectionSongs.first(), sectionSongs) }
         } else null,
-        onClick = if (section.browseId != null) { {} } else null,
+        onClick = if (section.browseId != null) {
+            {}
+        } else null,
         canScrollBack = listState.canScrollBackward,
         canScrollForward = listState.canScrollForward,
         onScrollBack = { scope.launch { listState.animateScrollBy(-480f) } },
@@ -147,7 +146,9 @@ private fun SongsGridSection(
         onPlayAllClick = if (songs.isNotEmpty()) {
             { AppState.playTrack(songs.first(), songs) }
         } else null,
-        onClick = if (section.browseId != null) { {} } else null,
+        onClick = if (section.browseId != null) {
+            {}
+        } else null,
         canScrollBack = gridState.canScrollBackward,
         canScrollForward = gridState.canScrollForward,
         onScrollBack = { scope.launch { gridState.animateScrollBy(-560f) } },
