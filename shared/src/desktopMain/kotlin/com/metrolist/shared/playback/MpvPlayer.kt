@@ -23,6 +23,10 @@ import java.io.File
 
 private val logger = LoggerFactory.getLogger("mpv explosion")
 
+interface LibC : Library {
+    fun setlocale(category: Int, locale: String): String
+}
+
 interface MpvLib : Library {
     fun mpv_create(): Pointer?
     fun mpv_initialize(handle: Pointer): Int
@@ -51,8 +55,14 @@ interface MpvLib : Library {
 
             val searchPaths = mutableListOf<String>()
             
-            appDir?.let { searchPaths.add(it.absolutePath) }
+            appDir?.let {
+                searchPaths.add(it.absolutePath)
+                searchPaths.add(File(it, "linux").absolutePath)
+                searchPaths.add(File(it, "windows").absolutePath)
+                searchPaths.add(File(it, "macos").absolutePath)
+            }
             searchPaths.add(File(userDir, "external").absolutePath)
+            searchPaths.add(File(userDir, "external/linux").absolutePath)
             searchPaths.add(userDir)
             searchPaths.add(File(userDir, "app").absolutePath)
             
@@ -62,6 +72,15 @@ interface MpvLib : Library {
             } else if (osName.contains("linux")) {
                 searchPaths.add("/usr/lib64/")
                 searchPaths.add("/usr/lib/")
+
+                try {
+                    val libc = Native.load("c", LibC::class.java) as LibC
+                    libc.setlocale(6, "C")
+                    libc.setlocale(1, "C")
+                    logger.info("Successfully set C locale for mpv")
+                } catch (e: Throwable) {
+                    logger.error("failed to set locale, this might cause silence!!", e)
+                }
             }
 
             logger.info("adding the search paths so this stupit can find uhhh libs!!!")
@@ -103,8 +122,7 @@ class MpvPlayer {
     val onEOF = _onEOF.asSharedFlow()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    
-    // Prevent EOF emission immediately after loading a file
+
     private var lastLoadTime = 0L
 
     init {
@@ -114,9 +132,19 @@ class MpvPlayer {
                 handle = lib.mpv_create()
                 handle?.let {
                     lib.mpv_set_property_string(it, "vo", "null")
+                    val aoList = "pulse,pipewire,alsa,sdl2,jack"
+                    val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
+                    println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
+                    
                     lib.mpv_set_property_string(it, "ytdl", "no")
                     lib.mpv_set_property_string(it, "keep-open", "no")
-                    lib.mpv_initialize(it)
+                    lib.mpv_set_property_string(it, "volume", "100")
+
+                    lib.mpv_set_property_string(it, "terminal", "yes")
+                    lib.mpv_set_property_string(it, "msg-level", "all=v")
+
+                    val initResult = lib.mpv_initialize(it)
+                    println("[MpvPlayer] mpv_initialize result=$initResult")
                 }
             }
         } catch (e: Exception) {
@@ -204,7 +232,6 @@ class MpvPlayer {
         // Loudness normalization via volume gain (applied after load so duration is known)
         resource.loudnessDb?.let { db ->
             val gainDb = -db
-            // Use replaygain instead of raw volume if available, otherwise af=volume
             lib.mpv_set_property_string(h, "replaygain", "track")
             lib.mpv_set_property_string(h, "replaygain-preamp", gainDb.toString())
         } ?: run {
@@ -218,7 +245,6 @@ class MpvPlayer {
             _isPlaying.value = false
             return
         } else if (appliedHeaders) {
-            // Some mpv builds fail URL playback with injected headers; retry once without headers.
             scheduleHeaderlessRetry(resource.url, lib, h)
         }
         _isPlaying.value = true
@@ -230,8 +256,7 @@ class MpvPlayer {
             val idle = getPropertyString("idle-active") == "yes"
             val position = getPosition()
             val duration = getDuration()
-            
-            // Only retry if still idle AND no progress has been made.
+
             if (idle && position <= 0.0) {
                 println("[MpvPlayer] load appears idle after headered request, retrying without headers")
                 lib.mpv_set_property_string(h, "http-header-fields", "")
