@@ -13,7 +13,6 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import kotlinx.datetime.toInstant
 import kotlin.time.Clock
 
 val EnableDynamicIconKey = booleanPreferencesKey("enableDynamicIcon")

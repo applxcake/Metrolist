@@ -8,7 +8,6 @@ package com.metrolist.music.lyrics
 import android.content.Context
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.regex.Pattern
 
 object LyricsHelper {

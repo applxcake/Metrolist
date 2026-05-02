@@ -6,9 +6,7 @@
 package com.metrolist.music.playback.queues
 
 import androidx.media3.common.MediaItem
-import com.metrolist.music.extensions.toMediaItem
 import com.metrolist.music.models.MediaMetadata
-import com.metrolist.music.playback.queues.RadioEndpoint
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 

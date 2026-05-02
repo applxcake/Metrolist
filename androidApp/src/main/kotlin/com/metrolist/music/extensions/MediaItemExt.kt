@@ -5,15 +5,15 @@
 
 package com.metrolist.music.extensions
 
+// import com.metrolist.music.ui.utils.resize  // TODO: Add resize extension
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata.MEDIA_TYPE_MUSIC
-import com.metrolist.shared.model.SongItem
-// import com.metrolist.music.ui.utils.resize  // TODO: Add resize extension
-import com.metrolist.shared.db.entities.Song
 import com.metrolist.music.models.MediaMetadata
 import com.metrolist.music.models.toMediaMetadata
+import com.metrolist.shared.db.entities.Song
+import com.metrolist.shared.model.SongItem
 
 val MediaItem.metadata: MediaMetadata?
     get() = localConfiguration?.tag as? MediaMetadata

@@ -11,7 +11,6 @@ import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.datetime.LocalDateTime
-import kotlinx.serialization.Serializable
 
 @Immutable
 data class MediaMetadata(

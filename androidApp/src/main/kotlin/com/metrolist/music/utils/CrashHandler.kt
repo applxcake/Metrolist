@@ -14,7 +14,6 @@ import com.metrolist.music.ui.screens.CrashActivity
 import timber.log.Timber
 import java.io.PrintWriter
 import java.io.StringWriter
-import kotlin.system.exitProcess
 
 class CrashHandler private constructor(
     private val applicationContext: Context

@@ -5,21 +5,26 @@
 
 package com.metrolist.music.ui.utils
 
+// TODO: Migrate import - Innertube/YouTube may not exist in KMP
+// import com.metrolist.innertube.YouTube
+// import com.metrolist.innertube.models.MediaInfo
+// TODO: Migrate import - Local providers may not exist in KMP
+// import com.metrolist.music.LocalDatabase
+// import com.metrolist.music.LocalPlayerConnection
+// TODO: Migrate import - R class resources may differ in KMP
+// import com.metrolist.music.R
+// TODO: Migrate import - Database entities may not exist in KMP
+// import com.metrolist.music.db.entities.FormatEntity
+// import com.metrolist.music.db.entities.Song
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,27 +37,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-// TODO: Migrate import - Innertube/YouTube may not exist in KMP
-// import com.metrolist.innertube.YouTube
-// import com.metrolist.innertube.models.MediaInfo
-// TODO: Migrate import - Local providers may not exist in KMP
-// import com.metrolist.music.LocalDatabase
-// import com.metrolist.music.LocalPlayerConnection
-// TODO: Migrate import - R class resources may differ in KMP
-// import com.metrolist.music.R
-// TODO: Migrate import - Database entities may not exist in KMP
-// import com.metrolist.music.db.entities.FormatEntity
-// import com.metrolist.music.db.entities.Song
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
-import com.metrolist.music.ui.component.shimmer.ShimmerHost
-import com.metrolist.music.ui.component.shimmer.TextPlaceholder
 
 @Composable
 fun ShowMediaInfo(videoId: String) {
