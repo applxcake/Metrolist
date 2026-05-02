@@ -1782,6 +1782,12 @@ object AppState {
         if (isListenTogetherGuest()) return
 
         queue.addToQueue(songs)
+        // Update tracked song IDs to prevent duplicates in recommendation fetching
+        for (song in songs) {
+            if (song.id.isNotBlank()) {
+                queuedSongIds.add(song.id)
+            }
+        }
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))

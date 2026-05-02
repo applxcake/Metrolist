@@ -1208,6 +1208,9 @@ private fun QueueContent(colorScheme: ColorScheme) {
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
 
+    // Defensive deduplication to handle edge cases where duplicates exist in queue
+    val uniqueUpNext = upNext.distinctBy { it.id }
+
     // Fetch related songs when drawer opens
     val videoId = AppState.currentTrack?.id
     LaunchedEffect(videoId) {
@@ -1220,7 +1223,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         // Up Next section
-        if (upNext.isNotEmpty()) {
+        if (uniqueUpNext.isNotEmpty()) {
             item {
                 Row(
                     modifier = Modifier
@@ -1236,14 +1239,14 @@ private fun QueueContent(colorScheme: ColorScheme) {
                         color = colorScheme.onSurface
                     )
                     Text(
-                        "${upNext.size} songs",
+                        "${uniqueUpNext.size} songs",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            itemsIndexed(upNext, key = { _, song -> song.id }) { index, song ->
+            itemsIndexed(uniqueUpNext, key = { index, song -> "upnext_${currentIndex + index + 1}_${song.id}" }) { index, song ->
                 QueueListItem(
                     song = song,
                     colorScheme = colorScheme,
