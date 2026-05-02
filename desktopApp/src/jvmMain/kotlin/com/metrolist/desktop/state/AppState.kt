@@ -521,6 +521,10 @@ object AppState {
             }
     }
 
+    private var recommendationPool: List<SongItem> = emptyList()
+    private var recommendationCursor = 0
+    private val queuedSongIds = linkedSetOf<String>()
+
     var swapPlayerControls by mutableStateOf(prefs.getBoolean("SWAP_PLAYER_CONTROLS", false))
     var animatedGradient by mutableStateOf(prefs.getBoolean("ANIMATED_GRADIENT", true))
 
@@ -1527,10 +1531,18 @@ object AppState {
             if (list != null && list.isNotEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 queue.setQueue(list, startIndex)
+                queuedSongIds.clear()
+                queuedSongIds.addAll(list.map { it.id })
+                recommendationPool = emptyList()
+                recommendationCursor = 0
                 println("[AppState] Set up queue with ${list.size} songs, starting at index $startIndex")
             } else if (list == null) {
                 // Playing a single song - set up a queue with just that song
                 queue.setQueue(listOf(track), 0)
+                queuedSongIds.clear()
+                queuedSongIds.add(track.id)
+                recommendationPool = emptyList()
+                recommendationCursor = 0
                 println("[AppState] Set up single-song queue for: ${track.title}")
             }
 
@@ -1564,12 +1576,20 @@ object AppState {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 withContext(Dispatchers.Main) {
                     queue.setQueue(list, startIndex)
+                    queuedSongIds.clear()
+                    queuedSongIds.addAll(list.map { it.id })
+                    recommendationPool = emptyList()
+                    recommendationCursor = 0
                     println("[AppState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
                 }
             } else if (list == null) {
                 // Playing a single song - set up a queue with just that song
                 withContext(Dispatchers.Main) {
                     queue.setQueue(listOf(track), 0)
+                    queuedSongIds.clear()
+                    queuedSongIds.add(track.id)
+                    recommendationPool = emptyList()
+                    recommendationCursor = 0
                     println("[AppState] Set up single-song queue for: ${track.title} (suspend)")
                 }
             }
@@ -1619,6 +1639,14 @@ object AppState {
         scope.launch {
             crossfadeOutTriggered = false // reset for incoming track
 
+            // Prefetch recommendations if queue is running low
+            if (fromEOF && repeatMode != RepeatMode.ALL) {
+                val remainingInQueue = queue.items.value.size - (queue.currentIndex.value + 1)
+                if (remainingInQueue < 1) {
+                    tryLoadAndQueueRecommendationsAsync()
+                }
+            }
+
             // Handle repeat one mode: replay current song when it ends naturally
             if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
                 val resource = fetchPlaybackResource(currentTrack!!)
@@ -1649,6 +1677,76 @@ object AppState {
                         if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                     }
                 }
+            } else if (fromEOF) {
+                tryLoadAndQueueRecommendations()
+            }
+        }
+    }
+
+    private suspend fun tryLoadAndQueueRecommendations() {
+        val seedSong = currentTrack ?: return
+        if (seedSong.id.isBlank()) return
+
+        try {
+            val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
+            val candidates = radioSongs
+                .asSequence()
+                .filter { it.id.isNotBlank() }
+                .filterNot { queuedSongIds.contains(it.id) }
+                .distinctBy { it.id }
+                .take(4)
+                .toList()
+
+            if (candidates.isEmpty()) return
+
+            for (song in candidates) {
+                val resource = fetchPlaybackResource(song)
+                if (resource != null) {
+                    queue.addToQueue(song)
+                    queuedSongIds.add(song.id)
+                }
+            }
+
+            val firstRecommended = queue.getNext()
+            if (firstRecommended != null) {
+                val resource = fetchPlaybackResource(firstRecommended)
+                if (resource != null) {
+                    if (crossfadeEnabled) player.setVolume(0)
+                    player.play(firstRecommended, resource)
+                    if (crossfadeEnabled) triggerCrossfadeIn()
+                }
+            }
+        } catch (e: Exception) {
+            println("[AppState] Failed to load recommendations: ${e.message}")
+        }
+    }
+
+    private fun tryLoadAndQueueRecommendationsAsync() {
+        scope.launch {
+            val seedSong = currentTrack ?: return@launch
+            if (seedSong.id.isBlank()) return@launch
+
+            try {
+                val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
+                val candidates = radioSongs
+                    .asSequence()
+                    .filter { it.id.isNotBlank() }
+                    .filterNot { queuedSongIds.contains(it.id) }
+                    .distinctBy { it.id }
+                    .take(6)
+                    .toList()
+
+                if (candidates.isEmpty()) return@launch
+
+                for (song in candidates) {
+                    val resource = fetchPlaybackResource(song)
+                    if (resource != null) {
+                        queue.addToQueue(song)
+                        queuedSongIds.add(song.id)
+                    }
+                }
+            } catch (e: Exception) {
+                println("[AppState] Failed to prefetch recommendations: ${e.message}")
             }
         }
     }
