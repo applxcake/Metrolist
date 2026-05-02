@@ -2822,8 +2822,7 @@ object AppState {
         isArtistSectionLoading = true
         scope.launch {
             try {
-                val data = GlobalYouTubeRepository.instance.getPlaylist(browseId)
-                artistSectionItems = data.values.flatten().filter { it !is PlaylistItem || it.id != "header" }
+                artistSectionItems = GlobalYouTubeRepository.instance.getBrowseItems(browseId, params)
             } catch (_: Exception) {
             } finally {
                 isArtistSectionLoading = false

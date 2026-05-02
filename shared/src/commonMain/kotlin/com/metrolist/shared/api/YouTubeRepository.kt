@@ -934,6 +934,18 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun getBrowseItems(
+        browseId: String,
+        params: String? = null,
+    ): List<YTItem> {
+        return try {
+            val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId, params = params, setLogin = true).body<BrowseResponse>()
+            parseBrowseResponse(response).sections.values.flatten()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
     suspend fun getAlbum(albumId: String): AlbumPage? {
         return try {
             val response = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = albumId, setLogin = true).body<BrowseResponse>()
