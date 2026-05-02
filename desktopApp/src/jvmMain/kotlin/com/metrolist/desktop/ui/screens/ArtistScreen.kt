@@ -138,11 +138,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     lastfmUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
                                 }
 
-                                ArtistSource.SOUNDCLOUD -> {
-                                    val soundCloudUrl = AppState.artistPhotos.find { it.source == "SoundCloud" }?.url
-                                    soundCloudUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
-                                }
-
                                 ArtistSource.CUSTOM -> {
                                     // Custom source fallback to YouTube
                                     artistInfo?.banner ?: artistInfo?.thumbnail
@@ -322,9 +317,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         "iTunes" -> AppState.artistBannerSource == ArtistSource.ITUNES &&
                                                 AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
 
-                                        "SoundCloud" -> AppState.artistBannerSource == ArtistSource.SOUNDCLOUD &&
-                                                AppState.artistPhotos.find { it.source == "SoundCloud" }?.url == photo.url
-
                                         else -> false
                                     }
 
@@ -341,7 +333,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 when (photo.source) {
                                                     "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
                                                     "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
-                                                    "SoundCloud" -> AppState.updateArtistBannerSource(ArtistSource.SOUNDCLOUD)
                                                 }
                                             }
                                     ) {
@@ -537,14 +528,11 @@ fun ArtistPhotosFullScreen(
         ) {
             items(AppState.artistPhotos) { photo ->
                 val isBanner = when (photo.source) {
-                    "Last.fm" -> photo.url == AppState.selectedLastFmPhotoUrl
-                    "iTunes" -> AppState.artistBannerSource == ArtistSource.ITUNES &&
-                            AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
+                        "Last.fm" -> photo.url == AppState.selectedLastFmPhotoUrl
+                        "iTunes" -> AppState.artistBannerSource == ArtistSource.ITUNES &&
+                                AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
 
-                    "SoundCloud" -> AppState.artistBannerSource == ArtistSource.SOUNDCLOUD &&
-                            AppState.artistPhotos.find { it.source == "SoundCloud" }?.url == photo.url
-
-                    else -> false
+                        else -> false
                 }
 
                 // Show checkmark only when recently manually selected (not during auto-cycle)
@@ -559,7 +547,6 @@ fun ArtistPhotosFullScreen(
                             when (photo.source) {
                                 "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
                                 "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
-                                "SoundCloud" -> AppState.updateArtistBannerSource(ArtistSource.SOUNDCLOUD)
                             }
                             onBack()
                         },

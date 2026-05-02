@@ -2,6 +2,7 @@
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
  */
+
 @file:OptIn(InternalCoroutinesApi::class)
 @file:Suppress("FunctionName")
 package com.metrolist.shared.playback
@@ -24,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 private val logger = LoggerFactory.getLogger("mpv explosion")
 
@@ -39,7 +41,8 @@ interface MpvLib : Library {
     fun mpv_set_property_string(handle: Pointer, name: String, value: String): Int
     fun mpv_get_property_string(handle: Pointer, name: String): Pointer?
     fun mpv_free(data: Pointer)
-    
+    fun mpv_wait_event(handle: Pointer, timeout: Double): Pointer
+
     companion object {
         private var loadedLib: MpvLib? = null
 
@@ -48,17 +51,17 @@ interface MpvLib : Library {
 
             val currentLib = loadedLib
             if (currentLib != null) {
-                logger.info("returning stupit currentlub") /* TOOD: make this better */
+                logger.info("returning stupit currentlub")
                 return currentLib
             }
-            
+
             val userDir = System.getProperty("user.dir")
             val appDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
 
             logger.info("setting the directories!!")
 
             val searchPaths = mutableListOf<String>()
-            
+
             appDir?.let {
                 searchPaths.add(it.absolutePath)
                 searchPaths.add(File(it, "linux").absolutePath)
@@ -68,8 +71,7 @@ interface MpvLib : Library {
             searchPaths.add(File(userDir, "external").absolutePath)
             searchPaths.add(File(userDir, "external/linux").absolutePath)
             searchPaths.add(userDir)
-            searchPaths.add(File(userDir, "app").absolutePath)
-            
+
             val osName = System.getProperty("os.name").lowercase()
             if (osName.contains("win")) {
                 searchPaths.add("C:\\mpv")
@@ -91,7 +93,7 @@ interface MpvLib : Library {
 
             val combinedPath = searchPaths.joinToString(File.pathSeparator)
             System.setProperty("jna.library.path", combinedPath)
-            
+
             val names = when {
                 osName.contains("win") -> listOf("libmpv-2", "mpv-2", "mpv")
                 osName.contains("mac") -> listOf("libmpv.2", "libmpv", "mpv")
@@ -100,7 +102,7 @@ interface MpvLib : Library {
             }
 
             logger.info("loading the mpv lib!!11")
-            
+
             for (name in names) {
                 try {
                     val lib = Native.load(name, MpvLib::class.java) as MpvLib
@@ -108,7 +110,7 @@ interface MpvLib : Library {
                     logger.info("going to work!!")
                     return lib
                 } catch (e: UnsatisfiedLinkError) {
-                    logger.error("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA", e) /* TOOD: make this better */
+                    logger.error("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA", e)
                 }
             }
             return null
@@ -117,8 +119,10 @@ interface MpvLib : Library {
 }
 
 class MpvPlayer {
-    private var handle: Pointer? = null
-    
+    @Volatile private var handle: Pointer? = null
+    private val released = AtomicBoolean(false)
+    private val mpvLock = Any()
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying = _isPlaying.asStateFlow()
 
@@ -133,43 +137,43 @@ class MpvPlayer {
         try {
             val lib = MpvLib.load()
             if (lib != null) {
-                handle = lib.mpv_create()
-                handle?.let {
-                    lib.mpv_set_property_string(it, "vo", "null")
-                    val aoList = "pulse,pipewire,alsa,sdl2,jack"
-                    val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
-                    println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
-                    
-                    lib.mpv_set_property_string(it, "ytdl", "no")
-                    lib.mpv_set_property_string(it, "keep-open", "no")
-                    lib.mpv_set_property_string(it, "volume", "100")
+                synchronized(mpvLock) {
+                    handle = lib.mpv_create()
+                    handle?.let {
+                        lib.mpv_set_property_string(it, "vo", "null")
+                        val aoList = "pulse,pipewire,alsa,sdl2,jack"
+                        val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
+                        println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
 
-                    lib.mpv_set_property_string(it, "terminal", "yes")
-                    lib.mpv_set_property_string(it, "msg-level", "all=v")
+                        lib.mpv_set_property_string(it, "ytdl", "no")
+                        lib.mpv_set_property_string(it, "keep-open", "no")
+                        lib.mpv_set_property_string(it, "volume", "100")
 
-                    val initResult = lib.mpv_initialize(it)
-                    println("[MpvPlayer] mpv_initialize result=$initResult")
+                        lib.mpv_set_property_string(it, "terminal", "yes")
+                        lib.mpv_set_property_string(it, "msg-level", "all=v")
+
+                        val initResult = lib.mpv_initialize(it)
+                        println("[MpvPlayer] mpv_initialize result=$initResult")
+                    }
                 }
             }
         } catch (e: Exception) {
             e.printStackTrace()
         }
 
-        // State Polling
         scope.launch {
             while (isActive) {
                 val idle = getPropertyString("idle-active") == "yes"
                 val paused = getPropertyString("pause") == "yes"
-                
+
                 val wasPlaying = _isPlaying.value
                 val currentlyPlaying = !idle && !paused
-                
+
                 val timeSinceLoad = System.currentTimeMillis() - lastLoadTime
-                // Only emit EOF if we're past the minimum load time (2 seconds for metadata/buffering)
                 if (wasPlaying && idle && timeSinceLoad > 2000) {
                     _onEOF.tryEmit(Unit)
                 }
-                
+
                 _isPlaying.value = currentlyPlaying
                 delay(500)
             }
@@ -177,186 +181,233 @@ class MpvPlayer {
     }
 
     private fun getPropertyString(name: String): String? {
-        val h = handle ?: return null
-        val lib = MpvLib.load() ?: return null
-        val ptr = lib.mpv_get_property_string(h, name) ?: return null
-        return try {
-            ptr.getString(0)
-        } finally {
-            lib.mpv_free(ptr)
+        if (released.get()) return null
+        synchronized(mpvLock) {
+            if (released.get()) return null
+            val h = handle ?: return null
+            val lib = MpvLib.load() ?: return null
+            val ptr = lib.mpv_get_property_string(h, name) ?: return null
+            return try {
+                ptr.getString(0)
+            } finally {
+                lib.mpv_free(ptr)
+            }
         }
     }
 
     fun play(url: String) {
+        if (released.get()) return
         println("[MpvPlayer] play() called with url: $url")
-        val lib = MpvLib.load()
-        if (lib == null) {
-            println("[MpvPlayer] ERROR: MpvLib not loaded")
-            return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val lib = MpvLib.load()
+            if (lib == null) {
+                println("[MpvPlayer] ERROR: MpvLib not loaded")
+                return
+            }
+            val h = handle
+            if (h == null) {
+                println("[MpvPlayer] ERROR: handle is null")
+                return
+            }
+            lastLoadTime = System.currentTimeMillis()
+            val result = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
+            if (result != 0) {
+                println("[MpvPlayer] ERROR: mpv_command failed with code $result")
+            }
+            _isPlaying.value = true
         }
-        val h = handle
-        if (h == null) {
-            println("[MpvPlayer] ERROR: handle is null")
-            return
-        }
-        lastLoadTime = System.currentTimeMillis()
-        val result = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
-        if (result != 0) {
-            println("[MpvPlayer] ERROR: mpv_command failed with code $result")
-        }
-        _isPlaying.value = true
     }
 
     fun play(resource: PlaybackResource) {
+        if (released.get()) return
         println("[MpvPlayer] play() called with resource url: ${resource.url}")
-        val lib = MpvLib.load()
-        if (lib == null) {
-            println("[MpvPlayer] ERROR: MpvLib not loaded")
-            return
-        }
-        val h = handle
-        if (h == null) {
-            println("[MpvPlayer] ERROR: handle is null")
-            return
-        }
-
-        // mpv expects comma-separated header fields (same format as --http-header-fields).
-        val appliedHeaders =
-            if (resource.headers.isNotEmpty()) {
-                val headerString =
-                    resource.headers.entries.joinToString(",") { "${it.key}: ${it.value}" }
-                val setResult = lib.mpv_set_property_string(h, "http-header-fields", headerString)
-                println("[MpvPlayer] applied headers count=${resource.headers.size} setResult=$setResult")
-                setResult >= 0
-            } else {
-                lib.mpv_set_property_string(h, "http-header-fields", "")
-                false
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val lib = MpvLib.load()
+            if (lib == null) {
+                println("[MpvPlayer] ERROR: MpvLib not loaded")
+                return
+            }
+            val h = handle
+            if (h == null) {
+                println("[MpvPlayer] ERROR: handle is null")
+                return
             }
 
-        // Loudness normalization via volume gain (applied after load so duration is known)
-        resource.loudnessDb?.let { db ->
-            val gainDb = -db
-            lib.mpv_set_property_string(h, "replaygain", "track")
-            lib.mpv_set_property_string(h, "replaygain-preamp", gainDb.toString())
-        } ?: run {
-            lib.mpv_set_property_string(h, "replaygain", "no")
-        }
+            val appliedHeaders =
+                if (resource.headers.isNotEmpty()) {
+                    val headerString =
+                        resource.headers.entries.joinToString(",") { "${it.key}: ${it.value}" }
+                    val setResult = lib.mpv_set_property_string(h, "http-header-fields", headerString)
+                    println("[MpvPlayer] applied headers count=${resource.headers.size} setResult=$setResult")
+                    setResult >= 0
+                } else {
+                    lib.mpv_set_property_string(h, "http-header-fields", "")
+                    false
+                }
 
-        lastLoadTime = System.currentTimeMillis()
-        val result = lib.mpv_command(h, arrayOf("loadfile", resource.url, "replace"))
-        if (result != 0) {
-            println("[MpvPlayer] ERROR: mpv_command failed with code $result")
-            _isPlaying.value = false
-            return
-        } else if (appliedHeaders) {
-            scheduleHeaderlessRetry(resource.url, lib, h)
+            resource.loudnessDb?.let { db ->
+                val gainDb = -db
+                lib.mpv_set_property_string(h, "replaygain", "track")
+                lib.mpv_set_property_string(h, "replaygain-preamp", gainDb.toString())
+            } ?: run {
+                lib.mpv_set_property_string(h, "replaygain", "no")
+            }
+
+            lastLoadTime = System.currentTimeMillis()
+            val result = lib.mpv_command(h, arrayOf("loadfile", resource.url, "replace"))
+            if (result != 0) {
+                println("[MpvPlayer] ERROR: mpv_command failed with code $result")
+                _isPlaying.value = false
+                return
+            } else if (appliedHeaders) {
+                scheduleHeaderlessRetry(resource.url, lib, h)
+            }
+            _isPlaying.value = true
         }
-        _isPlaying.value = true
     }
 
     private fun scheduleHeaderlessRetry(url: String, lib: MpvLib, h: Pointer) {
         scope.launch {
             delay(1000)
-            val idle = getPropertyString("idle-active") == "yes"
-            val position = getPosition()
-            val duration = getDuration()
+            if (released.get()) return@launch
+            synchronized(mpvLock) {
+                if (released.get()) return@launch
+                val idle = getPropertyString("idle-active") == "yes"
+                val position = getPosition()
+                val duration = getDuration()
 
-            if (idle && position <= 0.0) {
-                println("[MpvPlayer] load appears idle after headered request, retrying without headers")
-                lib.mpv_set_property_string(h, "http-header-fields", "")
-                val retryResult = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
-                if (retryResult != 0) {
-                    println("[MpvPlayer] ERROR: mpv_command retry without headers failed with code $retryResult")
+                if (idle && position <= 0.0) {
+                    println("[MpvPlayer] load appears idle after headered request, retrying without headers")
+                    lib.mpv_set_property_string(h, "http-header-fields", "")
+                    val retryResult = lib.mpv_command(h, arrayOf("loadfile", url, "replace"))
+                    if (retryResult != 0) {
+                        println("[MpvPlayer] ERROR: mpv_command retry without headers failed with code $retryResult")
+                    }
                 }
             }
         }
     }
 
     fun pause() {
+        if (released.get()) return
         println("[MpvPlayer] pause() called")
-        val h = handle
-        if (h == null) {
-            println("[MpvPlayer] ERROR: handle is null")
-            return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val h = handle
+            if (h == null) {
+                println("[MpvPlayer] ERROR: handle is null")
+                return
+            }
+            val lib = MpvLib.load()
+            if (lib == null) {
+                println("[MpvPlayer] ERROR: MpvLib not loaded")
+                return
+            }
+            lib.mpv_command(h, arrayOf("set", "pause", "yes"))
+            _isPlaying.value = false
         }
-        val lib = MpvLib.load()
-        if (lib == null) {
-            println("[MpvPlayer] ERROR: MpvLib not loaded")
-            return
-        }
-        lib.mpv_command(h, arrayOf("set", "pause", "yes"))
-        _isPlaying.value = false
     }
 
     fun resume() {
+        if (released.get()) return
         println("[MpvPlayer] resume() called")
-        val h = handle
-        if (h == null) {
-            println("[MpvPlayer] ERROR: handle is null")
-            return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val h = handle
+            if (h == null) {
+                println("[MpvPlayer] ERROR: handle is null")
+                return
+            }
+            val lib = MpvLib.load()
+            if (lib == null) {
+                println("[MpvPlayer] ERROR: MpvLib not loaded")
+                return
+            }
+            lib.mpv_command(h, arrayOf("set", "pause", "no"))
+            _isPlaying.value = true
         }
-        val lib = MpvLib.load()
-        if (lib == null) {
-            println("[MpvPlayer] ERROR: MpvLib not loaded")
-            return
-        }
-        lib.mpv_command(h, arrayOf("set", "pause", "no"))
-        _isPlaying.value = true
     }
 
     fun stop() {
+        if (released.get()) return
         println("[MpvPlayer] stop() called")
-        val h = handle
-        if (h == null) {
-            println("[MpvPlayer] ERROR: handle is null")
-            return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val h = handle
+            if (h == null) {
+                println("[MpvPlayer] ERROR: handle is null")
+                return
+            }
+            val lib = MpvLib.load()
+            if (lib == null) {
+                println("[MpvPlayer] ERROR: MpvLib not loaded")
+                return
+            }
+            lib.mpv_command(h, arrayOf("stop"))
+            _isPlaying.value = false
         }
-        val lib = MpvLib.load()
-        if (lib == null) {
-            println("[MpvPlayer] ERROR: MpvLib not loaded")
-            return
-        }
-        lib.mpv_command(h, arrayOf("stop"))
-        _isPlaying.value = false
     }
 
     fun seekTo(seconds: Long) {
-        val h = handle ?: return
-        val lib = MpvLib.load() ?: return
-        lib.mpv_command(h, arrayOf("seek", seconds.toString(), "absolute"))
+        if (released.get()) return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val h = handle ?: return
+            val lib = MpvLib.load() ?: return
+            lib.mpv_command(h, arrayOf("seek", seconds.toString(), "absolute"))
+        }
     }
 
     fun setVolume(level: Int) {
-        val h = handle ?: return
-        val lib = MpvLib.load() ?: return
-        lib.mpv_command(h, arrayOf("set", "volume", level.toString()))
+        if (released.get()) return
+        synchronized(mpvLock) {
+            if (released.get()) return
+            val h = handle ?: return
+            val lib = MpvLib.load() ?: return
+            lib.mpv_command(h, arrayOf("set", "volume", level.toString()))
+        }
     }
 
-    fun getPosition(): Double = getPropertyString("time-pos")?.toDoubleOrNull() ?: 0.0
+    fun getPosition(): Double {
+        if (released.get()) return 0.0
+        synchronized(mpvLock) {
+            if (released.get()) return 0.0
+            return getPropertyString("time-pos")?.toDoubleOrNull() ?: 0.0
+        }
+    }
 
-    fun getDuration(): Double = getPropertyString("duration")?.toDoubleOrNull() ?: 0.0
+    fun getDuration(): Double {
+        if (released.get()) return 0.0
+        synchronized(mpvLock) {
+            if (released.get()) return 0.0
+            return getPropertyString("duration")?.toDoubleOrNull() ?: 0.0
+        }
+    }
 
     fun release() {
-        val h = handle
-        if (h != null) {
-            try {
+        if (!released.compareAndSet(false, true)) return
+
+        scope.cancel()
+
+        synchronized(mpvLock) {
+            val h = handle
+            if (h != null) {
                 val lib = MpvLib.load()
                 if (lib != null) {
-                    // Stop playback first
                     lib.mpv_command(h, arrayOf("stop"))
-                    // Give mpv time to clean up internal state
-                    Thread.sleep(100)
+
+                    val deadline = System.currentTimeMillis() + 2000
+                    while (System.currentTimeMillis() < deadline) {
+                        val event = lib.mpv_wait_event(h, 0.1)
+                        if (event.getInt(0) == 0) break
+                    }
+
+                    lib.mpv_terminate_destroy(h)
                 }
-            } catch (_: Exception) {
+                handle = null
             }
-            scope.cancel()
-            try {
-                MpvLib.load()?.mpv_terminate_destroy(h)
-            } catch (_: Exception) {
-            }
-            handle = null
-        } else {
-            scope.cancel()
         }
     }
 }

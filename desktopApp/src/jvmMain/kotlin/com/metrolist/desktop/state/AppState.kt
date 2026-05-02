@@ -352,76 +352,6 @@ object AppState {
 
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
-    // SoundCloud artist image fetching with enhanced fallback strategy
-    private suspend fun fetchSoundCloudArtistImage(artistName: String): String? =
-        withContext(Dispatchers.IO) {
-            return@withContext try {
-                // Clean the artist name
-                val cleanArtistName =
-                    artistName
-                        .trim()
-                        .replace("?", "")
-                        .replace("$", "s")
-                        .take(50)
-
-                if (cleanArtistName.isBlank()) {
-                    return@withContext null
-                }
-
-                // Try DuckDuckGo search first (more reliable for music artists)
-                val duckDuckGoResult = fetchDuckDuckGoIcon(cleanArtistName)
-                if (duckDuckGoResult != null) {
-                    return@withContext duckDuckGoResult
-                }
-
-                // Try Bing image search as fallback
-                val bingResult = fetchBingIcon(cleanArtistName)
-                if (bingResult != null) {
-                    return@withContext bingResult
-                }
-
-                // Try direct SoundCloud scraping as last resort (updated patterns)
-                val encodedName = cleanArtistName.replace(" ", "%20")
-                val searchUrl = "https://soundcloud.com/search/people?q=$encodedName"
-
-                val response =
-                    client.get(searchUrl) {
-                        header(
-                            "User-Agent",
-                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-                        )
-                        header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
-                        header("Accept-Language", "en-US,en;q=0.5")
-                    }
-
-                if (response.status.value == 200) {
-                    val html = response.bodyAsText()
-
-                    // Updated regex patterns for current SoundCloud structure
-                    val patterns =
-                        listOf(
-                            // Modern SoundCloud avatar patterns
-                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-t500x500\.[jpg|jpeg|png]"""),
-                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*-large\.[jpg|jpeg|png]"""),
-                            Regex("""https://i1\.sndcdn\.com/avatars-[^"]*?-(?:large|t500x500)\.jpg"""),
-                            // Fallback patterns
-                            Regex("""https://i1\.sndcdn\.com/[^"]*avatar[^"]*\.(jpg|jpeg|png)"""),
-                        )
-
-                    for (pattern in patterns) {
-                        val match = pattern.find(html)
-                        if (match != null) {
-                            return@withContext match.value
-                        }
-                    }
-                }
-
-                null
-            } catch (e: Exception) {
-                null
-            }
-        }
-
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
@@ -860,11 +790,6 @@ object AppState {
                                         fetchLastFmIcon(firstArtist.name)
                                     }
 
-                                    ArtistSource.SOUNDCLOUD -> {
-                                        fetchSoundCloudArtistImage(firstArtist.name)
-                                            ?: fetchLastFmIcon(firstArtist.name)
-                                    }
-
                                     // Fallback to Last.fm only, not YouTube
                                     ArtistSource.CUSTOM -> {
                                         getCustomArtistBanner(artistId ?: firstArtist.name)
@@ -1048,12 +973,6 @@ object AppState {
                 return lastfmIcon
             }
 
-            // Fallback to DuckDuckGo image search (music-focused)
-            val duckDuckGoIcon = fetchDuckDuckGoIcon(name)
-            if (duckDuckGoIcon != null) {
-                return duckDuckGoIcon
-            }
-
             // Final fallback to YouTube Music search (only if Spotify is not the selected source)
             val ytMusicIcon = GlobalYouTubeRepository.instance.fetchArtistIcon(name)
             if (ytMusicIcon != null) {
@@ -1063,41 +982,6 @@ object AppState {
             null
         } catch (e: Exception) {
             e.printStackTrace()
-            null
-        }
-    }
-
-    private suspend fun fetchDuckDuckGoIcon(name: String): String? =
-        try {
-            val encodedName = name.replace(" ", "+")
-            val response =
-                client.get("https://duckduckgo.com/i.js?q=$encodedName+artist+music&o=json&p=1&s=0").bodyAsText()
-            val regex = Regex("\"image\":\"([^\"]+)\"")
-            regex
-                .find(response)
-                ?.groups
-                ?.get(1)
-                ?.value
-        } catch (_: Exception) {
-            null
-        }
-
-    private suspend fun fetchBingIcon(name: String): String? {
-        return try {
-            val encodedName = name.replace(" ", "%20")
-            val response = client.get("https://www.bing.com/images/search?q=$encodedName+artist+musician").bodyAsText()
-            // Look for high-quality image URLs in Bing search results
-            val regex = Regex("murl&quot;:&quot;([^&]+)&quot;")
-            val matches = regex.findAll(response)
-            // Filter for likely artist images (avoid low-res or irrelevant images)
-            for (match in matches) {
-                val url = match.groups[1]?.value?.replace("\\u0026", "&") ?: continue
-                if (url.contains("jpg", true) || url.contains("jpeg", true) || url.contains("png", true)) {
-                    return url
-                }
-            }
-            null
-        } catch (_: Exception) {
             null
         }
     }
@@ -1399,7 +1283,6 @@ object AppState {
     var newPlayerDesign by mutableStateOf(prefs.getBoolean("NEW_PLAYER_DESIGN", true))
     var hidePlayerThumbnail by mutableStateOf(prefs.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
     var cropAlbumArt by mutableStateOf(prefs.getBoolean("CROP_ALBUM_ART", false))
-    var playerPanelSide by mutableStateOf(prefs.get("PLAYER_PANEL_SIDE", "right"))
     var useLoginForBrowse by mutableStateOf(prefs.getBoolean("USE_LOGIN_FOR_BROWSE", true))
     var ytmSync by mutableStateOf(prefs.getBoolean("YTM_SYNC", true))
 
@@ -2233,15 +2116,6 @@ object AppState {
         }
     }
 
-    fun updatePlayerPanelSide(side: String) {
-        playerPanelSide = side
-        prefs.put("PLAYER_PANEL_SIDE", side)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-    }
-
     fun toggleUseLoginForBrowse(enabled: Boolean) {
         useLoginForBrowse = enabled
         prefs.putBoolean("USE_LOGIN_FOR_BROWSE", enabled)
@@ -2909,10 +2783,6 @@ object AppState {
                 val itunesPhoto = GlobalYouTubeRepository.instance.fetchArtistIcon(name)
                 itunesPhoto?.let { photos.add(ArtistPhoto(it, "iTunes")) }
 
-                // Fetch from SoundCloud
-                val soundcloudIcon = fetchSoundCloudArtistImage(name)
-                soundcloudIcon?.let { photos.add(ArtistPhoto(it, "SoundCloud")) }
-
                 withContext(Dispatchers.Main) {
                     artistPhotos = photos
                     // Restore saved manual selection or auto-select first Last.fm photo when banner source is LASTFM
@@ -2931,7 +2801,6 @@ object AppState {
                             when (artistIconSource) {
                                 ArtistSource.ITUNES -> itunesPhoto
                                 ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
-                                ArtistSource.SOUNDCLOUD -> soundcloudIcon
                                 ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null
                             }
@@ -2945,7 +2814,6 @@ object AppState {
                                 ArtistSource.LASTFM -> selectedLastFmPhotoUrl
                                     ?: photos.firstOrNull { it.source == "Last.fm" }?.url
 
-                                ArtistSource.SOUNDCLOUD -> soundcloudIcon
                                 ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null
                             }
@@ -2976,7 +2844,6 @@ object AppState {
             val bannerUrl =
                 when (source) {
                     ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
-                    ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
                     ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                     else -> null
@@ -2993,7 +2860,6 @@ object AppState {
             val selectedPhotoUrl =
                 when (source) {
                     ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
-                    ArtistSource.SOUNDCLOUD -> artistPhotos.find { it.source == "SoundCloud" }?.url
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl
                     ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
                     else -> null
@@ -3303,12 +3169,6 @@ object AppState {
                             fetchLastFmIcon(artistName)
                         }
 
-                        ArtistSource.SOUNDCLOUD -> {
-                            fetchSoundCloudArtistImage(artistName)
-                                ?: fetchLastFmIcon(artistName)
-                        }
-
-                        // Fallback to Last.fm if SoundCloud fails
                         ArtistSource.ITUNES -> {
                             GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
                         }
@@ -3343,12 +3203,6 @@ object AppState {
                     fetchLastFmIcon(artistName)
                 }
 
-                ArtistSource.SOUNDCLOUD -> {
-                    fetchSoundCloudArtistImage(artistName)
-                        ?: fetchLastFmIcon(artistName)
-                }
-
-                // Fallback to Last.fm if SoundCloud fails
                 ArtistSource.ITUNES -> {
                     GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
                 }

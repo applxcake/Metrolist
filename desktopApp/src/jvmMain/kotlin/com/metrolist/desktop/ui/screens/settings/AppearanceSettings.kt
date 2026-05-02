@@ -57,9 +57,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +68,6 @@ import com.metrolist.desktop.constants.DefaultThemeColor
 import com.metrolist.desktop.state.AppLayout
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.ThemeMode
-import com.metrolist.desktop.ui.components.EnumDialog
 
 @Composable
 fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> Unit = {}) {
@@ -180,30 +176,6 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 onCheckedChange = { AppState.toggleCropAlbumArt(it) },
                 colorScheme = colorScheme
             )
-
-            var showPanelSideDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Panel side",
-                subtitle = AppState.playerPanelSide.replaceFirstChar { it.uppercase() },
-                colorScheme = colorScheme,
-                onClick = { showPanelSideDialog = true }
-            )
-
-            if (showPanelSideDialog) {
-                EnumDialog(
-                    onDismiss = { showPanelSideDialog = false },
-                    onSelect = {
-                        AppState.updatePlayerPanelSide(it)
-                        showPanelSideDialog = false
-                    },
-                    title = "Panel Side",
-                    current = AppState.playerPanelSide,
-                    values = listOf("right", "left"),
-                    valueText = { it.replaceFirstChar { c -> c.uppercase() } },
-                    valueDescription = { if (it == "right") "Position the panel on the right side" else "Position the panel on the left side" },
-                    colorScheme = colorScheme
-                )
-            }
 
             SettingsActionRow(
                 title = "Slider Style",
