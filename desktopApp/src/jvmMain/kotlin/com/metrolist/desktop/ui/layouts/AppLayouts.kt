@@ -51,9 +51,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
-import com.metrolist.desktop.MainContentArea
-import com.metrolist.desktop.MainContentAreaWithFloatingControls
-import com.metrolist.desktop.SettingsOverlay
 import com.metrolist.desktop.constants.SideRailWidth
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
@@ -66,6 +63,8 @@ import com.metrolist.desktop.ui.components.SidebarContent
 import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.WindowControls
+import com.metrolist.desktop.ui.layouts.AppContentHost
+import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
 
 data class LayoutState(
     val searchText: String,
@@ -300,7 +299,7 @@ private fun WindowScope.SidebarPriorityLayout(
                     color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        MainContentArea(
+                        AppContentHost(
                             pageKey = pageKey,
                             searchText = layoutState.searchText,
                             isSearchFocused = layoutState.isSearchFocused,
@@ -459,7 +458,7 @@ private fun WindowScope.TopBarPlayerLayout(
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MainContentArea(
+                    AppContentHost(
                         pageKey = pageKey,
                         searchText = layoutState.searchText,
                         isSearchFocused = layoutState.isSearchFocused,
@@ -653,7 +652,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                 color = colorScheme.surfaceContainer
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    MainContentArea(
+                    AppContentHost(
                         pageKey = pageKey,
                         searchText = layoutState.searchText,
                         isSearchFocused = layoutState.isSearchFocused,
@@ -1023,7 +1022,7 @@ private fun RowScope.StandardContentSurface(
         color = colorScheme.surfaceContainer
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            MainContentArea(
+            AppContentHost(
                 pageKey = pageKey,
                 searchText = layoutState.searchText,
                 isSearchFocused = layoutState.isSearchFocused,
@@ -1093,12 +1092,13 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
         color = colorScheme.surfaceContainer
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            MainContentAreaWithFloatingControls(
+            AppContentHost(
                 pageKey = pageKey,
                 searchText = layoutState.searchText,
                 isSearchFocused = layoutState.isSearchFocused,
                 colorScheme = colorScheme,
-                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp)
+                modifier = Modifier.fillMaxSize().padding(bottom = 8.dp),
+                showFloatingControls = true
             )
         }
     }
