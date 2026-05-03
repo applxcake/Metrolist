@@ -143,6 +143,7 @@ fun WindowScope.CustomTitleBar(
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
     var showAccountPanel by remember { mutableStateOf(false) }
+    var showAuthDialog by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     val searchWidth by animateDpAsState(
@@ -196,74 +197,74 @@ fun WindowScope.CustomTitleBar(
                         }
 
                         if (showAccountPanel) {
-                            var showAuthDialog by remember { mutableStateOf(false) }
                             AccountMenuPanel(
                                 colorScheme = colorScheme,
                                 onDismiss = { showAccountPanel = false },
                                 onShowAuthDialog = { showAccountPanel = false; showAuthDialog = true }
                             )
-                            if (showAuthDialog) {
-                                var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
-                                var visitorDataText by remember {
-                                    mutableStateOf(
-                                        AppState.prefs.get(
-                                            "VISITOR_DATA",
-                                            ""
-                                        )
-                                    )
-                                }
-                                var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
-                                var errorText by remember { mutableStateOf("") }
-                                AlertDialog(
-                                    onDismissRequest = { showAuthDialog = false },
-                                    title = { Text("Edit Authentication Data") },
-                                    text = {
-                                        Column {
-                                            OutlinedTextField(
-                                                value = cookieText,
-                                                onValueChange = { cookieText = it },
-                                                label = { Text("Cookie (must contain SAPISID)") },
-                                                singleLine = false,
-                                                modifier = Modifier.fillMaxWidth().height(80.dp)
-                                            )
-                                            Spacer(Modifier.height(8.dp))
-                                            OutlinedTextField(
-                                                value = visitorDataText,
-                                                onValueChange = { visitorDataText = it },
-                                                label = { Text("Visitor Data") },
-                                                singleLine = true,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            Spacer(Modifier.height(8.dp))
-                                            OutlinedTextField(
-                                                value = dataSyncIdText,
-                                                onValueChange = { dataSyncIdText = it },
-                                                label = { Text("DataSync ID") },
-                                                singleLine = true,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                            if (errorText.isNotEmpty()) {
-                                                Spacer(Modifier.height(8.dp))
-                                                Text(errorText, color = MaterialTheme.colorScheme.error)
-                                            }
-                                        }
-                                    },
-                                    confirmButton = {
-                                        Button(onClick = {
-                                            if (!cookieText.contains("SAPISID")) {
-                                                errorText = "Cookie must contain SAPISID."
-                                                return@Button
-                                            }
-                                            AppState.updateAuth(cookieText, visitorDataText, dataSyncIdText)
-                                            showAuthDialog = false
-                                        }) { Text("Save") }
-                                    },
-                                    dismissButton = {
-                                        OutlinedButton(onClick = { showAuthDialog = false }) { Text("Cancel") }
-                                    }
-                                )
-                            }
                         }
+                    }
+
+                    if (showAuthDialog) {
+                        var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
+                        var visitorDataText by remember {
+                            mutableStateOf(
+                                AppState.prefs.get(
+                                    "VISITOR_DATA",
+                                    ""
+                                )
+                            )
+                        }
+                        var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
+                        var errorText by remember { mutableStateOf("") }
+                        AlertDialog(
+                            onDismissRequest = { showAuthDialog = false },
+                            title = { Text("Login with Token") },
+                            text = {
+                                Column {
+                                    OutlinedTextField(
+                                        value = cookieText,
+                                        onValueChange = { cookieText = it },
+                                        label = { Text("Cookie (must contain SAPISID)") },
+                                        singleLine = false,
+                                        modifier = Modifier.fillMaxWidth().height(80.dp)
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = visitorDataText,
+                                        onValueChange = { visitorDataText = it },
+                                        label = { Text("Visitor Data") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    OutlinedTextField(
+                                        value = dataSyncIdText,
+                                        onValueChange = { dataSyncIdText = it },
+                                        label = { Text("DataSync ID") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (errorText.isNotEmpty()) {
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(errorText, color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    if (!cookieText.contains("SAPISID")) {
+                                        errorText = "Cookie must contain SAPISID."
+                                        return@Button
+                                    }
+                                    AppState.updateAuth(cookieText, visitorDataText, dataSyncIdText)
+                                    showAuthDialog = false
+                                }) { Text("Login") }
+                            },
+                            dismissButton = {
+                                OutlinedButton(onClick = { showAuthDialog = false }) { Text("Cancel") }
+                            }
+                        )
                     } 
 
                     
