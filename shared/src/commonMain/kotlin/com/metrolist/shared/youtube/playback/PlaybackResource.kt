@@ -13,4 +13,5 @@ data class PlaybackResource(
     val profileId: String = "unknown",
     val requireBoundedRange: Boolean = true,
     val rangeChunkSizeBytes: Long = 1_048_576L,
+    val playbackTrackingUrl: String? = null,
 )

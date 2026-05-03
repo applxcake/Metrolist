@@ -1653,6 +1653,47 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun getPlaybackTrackingUrl(
+        videoId: String,
+        playlistId: String? = null,
+    ): String? =
+        try {
+            val response = innerTube.player(
+                client = YouTubeClient.WEB_REMIX,
+                videoId = videoId,
+                playlistId = playlistId,
+            ).body<PlayerResponse>()
+            response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
+        } catch (e: Exception) {
+            YtLogger.e("YouTubeRepository", "Failed to get playback tracking URL for videoId=$videoId", e)
+            null
+        }
+
+    suspend fun registerPlayback(
+        playbackTrackingUrl: String,
+        playlistId: String? = null,
+    ) {
+        try {
+            val playbackUrl = playbackTrackingUrl.replace("https://s.youtube.com", "https://music.youtube.com")
+            innerTube.registerPlayback(
+                YouTubeClient.WEB_REMIX,
+                playbackUrl,
+                generateCpn(),
+                playlistId,
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun generateCpn(): String {
+        val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        return buildString(16) {
+            repeat(16) {
+                append(chars[kotlin.random.Random.Default.nextInt(chars.length)])
+            }
+        }
+    }
+
     suspend fun getUserPlaylists(): List<PlaylistItem> =
         try {
             val response =

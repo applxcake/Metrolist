@@ -6,6 +6,7 @@ import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.AudioQuality
 import kotlinx.datetime.Instant
 import kotlin.time.Clock
 
@@ -34,9 +35,10 @@ class InnerTubeExtractor(
         videoId: String,
         hints: ContentHints,
         excludedClients: Set<String> = emptySet(),
+        audioQuality: AudioQuality = AudioQuality.AUTO,
     ): ExtractedStream? {
         val totalStart = Clock.System.now().toEpochMilliseconds()
-        YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints")
+        YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
 
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
         val stream =
@@ -46,6 +48,7 @@ class InnerTubeExtractor(
                 excludedClients = excludedClients,
                 useLoginCookies = cookieFirst,
                 totalStartMs = totalStart,
+                audioQuality = audioQuality,
             )
         if (stream != null) return stream
 
@@ -60,6 +63,7 @@ class InnerTubeExtractor(
                 excludedClients = excludedClients,
                 useLoginCookies = true,
                 totalStartMs = totalStart,
+                audioQuality = audioQuality,
             )
         }
         return null
@@ -71,6 +75,7 @@ class InnerTubeExtractor(
         excludedClients: Set<String>,
         useLoginCookies: Boolean,
         totalStartMs: Long,
+        audioQuality: AudioQuality = AudioQuality.AUTO,
     ): ExtractedStream? {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig = getCachedPlayerConfig(useLoginCookies, nowMs)
@@ -87,6 +92,7 @@ class InnerTubeExtractor(
                     excludedClients = excludedClients,
                     playerConfig = cachedConfig.config,
                     totalStartMs = totalStartMs,
+                    audioQuality = audioQuality,
                 )
             if (cachedStream != null) return cachedStream
             clearCachedPlayerConfig(useLoginCookies)
@@ -109,6 +115,7 @@ class InnerTubeExtractor(
                 playerConfig = buildOptimisticPlayerConfig(),
                 totalStartMs = totalStartMs,
                 allowCipherProcessing = false,
+                audioQuality = audioQuality,
             )
         if (optimisticStream != null) {
             YtLogger.d(
@@ -135,6 +142,7 @@ class InnerTubeExtractor(
             excludedClients = excludedClients,
             playerConfig = freshConfig,
             totalStartMs = totalStartMs,
+            audioQuality = audioQuality,
         )
     }
 
@@ -191,6 +199,7 @@ class InnerTubeExtractor(
         playerConfig: PlayerConfig,
         totalStartMs: Long,
         allowCipherProcessing: Boolean = true,
+        audioQuality: AudioQuality = AudioQuality.AUTO,
     ): ExtractedStream? {
         YtLogger.d(
             TAG,
@@ -224,6 +233,8 @@ class InnerTubeExtractor(
                 YtLogger.w(TAG, "extract skip response missing streamingData videoId=$videoId client=${result.clientName}")
                 continue
             }
+            val playbackTrackingUrl = response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
+                ?.replace("s.youtube.com", "music.youtube.com")
 
             val allFormats =
                 (streamingData.formats ?: emptyList()) +
@@ -246,7 +257,7 @@ class InnerTubeExtractor(
                         !it.url.isNullOrBlank() &&
                         (it.itag in directAudioItags)
                 }
-            val directFastPathCandidate = selectBestAudioFormat(directAudioFormats)
+            val directFastPathCandidate = selectBestAudioFormat(directAudioFormats, audioQuality)
             if (directFastPathCandidate != null) {
                 val directUrl = directFastPathCandidate.url.orEmpty()
                 // Fast path: if the selected direct URL is already playback-ready, skip cipher/ejs work.
@@ -279,6 +290,7 @@ class InnerTubeExtractor(
                         profileId = buildProfileId(result.clientName, result.usedPoToken),
                         requireBoundedRange = requireBoundedRange,
                         rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                        playbackTrackingUrl = playbackTrackingUrl,
                     )
                 }
             }
@@ -308,7 +320,7 @@ class InnerTubeExtractor(
             val selectionPool =
                 if (directUrlAudioFormats.isNotEmpty()) directUrlAudioFormats else usableAudioFormats
 
-            val audioFormat = selectBestAudioFormat(selectionPool)
+            val audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
 
             if (audioFormat == null) {
                 val totalAudio = audioFormats.size
@@ -364,6 +376,7 @@ class InnerTubeExtractor(
                 profileId = buildProfileId(result.clientName, result.usedPoToken),
                 requireBoundedRange = requireBoundedRange,
                 rangeChunkSizeBytes = DEFAULT_BOUNDED_RANGE_CHUNK_BYTES,
+                playbackTrackingUrl = playbackTrackingUrl,
             )
         }
 
@@ -418,11 +431,22 @@ class InnerTubeExtractor(
 
     private fun selectBestAudioFormat(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
-    ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? =
-        formats
-            .asSequence()
-            .filter { !it.url.isNullOrBlank() }
-            .sortedByDescending { it.bitrate }
-            .firstOrNull { it.mimeType.contains("audio/webm") }
-            ?: formats.maxByOrNull { it.bitrate }
+        audioQuality: AudioQuality = AudioQuality.AUTO,
+    ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? {
+        val validFormats = formats.filter { !it.url.isNullOrBlank() }
+        if (validFormats.isEmpty()) return null
+
+        return when (audioQuality) {
+            AudioQuality.VERY_HIGH ->
+                validFormats.maxByOrNull { it.bitrate }
+            AudioQuality.HIGH, AudioQuality.AUTO ->
+                validFormats
+                    .asSequence()
+                    .sortedByDescending { it.bitrate }
+                    .firstOrNull { it.mimeType.contains("audio/webm") }
+                    ?: validFormats.maxByOrNull { it.bitrate }
+            AudioQuality.LOW ->
+                validFormats.minByOrNull { it.bitrate }
+        }
+    }
 }

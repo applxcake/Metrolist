@@ -34,6 +34,9 @@ actual class MusicPlayer actual constructor() {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
+    var currentPlaybackResource: PlaybackResource? = null
+        private set
+
     init {
         // Position and Duration Polling
         scope.launch {
@@ -61,12 +64,14 @@ actual class MusicPlayer actual constructor() {
     actual fun play(song: SongItem, url: String) {
         println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
         _currentSong.value = song
+        currentPlaybackResource = null
         mpvPlayer.play(url)
     }
 
     actual fun play(song: SongItem, resource: PlaybackResource) {
         println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
         _currentSong.value = song
+        currentPlaybackResource = resource
         mpvPlayer.play(resource)
     }
 

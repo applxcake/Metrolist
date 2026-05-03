@@ -26,14 +26,16 @@ class DefaultStreamResolver(
     override suspend fun resolve(
         videoId: String,
         hints: ContentHints,
-    ): PlaybackResource = resolveInternal(videoId = videoId, hints = hints, bypassCache = false)
+        audioQuality: AudioQuality,
+    ): PlaybackResource = resolveInternal(videoId = videoId, hints = hints, audioQuality = audioQuality, bypassCache = false)
 
     override suspend fun refresh(
         videoId: String,
         hints: ContentHints,
+        audioQuality: AudioQuality,
     ): PlaybackResource {
         YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
-        return resolveInternal(videoId = videoId, hints = hints, bypassCache = true)
+        return resolveInternal(videoId = videoId, hints = hints, audioQuality = audioQuality, bypassCache = true)
     }
 
     override fun reportPlaybackFailure(
@@ -56,6 +58,7 @@ class DefaultStreamResolver(
     private suspend fun resolveInternal(
         videoId: String,
         hints: ContentHints,
+        audioQuality: AudioQuality,
         bypassCache: Boolean,
     ): PlaybackResource {
         try {
@@ -86,6 +89,7 @@ class DefaultStreamResolver(
                     videoId = videoId,
                     hints = hints,
                     excludedClients = excludedClients,
+                    audioQuality = audioQuality,
                 )
             if (stream == null && excludedClients.isNotEmpty()) {
                 YtLogger.w(
@@ -93,7 +97,11 @@ class DefaultStreamResolver(
                     "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
                 )
                 clearVideoFailures(videoId)
-                stream = extractor.extract(videoId = videoId, hints = hints)
+                stream = extractor.extract(
+                    videoId = videoId,
+                    hints = hints,
+                    audioQuality = audioQuality,
+                )
             }
             stream
                 ?: throw StreamResolveException(
@@ -136,6 +144,7 @@ class DefaultStreamResolver(
             profileId = profileId,
             requireBoundedRange = requireBoundedRange,
             rangeChunkSizeBytes = rangeChunkSizeBytes,
+            playbackTrackingUrl = playbackTrackingUrl,
         )
 
     private fun cachePlaybackResource(

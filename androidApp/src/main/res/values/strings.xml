@@ -290,6 +290,7 @@
     <string name="audio_quality_auto">Auto</string>
     <string name="audio_quality_high">High</string>
     <string name="audio_quality_low">Low</string>
+    <string name="audio_quality_very_high">Very high</string>
     <string name="queue">Queue</string>
     <string name="persistent_queue">Persistent queue</string>
     <string name="persistent_queue_desc">Restore your last queue when the app starts</string>
@@ -470,6 +471,7 @@
     <string name="player_settings_audio_quality_auto">Auto</string>
     <string name="player_settings_audio_quality_high">High</string>
     <string name="player_settings_audio_quality_low">Low</string>
+    <string name="player_settings_audio_quality_very_high">Highest possible</string>
 
     <!-- Lyrics Settings -->
     <string name="lyrics_settings_title">Lyrics</string>
@@ -484,4 +486,11 @@
     <string name="enable_lyrics_plus">Enable LyricsPlus provider</string>
     <string name="enable_betterlyrics">Enable BetterLyrics provider</string>
     <string name="enable_paxsenix">Enable Paxsenix provider</string>
+
+    <!-- Privacy Settings -->
+    <string name="privacy_settings_title">Privacy</string>
+    <string name="privacy_history">History</string>
+    <string name="sync_history_to_youtube">Sync history to YouTube</string>
+    <string name="sync_history_to_youtube_desc">Send played songs to your YouTube Music history</string>
+    <string name="history_duration_desc">Minimum playback time before saving to history</string>
 </resources>

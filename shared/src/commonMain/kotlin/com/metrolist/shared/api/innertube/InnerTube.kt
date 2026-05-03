@@ -21,6 +21,7 @@ import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.headers
 import io.ktor.client.request.parameter
@@ -246,6 +247,39 @@ class InnerTube(
                     continuation = continuation,
                 ),
             )
+        }
+    }
+
+    suspend fun registerPlayback(
+        client: YouTubeClient,
+        url: String,
+        cpn: String,
+        playlistId: String? = null,
+    ) = withRetry {
+        val origin = if (client.clientName == "WEB_REMIX") ORIGIN_MUSIC else ORIGIN_WWW
+        httpClient.get(url) {
+            userAgent(client.userAgent)
+            headers {
+                append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
+                append("Origin", origin)
+                cookie?.let { cookieValue ->
+                    append("Cookie", cookieValue)
+                    val sapisid = resolveSapisidValue()
+                    if (!sapisid.isNullOrBlank()) {
+                        val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
+                        val sapisidHash = sha1("$currentTime $sapisid $origin")
+                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                    }
+                }
+            }
+            url {
+                parameters.append("ver", "2")
+                parameters.append("c", client.clientName)
+                parameters.append("cpn", cpn)
+                if (playlistId != null) {
+                    parameters.append("list", playlistId)
+                }
+            }
         }
     }
 

@@ -29,6 +29,7 @@ import com.metrolist.desktop.state.AppState
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
     var showClearListenConfirm by remember { mutableStateOf(false) }
     var showClearSearchConfirm by remember { mutableStateOf(false) }
+    var showDurationPicker by remember { mutableStateOf(false) }
 
     
     if (showClearListenConfirm) {
@@ -63,6 +64,34 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
+    if (showDurationPicker) {
+        val options = listOf(5f, 10f, 15f, 30f, 60f)
+        AlertDialog(
+            onDismissRequest = { showDurationPicker = false },
+            title = { Text("History save delay") },
+            text = {
+                Column {
+                    options.forEach { option ->
+                        TextButton(
+                            onClick = {
+                                AppState.updateHistoryDuration(option)
+                                showDurationPicker = false
+                            }
+                        ) {
+                            Text(
+                                "${option.toInt()} seconds",
+                                fontWeight = if (AppState.historyDuration == option) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDurationPicker = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState())
     ) {
@@ -84,6 +113,21 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                 checked = AppState.pauseListenHistory,
                 onCheckedChange = { AppState.togglePauseListenHistory(it) },
                 colorScheme = colorScheme
+            )
+
+            SettingsToggle(
+                title = "Sync history to YouTube",
+                subtitle = "Send played songs to your YouTube Music history",
+                checked = AppState.syncHistoryToYouTube,
+                onCheckedChange = { AppState.toggleSyncHistoryToYouTube(it) },
+                colorScheme = colorScheme
+            )
+
+            SettingsActionRow(
+                title = "History save delay",
+                subtitle = "${AppState.historyDuration.toInt()} seconds",
+                colorScheme = colorScheme,
+                onClick = { showDurationPicker = true }
             )
 
             SettingsActionRow(

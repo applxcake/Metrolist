@@ -63,6 +63,7 @@ import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.music.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
+import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
@@ -428,7 +429,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.Privacy>(metadata = navTabMetadata) {
-            // TODO: add privacy screen
+            PrivacySettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Storage>(metadata = navTabMetadata) {

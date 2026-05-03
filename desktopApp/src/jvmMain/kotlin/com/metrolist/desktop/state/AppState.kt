@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -731,6 +732,15 @@ object AppState {
     var historyEntries by mutableStateOf<List<HistoryEntry>>(emptyList())
     var topSongs by mutableStateOf<List<HistoryStat>>(emptyList())
 
+    // Playback time tracking for YouTube sync
+    private var currentPlaybackSongId: String? = null
+    private var playbackStartTimeMs: Long = 0L
+    private var accumulatedPlayTimeMs: Long = 0L
+    private var isCurrentlyPlaying: Boolean = false
+    private var hasSyncedCurrentSongToYouTube: Boolean = false
+    private var youtubeSyncJob: Job? = null
+    private val YOUTUBE_SYNC_INTERVAL_MS = 5_000L
+
     init {
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
@@ -742,6 +752,18 @@ object AppState {
         scope.launch {
             player.isPlaying.collectLatest {
                 isPlaying = it
+                if (it) {
+                    isCurrentlyPlaying = true
+                    playbackStartTimeMs = System.currentTimeMillis()
+                    startYouTubeSyncMonitor()
+                } else {
+                    if (isCurrentlyPlaying) {
+                        val elapsed = System.currentTimeMillis() - playbackStartTimeMs
+                        accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
+                        isCurrentlyPlaying = false
+                        stopYouTubeSyncMonitor()
+                    }
+                }
                 updateDiscordRpc()
             }
         }
@@ -830,6 +852,7 @@ object AppState {
                         withContext(Dispatchers.IO) { HistoryRepository.recordPlay(song) }
                     }
                     refreshHistory()
+                    resetPlaybackTracking(song.id)
                 } else {
                     currentLyrics = null
                     currentLyricsProvider = null
@@ -1462,6 +1485,8 @@ object AppState {
     // Privacy Settings
     var pauseListenHistory by mutableStateOf(prefs.getBoolean("PAUSE_LISTEN_HISTORY", false))
     var pauseSearchHistory by mutableStateOf(prefs.getBoolean("PAUSE_SEARCH_HISTORY", false))
+    var syncHistoryToYouTube by mutableStateOf(prefs.getBoolean("SYNC_HISTORY_TO_YOUTUBE", false))
+    var historyDuration by mutableStateOf(prefs.getFloat("HISTORY_DURATION", 30f))
 
     // Default open tab (nav item ID)
     var defaultOpenTab by mutableStateOf(prefs.get("DEFAULT_OPEN_TAB", "home"))
@@ -1503,7 +1528,12 @@ object AppState {
         return try {
             val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
             if (resolver != null) {
-                resolver.resolve(videoId, hints)
+                val quality = try {
+                    com.metrolist.shared.youtube.playback.AudioQuality.valueOf(audioQuality)
+                } catch (e: Exception) {
+                    com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                }
+                resolver.resolve(videoId, hints, quality)
             } else {
                 val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
                 url?.let {
@@ -2452,6 +2482,75 @@ object AppState {
             prefs.flush()
         } catch (_: Exception) {
         }
+    }
+
+    fun toggleSyncHistoryToYouTube(enabled: Boolean) {
+        syncHistoryToYouTube = enabled
+        prefs.putBoolean("SYNC_HISTORY_TO_YOUTUBE", enabled)
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun updateHistoryDuration(duration: Float) {
+        historyDuration = duration
+        prefs.putFloat("HISTORY_DURATION", duration)
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun resetPlaybackTracking(songId: String) {
+        currentPlaybackSongId = songId
+        playbackStartTimeMs = 0L
+        accumulatedPlayTimeMs = 0L
+        isCurrentlyPlaying = false
+        hasSyncedCurrentSongToYouTube = false
+        stopYouTubeSyncMonitor()
+    }
+
+    private fun startYouTubeSyncMonitor() {
+        if (youtubeSyncJob?.isActive == true) return
+        youtubeSyncJob = scope.launch {
+            while (isActive) {
+                if (isCurrentlyPlaying && !hasSyncedCurrentSongToYouTube) {
+                    trySyncCurrentSongToYouTube()
+                }
+                delay(YOUTUBE_SYNC_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun stopYouTubeSyncMonitor() {
+        youtubeSyncJob?.cancel()
+        youtubeSyncJob = null
+    }
+
+    private fun trySyncCurrentSongToYouTube() {
+        val songId = currentPlaybackSongId ?: return
+        val minDurationMs = (historyDuration * 1000).toLong()
+
+        var totalPlayTime = accumulatedPlayTimeMs
+        if (isCurrentlyPlaying) {
+            val elapsed = System.currentTimeMillis() - playbackStartTimeMs
+            totalPlayTime += elapsed.coerceAtLeast(0L)
+        }
+        if (totalPlayTime < minDurationMs) return
+        if (!syncHistoryToYouTube) return
+
+        scope.launch {
+            try {
+                val trackingUrl = player.currentPlaybackResource?.playbackTrackingUrl
+                    ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                if (!trackingUrl.isNullOrBlank()) {
+                    GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        hasSyncedCurrentSongToYouTube = true
     }
 
     // Player Settings Functions

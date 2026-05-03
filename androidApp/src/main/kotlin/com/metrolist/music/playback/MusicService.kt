@@ -17,12 +17,15 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
+import com.metrolist.music.constants.AudioQuality
+import com.metrolist.music.constants.AudioQualityKey
 import com.metrolist.music.constants.AutoLoadMoreKey
 import com.metrolist.music.constants.DisableLoadMoreWhenRepeatAllKey
 import com.metrolist.music.constants.EnableDiscordRPCKey
 import com.metrolist.music.constants.HistoryDuration
 import com.metrolist.music.constants.PauseListenHistoryKey
 import com.metrolist.music.constants.SimilarContent
+import com.metrolist.music.constants.SyncHistoryToYouTubeKey
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
 import com.metrolist.music.discord.DiscordTokenManager
@@ -42,6 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,7 +65,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
-import java.sql.SQLException
+import android.database.SQLException
 import kotlin.time.Clock
 
 @UnstableApi
@@ -105,6 +109,8 @@ class MusicService : MediaSessionService(), KoinComponent {
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
 
+    private var playbackHistoryJob: Job? = null
+
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
 
@@ -116,6 +122,9 @@ class MusicService : MediaSessionService(), KoinComponent {
     private var playbackStartTimeMs: Long = 0L
     private var accumulatedPlayTimeMs: Long = 0L
     private var isCurrentlyPlaying: Boolean = false
+    private var hasRecordedPlaybackEvent: Boolean = false
+
+    private val HISTORY_RECORD_INTERVAL_MS = 5_000L
 
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
@@ -168,7 +177,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                         failure.urlHost ?: "unknown",
                         failure.responseCode,
                     )
-                    val resource = streamResolver.refresh(failure.videoId, song.toContentHints())
+                    val resource = streamResolver.refresh(failure.videoId, song.toContentHints(), resolveAudioQuality())
                     val currentPos = player.currentPosition.value
                     Timber.tag(TAG).d(
                         "refresh success videoId=%s elapsed=%dms resumePosition=%d nextClient=%s nextProfile=%s",
@@ -667,6 +676,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                         if (!isCurrentlyPlaying) {
                             isCurrentlyPlaying = true
                             playbackStartTimeMs = SystemClock.elapsedRealtime()
+                            startPlaybackHistoryMonitor()
                         }
                     } else {
                         // Playback paused or stopped
@@ -674,6 +684,7 @@ class MusicService : MediaSessionService(), KoinComponent {
                             val elapsed = SystemClock.elapsedRealtime() - playbackStartTimeMs
                             accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
                             isCurrentlyPlaying = false
+                            stopPlaybackHistoryMonitor()
                         }
                     }
                 }
@@ -686,6 +697,8 @@ class MusicService : MediaSessionService(), KoinComponent {
         playbackStartTimeMs = 0L
         accumulatedPlayTimeMs = 0L
         isCurrentlyPlaying = false
+        hasRecordedPlaybackEvent = false
+        stopPlaybackHistoryMonitor()
     }
 
     private fun recordPlaybackEvent() {
@@ -706,6 +719,8 @@ class MusicService : MediaSessionService(), KoinComponent {
         val pauseHistory = dataStore[PauseListenHistoryKey] ?: false
         if (pauseHistory) return
 
+        val syncToYouTube = dataStore[SyncHistoryToYouTubeKey] ?: false
+
         serviceScope.launch(Dispatchers.IO) {
             try {
                 database.dao().incrementTotalPlayTime(songId, totalPlayTime)
@@ -718,12 +733,53 @@ class MusicService : MediaSessionService(), KoinComponent {
                 )
                 Timber.tag(TAG).d("Recorded playback event songId=%s playTime=%dms", songId, totalPlayTime)
             } catch (_: SQLException) {
-                // Song may not exist in database yet, ignore
             } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to record playback event for songId=%s", songId)
+                Timber.tag(TAG).e(e, "Failed to record local playback event for songId=%s", songId)
+            }
+
+            if (syncToYouTube) {
+                try {
+                    val trackingUrl = player.currentPlaybackResource?.playbackTrackingUrl
+                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                    if (!trackingUrl.isNullOrBlank()) {
+                        GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
+                        Timber.tag(TAG).d("Synced playback to YouTube history songId=%s", songId)
+                    } else {
+                        Timber.tag(TAG).w("No playback tracking URL available for songId=%s", songId)
+                    }
+                } catch (e: Exception) {
+                    Timber.tag(TAG).e(e, "Failed to sync playback to YouTube history songId=%s", songId)
+                }
+            }
+        }
+        hasRecordedPlaybackEvent = true
+    }
+
+    private fun startPlaybackHistoryMonitor() {
+        if (playbackHistoryJob?.isActive == true) return
+        playbackHistoryJob = serviceScope.launch {
+            while (isActive) {
+                if (isCurrentlyPlaying && !hasRecordedPlaybackEvent) {
+                    recordPlaybackEvent()
+                }
+                delay(HISTORY_RECORD_INTERVAL_MS)
             }
         }
     }
+
+    private fun stopPlaybackHistoryMonitor() {
+        playbackHistoryJob?.cancel()
+        playbackHistoryJob = null
+    }
+
+    private suspend fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =
+        try {
+            com.metrolist.shared.youtube.playback.AudioQuality.valueOf(
+                dataStore.data.first()[AudioQualityKey] ?: "AUTO"
+            )
+        } catch (_: Exception) {
+            com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+        }
 
     private fun triggerQueuePrefetch(reason: String) {
         val sessionId = queueSessionId
@@ -984,7 +1040,7 @@ class MusicService : MediaSessionService(), KoinComponent {
         try {
             val resolver = GlobalYouTubeRepository.streamResolver
             if (resolver != null) {
-                val resource = resolver.resolve(videoId, hints)
+                val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
                 Timber.tag(TAG).d(
                     "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
                     videoId,

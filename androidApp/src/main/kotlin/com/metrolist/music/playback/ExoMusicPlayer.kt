@@ -68,6 +68,7 @@ class ExoMusicPlayer {
     val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
     private var currentResource: PlaybackResource? = null
+    val currentPlaybackResource: PlaybackResource? get() = currentResource
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
     private var queueListenerAdded = false

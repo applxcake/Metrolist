@@ -9,6 +9,7 @@ data class PlayerResponse(
     val playabilityStatus: PlayabilityStatus,
     val streamingData: StreamingData? = null,
     val videoDetails: VideoDetails? = null,
+    val playbackTracking: PlaybackTracking? = null,
 ) {
     @Serializable
     data class PlayabilityStatus(
@@ -56,4 +57,16 @@ data class PlayerResponse(
         val viewCount: String? = null,
         val thumbnail: Thumbnails? = null,
     )
+
+    @Serializable
+    data class PlaybackTracking(
+        val videostatsPlaybackUrl: VideostatsUrl? = null,
+        val videostatsWatchtimeUrl: VideostatsUrl? = null,
+        val atrUrl: VideostatsUrl? = null,
+    ) {
+        @Serializable
+        data class VideostatsUrl(
+            val baseUrl: String,
+        )
+    }
 }

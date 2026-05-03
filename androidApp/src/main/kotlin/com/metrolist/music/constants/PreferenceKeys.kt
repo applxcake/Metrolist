@@ -105,6 +105,7 @@ enum class AudioQuality {
     AUTO,
     HIGH,
     LOW,
+    VERY_HIGH,
 }
 
 val AudioOffload = booleanPreferencesKey("enableOffload")
@@ -134,6 +135,7 @@ val EnableSongCacheKey = booleanPreferencesKey("enableSongCache")
 
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
+val SyncHistoryToYouTubeKey = booleanPreferencesKey("syncHistoryToYouTube")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 
 val DiscordTokenKey = stringPreferencesKey("discordToken")
