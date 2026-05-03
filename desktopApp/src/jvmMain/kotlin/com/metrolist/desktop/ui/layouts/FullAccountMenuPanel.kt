@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VpnKey
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
 @Composable
@@ -73,9 +75,7 @@ fun FullAccountMenuPanel(
 ) {
     var showToken by remember { mutableStateOf(false) }
     var showLoginDialog by remember { mutableStateOf(false) }
-    var loginCookie by remember { mutableStateOf("") }
-    var loginVisitorData by remember { mutableStateOf("") }
-    var loginDataSyncId by remember { mutableStateOf("") }
+    var loginToken by remember { mutableStateOf("") }
     var loginError by remember { mutableStateOf("") }
 
     Popup(
@@ -368,31 +368,22 @@ fun FullAccountMenuPanel(
             title = { Text("Login with Token") },
             text = {
                 Column {
+                    Text(
+                        "Paste your cookie string below. The app will extract SAPISID, VISITOR_DATA, and DATASYNC_ID automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = loginCookie,
+                        value = loginToken,
                         onValueChange = {
-                            loginCookie = it
+                            loginToken = it
                             loginError = ""
                         },
-                        label = { Text("Cookie (must contain SAPISID)") },
+                        label = { Text("Cookie String") },
+                        placeholder = { Text("Paste cookie string here...") },
                         singleLine = false,
-                        modifier = Modifier.fillMaxWidth().height(80.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = loginVisitorData,
-                        onValueChange = { loginVisitorData = it },
-                        label = { Text("Visitor Data") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = loginDataSyncId,
-                        onValueChange = { loginDataSyncId = it },
-                        label = { Text("DataSync ID") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(120.dp)
                     )
                     if (loginError.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
@@ -402,11 +393,31 @@ fun FullAccountMenuPanel(
             },
             confirmButton = {
                 Button(onClick = {
-                    if (!loginCookie.contains("SAPISID")) {
-                        loginError = "Cookie must contain SAPISID."
+                    val cookieString = loginToken.trim()
+                    if (cookieString.isBlank()) {
+                        loginError = "Please paste a cookie string."
                         return@Button
                     }
-                    AppState.updateAuth(loginCookie, loginVisitorData, loginDataSyncId)
+
+                    val cookieMap = parseCookieString(cookieString)
+                    val hasAuth = cookieMap.containsKey("SAPISID") ||
+                            cookieMap.containsKey("APISID") ||
+                            cookieMap.containsKey("__Secure-3PAPISID") ||
+                            cookieMap.containsKey("__Secure-1PAPISID")
+
+                    if (!hasAuth) {
+                        loginError = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."
+                        return@Button
+                    }
+
+                    // Extract visitor data and data sync id from the token string
+                    val visitorDataRegex = Regex("""VISITOR[_ ]?DATA\s*[:=]\s*["']?([^"'\s;]+)""", RegexOption.IGNORE_CASE)
+                    val dataSyncIdRegex = Regex("""DATASYNC[_ ]?ID\s*[:=]\s*["']?([^"'\s;]+)""", RegexOption.IGNORE_CASE)
+
+                    val visitorData = visitorDataRegex.find(cookieString)?.groupValues?.get(1)?.trim() ?: ""
+                    val dataSyncId = dataSyncIdRegex.find(cookieString)?.groupValues?.get(1)?.trim()?.substringBefore("||") ?: ""
+
+                    AppState.updateAuth(cookieString, visitorData, dataSyncId)
                     showLoginDialog = false
                     onDismiss()
                 }) { Text("Login") }

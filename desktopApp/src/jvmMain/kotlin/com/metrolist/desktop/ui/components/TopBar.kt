@@ -121,6 +121,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.state.AppState
+import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
 @Composable
@@ -206,44 +207,50 @@ fun WindowScope.CustomTitleBar(
                     }
 
                     if (showAuthDialog) {
-                        var cookieText by remember { mutableStateOf(AppState.prefs.get("COOKIES", "")) }
-                        var visitorDataText by remember {
-                            mutableStateOf(
-                                AppState.prefs.get(
-                                    "VISITOR_DATA",
-                                    ""
-                                )
-                            )
-                        }
-                        var dataSyncIdText by remember { mutableStateOf(AppState.prefs.get("DATASYNC_ID", "")) }
+                        var tokenText by remember { mutableStateOf("") }
                         var errorText by remember { mutableStateOf("") }
+
+                        fun parseToken(token: String): Triple<String, String, String> {
+                            val cookieRegex = Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+                            val visitorDataRegex = Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+                            val dataSyncIdRegex = Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+
+                            val cookie = cookieRegex.find(token)?.groupValues?.get(1)?.trim()?.removePrefix("Cookie:")?.trim()?.removeSuffix(";")?.trim() ?: ""
+                            val visitorData = visitorDataRegex.find(token)?.groupValues?.get(1)?.trim()?.removePrefix("=")?.trim() ?: ""
+                            val dataSyncId = dataSyncIdRegex.find(token)?.groupValues?.get(1)?.trim()?.substringBefore("||")?.trim() ?: ""
+
+                            return Triple(cookie, visitorData, dataSyncId)
+                        }
+
+                        fun hasAuthCookie(cookie: String): Boolean {
+                            val cookieMap = parseCookieString(cookie)
+                            return cookieMap.containsKey("SAPISID") ||
+                                cookieMap.containsKey("APISID") ||
+                                cookieMap.containsKey("__Secure-3PAPISID") ||
+                                cookieMap.containsKey("__Secure-1PAPISID")
+                        }
+
                         AlertDialog(
                             onDismissRequest = { showAuthDialog = false },
                             title = { Text("Login with Token") },
                             text = {
                                 Column {
+                                    Text(
+                                        "Paste your full token below. It should contain INNERTUBE COOKIE, VISITOR DATA, and DATASYNC ID sections.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(8.dp))
                                     OutlinedTextField(
-                                        value = cookieText,
-                                        onValueChange = { cookieText = it },
-                                        label = { Text("Cookie (must contain SAPISID)") },
+                                        value = tokenText,
+                                        onValueChange = {
+                                            tokenText = it
+                                            errorText = ""
+                                        },
+                                        label = { Text("Token") },
+                                        placeholder = { Text("Paste token here...") },
                                         singleLine = false,
-                                        modifier = Modifier.fillMaxWidth().height(80.dp)
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = visitorDataText,
-                                        onValueChange = { visitorDataText = it },
-                                        label = { Text("Visitor Data") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = dataSyncIdText,
-                                        onValueChange = { dataSyncIdText = it },
-                                        label = { Text("DataSync ID") },
-                                        singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().height(120.dp)
                                     )
                                     if (errorText.isNotEmpty()) {
                                         Spacer(Modifier.height(8.dp))
@@ -253,11 +260,16 @@ fun WindowScope.CustomTitleBar(
                             },
                             confirmButton = {
                                 Button(onClick = {
-                                    if (!cookieText.contains("SAPISID")) {
-                                        errorText = "Cookie must contain SAPISID."
+                                    val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(tokenText)
+                                    if (parsedCookie.isBlank()) {
+                                        errorText = "No valid cookie found in token."
                                         return@Button
                                     }
-                                    AppState.updateAuth(cookieText, visitorDataText, dataSyncIdText)
+                                    if (!hasAuthCookie(parsedCookie)) {
+                                        errorText = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."
+                                        return@Button
+                                    }
+                                    AppState.updateAuth(parsedCookie, parsedVisitorData, parsedDataSyncId)
                                     showAuthDialog = false
                                 }) { Text("Login") }
                             },
