@@ -95,6 +95,8 @@ object YouTubeMusicParser {
             // Enhance thumbnail quality by removing size constraints (e.g., =w120-h120-l90-rj)
             thumbnail = thumbnail?.replace(Regex("""=w\d+-h\d+.*$"""), "=w1000-h1000")
 
+            val isExplicit = item.hasExplicitBadge()
+
             when {
                 videoId != null -> {
                     val artistColumn = flexColumns.getOrNull(1)?.jsonObject?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
@@ -109,7 +111,7 @@ object YouTubeMusicParser {
                             artists.add(ArtistTiny(aBrowseId, text, thumb))
                         }
                     }
-                    SongItem(videoId, title, thumbnail, artists, null)
+                    SongItem(videoId, title, thumbnail, artists, null, isExplicit = isExplicit)
                 }
                 browseId != null -> {
                     if (browseId.startsWith("FEmusic_library_") || browseId.startsWith("VL")) {
@@ -152,6 +154,8 @@ object YouTubeMusicParser {
                 ?.get("text")?.jsonPrimitive?.content
             val duration = durationText?.let { parseDuration(it) }
             
+            val isExplicit = item.hasExplicitBadge()
+            
             when {
                 videoId != null -> {
                     val artists = mutableListOf<ArtistTiny>()
@@ -163,7 +167,7 @@ object YouTubeMusicParser {
                             artists.add(ArtistTiny(aBrowseId, text, null))
                         }
                     }
-                    SongItem(videoId, title, thumbnail, artists, null, duration)
+                    SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = isExplicit)
                 }
                 browseId != null -> {
                     if (browseId.startsWith("UC")) {
@@ -213,6 +217,20 @@ object YouTubeMusicParser {
             }
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Check if a JSON item has an explicit badge.
+     * YouTube Music uses badges array with musicInlineBadgeRenderer containing
+     * iconType == "MUSIC_EXPLICIT_BADGE" to indicate explicit content.
+     */
+    private fun JsonObject.hasExplicitBadge(): Boolean {
+        val badges = this["badges"]?.jsonArray ?: return false
+        return badges.any { badge ->
+            val renderer = badge.jsonObject["musicInlineBadgeRenderer"]?.jsonObject
+            val iconType = renderer?.get("icon")?.jsonObject?.get("iconType")?.jsonPrimitive?.content
+            iconType == "MUSIC_EXPLICIT_BADGE"
         }
     }
 }

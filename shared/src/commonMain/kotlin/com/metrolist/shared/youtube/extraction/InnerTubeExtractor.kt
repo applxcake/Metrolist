@@ -40,6 +40,14 @@ class InnerTubeExtractor(
         val totalStart = Clock.System.now().toEpochMilliseconds()
         YtLogger.d(TAG, "extract start videoId=$videoId hints=$hints quality=$audioQuality")
 
+        if (hints.isExplicit == true && !innerTube.hasSapCookieAuth()) {
+            YtLogger.w(
+                TAG,
+                "extract aborted explicit track without login cookies videoId=$videoId",
+            )
+            return null
+        }
+
         val cookieFirst = hints.isExplicit == true && innerTube.hasSapCookieAuth()
         val stream =
             extractWithCachedConfig(
@@ -68,6 +76,8 @@ class InnerTubeExtractor(
         }
         return null
     }
+
+    fun hasSapCookieAuth(): Boolean = innerTube.hasSapCookieAuth()
 
     private suspend fun extractWithCachedConfig(
         videoId: String,

@@ -62,6 +62,12 @@ class DefaultStreamResolver(
         bypassCache: Boolean,
     ): PlaybackResource {
         try {
+            if (hints.isExplicit == true && !extractor.hasSapCookieAuth()) {
+                throw StreamResolveException(
+                    reason = StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+                    message = "Explicit tracks require a logged-in, age-verified YouTube account.",
+                )
+            }
             val startTime = Clock.System.now().toEpochMilliseconds()
             if (!bypassCache) {
                 val cached = resourceCacheByVideo[videoId]

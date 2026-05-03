@@ -1090,7 +1090,7 @@ class MusicService : MediaSessionService(), KoinComponent {
         when (error) {
             is StreamResolveException ->
                 when (error.reason) {
-                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit content is not supported yet."
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit tracks require a logged-in, age-verified YouTube account."
                     StreamResolveException.Reason.NO_PLAYABLE_STREAM -> "No playable audio stream was found."
                     StreamResolveException.Reason.NETWORK -> "Could not reach YouTube to fetch stream data."
                     StreamResolveException.Reason.UNKNOWN -> "Unknown stream resolution error."

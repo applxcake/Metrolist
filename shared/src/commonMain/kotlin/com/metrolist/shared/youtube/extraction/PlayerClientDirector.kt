@@ -71,6 +71,22 @@ class PlayerClientDirector(
                     return listOf(result)
                 }
 
+                // For explicit content, WEB_REMIX/WEB return ciphered URLs (no direct audio).
+                // Don't waste time trying more clients; return immediately so cipher processing
+                // can begin while the URL is still fresh.
+                if (hints.isExplicit == true) {
+                    YtLogger.d(
+                        TAG,
+                        "client=${client.clientName} explicit content, returning ciphered response immediately poTokenUsed=${attempt.usedPoToken}",
+                    )
+                    val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
+                    YtLogger.d(
+                        TAG,
+                        "fetchPlayerResponses done videoId=$videoId playableClients=1/${clients.size} selected=${client.clientName} elapsed=${elapsed}ms",
+                    )
+                    return listOf(result)
+                }
+
                 YtLogger.d(
                     TAG,
                     "client=${client.clientName} playable but no direct audio URL, trying next fallback",
@@ -135,6 +151,13 @@ class PlayerClientDirector(
                 YtLogger.d(
                     TAG,
                     "client=${client.clientName} skipping poToken fetch because status=LOGIN_REQUIRED",
+                )
+                return null
+            }
+            if (initialResponse.playabilityStatus.status == "UNPLAYABLE") {
+                YtLogger.d(
+                    TAG,
+                    "client=${client.clientName} skipping poToken fetch because status=UNPLAYABLE",
                 )
                 return null
             }

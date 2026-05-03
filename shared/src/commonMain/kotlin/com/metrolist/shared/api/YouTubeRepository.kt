@@ -1970,7 +1970,12 @@ class YouTubeRepository(
                         else -> null
                     }
                 }
-            items.add(SongItem(id = videoId, title = title, thumbnail = thumbnail, artists = artists, album = null, duration = durationSec))
+            val isExplicit = renderer["badges"]?.jsonArray?.any { badge ->
+                val badgeRenderer = badge.jsonObject["musicInlineBadgeRenderer"]?.jsonObject
+                val iconType = badgeRenderer?.get("icon")?.jsonObject?.get("iconType")?.jsonPrimitive?.content
+                iconType == "MUSIC_EXPLICIT_BADGE"
+            } ?: false
+            items.add(SongItem(id = videoId, title = title, thumbnail = thumbnail, artists = artists, album = null, duration = durationSec, isExplicit = isExplicit))
         }
         return items
     }
@@ -2560,8 +2565,14 @@ class YouTubeRepository(
                     }
                 }
 
+                val isExplicit = item["badges"]?.jsonArray?.any { badge ->
+                    val badgeRenderer = badge.jsonObject["musicInlineBadgeRenderer"]?.jsonObject
+                    val iconType = badgeRenderer?.get("icon")?.jsonObject?.get("iconType")?.jsonPrimitive?.content
+                    iconType == "MUSIC_EXPLICIT_BADGE"
+                } ?: false
+
                 if (videoId != null) {
-                    return SongItem(videoId, title, thumbnail, artists, null, duration)
+                    return SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = isExplicit)
                 }
             }
 
@@ -2626,6 +2637,13 @@ class YouTubeRepository(
                         ?.contentOrNull
                 thumbnail = thumbnail?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
 
+                // Parse explicit badge for musicResponsiveListItemRenderer
+                val isExplicit = item["badges"]?.jsonArray?.any { badge ->
+                    val badgeRenderer = badge.jsonObject["musicInlineBadgeRenderer"]?.jsonObject
+                    val iconType = badgeRenderer?.get("icon")?.jsonObject?.get("iconType")?.jsonPrimitive?.content
+                    iconType == "MUSIC_EXPLICIT_BADGE"
+                } ?: false
+
                 return when {
                     videoId != null -> {
                         var artists = emptyList<ArtistTiny>()
@@ -2668,7 +2686,7 @@ class YouTubeRepository(
                                     ?.contentOrNull
                             if (durationText != null) duration = parseDuration(durationText)
                         }
-                        SongItem(videoId, title, thumbnail, artists, album, duration)
+                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = isExplicit)
                     }
 
                     browseId != null -> {
@@ -2744,9 +2762,16 @@ class YouTubeRepository(
                 val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
                 val (artists, album, duration) = extractMetadata(subtitleRuns)
 
+                // Parse explicit badge for musicTwoRowItemRenderer
+                val isExplicit = item["badges"]?.jsonArray?.any { badge ->
+                    val badgeRenderer = badge.jsonObject["musicInlineBadgeRenderer"]?.jsonObject
+                    val iconType = badgeRenderer?.get("icon")?.jsonObject?.get("iconType")?.jsonPrimitive?.content
+                    iconType == "MUSIC_EXPLICIT_BADGE"
+                } ?: false
+
                 return when {
                     videoId != null -> {
-                        SongItem(videoId, title, thumbnail, artists, album, duration)
+                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = isExplicit)
                     }
 
                     browseId != null -> {

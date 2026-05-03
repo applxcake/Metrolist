@@ -65,8 +65,19 @@ class QuickJsEngine {
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
-                val result: Any? = runtime.evaluate<Any?>(code)
-                result?.toString() ?: ""
+                try {
+                    val result: Any? = runtime.evaluate<Any?>(code)
+                    result?.toString() ?: ""
+                } catch (e: Exception) {
+                    // QuickJS JNI bridge throws when trying to convert JS objects with
+                    // circular references to Kotlin types. The script still executes
+                    // its side effects; we just can't read the return value.
+                    if (e.message?.contains("circular reference", ignoreCase = true) == true) {
+                        ""
+                    } else {
+                        throw e
+                    }
+                }
             }
         }
 
