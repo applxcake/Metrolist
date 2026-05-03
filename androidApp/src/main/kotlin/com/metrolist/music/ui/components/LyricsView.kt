@@ -11,16 +11,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.draw.clip
@@ -41,8 +38,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,14 +62,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -130,11 +124,11 @@ private sealed class ProcessedItem {
 
 @Composable
 fun LyricsView(
+    modifier: Modifier = Modifier,
     lyrics: List<LyricsEntry>,
     provider: String? = null,
     currentPosition: Long,
     onSeek: (Long) -> Unit,
-    modifier: Modifier = Modifier,
     isLoading: Boolean = false,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
@@ -239,7 +233,6 @@ fun LyricsView(
         val anchorOffsetPx = remember(viewportHeightPx) {
             viewportHeightPx * ANCHOR_RATIO
         }
-        val topPaddingPx = anchorOffsetPx
 
         val layoutInfo by remember { derivedStateOf { lazyListState.layoutInfo } }
 
@@ -265,7 +258,7 @@ fun LyricsView(
                     } else {
                         val diff = absoluteTargetIndex - lazyListState.firstVisibleItemIndex
                         val avgHeightPx = with(density) { 72.dp.toPx() }
-                        (diff * avgHeightPx).toFloat()
+                        (diff * avgHeightPx)
                     }
 
                     if (abs(deltaPx) > 5f) {
@@ -274,7 +267,7 @@ fun LyricsView(
                     }
 
                     val scrollOffset = (-anchorOffsetPx).toInt()
-                    
+
                     isAutoScrolling = true
                     lazyListState.scrollToItem(absoluteTargetIndex, scrollOffset)
                     isAutoScrolling = false
@@ -298,8 +291,8 @@ fun LyricsView(
             }
         }
 
-        LaunchedEffect(lyrics) { 
-            isAutoScrollEnabled = true 
+        LaunchedEffect(lyrics) {
+            isAutoScrollEnabled = true
             lastActiveListIndex = 0
             lastActiveLineIndex = 0
             jumpTrigger = 0
@@ -307,7 +300,7 @@ fun LyricsView(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
-                isLoading -> CircularProgressIndicator(color = colorScheme.primary)
+                isLoading -> ContainedLoadingIndicator()
 
                 lyrics.isEmpty() -> Text(
                     text = "No lyrics for this track",
@@ -345,10 +338,9 @@ fun LyricsView(
                             LaunchedEffect(jumpTrigger) {
                                 if (jumpTrigger == 0) return@LaunchedEffect
 
-                                val targetIndex = effectiveActiveListIndex
-                                if (targetIndex < 0) return@LaunchedEffect
+                                if (effectiveActiveListIndex < 0) return@LaunchedEffect
 
-                                val listDistance = abs(listIndex - targetIndex)
+                                val listDistance = abs(listIndex - effectiveActiveListIndex)
 
                                 if (listDistance > LOOK_AHEAD_WINDOW) {
                                     if (staggerOffsetPx.value != 0f) staggerOffsetPx.snapTo(0f)
@@ -357,12 +349,12 @@ fun LyricsView(
                                 }
 
                                 val delayCounter = if (scrollDirection > 0) {
-                                    if (listIndex >= targetIndex) {
-                                        processedItems.subList(targetIndex, listIndex).count { it is ProcessedItem.Line }
+                                    if (listIndex >= effectiveActiveListIndex) {
+                                        processedItems.subList(effectiveActiveListIndex, listIndex).count { it is ProcessedItem.Line }
                                     } else 0
                                 } else {
-                                    if (listIndex <= targetIndex) {
-                                        processedItems.subList(listIndex + 1, targetIndex + 1).count { it is ProcessedItem.Line }
+                                    if (listIndex <= effectiveActiveListIndex) {
+                                        processedItems.subList(listIndex + 1, effectiveActiveListIndex + 1).count { it is ProcessedItem.Line }
                                     } else 0
                                 }
 
@@ -424,7 +416,7 @@ fun LyricsView(
                                             activeColor = colorScheme.onSurface,
                                             isAutoScrollEnabled = isAutoScrollEnabled,
                                             isLrcSynced = isLrcSynced,
-                                            onSeek = { 
+                                            onSeek = {
                                                 if (isLrcSynced) {
                                                     onSeek(entry.time)
                                                     isAutoScrollEnabled = true
@@ -509,10 +501,8 @@ private fun InlineLyricsLine(
     val fontSizeSp = if (isBackground) (lyricsTextSize * 0.7f).sp else lyricsTextSize.sp
     val lineHeightSp = if (isBackground) (lyricsTextSize * 0.7f * lyricsLineSpacing).sp else (lyricsTextSize * lyricsLineSpacing).sp
 
-    val textAlign = alignment
-
     val timeUntilStart = entry.time - currentPosition
-    
+
     val inactiveAlpha = if (isBackground) 0.08f else 0.2f
     val activeAlpha = 1f
     val focusedAlpha = if (isBackground) 0.5f else 0.3f
@@ -536,7 +526,7 @@ private fun InlineLyricsLine(
         fontStyle = if (isBackground) FontStyle.Italic else FontStyle.Normal,
         lineHeight = lineHeightSp,
         letterSpacing = (-0.5).sp,
-        textAlign = textAlign,
+        textAlign = alignment,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
@@ -568,7 +558,7 @@ private fun InlineLyricsLine(
                 start = 12.dp,
                 end = 12.dp
             ),
-        contentAlignment = when (textAlign) {
+        contentAlignment = when (alignment) {
             TextAlign.Center -> Alignment.Center
             TextAlign.End -> Alignment.CenterEnd
             else -> Alignment.CenterStart
@@ -585,7 +575,7 @@ private fun InlineLyricsLine(
                 expressiveAccent = expressiveAccent,
                 isBackground = isBackground,
                 focusedAlpha = focusedAlpha,
-                alignment = textAlign
+                alignment = alignment
             )
         } else {
             val highlightProgress by animateFloatAsState(
@@ -686,11 +676,11 @@ private fun WordLevelLyrics(
 
     val charToWordData = remember(mainText, effectiveWords, isBackground) {
         val wordIdxMap = IntArray(mainText.length) { -1 }
-        val charInWordMap = IntArray(mainText.length) { 0 }
+        val charInWordMap = IntArray(mainText.length)
         val wordLenMap = IntArray(mainText.length) { 1 }
         var currentPos = 0
         effectiveWords.forEachIndexed { wordIdx, word ->
-            val rawWordText = word.text.let { 
+            val rawWordText = word.text.let {
                 if (isBackground) {
                     var t = it
                     if (wordIdx == 0) t = t.removePrefix("(")
@@ -748,7 +738,7 @@ private fun WordLevelLyrics(
                 softWrap = true
             )
         }
-        
+
         val clusters = remember(mainText) {
             val list = mutableListOf<Pair<IntRange, String>>()
             val it = BreakIterator.getCharacterInstance()
@@ -766,9 +756,9 @@ private fun WordLevelLyrics(
         val clusterLayouts = remember(clusters, lyricStyle) {
             clusters.map { (_, text) -> textMeasurer.measure(text, lyricStyle) }
         }
-        
+
         val isRtlText = remember(mainText) { mainText.containsRtl() }
-        
+
         Canvas(modifier = Modifier
             .fillMaxWidth()
             .height(with(density) { layoutResult.size.height.toDp() })
@@ -844,20 +834,19 @@ private fun WordLevelLyrics(
 
                 val lineCurrentPushes = FloatArray(layoutResult.lineCount)
                 val lineTotalPushes = FloatArray(layoutResult.lineCount)
-                
+
                 clusters.forEachIndexed { _, (range, _) ->
                     val i = range.first
                     val lineIdx = layoutResult.getLineForOffset(i)
                     val wordIdx = wordIdxMap[i]
                     val originalWordIdx = if (wordIdx != -1) effectiveToOriginalIdx[wordIdx] else -1
-                    
+
                     val (sungFactor, wordItem, _) = if (wordIdx != -1) wordFactors[wordIdx] else Triple(0f, null, false)
                     val wobble = if (originalWordIdx != -1) wordWobbles[originalWordIdx] else 0f
-                    
+
                     var crescendoDeltaX = 0f
                     val groupWord = if (wordIdx != -1) hyphenGroupData[wordIdx] else null
                     if (groupWord != null) {
-                        val p = sungFactor
                         val timeSinceEnd = (currentPosition - groupWord.groupEndMs).toFloat()
                         val exitDuration = 600f
                         val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
@@ -871,10 +860,10 @@ private fun WordLevelLyrics(
                             crescendoDeltaX = totalAtEnd * exp(-decay * pOut) * cos(freq * pOut * PI.toFloat()) * (1f - pOut)
                         } else if (groupWord.isLast) {
                             val base = groupWord.pos * baseScalePerSegment
-                            val springPart = peakScale * (1f - exp(-decay * p) * cos(freq * p * PI.toFloat()) * (1f - p))
+                            val springPart = peakScale * (1f - exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) * (1f - sungFactor))
                             crescendoDeltaX = base + springPart
                         } else {
-                            val boost = if (p > 0f) 0.02f * (1f - p) else 0f
+                            val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
                             crescendoDeltaX = (groupWord.pos * baseScalePerSegment) + boost
                         }
                     }
@@ -893,7 +882,7 @@ private fun WordLevelLyrics(
                     } else 0f
 
                     val charScaleX = 1f + (wobble * 0.025f) + crescendoDeltaX + (nudgeScale * 0.3f)
-                    
+
                     var clusterLeft = Float.MAX_VALUE
                     var clusterRight = Float.MIN_VALUE
                     for (idx in range) {
@@ -908,7 +897,7 @@ private fun WordLevelLyrics(
                 clusters.forEachIndexed { clusterIdx, (range, _) ->
                     val i = range.first
                     val lineIdx = layoutResult.getLineForOffset(i)
-                    
+
                     var clusterLeft = Float.MAX_VALUE
                     var clusterRight = Float.MIN_VALUE
                     var clusterTop = Float.MAX_VALUE
@@ -925,7 +914,7 @@ private fun WordLevelLyrics(
 
                     val wordIdx = wordIdxMap[i]
                     val originalWordIdx = if (wordIdx != -1) effectiveToOriginalIdx[wordIdx] else -1
-                    
+
                     val alignShift = when(alignment) {
                         TextAlign.Center -> -lineTotalPushes[lineIdx] / 2f
                         TextAlign.End, TextAlign.Right -> -lineTotalPushes[lineIdx]
@@ -952,7 +941,6 @@ private fun WordLevelLyrics(
                     var crescendoDeltaY = 0f
                     val groupWord = if (wordIdx != -1) hyphenGroupData[wordIdx] else null
                     if (groupWord != null) {
-                        val p = sungFactor
                         val timeSinceEnd = (currentPosition - groupWord.groupEndMs).toFloat()
                         val exitDuration = 600f
                         val pOut = (timeSinceEnd / exitDuration).coerceIn(0f, 1f)
@@ -968,11 +956,11 @@ private fun WordLevelLyrics(
                             crescendoDeltaY = springOut
                         } else if (groupWord.isLast) {
                             val base = groupWord.pos * baseScalePerSegment
-                            val springPart = peakScale * (1f - exp(-decay * p) * cos(freq * p * PI.toFloat()) * (1f - p))
+                            val springPart = peakScale * (1f - exp(-decay * sungFactor) * cos(freq * sungFactor * PI.toFloat()) * (1f - sungFactor))
                             crescendoDeltaX = base + springPart
                             crescendoDeltaY = base + springPart
                         } else {
-                            val boost = if (p > 0f) 0.02f * (1f - p) else 0f
+                            val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
                             val base = (groupWord.pos * baseScalePerSegment) + boost
                             crescendoDeltaX = base
                             crescendoDeltaY = base
@@ -1065,8 +1053,7 @@ private fun IntervalIndicator(
             rowHeightPx.animateTo(0f, tween(200))
         }
     }
-
-    val density = LocalDensity.current
+    
     val targetHeightDp = 72.dp
 
     val progress = if (gapEndMs > gapStartMs) {
