@@ -8,6 +8,7 @@ package com.metrolist.music.di
 import androidx.media3.database.DatabaseProvider
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import coil3.ImageLoader
 import coil3.disk.DiskCache
@@ -15,7 +16,8 @@ import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.utils.dataStore
-import com.metrolist.shared.constants.MaxSongCacheSizeKey
+import com.metrolist.music.constants.MaxImageCacheSizeKey
+import com.metrolist.music.constants.MaxSongCacheSizeKey
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -39,9 +41,14 @@ val appModule = module {
 
     single<SimpleCache> {
         val cacheSize = runBlocking { androidContext().dataStore.data.first()[MaxSongCacheSizeKey] ?: 1024 }
+        val evictor = when (cacheSize) {
+            0 -> NoOpCacheEvictor()
+            -1 -> NoOpCacheEvictor()
+            else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
+        }
         SimpleCache(
             androidContext().filesDir.resolve("exoplayer"),
-            LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L),
+            evictor,
             get<DatabaseProvider>(),
         )
     }
@@ -57,6 +64,9 @@ val appModule = module {
     /* TODO: add downloading once its actually implemented */
 
     single<ImageLoader> {
+        val maxImageCacheSize = runBlocking {
+            androidContext().dataStore.data.first()[MaxImageCacheSizeKey] ?: 512
+        }
         ImageLoader
             .Builder(androidContext())
             .memoryCache {
@@ -64,18 +74,26 @@ val appModule = module {
                     .Builder()
                     .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
                     .build()
-            }.diskCache {
-                DiskCache
-                    .Builder()
-                    .directory(
-                        androidContext().cacheDir
-                            .resolve("image_cache")
-                            .absolutePath
-                            .toPath(),
-                    ).maxSizeBytes(512L * 1024 * 1024) // 512MB
-                    .build()
-            }.memoryCachePolicy(CachePolicy.ENABLED)
-            .diskCachePolicy(CachePolicy.ENABLED)
+            }
+            .apply {
+                if (maxImageCacheSize == 0) {
+                    diskCachePolicy(CachePolicy.DISABLED)
+                } else {
+                    diskCache {
+                        DiskCache
+                            .Builder()
+                            .directory(
+                                androidContext().cacheDir
+                                    .resolve("coil")
+                                    .absolutePath
+                                    .toPath(),
+                            ).maxSizeBytes(maxImageCacheSize * 1024 * 1024L)
+                            .build()
+                    }
+                    diskCachePolicy(CachePolicy.ENABLED)
+                }
+            }
+            .memoryCachePolicy(CachePolicy.ENABLED)
             .build()
     }
 

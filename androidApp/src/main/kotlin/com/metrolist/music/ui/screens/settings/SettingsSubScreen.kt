@@ -219,7 +219,7 @@ internal fun SettingsSubScreenItemRow(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .background(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shape = shape,
                 ).clickable(
                     enabled = item.enabled && item.onClick != null,
@@ -256,8 +256,11 @@ internal fun SettingsSubScreenItemRow(
             Text(
                 text = if (item.isBeta) "${item.title} [BETA]" else item.title,
                 style =
-                    MaterialTheme.typography.bodyLarge.copy(
-                        fontWeight = FontWeight.Normal,
+                    MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.W500,
+                        fontSize = 16.sp,
+                        lineHeight = 24.sp,
+                        letterSpacing = 0.15.sp,
                         color =
                             if (!item.enabled) {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
@@ -272,10 +275,14 @@ internal fun SettingsSubScreenItemRow(
                 Text(
                     text = desc,
                     style =
-                        MaterialTheme.typography.bodyMedium.copy(
+                        MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.W400,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.4.sp,
                             color =
                                 if (!item.enabled) {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },

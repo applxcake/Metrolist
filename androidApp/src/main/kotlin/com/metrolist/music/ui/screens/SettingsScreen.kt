@@ -28,7 +28,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import coil3.imageLoader
+import com.metrolist.music.ui.utils.formatFileSize
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.io.File
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -54,7 +64,22 @@ fun SettingsScreen(
     onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    var totalCacheSize by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(1000)
+            val exoplayerDir = context.filesDir.resolve("exoplayer")
+            val coilDir = context.cacheDir.resolve("coil")
+            val imageDiskCache = context.imageLoader.diskCache
+            val songCacheSize = exoplayerDir.calculateDirectorySize()
+            val imageCacheSize = imageDiskCache?.size ?: coilDir.calculateDirectorySize()
+            totalCacheSize = songCacheSize + imageCacheSize
+        }
+    }
 
     // Calculate collapsed fraction (0.0 = expanded, 1.0 = collapsed)
     val collapsedFraction = scrollBehavior.state.collapsedFraction
@@ -210,8 +235,7 @@ fun SettingsScreen(
                             Material3SettingsItem(
                                 Icons.Outlined.Storage,
                                 title = { Text("Storage") },
-                                // TODO: Implement proper storage usage fetching
-                                description = { Text("0.56% used • 0.86 GB free") },
+                                description = { Text(formatFileSize(totalCacheSize) + " used") },
                                 iconContainerColor = tone("gold").second,
                                 iconTint = tone("gold").first,
                                 onClick = onNavigateToStorage,
@@ -261,4 +285,17 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+private fun File.calculateDirectorySize(): Long {
+    if (!exists()) return 0L
+    var size = 0L
+    listFiles()?.forEach { file ->
+        size += if (file.isDirectory) {
+            file.calculateDirectorySize()
+        } else {
+            file.length()
+        }
+    }
+    return size
 }

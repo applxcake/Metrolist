@@ -64,6 +64,7 @@ import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
 import com.metrolist.music.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
@@ -433,7 +434,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.Storage>(metadata = navTabMetadata) {
-            // TODO: add storage screen
+            StorageSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.BackupRestore>(metadata = navTabMetadata) {

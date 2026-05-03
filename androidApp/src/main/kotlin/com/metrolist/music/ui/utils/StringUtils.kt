@@ -9,30 +9,16 @@ import java.text.DecimalFormat
 import kotlin.math.absoluteValue
 
 fun formatFileSize(sizeBytes: Long): String {
+    if (sizeBytes == 0L) return "0 B"
     val prefix = if (sizeBytes < 0) "-" else ""
-    var result: Long = sizeBytes.absoluteValue
-    var suffix = "B"
-    if (result > 900) {
-        suffix = "KB"
-        result /= 1024
-    }
-    if (result > 900) {
-        suffix = "MB"
-        result /= 1024
-    }
-    if (result > 900) {
-        suffix = "GB"
-        result /= 1024
-    }
-    if (result > 900) {
-        suffix = "TB"
-        result /= 1024
-    }
-    if (result > 900) {
-        suffix = "PB"
-        result /= 1024
-    }
-    return "$prefix$result $suffix"
+    val bytes = sizeBytes.absoluteValue
+    
+    val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
+    val exp = (Math.log(bytes.toDouble()) / Math.log(1024.0)).toInt().coerceIn(0, units.size - 1)
+    val value = bytes / Math.pow(1024.0, exp.toDouble())
+    
+    val df = DecimalFormat("#.##")
+    return "$prefix${df.format(value)} ${units[exp]}"
 }
 
 fun numberFormatter(n: Int) =
