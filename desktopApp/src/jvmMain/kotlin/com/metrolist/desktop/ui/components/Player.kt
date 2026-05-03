@@ -897,21 +897,6 @@ fun ExpandedPlayerView(
                 }
             }
         }
-
-        // Overlay window controls - positioned on top of all content
-        OverlayWindowControls(
-            onClose = {
-                onFocus?.invoke() // Bring to front before closing if callback provided
-                AppState.isExpanded = false // Exit fullscreen when closing
-            },
-            onMinimize = {
-                onMinimize?.invoke() // Just minimize, stay in fullscreen
-            },
-            onMaximize = {
-                onMaximize?.invoke() // Just maximize/restore, stay in fullscreen
-            },
-            modifier = Modifier.align(Alignment.TopEnd)
-        )
     } // End of full-screen Box
 
     // Player Menu Panel for expanded view

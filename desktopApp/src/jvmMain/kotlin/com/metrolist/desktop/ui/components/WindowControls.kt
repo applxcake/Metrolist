@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.outlined.FilterNone
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ColorScheme
@@ -76,7 +77,7 @@ fun WindowControls(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (AppState.isMaximized) Icons.Outlined.FilterNone else Icons.Outlined.CropSquare,
+                    Icons.Default.CropSquare,
                     if (AppState.isMaximized) "Restore" else "Maximize",
                     modifier = Modifier.size(16.dp),
                     tint = colorScheme.onSurface
@@ -135,7 +136,7 @@ fun FloatingWindowControls(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (AppState.isMaximized) Icons.Outlined.FilterNone else Icons.Outlined.CropSquare,
+                    Icons.Default.CropSquare,
                     if (AppState.isMaximized) "Restore" else "Maximize",
                     modifier = Modifier.size(12.dp),
                     tint = colorScheme.onSurface
@@ -246,7 +247,7 @@ fun OverlayWindowControls(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    if (AppState.isMaximized) Icons.Outlined.FilterNone else Icons.Outlined.CropSquare,
+                    Icons.Default.CropSquare,
                     if (AppState.isMaximized) "Restore" else "Maximize",
                     modifier = Modifier.size(14.dp),
                     tint = Color.White.copy(alpha = 0.9f)

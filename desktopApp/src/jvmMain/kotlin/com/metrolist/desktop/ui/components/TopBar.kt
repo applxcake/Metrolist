@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
+import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.History
@@ -473,7 +474,7 @@ fun WindowScope.CustomTitleBar(
 
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                         WindowControlButton(
-                            if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                            Icons.Default.CropSquare,
                             onMaximize,
                             colorScheme.onSurfaceVariant
                         )
@@ -1337,7 +1338,7 @@ fun WindowScope.TopBarWithPlayer(
                     Spacer(Modifier.weight(1f))
                     WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                     WindowControlButton(
-                        if (AppState.isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                        Icons.Default.CropSquare,
                         onMaximize,
                         colorScheme.onSurfaceVariant
                     )
