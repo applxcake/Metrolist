@@ -30,6 +30,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.prefs.Preferences
+import com.metrolist.desktop.state.AppState
 
 enum class DownloadState {
     NOT_DOWNLOADED,
@@ -309,5 +310,19 @@ object DownloadManager {
         }
 
         updateState(songId, DownloadState.NOT_DOWNLOADED)
+    }
+
+    // Clear all downloaded songs and their metadata
+    fun clearAllDownloads() {
+        scope.launch {
+            val downloaded = getDownloadedFiles()
+            downloaded.forEach { df -> deleteDownload(df.songId) }
+            // Refresh AppState cache listing
+            withContext(Dispatchers.Main) {
+                AppState.downloadedFiles = getDownloadedFiles()
+                _downloadStates.value = emptyMap()
+                _downloadProgress.value = emptyMap()
+            }
+        }
     }
 }

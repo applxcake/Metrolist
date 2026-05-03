@@ -19,6 +19,7 @@ import com.metrolist.desktop.listentogether.ListenTogetherClient
 import com.metrolist.desktop.listentogether.ListenTogetherManager
 import com.metrolist.desktop.ui.components.parseLrc
 import com.metrolist.desktop.ui.screens.LibraryViewType
+import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.DiscordRPCManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
@@ -511,6 +512,15 @@ object AppState {
         }
     }
 
+    fun toggleSongCache(enabled: Boolean) {
+        songCacheEnabled = enabled
+        prefs.putBoolean("SONG_CACHE_ENABLED", enabled)
+        try {
+            prefs.flush()
+        } catch (_: Exception) {
+        }
+    }
+
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     fun cycleRepeatMode() {
@@ -528,6 +538,7 @@ object AppState {
 
     var swapPlayerControls by mutableStateOf(prefs.getBoolean("SWAP_PLAYER_CONTROLS", false))
     var animatedGradient by mutableStateOf(prefs.getBoolean("ANIMATED_GRADIENT", true))
+    var songCacheEnabled by mutableStateOf(prefs.getBoolean("SONG_CACHE_ENABLED", true))
 
     // --- Material 3 Expressive Layout ---
     var appLayout by mutableStateOf(
@@ -1579,16 +1590,23 @@ object AppState {
                 println("[AppState] Set up single-song queue for: ${track.title}")
             }
 
-            // Check for downloaded local file first, otherwise stream
             val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
             if (localPath != null) {
                 player.play(track, localPath)
                 println("[AppState] Started playing local file: ${track.title}")
+            } else if (cachedPath != null) {
+                player.play(track, cachedPath)
+                println("[AppState] Started playing cached file: ${track.title}")
             } else {
                 val resource = fetchPlaybackResource(track)
                 if (resource != null) {
                     player.play(track, resource)
                     println("[AppState] Started playing: ${track.title}")
+                    
+                    if (songCacheEnabled) {
+                        SongCacheManager.cacheSong(track)
+                    }
                 }
             }
         }
@@ -1628,10 +1646,16 @@ object AppState {
             }
 
             val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
             if (localPath != null) {
                 withContext(Dispatchers.Main) {
                     player.play(track, localPath)
                     println("[AppState] Started playing local file: ${track.title} (suspend)")
+                }
+            } else if (cachedPath != null) {
+                withContext(Dispatchers.Main) {
+                    player.play(track, cachedPath)
+                    println("[AppState] Started playing cached file: ${track.title} (suspend)")
                 }
             } else {
                 val resource = fetchPlaybackResource(track)
@@ -1639,6 +1663,10 @@ object AppState {
                     withContext(Dispatchers.Main) {
                         player.play(track, resource)
                         println("[AppState] Started playing: ${track.title} (suspend)")
+                        
+                        if (songCacheEnabled) {
+                            SongCacheManager.cacheSong(track)
+                        }
                     }
                 }
             }

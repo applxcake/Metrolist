@@ -1306,7 +1306,7 @@ private fun CachedPlaylistWideLayout(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.height(6.dp))
-                val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB())
+                val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())
                 Text(
                     "${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB cached",
                     style = MaterialTheme.typography.bodyMedium,
@@ -1394,7 +1394,7 @@ private fun CachedPlaylistNarrowLayout(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(4.dp))
-                    val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB())
+                    val cacheSizeMB = String.format("%.1f", SongCacheManager.getCacheSizeMB().toDouble())
                     Text(
                         "${songs.size} song${if (songs.size != 1) "s" else ""} • ${cacheSizeMB} MB",
                         style = MaterialTheme.typography.bodyMedium,
