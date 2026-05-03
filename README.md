@@ -285,8 +285,8 @@
   </thead>
   <tbody>
     <tr>
-      <td><a href="https://github.com/dead8309/Kizzy"><strong>Kizzy</strong></a></td>
-      <td>Discord Rich Presence implementation & inspiration</td>
+      <td><a href="https://github.com/kdroidFilter/ComposeNativeWebview"><strong>Compose Native Webview</strong></a></td>
+      <td>Made desktop login possible</td>
     </tr>
     <tr>
       <td><a href="https://better-lyrics.boidu.dev"><strong>Better Lyrics</strong></a></td>
