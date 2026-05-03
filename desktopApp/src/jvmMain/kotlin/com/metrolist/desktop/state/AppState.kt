@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.metrolist.desktop.BuildConfig
 import com.metrolist.desktop.constants.DefaultThemeColor
+import com.metrolist.desktop.constants.PlayerBackgroundStyle
 import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.constants.SliderStyle
 import com.metrolist.desktop.listentogether.ListenTogetherClient
@@ -421,6 +422,7 @@ object AppState {
     var showAppearanceSettings by mutableStateOf(false)
     var showThemeSettings by mutableStateOf(false)
     var showSliderStyleDialog by mutableStateOf(false)
+    var showPlayerBackgroundStyleDialog by mutableStateOf(false)
     var showLayoutDialog by mutableStateOf(false)
     var showPlayerSettings by mutableStateOf(false)
     var showPersistentPlayerDrawer by mutableStateOf(false)
@@ -1324,6 +1326,16 @@ object AppState {
     var newPlayerDesign by mutableStateOf(prefs.getBoolean("NEW_PLAYER_DESIGN", true))
     var hidePlayerThumbnail by mutableStateOf(prefs.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
     var cropAlbumArt by mutableStateOf(prefs.getBoolean("CROP_ALBUM_ART", false))
+    var playerBackgroundStyle: PlayerBackgroundStyle
+        get() = PlayerBackgroundStyle.entries.getOrNull(prefs.getInt("PLAYER_BACKGROUND_STYLE", 0))
+            ?: PlayerBackgroundStyle.BLURRED_ARTWORK
+        set(value) {
+            prefs.putInt("PLAYER_BACKGROUND_STYLE", value.ordinal)
+            try {
+                prefs.flush()
+            } catch (_: Exception) {
+            }
+        }
     var useLoginForBrowse by mutableStateOf(prefs.getBoolean("USE_LOGIN_FOR_BROWSE", true))
     var ytmSync by mutableStateOf(prefs.getBoolean("YTM_SYNC", true))
 

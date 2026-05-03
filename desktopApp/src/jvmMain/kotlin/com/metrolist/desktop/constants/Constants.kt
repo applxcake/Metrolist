@@ -27,6 +27,12 @@ enum class SliderStyle {
     SQUIGGLY
 }
 
+enum class PlayerBackgroundStyle {
+    BLURRED_ARTWORK,
+    GRADIENT,
+    ANIMATED_GRADIENT
+}
+
 enum class RepeatMode { OFF, ALL, ONE }
 
 object Config {

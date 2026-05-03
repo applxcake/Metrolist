@@ -48,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.metrolist.desktop.constants.PlayerBackgroundStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -805,4 +806,63 @@ fun SliderStyleOption(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+@Composable
+fun PlayerBackgroundStyleDialog(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    onStyleSelected: (PlayerBackgroundStyle) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("Player Background Style", style = MaterialTheme.typography.headlineSmall)
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PlayerBackgroundStyle.entries.forEach { style ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onStyleSelected(style) }
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RadioButton(
+                            selected = AppState.playerBackgroundStyle == style,
+                            onClick = { onStyleSelected(style) }
+                        )
+                        Column {
+                            Text(
+                                text = when (style) {
+                                    PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred Artwork"
+                                    PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated Gradient"
+                                },
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Text(
+                                text = when (style) {
+                                    PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred album artwork as background"
+                                    PlayerBackgroundStyle.GRADIENT -> "Static gradient based on album color"
+                                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient based on album color"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done")
+            }
+        }
+    )
 }

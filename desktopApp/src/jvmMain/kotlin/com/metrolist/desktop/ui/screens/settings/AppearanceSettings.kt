@@ -184,6 +184,17 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 onClick = { AppState.showSliderStyleDialog = true }
             )
 
+            SettingsActionRow(
+                title = "Player background style",
+                subtitle = when (AppState.playerBackgroundStyle) {
+                    com.metrolist.desktop.constants.PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                    com.metrolist.desktop.constants.PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                    com.metrolist.desktop.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                },
+                colorScheme = colorScheme,
+                onClick = { AppState.showPlayerBackgroundStyleDialog = true }
+            )
+
             SettingsToggle(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
@@ -214,6 +225,18 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
                 onStyleSelected = { style ->
                     AppState.updateSliderStyle(style)
                     AppState.showSliderStyleDialog = false
+                }
+            )
+        }
+
+        // Player background style dialog
+        if (AppState.showPlayerBackgroundStyleDialog) {
+            PlayerBackgroundStyleDialog(
+                colorScheme = colorScheme,
+                onDismiss = { AppState.showPlayerBackgroundStyleDialog = false },
+                onStyleSelected = { style ->
+                    AppState.playerBackgroundStyle = style
+                    AppState.showPlayerBackgroundStyleDialog = false
                 }
             )
         }
