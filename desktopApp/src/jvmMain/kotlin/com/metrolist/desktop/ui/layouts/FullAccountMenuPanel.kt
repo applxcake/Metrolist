@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -41,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -68,6 +72,11 @@ fun FullAccountMenuPanel(
     onDismiss: () -> Unit
 ) {
     var showToken by remember { mutableStateOf(false) }
+    var showLoginDialog by remember { mutableStateOf(false) }
+    var loginCookie by remember { mutableStateOf("") }
+    var loginVisitorData by remember { mutableStateOf("") }
+    var loginDataSyncId by remember { mutableStateOf("") }
+    var loginError by remember { mutableStateOf("") }
 
     Popup(
         alignment = Alignment.BottomEnd,
@@ -194,9 +203,11 @@ fun FullAccountMenuPanel(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (!AppState.isSignedIn) { 
+                                    if (!AppState.isSignedIn) {
+                                        showLoginDialog = true
                                     } else if (!showToken) showToken = true
-                                    else { 
+                                    else {
+                                        // Copy token to clipboard or show edit dialog
                                     }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -349,5 +360,60 @@ fun FullAccountMenuPanel(
                 }
             }
         }
+    }
+
+    if (showLoginDialog) {
+        AlertDialog(
+            onDismissRequest = { showLoginDialog = false },
+            title = { Text("Login with Token") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = loginCookie,
+                        onValueChange = {
+                            loginCookie = it
+                            loginError = ""
+                        },
+                        label = { Text("Cookie (must contain SAPISID)") },
+                        singleLine = false,
+                        modifier = Modifier.fillMaxWidth().height(80.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = loginVisitorData,
+                        onValueChange = { loginVisitorData = it },
+                        label = { Text("Visitor Data") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = loginDataSyncId,
+                        onValueChange = { loginDataSyncId = it },
+                        label = { Text("DataSync ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (loginError.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(loginError, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (!loginCookie.contains("SAPISID")) {
+                        loginError = "Cookie must contain SAPISID."
+                        return@Button
+                    }
+                    AppState.updateAuth(loginCookie, loginVisitorData, loginDataSyncId)
+                    showLoginDialog = false
+                    onDismiss()
+                }) { Text("Login") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showLoginDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
