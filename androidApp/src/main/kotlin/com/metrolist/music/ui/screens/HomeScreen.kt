@@ -306,10 +306,8 @@ private fun LazyListScope.renderHomeContent(
         }
     }
 
-    item {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) {
+    item(key = "speed_dial") {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             SectionTitle(title = "Speed dial")
 
             SpeedDialGrid(
@@ -321,13 +319,17 @@ private fun LazyListScope.renderHomeContent(
                 onNavigateToPlaylist = onNavigateToPlaylist,
                 onNavigateToPodcast = onNavigateToPodcast,
             )
+        }
+    }
 
-            uiState.quickPicks.takeIf { it.isNotEmpty() }?.let { qp ->
+    if (uiState.quickPicks.isNotEmpty()) {
+        item(key = "quick_picks") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "Quick picks",
                     onShuffleClick = {
                         playQueue(
-                            qp.shuffled(),
+                            uiState.quickPicks.shuffled(),
                             0,
                             playerConnection,
                             queueTitle = "Quick picks"
@@ -336,22 +338,26 @@ private fun LazyListScope.renderHomeContent(
                 )
 
                 QuickPicksHorizontalGrid(
-                    songs = qp,
+                    songs = uiState.quickPicks,
                     gridState = quickPicksGridState,
                     onPlaySong = { song ->
                         playSong(song, playerConnection, scope)
                     },
                 )
             }
+        }
+    }
 
-            uiState.keepListening.takeIf { it.isNotEmpty() }?.let { kl ->
+    if (uiState.keepListening.isNotEmpty()) {
+        item(key = "keep_listening") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "Keep listening",
-                    onClick = { playAll(kl, "Keep listening") },
+                    onClick = { playAll(uiState.keepListening, "Keep listening") },
                 )
 
                 SquareImageCarousel(
-                    items = kl,
+                    items = uiState.keepListening,
                     onItemClick = { item ->
                         handleItemClick(
                             item,
@@ -365,12 +371,16 @@ private fun LazyListScope.renderHomeContent(
                     },
                 )
             }
+        }
+    }
 
-            uiState.userPlaylists.takeIf { it.isNotEmpty() && isLoggedIn }?.let { ap ->
+    if (uiState.userPlaylists.isNotEmpty() && isLoggedIn) {
+        item(key = "user_playlists") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(title = "Your YouTube library")
 
                 SquareImageCarousel(
-                    items = ap.distinctBy { it.id }.map { item ->
+                    items = uiState.userPlaylists.distinctBy { it.id }.map { item ->
                         val subtitle =
                             when {
                                 item.isAutoPlaylist -> "Auto playlist${item.songCount?.let { " · $it tracks" } ?: ""}"
@@ -395,29 +405,37 @@ private fun LazyListScope.renderHomeContent(
                     onItemClick = { item -> onNavigateToPlaylist(item.id) },
                 )
             }
+        }
+    }
 
-            uiState.newReleases.takeIf { it.isNotEmpty() }?.let { nr ->
+    if (uiState.newReleases.isNotEmpty()) {
+        item(key = "new_releases") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "New releases",
-                    onClick = { onNavigateToAlbum(nr.first().id) },
+                    onClick = { onNavigateToAlbum(uiState.newReleases.first().id) },
                 )
 
                 NewReleaseItem(
-                    album = nr.first(),
-                    onClick = { onNavigateToAlbum(nr.first().id) },
+                    album = uiState.newReleases.first(),
+                    onClick = { onNavigateToAlbum(uiState.newReleases.first().id) },
                     onPlayClick = {
-                        nr.first().playlistId?.let { playlistId ->
+                        uiState.newReleases.first().playlistId?.let { playlistId ->
                             onNavigateToPlaylist(playlistId)
-                        } ?: onNavigateToAlbum(nr.first().id)
+                        } ?: onNavigateToAlbum(uiState.newReleases.first().id)
                     },
                 )
             }
+        }
+    }
 
-            uiState.forgottenFavorites.takeIf { it.isNotEmpty() }?.let { ff ->
+    if (uiState.forgottenFavorites.isNotEmpty()) {
+        item(key = "forgotten_favorites") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "Forgotten favorites",
                     onShuffleClick = {
-                        val shuffled = ff.shuffled()
+                        val shuffled = uiState.forgottenFavorites.shuffled()
                         playQueue(
                             shuffled,
                             0,
@@ -428,37 +446,49 @@ private fun LazyListScope.renderHomeContent(
                 )
 
                 ForgottenFavoritesHorizontalGrid(
-                    songs = ff,
+                    songs = uiState.forgottenFavorites,
                     gridState = forgottenFavoritesGridState,
                     onPlaySong = { song ->
                         playSong(song, playerConnection, scope)
                     },
                 )
             }
+        }
+    }
 
-            uiState.podcasts.takeIf { it.isNotEmpty() }?.let { pc ->
+    if (uiState.podcasts.isNotEmpty()) {
+        item(key = "podcasts") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(title = "Podcasts for you")
 
                 SquareImageCarousel(
-                    items = pc,
+                    items = uiState.podcasts,
                     onItemClick = { item -> onNavigateToPodcast(item.id) },
                 )
             }
+        }
+    }
 
-            uiState.recapPlaylists.takeIf { it.isNotEmpty() }?.let { rp ->
+    if (uiState.recapPlaylists.isNotEmpty()) {
+        item(key = "recap") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(title = "Recap")
 
                 SquareImageCarousel(
-                    items = rp,
+                    items = uiState.recapPlaylists,
                     onItemClick = { item -> onNavigateToPlaylist(item.id) },
                 )
             }
+        }
+    }
 
-            uiState.moodsAndGenres.takeIf { it.isNotEmpty() }?.let { mg ->
+    if (uiState.moodsAndGenres.isNotEmpty()) {
+        item(key = "moods_and_genres") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(title = "Mood and genres")
 
                 MoodAndGenresCarousel(
-                    genres = mg,
+                    genres = uiState.moodsAndGenres,
                     onGenreClick = { genre ->
                         handleItemClick(
                             PlaylistItem(
@@ -476,36 +506,44 @@ private fun LazyListScope.renderHomeContent(
                     },
                 )
             }
+        }
+    }
 
-            uiState.similarRecommendations.forEach { (artist, items) ->
-                SimilarToSection(
-                    artist = artist,
-                    onNavigateToArtist = onNavigateToArtist,
-                )
-                TrackItemCarousel(
-                    items = items,
-                    onItemClick = { item ->
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                        )
-                    },
-                )
-            }
+    uiState.similarRecommendations.forEachIndexed { index, (artist, items) ->
+        item(key = "similar_${index}_title") {
+            SimilarToSection(
+                artist = artist,
+                onNavigateToArtist = onNavigateToArtist,
+            )
+        }
+        item(key = "similar_${index}_items") {
+            TrackItemCarousel(
+                items = items,
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope,
+                    )
+                },
+            )
+        }
+    }
 
-            uiState.trending.takeIf { it.isNotEmpty() }?.let { tr ->
+    if (uiState.trending.isNotEmpty()) {
+        item(key = "trending") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "Pop tube of the moment",
-                    onClick = { playAll(tr, "Pop tube of the moment") },
+                    onClick = { playAll(uiState.trending, "Pop tube of the moment") },
                 )
 
                 TrackItemCarousel(
-                    items = tr,
+                    items = uiState.trending,
                     onItemClick = { item ->
                         handleItemClick(
                             item,
@@ -519,15 +557,19 @@ private fun LazyListScope.renderHomeContent(
                     },
                 )
             }
+        }
+    }
 
-            uiState.communityPlaylist.takeIf { it.isNotEmpty() }?.let { cp ->
+    if (uiState.communityPlaylist.isNotEmpty()) {
+        item(key = "community_playlists") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = "From the community",
-                    onClick = { playAll(cp, "From the community") },
+                    onClick = { playAll(uiState.communityPlaylist, "From the community") },
                 )
 
                 TrackItemCarousel(
-                    items = cp,
+                    items = uiState.communityPlaylist,
                     onItemClick = { cpi ->
                         handleItemClick(
                             cpi,
@@ -541,41 +583,47 @@ private fun LazyListScope.renderHomeContent(
                     },
                 )
             }
+        }
+    }
 
-            uiState.sections.forEach { section ->
+    uiState.sections.forEachIndexed { index, section ->
+        item(key = "section_${index}_title") {
+            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 SectionTitle(
                     title = section.title,
                     label = section.subtitle,
                     onClick = { playAll(section.items, section.title) },
                 )
-
-                TrackItemCarousel(
-                    items = section.items,
-                    onItemClick = { item ->
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                        )
-                    },
-                )
             }
+        }
+        item(key = "section_${index}_items") {
+            TrackItemCarousel(
+                items = section.items,
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope,
+                    )
+                },
+            )
+        }
+    }
 
-            if (uiState.isLoadingMore) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ContainedLoadingIndicator()
-                }
+    if (uiState.isLoadingMore) {
+        item(key = "loading_more") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ContainedLoadingIndicator()
             }
-
         }
     }
 }

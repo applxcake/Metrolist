@@ -928,6 +928,50 @@ class YouTubeRepository(
 
             val sections = parsed.sections.toMutableMap()
             sections["header"] = listOf(playlistInfo)
+
+            // Fetch all continuation pages for playlists
+            var continuation = parsed.continuation
+            val seenContinuations = mutableSetOf<String>()
+            var requestCount = 0
+            val maxRequests = 50
+            var consecutiveEmptyResponses = 0
+
+            while (continuation != null && requestCount < maxRequests) {
+                if (continuation in seenContinuations) {
+                    break
+                }
+                seenContinuations.add(continuation)
+                requestCount++
+
+                val contResponse = try {
+                    innerTube.browse(
+                        YouTubeClient.WEB_REMIX,
+                        continuation = continuation,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+                } catch (_: Exception) {
+                    break
+                }
+                val contParsed = parseBrowseResponse(contResponse)
+
+                // Merge continuation sections into existing sections
+                contParsed.sections.forEach { (key, items) ->
+                    if (items.isNotEmpty()) {
+                        val existing = sections[key] ?: emptyList()
+                        sections[key] = existing + items
+                    }
+                }
+
+                if (contParsed.sections.values.all { it.isEmpty() }) {
+                    consecutiveEmptyResponses++
+                    if (consecutiveEmptyResponses >= 2) break
+                } else {
+                    consecutiveEmptyResponses = 0
+                }
+
+                continuation = contParsed.continuation
+            }
+
             sections
         } catch (_: Exception) {
             emptyMap()
@@ -2099,10 +2143,10 @@ class YouTubeRepository(
         val sections = mutableMapOf<String, List<YTItem>>()
         var continuationToken: String?
 
-        val contents = response.contents ?: return ParsedBrowse(emptyMap(), null)
+        val contents = response.contents
 
         val sectionList =
-            contents.singleColumnBrowseResultsRenderer
+            contents?.singleColumnBrowseResultsRenderer
                 ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
                 ?.get("tabRenderer")
                 ?.jsonObject
@@ -2110,7 +2154,7 @@ class YouTubeRepository(
                 ?.jsonObject
                 ?.get("sectionListRenderer")
                 ?.jsonObject
-                ?: contents.twoColumnBrowseResultsRenderer
+                ?: contents?.twoColumnBrowseResultsRenderer
                     ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
                     ?.get("tabRenderer")
                     ?.jsonObject
@@ -2118,12 +2162,12 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("sectionListRenderer")
                     ?.jsonObject
-                ?: contents.twoColumnBrowseResultsRenderer
+                ?: contents?.twoColumnBrowseResultsRenderer
                     ?.get("secondaryContents")
                     ?.jsonObject
                     ?.get("sectionListRenderer")
                     ?.jsonObject
-                ?: contents.sectionListRenderer
+                ?: contents?.sectionListRenderer
 
         sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
             val sectionObj = sectionElement.jsonObject
@@ -2149,11 +2193,25 @@ class YouTubeRepository(
                 ?.contentOrNull
 
         // Handle musicPlaylistShelfRenderer which is common in playlist responses
-        val secondaryContents = contents.twoColumnBrowseResultsRenderer?.get("secondaryContents")?.jsonObject
+        val secondaryContents = contents?.twoColumnBrowseResultsRenderer?.get("secondaryContents")?.jsonObject
         secondaryContents?.get("sectionListRenderer")?.jsonObject?.get("contents")?.jsonArray?.forEach { section ->
             val playlistShelf = section.jsonObject["musicPlaylistShelfRenderer"]?.jsonObject
             if (playlistShelf != null) {
                 processShelf(section.jsonObject, sections, browseIds)
+                // Extract continuation from continuationItemRenderer in shelf contents
+                val shelfContents = playlistShelf["contents"]?.jsonArray
+                val lastItem = shelfContents?.lastOrNull()?.jsonObject
+                val continuationRenderer = lastItem?.get("continuationItemRenderer")?.jsonObject
+                if (continuationRenderer != null) {
+                    val token = continuationRenderer
+                        .get("continuationEndpoint")?.jsonObject
+                        ?.get("continuationCommand")?.jsonObject
+                        ?.get("token")?.jsonPrimitive
+                        ?.contentOrNull
+                    if (token != null) {
+                        continuationToken = token
+                    }
+                }
             }
         }
 
@@ -2186,6 +2244,35 @@ class YouTubeRepository(
                         ?.get("continuation")
                         ?.jsonPrimitive
                         ?.contentOrNull
+            }
+        }
+
+        // Handle onResponseReceivedActions (used for playlist continuations)
+        response.onResponseReceivedActions?.firstOrNull()?.jsonObject?.let { action ->
+            val continuationItems = action["appendContinuationItemsAction"]
+                ?.jsonObject?.get("continuationItems")?.jsonArray
+            if (continuationItems != null) {
+                val items = continuationItems.mapNotNull { item ->
+                    val renderer = item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject
+                    parseItem(renderer ?: item.jsonObject)
+                }
+                if (items.isNotEmpty()) {
+                    val existing = sections["Continuation"] ?: emptyList()
+                    sections["Continuation"] = existing + items
+                }
+                // Extract next continuation token from the last item
+                val lastItem = continuationItems.lastOrNull()?.jsonObject
+                val continuationRenderer = lastItem?.get("continuationItemRenderer")?.jsonObject
+                if (continuationRenderer != null) {
+                    val token = continuationRenderer
+                        .get("continuationEndpoint")?.jsonObject
+                        ?.get("continuationCommand")?.jsonObject
+                        ?.get("token")?.jsonPrimitive
+                        ?.contentOrNull
+                    if (token != null) {
+                        continuationToken = token
+                    }
+                }
             }
         }
 
