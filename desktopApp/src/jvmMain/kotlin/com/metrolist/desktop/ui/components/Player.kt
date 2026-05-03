@@ -465,7 +465,6 @@ fun ExpandedPlayerView(
             val height = maxHeight
             val isWide = width > 900.dp
 
-            // Full-screen blurred artwork
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -475,7 +474,7 @@ fun ExpandedPlayerView(
                 AsyncImage(
                     url = currentTrack?.thumbnail ?: "",
                     modifier = Modifier.fillMaxSize(),
-                    extractColor = false
+                    extractColor = true
                 )
             }
 
