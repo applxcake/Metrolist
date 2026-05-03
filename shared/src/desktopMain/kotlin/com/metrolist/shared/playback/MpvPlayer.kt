@@ -141,7 +141,11 @@ class MpvPlayer {
                     handle = lib.mpv_create()
                     handle?.let {
                         lib.mpv_set_property_string(it, "vo", "null")
-                        val aoList = "pulse,pipewire,alsa,sdl2,jack"
+                        val aoList = when {
+                            System.getProperty("os.name").lowercase().contains("win") -> "wasapi,directsound,sdl2"
+                            System.getProperty("os.name").lowercase().contains("mac") -> "coreaudio,sdl2"
+                            else -> "pulse,pipewire,alsa,sdl2,jack"
+                        }
                         val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
                         println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
 
