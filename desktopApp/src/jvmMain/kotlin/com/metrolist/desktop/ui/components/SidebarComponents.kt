@@ -417,6 +417,7 @@ private fun ColumnScope.SidebarLibrarySection(
     val rawPlaylists = AppState.librarySections["Library"]
         ?.filterIsInstance<PlaylistItem>()
         ?.filter { it.id !in AppState.hiddenPlaylistIds }
+        ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
         ?: emptyList()
 
     val sortedPlaylists = when (librarySortMode) {

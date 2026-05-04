@@ -106,7 +106,6 @@ fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme)
     var showSortMenu by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        
         LibraryHeader(
             searchQuery = searchQuery,
             onSearchChange = { searchQuery = it },
@@ -123,14 +122,16 @@ fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme)
             currentFilter = currentFilter
         )
 
-        
+        Spacer(Modifier.height(8.dp))
+
         FilterChipsRow(
             currentFilter = currentFilter,
             onFilterChange = { currentFilter = it },
             colorScheme = colorScheme
         )
 
-        
+        Spacer(Modifier.height(12.dp))
+
         LibraryContent(
             currentFilter = currentFilter,
             viewType = viewType,
@@ -293,7 +294,12 @@ private fun LibraryMixContent(
     colorScheme: ColorScheme
 ) {
     val autoPlaylists = getAutoPlaylists()
+    // Filter out YTM's "Liked Music" playlist to avoid duplicates
     val allItems = sections.values.flatten()
+        .filterNot { item ->
+            item is PlaylistItem &&
+            (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true))
+        }
     val filteredItems = if (searchQuery.isEmpty()) allItems
     else allItems.filter { it.title.contains(searchQuery, ignoreCase = true) }
 
@@ -383,7 +389,9 @@ private fun LibraryPlaylistsContent(
     colorScheme: ColorScheme
 ) {
     val autoPlaylists = getAutoPlaylists()
+    // Filter out YTM's "Liked Music" playlist to avoid duplicates
     val playlists = sections.values.flatten().filterIsInstance<PlaylistItem>()
+        .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
     val sortedPlaylists = sortPlaylists(playlists, sortType)
     val filteredPlaylists = if (searchQuery.isEmpty()) sortedPlaylists
     else sortedPlaylists.filter { it.title.contains(searchQuery, ignoreCase = true) }
@@ -661,8 +669,7 @@ private fun AutoPlaylistGridItem(
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
+            .width(160.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
             .padding(bottom = 8.dp),

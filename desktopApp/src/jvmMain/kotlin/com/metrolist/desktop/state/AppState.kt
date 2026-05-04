@@ -671,9 +671,8 @@ object AppState {
     }
 
     var likedSongs by mutableStateOf(loadLikedSongs())
-        private set
 
-    private fun saveLikedSongs() {
+    fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
             prefs.put("LIKED_SONGS_JSON", jsonString)

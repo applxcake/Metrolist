@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,7 +49,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,10 +66,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.desktop.ui.components.NowPlayingBars
 import com.metrolist.desktop.utils.CachedSongEntry
 import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
 
 // ───────────────────────────────────────────────────────────────── Router ──
 
@@ -83,14 +91,48 @@ fun LocalPlaylistScreen(type: String, colorScheme: ColorScheme) {
 
 @Composable
 private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
-    // Use the enhanced liked songs system with full metadata
-    val songs = AppState.likedSongs
+    // Fetch YTM liked songs to work like YTM's playlist
+    var ytmSongs by remember { mutableStateOf<List<SongItem>?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth < 700.dp) {
-            LikedPlaylistNarrowLayout(songs, colorScheme)
-        } else {
-            LikedPlaylistWideLayout(songs, colorScheme)
+    // Fetch YTM liked playlist on first load
+    LaunchedEffect(Unit) {
+        val ytmPlaylist = AppState.librarySections["Library"]
+            ?.filterIsInstance<PlaylistItem>()
+            ?.find { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
+
+        if (ytmPlaylist != null) {
+            isLoading = true
+            try {
+                val playlistData = GlobalYouTubeRepository.instance.getPlaylist(ytmPlaylist.id)
+                val songs = playlistData.values.flatten().filterIsInstance<SongItem>()
+                if (songs.isNotEmpty()) {
+                    ytmSongs = songs
+                    // Update local liked songs with YTM data
+                    AppState.likedSongs = songs.distinctBy { it.id }
+                    AppState.saveLikedSongs()
+                }
+            } catch (_: Exception) {
+                ytmSongs = null
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    val songs = ytmSongs ?: AppState.likedSongs
+
+    if (isLoading) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = colorScheme.primary)
+        }
+    } else {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (maxWidth < 700.dp) {
+                LikedPlaylistNarrowLayout(songs, colorScheme)
+            } else {
+                LikedPlaylistWideLayout(songs, colorScheme)
+            }
         }
     }
 }
@@ -344,7 +386,6 @@ private fun PlaylistTrackRowDesktop(
     totalCount: Int
 ) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
-    val useAlternateBackground = index % 2 == 1
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -365,21 +406,26 @@ private fun PlaylistTrackRowDesktop(
             .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
             .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground)
-                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else
-                colorScheme.surface // Keep surface for regular cards
-        ),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 16.dp),
+                .height(64.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Album art
+            AsyncImage(
+                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            )
+
+            Spacer(Modifier.width(16.dp))
+
             // Track number or playing indicator
             Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
                 if (isCurrentTrack) {
@@ -397,7 +443,7 @@ private fun PlaylistTrackRowDesktop(
             Spacer(Modifier.width(16.dp))
 
             // Song info
-            Column(Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -425,7 +471,7 @@ private fun PlaylistTrackRowDesktop(
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     textAlign = TextAlign.End,
-                    modifier = Modifier.width(48.dp)
+                    modifier = Modifier.widthIn(min = 48.dp)
                 )
             }
         }
@@ -441,7 +487,6 @@ private fun PlaylistTrackRowCompact(
     totalCount: Int
 ) {
     val isCurrentTrack = AppState.currentTrack?.id == song.id
-    val useAlternateBackground = index % 2 == 1
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -462,12 +507,7 @@ private fun PlaylistTrackRowCompact(
             .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
             .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground)
-                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else
-                colorScheme.surface // Keep surface for regular cards
-        ),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
@@ -477,8 +517,18 @@ private fun PlaylistTrackRowCompact(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Album art
+            AsyncImage(
+                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            )
+
+            Spacer(Modifier.width(12.dp))
+
             // Track number or playing indicator
-            Box(modifier = Modifier.width(40.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
                 if (isCurrentTrack) {
                     com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
                 } else {
@@ -491,7 +541,7 @@ private fun PlaylistTrackRowCompact(
                 }
             }
 
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(12.dp))
 
             // Song info
             Column(Modifier.weight(1f)) {
@@ -1785,12 +1835,7 @@ private fun TopSongRow(
             .fillMaxWidth()
             .padding(vertical = if (isSingle) 2.dp else 0.dp)
             .clickable { AppState.playTrack(songs[rank - 1], songs) },
-        colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground)
-                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else
-                colorScheme.surface // Keep surface for regular cards
-        ),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape
     ) {
@@ -1809,11 +1854,11 @@ private fun TopSongRow(
             AsyncImage(
                 url = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 shape = RoundedCornerShape(4.dp)
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     stat.title,
