@@ -51,6 +51,22 @@ OR
 > [!WARNING]
 > The following contain notes that are used in the Android app, Desktop client may differ and not use the following.
 
+### Resource Access in Compose
+When accessing resources in Jetpack Compose, **do not** use `LocalContext.current` to query resource values (e.g., `context.getString()`, `context.getColor()`, `context.resources.getDrawable()`). Changes to the Configuration object will not invalidate `LocalContext.current` reads, leading to stale values when the system configuration changes (e.g., locale, theme, orientation).
+
+**Always use Compose resource APIs instead:**
+- `stringResource()` for strings
+- `colorResource()` for colors
+- `painterResource()` for drawables/images
+
+If you need direct `Resources` access, use `LocalResources.current` instead of `LocalContext.current.resources`.
+
+This prevents the lint error:
+```
+Issue id: LocalContextGetResourceValueCall
+```
+
+### Preferences
 If you want to make a preference when it's needed, you can edit PreferenceKeys.kt and add a preference, something like this:
 ```kotlin
 // this is an example of the key being defined

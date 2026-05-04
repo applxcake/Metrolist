@@ -10,6 +10,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RoomWarnings
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
@@ -55,6 +56,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
 @Dao
+@SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
 interface DatabaseDao {
     // ==================== SONG QUERIES ====================
 

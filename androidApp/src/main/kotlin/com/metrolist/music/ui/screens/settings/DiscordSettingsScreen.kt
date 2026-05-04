@@ -342,6 +342,13 @@ private fun TokenInputDialog(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isVerifying by remember { mutableStateOf(false) }
 
+    val discordTokenEmptyError = stringResource(R.string.discord_token_empty_error)
+    val discordTokenInvalidError = stringResource(R.string.discord_token_invalid_error)
+    val discordTokenInvalidRejected = stringResource(R.string.discord_token_invalid_rejected)
+    val discordTokenRateLimited = stringResource(R.string.discord_token_rate_limited)
+    val discordTokenNoInternet = stringResource(R.string.discord_token_no_internet)
+    val discordTokenVerificationFailed = stringResource(R.string.discord_token_verification_failed)
+
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier =
@@ -399,11 +406,11 @@ private fun TokenInputDialog(
                     onClick = {
                         val cleaned = token.trim().removeSurrounding("\"")
                         if (cleaned.isBlank()) {
-                            errorMessage = context.getString(R.string.discord_token_empty_error)
+                            errorMessage = discordTokenEmptyError
                             return@Button
                         }
                         if (!DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
-                            errorMessage = context.getString(R.string.discord_token_invalid_error)
+                            errorMessage = discordTokenInvalidError
                             return@Button
                         }
                         isVerifying = true
@@ -418,25 +425,25 @@ private fun TokenInputDialog(
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.Invalid -> {
-                                        errorMessage = context.getString(R.string.discord_token_invalid_rejected)
+                                        errorMessage = discordTokenInvalidRejected
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.RateLimited -> {
-                                        errorMessage = context.getString(R.string.discord_token_rate_limited)
+                                        errorMessage = discordTokenRateLimited
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.NoInternet -> {
-                                        errorMessage = context.getString(R.string.discord_token_no_internet)
+                                        errorMessage = discordTokenNoInternet
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.UnknownError -> {
                                         errorMessage =
-                                            context.getString(R.string.discord_token_verification_failed, result.code) +
+                                            discordTokenVerificationFailed.format(result.code) +
                                             result.message?.let { " - $it" }.orEmpty()
                                     }
 
                                     is com.metrolist.music.discord.TokenValidationResult.InvalidFormat -> {
-                                        errorMessage = context.getString(R.string.discord_token_invalid_error)
+                                        errorMessage = discordTokenInvalidError
                                     }
                                 }
                             }

@@ -138,6 +138,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     val parsedMissingAuthCookieError = stringResource(R.string.token_login_error_parsed_missing_auth)
     val emptyCookieError = stringResource(R.string.token_login_error_empty_cookie)
     val missingAuthCookieError = stringResource(R.string.token_login_error_missing_auth_cookie)
+    val tokenLoginErrorFailed = stringResource(R.string.token_login_error_failed)
 
     var rawToken by remember { mutableStateOf("") }
     var cookie by remember { mutableStateOf("") }
@@ -364,8 +365,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                                     Runtime.getRuntime().exit(0)
                                 } catch (e: Exception) {
                                     errorMessage =
-                                        context.getString(
-                                            R.string.token_login_error_failed,
+                                        tokenLoginErrorFailed.format(
                                             e.message ?: e.javaClass.simpleName,
                                         )
                                 }
