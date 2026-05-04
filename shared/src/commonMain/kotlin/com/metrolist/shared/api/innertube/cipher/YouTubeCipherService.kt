@@ -30,8 +30,6 @@ class YouTubeCipherService(
     private val ejs = EjsChallengeSolver(engine)
     private val cache = mutableMapOf<String, CachedSolver>()
     private val cacheMutex = Mutex()
-    private val playerScriptCache = mutableMapOf<String, String>()
-    private val playerScriptCacheMutex = Mutex()
 
     data class CachedSolver(
         val playerUrl: String,
@@ -350,16 +348,7 @@ class YouTubeCipherService(
     /**
      * Download the YouTube player JavaScript file.
      */
-    private suspend fun downloadPlayerScript(playerUrl: String): String {
-        playerScriptCacheMutex.withLock {
-            playerScriptCache[playerUrl]?.let { return it }
-        }
-        val script = httpClient.get(playerUrl).bodyAsText()
-        playerScriptCacheMutex.withLock {
-            playerScriptCache[playerUrl] = script
-        }
-        return script
-    }
+    private suspend fun downloadPlayerScript(playerUrl: String): String = httpClient.get(playerUrl).bodyAsText()
 
     /**
      * Create a solver from the player JavaScript code using the parser (QuickJS _solveN / _solveSig).
@@ -430,9 +419,6 @@ class YouTubeCipherService(
         engine.dispose()
         cacheMutex.withLock {
             cache.clear()
-        }
-        playerScriptCacheMutex.withLock {
-            playerScriptCache.clear()
         }
     }
 }
