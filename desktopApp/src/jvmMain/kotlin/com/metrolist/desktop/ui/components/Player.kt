@@ -101,7 +101,8 @@ import androidx.compose.material3.Card
 import com.metrolist.desktop.constants.PlayerBackgroundStyle
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LoadingScreen
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -781,7 +782,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = colorScheme.primary, modifier = Modifier.size(24.dp))
+                        ContainedLoadingIndicator(color = colorScheme.primary, modifier = Modifier.width(100.dp))
                     }
                 }
             }
@@ -971,9 +972,7 @@ private fun PersistentRelatedContent(colorScheme: ColorScheme) {
 
     when {
         AppState.isRelatedLoading -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colorScheme.primary, modifier = Modifier.size(24.dp))
-            }
+            LoadingScreen()
         }
 
         AppState.relatedSongs.isEmpty() -> {
@@ -1086,9 +1085,7 @@ private fun RelatedContent() {
 
     when {
         AppState.isRelatedLoading -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(32.dp))
-            }
+            LoadingScreen()
         }
 
         AppState.relatedSongs.isEmpty() -> {
@@ -2077,7 +2074,7 @@ private fun MediaDetailsDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Loading details...")
                     }

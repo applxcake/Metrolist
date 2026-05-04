@@ -43,8 +43,9 @@ import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LoadingScreen
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,18 +88,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
     }
 
     if (AppState.isArtistLoading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = colorScheme.primary)
-        }
+        LoadingScreen()
         return
     }
 
     val artistInfo = AppState.artistData["header"]?.firstOrNull() as? ArtistItem
+    val artistId = artistInfo?.id ?: AppState.selectedArtistId ?: "unknown"
     val isSubscribed = AppState.artistIsSubscribed
     val hasSongs = AppState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
-    val lazyListState = rememberLazyListState()
+    val lazyListState = AppState.getLazyListState("artist_$artistId")
 
     LaunchedEffect(lazyListState) {
         snapshotFlow {
@@ -493,6 +493,9 @@ fun ArtistPhotosFullScreen(
     onBack: () -> Unit,
     colorScheme: ColorScheme
 ) {
+    val artistId = (AppState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: AppState.selectedArtistId ?: "unknown"
+    val gridState = AppState.getLazyGridState("artist_photos_$artistId")
+
     Column(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
         // Header with back button
         Row(
@@ -520,6 +523,7 @@ fun ArtistPhotosFullScreen(
 
         // Photos grid
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Adaptive(minSize = 280.dp),
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -628,9 +632,7 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
         HorizontalDivider(color = colorScheme.surfaceVariant.copy(alpha = 0.5f))
 
         if (loading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = colorScheme.primary)
-            }
+            LoadingScreen()
         } else if (items.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No items found", color = colorScheme.onSurfaceVariant)

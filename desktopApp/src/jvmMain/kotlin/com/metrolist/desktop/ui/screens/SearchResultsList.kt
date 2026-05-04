@@ -17,7 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LoadingScreen
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,9 +61,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
 
         Box(modifier = Modifier.weight(1f)) {
             if (isLoading && searchSummary == null && searchResult == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = colorScheme.primary)
-                }
+                LoadingScreen()
             } else if (selectedFilter == null) {
                 
                 if (searchSummary == null || searchSummary.summaries.isEmpty()) {
@@ -150,12 +149,9 @@ fun SearchResultsList(colorScheme: ColorScheme) {
 
                         if (isLoading) {
                             item {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        color = colorScheme.primary
-                                    )
-                                }
+                                LoadingScreen(
+                                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                                )
                             }
                         }
                     }

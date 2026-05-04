@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -59,6 +58,7 @@ import com.metrolist.desktop.ui.theme.MetrolistVolumeMuteIcon
 import com.metrolist.desktop.ui.theme.MetrolistVolumeOffIcon
 import com.metrolist.desktop.ui.theme.MetrolistVolumeUpIcon
 import com.metrolist.desktop.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -177,6 +177,9 @@ fun MetrolistVolumeSlider(
     }
 }
 
+// Simple memory cache for images to prevent re-loading on scroll
+private val imageMemoryCache = mutableMapOf<String, ImageBitmap>()
+
 @Composable
 fun AsyncImage(
     url: String,
@@ -190,10 +193,11 @@ fun AsyncImage(
         }
         return
     }
-    var bitmap by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    var isLoading by remember(url) { mutableStateOf(true) }
+    var bitmap by remember(url) { mutableStateOf(imageMemoryCache[url]) }
+    var isLoading by remember(url) { mutableStateOf(bitmap == null) }
 
     LaunchedEffect(url) {
+        if (bitmap != null) return@LaunchedEffect
         isLoading = true
         withContext(Dispatchers.IO) {
             try {
@@ -203,6 +207,7 @@ fun AsyncImage(
                 val skiaImage = SkiaImage.makeFromEncoded(bytes)
                 val loaded = skiaImage.toComposeImageBitmap()
                 bitmap = loaded
+                imageMemoryCache[url] = loaded
                 if (extractColor) {
                     val sampledColor = PlayerColorExtractor.extractSeedColor(skiaImage)
                     val bright = PlayerColorExtractor.isArtworkBright(skiaImage)
@@ -228,11 +233,13 @@ fun AsyncImage(
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                    )
+                    // Reduce flicker: don't show indicator for very small thumbnails or if we just started loading
+                    if (modifier.size(48.dp) == modifier) {
+                         ContainedLoadingIndicator(
+                            modifier = Modifier.width(24.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                        )
+                    }
                 } else {
                     Icon(
                         Icons.Default.BrokenImage,

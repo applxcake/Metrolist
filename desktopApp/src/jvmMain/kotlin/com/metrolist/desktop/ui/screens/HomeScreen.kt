@@ -23,9 +23,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +38,7 @@ import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.components.LoadingScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -49,13 +48,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
     val selectedChip = AppState.selectedChip
 
     if (isLoading && homePageData.sections.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = colorScheme.primary)
-                Spacer(Modifier.height(16.dp))
-                Text("Fetching your music...", color = colorScheme.onSurfaceVariant)
-            }
-        }
+        LoadingScreen()
     } else {
         val lazyListState = rememberLazyListState()
 
@@ -89,9 +82,9 @@ fun HomeScreen(colorScheme: ColorScheme) {
 
                     item(key = "section_${section.title}_$index") {
                         if (section.isListStyle || isSongsOnly) {
-                            SongsGridSection(section, sectionSongs, colorScheme)
+                            SongsGridSection(section, sectionSongs, colorScheme, index)
                         } else {
-                            CarouselSection(section, sectionSongs, colorScheme)
+                            CarouselSection(section, sectionSongs, colorScheme, index)
                         }
                     }
                 }
@@ -103,9 +96,11 @@ fun HomeScreen(colorScheme: ColorScheme) {
 private fun CarouselSection(
     section: HomeSection,
     sectionSongs: List<SongItem>,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    index: Int
 ) {
-    val listState = rememberLazyListState()
+    val stateKey = "carousel_${section.title}_$index"
+    val listState = AppState.getLazyListState(stateKey)
     val scope = rememberCoroutineScope()
 
     NavigationTitle(
@@ -143,9 +138,11 @@ private fun CarouselSection(
 private fun SongsGridSection(
     section: HomeSection,
     songs: List<SongItem>,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    index: Int
 ) {
-    val gridState = rememberLazyGridState()
+    val stateKey = "grid_${section.title}_$index"
+    val gridState = AppState.getLazyGridState(stateKey)
     val scope = rememberCoroutineScope()
 
     NavigationTitle(

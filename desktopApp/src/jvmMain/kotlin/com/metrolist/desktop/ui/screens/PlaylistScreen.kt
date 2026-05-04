@@ -28,8 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
+import com.metrolist.shared.ui.components.LoadingScreen
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,9 +52,7 @@ import com.metrolist.shared.model.SongItem
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
     if (AppState.isPlaylistLoading) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = colorScheme.primary)
-        }
+        LoadingScreen()
         return
     }
 

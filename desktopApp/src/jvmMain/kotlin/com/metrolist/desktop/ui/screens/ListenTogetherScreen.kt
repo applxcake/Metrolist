@@ -62,7 +62,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -107,6 +106,7 @@ import com.metrolist.desktop.listentogether.JoinRequest
 import com.metrolist.desktop.listentogether.ListenTogetherManager
 import com.metrolist.desktop.listentogether.Suggestion
 import com.metrolist.desktop.listentogether.TrackInfo
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -535,13 +535,11 @@ private fun ListenTogetherWelcomeScreen(
             ConnectionState.CONNECTING -> {
                 Spacer(modifier = Modifier.height(24.dp))
                 Column(
+                    modifier = Modifier.width(160.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(32.dp),
-                        strokeWidth = 3.dp,
-                    )
+                    ContainedLoadingIndicator()
                     Text(
                         "Connecting...",
                         style = MaterialTheme.typography.bodyMedium,

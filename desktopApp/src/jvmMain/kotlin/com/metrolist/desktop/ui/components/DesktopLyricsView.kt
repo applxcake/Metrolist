@@ -40,8 +40,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -86,6 +86,8 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
+import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.utils.fadingEdge
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.FilterBlurMode
@@ -314,7 +316,7 @@ fun DesktopLyricsView(
 
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
-                isLoading -> CircularProgressIndicator(color = colorScheme.primary)
+                isLoading -> LoadingScreen()
                 lyrics.isEmpty() -> Text(
                     text = "No lyrics for this track",
                     style = MaterialTheme.typography.bodyLarge,
@@ -605,7 +607,7 @@ private fun InlineLyricsLine(
         } else {
             val highlightProgress by animateFloatAsState(
                 targetValue = if (isActive || (isLrcSynced && timeUntilStart in 0..250)) 1f else 0f,
-                animationSpec = tween(400),
+                animationSpec = tween(600),
                 label = "lineHighlightProgress"
             )
             val displayColor = if (isLrcSynced) {
@@ -1105,8 +1107,8 @@ private fun IntervalIndicator(
             },
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(
-            progress = animatedProgress,
+        WavyCircularProgressIndicator(
+            progress = { animatedProgress },
             modifier = Modifier
                 .size(36.dp)
                 .graphicsLayer { this.alpha = animAlpha.value },

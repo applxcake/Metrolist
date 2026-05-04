@@ -62,6 +62,8 @@ import com.metrolist.desktop.ui.components.AsyncImage
 import com.metrolist.desktop.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 
@@ -70,23 +72,27 @@ fun AlbumScreen(albumId: String, colorScheme: ColorScheme) {
     LaunchedEffect(albumId) { AppState.fetchAlbumData(albumId) }
 
     if (AppState.isAlbumLoading || AppState.albumPageData == null) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = colorScheme.primary)
-        }
+        LoadingScreen()
         return
     }
 
     val album = AppState.albumPageData!!.album
     val songs = AppState.albumPageData!!.songs
+    val listState = AppState.getLazyListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth < 700.dp) AlbumCompactLayout(album, songs, colorScheme)
-        else AlbumDesktopLayout(album, songs, colorScheme)
+        if (maxWidth < 700.dp) AlbumCompactLayout(album, songs, colorScheme, listState)
+        else AlbumDesktopLayout(album, songs, colorScheme, listState)
     }
 }
 
 @Composable
-private fun AlbumDesktopLayout(album: AlbumItem, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun AlbumDesktopLayout(
+    album: AlbumItem,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+    listState: androidx.compose.foundation.lazy.LazyListState
+) {
     var showAlbumMenu by remember { mutableStateOf(false) }
 
     Box {
@@ -274,6 +280,7 @@ private fun AlbumDesktopLayout(album: AlbumItem, songs: List<SongItem>, colorSch
 
             // Right Panel - Track List
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = 84.dp, bottom = 32.dp)
             ) {
@@ -314,11 +321,20 @@ private fun AlbumDesktopLayout(album: AlbumItem, songs: List<SongItem>, colorSch
 }
 
 @Composable
-private fun AlbumCompactLayout(album: AlbumItem, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun AlbumCompactLayout(
+    album: AlbumItem,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+    listState: androidx.compose.foundation.lazy.LazyListState
+) {
     var showAlbumMenu by remember { mutableStateOf(false) }
 
     Box {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)
+        ) {
             item(key = "compact_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

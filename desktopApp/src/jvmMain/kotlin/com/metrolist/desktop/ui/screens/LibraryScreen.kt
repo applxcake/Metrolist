@@ -40,9 +40,9 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Podcasts
 import androidx.compose.material.icons.outlined.Storage
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -1002,16 +1002,10 @@ private fun ViewTypeButton(
 
 @Composable
 private fun LoadingItem(colorScheme: ColorScheme) {
-    Box(
+    ContainedLoadingIndicator(
         modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = colorScheme.primary)
-            Spacer(Modifier.height(16.dp))
-            Text("Loading your library...", color = colorScheme.onSurfaceVariant)
-        }
-    }
+        color = colorScheme.primary
+    )
 }
 
 @Composable
