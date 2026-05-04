@@ -416,27 +416,28 @@ private fun PlaylistTrackRowDesktop(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Album art
-            AsyncImage(
-                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp))
-            )
-
-            Spacer(Modifier.width(16.dp))
-
-            // Track number or playing indicator
-            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+            // Album art with indicator
+            Box {
+                AsyncImage(
+                    url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
                 if (isCurrentTrack) {
-                    com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
-                } else {
-                    Text(
-                        text = (index + 1).toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center
-                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        com.metrolist.desktop.ui.components.NowPlayingBars(
+                            AppState.isPlaying,
+                            Color.White,
+                            Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
 
@@ -517,27 +518,28 @@ private fun PlaylistTrackRowCompact(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Album art
-            AsyncImage(
-                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp))
-            )
-
-            Spacer(Modifier.width(12.dp))
-
-            // Track number or playing indicator
-            Box(modifier = Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+            // Album art with indicator
+            Box {
+                AsyncImage(
+                    url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
                 if (isCurrentTrack) {
-                    com.metrolist.desktop.ui.components.NowPlayingBars(AppState.isPlaying, colorScheme.primary)
-                } else {
-                    Text(
-                        text = (index + 1).toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center
-                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        com.metrolist.desktop.ui.components.NowPlayingBars(
+                            AppState.isPlaying,
+                            Color.White,
+                            Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
 
@@ -1103,6 +1105,8 @@ private fun DownloadedSongRow(
     totalCount: Int,
     index: Int
 ) {
+    val isCurrentTrack = AppState.currentTrack?.id == song.id
+
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
@@ -1136,25 +1140,37 @@ private fun DownloadedSongRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "$rank",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(32.dp)
-            )
-            AsyncImage(
-                url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                shape = RoundedCornerShape(4.dp)
-            )
+            Box {
+                AsyncImage(
+                    url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                if (isCurrentTrack) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        com.metrolist.desktop.ui.components.NowPlayingBars(
+                            AppState.isPlaying,
+                            Color.White,
+                            Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1496,6 +1512,8 @@ private fun CachedSongRow(
     totalCount: Int,
     index: Int
 ) {
+    val isCurrentTrack = AppState.currentTrack?.id == song.id
+
     // Determine card position for connected layout
     val isFirst = index == 0
     val isLast = index == totalCount - 1
@@ -1528,12 +1546,7 @@ private fun CachedSongRow(
                     println("Error playing cached track: ${e.message}")
                 }
             },
-        colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground)
-                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            else
-                colorScheme.surface // Keep surface for regular cards
-        ),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape
     ) {
@@ -1543,25 +1556,37 @@ private fun CachedSongRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "$rank",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(32.dp)
-            )
-            AsyncImage(
-                url = song.thumbnail?.takeIf { it.isNotBlank() } ?: "",
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                shape = RoundedCornerShape(4.dp)
-            )
+            Box {
+                AsyncImage(
+                    url = song.thumbnail?.takeIf { it.isNotBlank() } ?: "",
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                if (isCurrentTrack) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        com.metrolist.desktop.ui.components.NowPlayingBars(
+                            AppState.isPlaying,
+                            Color.White,
+                            Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.title,
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
