@@ -97,6 +97,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.metrolist.desktop.ui.layouts.TokenEditDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -633,13 +634,17 @@ private fun AccountMenuPanel(
                 
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
+                        var showTokenEditor by remember { mutableStateOf(false) }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (!AppState.isSignedIn) onShowAuthDialog()
-                                    else if (!showToken) showToken = true
-                                    else onShowAuthDialog()
+                                    if (!AppState.isSignedIn) {
+                                        onShowAuthDialog()
+                                    } else {
+                                        showTokenEditor = true
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -652,13 +657,26 @@ private fun AccountMenuPanel(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = when {
-                                    !AppState.isSignedIn -> "Login with token"
-                                    showToken -> "Tap again to copy or edit"
-                                    else -> "Tap to show token"
-                                },
+                                text = if (!AppState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        if (showTokenEditor && AppState.isSignedIn) {
+                            val currentCookie = AppState.prefs.get("COOKIES", "") ?: ""
+                            val currentVisitorData = AppState.prefs.get("VISITOR_DATA", "") ?: ""
+                            val currentDataSyncId = AppState.prefs.get("DATASYNC_ID", "") ?: ""
+
+                            TokenEditDialog(
+                                initialCookie = currentCookie,
+                                initialVisitorData = currentVisitorData,
+                                initialDataSyncId = currentDataSyncId,
+                                onDismiss = { showTokenEditor = false },
+                                onSave = { cookie, visitorData, dataSyncId ->
+                                    AppState.updateAuth(cookie, visitorData, dataSyncId)
+                                    showTokenEditor = false
+                                }
                             )
                         }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))

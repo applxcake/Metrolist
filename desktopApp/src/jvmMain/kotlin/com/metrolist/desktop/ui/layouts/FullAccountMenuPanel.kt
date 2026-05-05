@@ -199,15 +199,16 @@ fun FullAccountMenuPanel(
 
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
+                        var showTokenEditor by remember { mutableStateOf(false) }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
                                     if (!AppState.isSignedIn) {
                                         showLoginDialog = true
-                                    } else if (!showToken) showToken = true
-                                    else {
-                                        // Copy token to clipboard or show edit dialog
+                                    } else {
+                                        showTokenEditor = true
                                     }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -221,13 +222,26 @@ fun FullAccountMenuPanel(
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = when {
-                                    !AppState.isSignedIn -> "Login with token"
-                                    showToken -> "Tap again to copy or edit"
-                                    else -> "Tap to show token"
-                                },
+                                text = if (!AppState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        if (showTokenEditor && AppState.isSignedIn) {
+                            val currentCookie = AppState.prefs.get("COOKIES", "") ?: ""
+                            val currentVisitorData = AppState.prefs.get("VISITOR_DATA", "") ?: ""
+                            val currentDataSyncId = AppState.prefs.get("DATASYNC_ID", "") ?: ""
+
+                            TokenEditDialog(
+                                initialCookie = currentCookie,
+                                initialVisitorData = currentVisitorData,
+                                initialDataSyncId = currentDataSyncId,
+                                onDismiss = { showTokenEditor = false },
+                                onSave = { cookie, visitorData, dataSyncId ->
+                                    AppState.updateAuth(cookie, visitorData, dataSyncId)
+                                    showTokenEditor = false
+                                }
                             )
                         }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -427,4 +441,70 @@ fun FullAccountMenuPanel(
             }
         )
     }
+}
+
+@Composable
+fun TokenEditDialog(
+    initialCookie: String = "",
+    initialVisitorData: String = "",
+    initialDataSyncId: String = "",
+    onDismiss: () -> Unit,
+    onSave: (cookie: String, visitorData: String, dataSyncId: String) -> Unit
+) {
+    var cookie by remember { mutableStateOf(initialCookie) }
+    var visitorData by remember { mutableStateOf(initialVisitorData) }
+    var dataSyncId by remember { mutableStateOf(initialDataSyncId) }
+    var showAdvanced by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Tokens") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = cookie,
+                    onValueChange = { cookie = it },
+                    label = { Text("INNERTUBE COOKIE") },
+                    placeholder = { Text("Paste cookie here...") },
+                    modifier = Modifier.fillMaxWidth().height(100.dp),
+                    maxLines = 4
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { showAdvanced = !showAdvanced },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (showAdvanced) "Hide advanced" else "Show advanced",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (showAdvanced) {
+                    OutlinedTextField(
+                        value = visitorData,
+                        onValueChange = { visitorData = it },
+                        label = { Text("VISITOR DATA") },
+                        placeholder = { Text("Paste visitor data here...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = dataSyncId,
+                        onValueChange = { dataSyncId = it },
+                        label = { Text("DATASYNC ID") },
+                        placeholder = { Text("Paste data sync ID here...") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(cookie, visitorData, dataSyncId) }) { Text("Save") }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
