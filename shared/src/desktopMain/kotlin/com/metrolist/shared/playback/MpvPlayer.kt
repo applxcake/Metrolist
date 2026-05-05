@@ -10,6 +10,7 @@ package com.metrolist.shared.playback
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.sun.jna.Library
 import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,8 +97,16 @@ interface MpvLib : Library {
 
             val names = when {
                 osName.contains("win") -> listOf("libmpv-2", "mpv-2", "mpv")
-                osName.contains("mac") -> listOf("libmpv.2", "libmpv", "mpv")
-                osName.contains("linux") -> listOf("libmpv.so", "libmpv.so.2", "libmpv.so.2.5.0", "mpv", "mpv.so.2", "mpv.so.1")
+                osName.contains("mac") -> listOf("mpv")
+                osName.contains("linux") -> listOf(
+                    "libmpv.so",
+                    "libmpv.so.2",
+                    "libmpv.so.2.5.0",
+                    "mpv",
+                    "mpv.so.2",
+                    "mpv.so.1"
+                )
+
                 else -> listOf("mpv")
             }
 
@@ -115,6 +124,21 @@ interface MpvLib : Library {
             }
             return null
         }
+//            for (name in names) {
+//                try {
+//                    val lib = NativeLibrary.getInstance(name)
+//                    println("LOADED NATIVE LIB FROM: ${lib.file?.absolutePath}")
+//
+//                    val mpv = Native.load(name, MpvLib::class.java) as MpvLib
+//                    loadedLib = mpv
+//                    return mpv
+//                } catch (e: Throwable) {
+//                    println("FAILED TO LOAD: $name")
+//                    e.printStackTrace()
+//                }
+//            }
+//            return null
+//        }
     }
 }
 

@@ -53,24 +53,64 @@ private fun WebViewContent(
             .filter { it is LoadingState.Finished }
             .collect {
                 if (hasCompletedLogin) return@collect
+
                 val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
                 if (!lastLoadedUrl.startsWith("https://music.youtube.com")) return@collect
 
-                val musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
-                val youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
-                val cookieString = buildCookieString(musicCookies, youtubeCookies)
+                val musicCookies =
+                    webViewState.cookieManager.getCookies("https://music.youtube.com")
+                val youtubeCookies =
+                    webViewState.cookieManager.getCookies("https://www.youtube.com")
 
-                val visitorData =
-                    normalizeJsValue(
-                        evaluateJs(navigator, "window.yt.config_.VISITOR_DATA"),
+                val rootYoutubeCookies =
+                    webViewState.cookieManager.getCookies("https://youtube.com")
+
+                var cookieString = buildCookieString(
+                    primaryCookies = musicCookies,
+                    fallbackCookies = youtubeCookies + rootYoutubeCookies
+                )
+
+                if (cookieString.isBlank() || !cookieString.contains("SAPISID")) {
+
+                    val jsCookie = normalizeJsValue(
+                        evaluateJs(navigator, "document.cookie")
                     )
-                val dataSyncId =
-                    normalizeJsValue(
-                        evaluateJs(navigator, "window.yt.config_.DATASYNC_ID"),
-                    ).substringBefore("||")
 
-                if (cookieString.contains("SAPISID") && visitorData.isNotBlank()) {
+                    if (jsCookie.isNotBlank()) {
+                        cookieString = jsCookie
+                    }
+                }
+
+                val visitorData = normalizeJsValue(
+                    evaluateJs(
+                        navigator,
+                        "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''"
+                    )
+                )
+
+                val dataSyncId = normalizeJsValue(
+                    evaluateJs(
+                        navigator,
+                        "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''"
+                    )
+                ).substringBefore("||")
+
+
+                val hasAuth =
+                    cookieString.contains("SAPISID=") &&
+                            cookieString.contains(Regex("\\bSID=")) &&
+                            cookieString.contains("__Secure-3PAPISID=") &&
+                            visitorData.isNotBlank()
+
+                val stillValid =
+                    cookieString.contains("SAPISID=") &&
+                            cookieString.contains(Regex("\\bSID="))
+
+                if (hasAuth && stillValid) {
+                    kotlinx.coroutines.delay(100)
+
                     hasCompletedLogin = true
+
                     onAuthDataExtracted(
                         cookieString,
                         visitorData,
@@ -110,6 +150,8 @@ private fun buildBrowserUserAgent(): String {
         osName.contains("mac") -> "Macintosh; Intel Mac OS X 10_15_7"
         else -> "X11; Linux x86_64"
     }
+    // this works for mac, probably could be fixed for better in the future but im lazy
+    if (osName.contains("mac")) return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0";
     return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 

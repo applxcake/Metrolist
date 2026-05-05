@@ -172,6 +172,9 @@ tasks.withType<JavaExec>().configureEach {
 
 compose.desktop {
     application {
+        // im feeling magical
+        buildTypes.release.proguard.isEnabled.set(false)
+
         mainClass = "com.metrolist.desktop.MainKt"
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
 
