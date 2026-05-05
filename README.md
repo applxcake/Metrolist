@@ -193,6 +193,19 @@
 
 <div align="center">
 
+## Forks
+Metrolist is open source and may be forked under the terms of its license.  
+If you plan to fork Metrolist, we kindly ask that it be done with the intention of improving the project and contributing those improvements upstream.
+
+Exploration, experimentation, and community contributions are welcome.  
+Rebranded distributions that closely mirror Metrolist’s codebase are discouraged unless the project is no longer actively maintained.
+
+</div>
+
+---
+
+<div align="center">
+
 <h1><a id="faq"></a>FAQ</h1>
 
 <h3>Got questions? Check out our <a href="https://metrolist.meowery.eu/faq">FAQ page</a> for answers to the most common ones!</h3>
