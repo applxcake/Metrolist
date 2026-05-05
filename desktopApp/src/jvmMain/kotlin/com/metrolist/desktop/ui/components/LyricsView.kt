@@ -134,7 +134,7 @@ private sealed class ProcessedItem {
 }
 
 @Composable
-fun DesktopLyricsView(
+fun LyricsView(
     lyrics: List<LyricsEntry>,
     provider: String? = null,
     currentPosition: Long,

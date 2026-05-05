@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +90,11 @@ import com.metrolist.desktop.constants.RepeatMode
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.theme.PlayerColorExtractor
 import com.metrolist.desktop.ui.theme.toHsv
+import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.SongItem
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
+import androidx.compose.runtime.mutableStateListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -510,11 +515,89 @@ fun ExpandedPlayerView(
 
                     Box(
                         modifier = Modifier
-                            .weight(1f)  // Takes 50% of screen
+                            .weight(1f)
                             .fillMaxHeight()
                             .background(Color.Transparent)
                     ) {
-                        BeautifulLyricsFullscreen()
+                        val lyricsRaw = AppState.currentLyrics ?: ""
+                        val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                        val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                        val colorScheme = MaterialTheme.colorScheme
+                        var isSelectionMode by remember { mutableStateOf(false) }
+                        val selectedIndices = remember { mutableStateListOf<Int>() }
+                        val textSize = AppState.lyricsTextSize * 1.5f
+
+                        LyricsView(
+                            lyrics = lyrics,
+                            provider = AppState.currentLyricsProvider,
+                            currentPosition = playerPos,
+                            onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                            isLoading = AppState.isLyricsLoading,
+                            textSize = textSize,
+                            isSelectionMode = isSelectionMode,
+                            selectedIndices = selectedIndices.toSet(),
+                            onToggleSelection = { idx ->
+                                if (selectedIndices.contains(idx)) {
+                                    selectedIndices.remove(idx)
+                                    if (selectedIndices.isEmpty()) isSelectionMode = false
+                                } else {
+                                    selectedIndices.add(idx)
+                                }
+                            }
+                        )
+
+                        // Close button
+                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { AppState.isExpanded = false }
+                                    .padding(4.dp),
+                                tint = Color.White.copy(alpha = 0.7f)
+                            )
+                        }
+
+                        if (isSelectionMode) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { isSelectionMode = false; selectedIndices.clear() },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.surfaceVariant,
+                                        contentColor = colorScheme.onSurfaceVariant
+                                    ),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                                    Text("Cancel")
+                                }
+                                Button(
+                                    onClick = {
+                                        val text = selectedIndices.sorted()
+                                            .mapNotNull { lyrics.getOrNull(it)?.text }
+                                            .joinToString("\n")
+                                        AppState.copyToClipboard(text)
+                                        isSelectionMode = false
+                                        selectedIndices.clear()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.primaryContainer,
+                                        contentColor = colorScheme.onPrimaryContainer
+                                    ),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                                    Text("Copy")
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -662,14 +745,78 @@ fun ExpandedPlayerView(
 
                     Spacer(Modifier.height(8.dp))
 
-                    // Lyrics below - transparent background
+                    // Lyrics
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                             .background(Color.Transparent)
                     ) {
-                        BeautifulLyricsFullscreen()
+                        val lyricsRaw = AppState.currentLyrics ?: ""
+                        val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                        val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                        val colorScheme = MaterialTheme.colorScheme
+                        var isSelectionMode by remember { mutableStateOf(false) }
+                        val selectedIndices = remember { mutableStateListOf<Int>() }
+                        val textSize = AppState.lyricsTextSize * 1.5f
+
+                        LyricsView(
+                            lyrics = lyrics,
+                            provider = AppState.currentLyricsProvider,
+                            currentPosition = playerPos,
+                            onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                            isLoading = AppState.isLyricsLoading,
+                            textSize = textSize,
+                            isSelectionMode = isSelectionMode,
+                            selectedIndices = selectedIndices.toSet(),
+                            onToggleSelection = { idx ->
+                                if (selectedIndices.contains(idx)) {
+                                    selectedIndices.remove(idx)
+                                    if (selectedIndices.isEmpty()) isSelectionMode = false
+                                } else {
+                                    selectedIndices.add(idx)
+                                }
+                            }
+                        )
+
+                        if (isSelectionMode) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { isSelectionMode = false; selectedIndices.clear() },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.surfaceVariant,
+                                        contentColor = colorScheme.onSurfaceVariant
+                                    ),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                                    Text("Cancel")
+                                }
+                                Button(
+                                    onClick = {
+                                        val text = selectedIndices.sorted()
+                                            .mapNotNull { lyrics.getOrNull(it)?.text }
+                                            .joinToString("\n")
+                                        AppState.copyToClipboard(text)
+                                        isSelectionMode = false
+                                        selectedIndices.clear()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.primaryContainer,
+                                        contentColor = colorScheme.onPrimaryContainer
+                                    ),
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                                    Text("Copy")
+                                }
+                            }
+                        }
                     }
                 }
             }

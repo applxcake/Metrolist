@@ -158,8 +158,12 @@ import com.metrolist.desktop.ui.theme.MetrolistVolumeOffIcon
 import com.metrolist.desktop.ui.theme.MetrolistVolumeUpIcon
 import com.metrolist.desktop.ui.theme.toHsv
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
+import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -648,8 +652,30 @@ fun LyricsDrawer(
                 }
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    BeautifulLyricsView()
+                    val lyricsRaw = AppState.currentLyrics ?: ""
+                    val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                    val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                    var isSelectionMode by remember { mutableStateOf(false) }
+                    val selectedIndices = remember { mutableStateListOf<Int>() }
 
+                    LyricsView(
+                        lyrics = lyrics,
+                        provider = AppState.currentLyricsProvider,
+                        currentPosition = playerPos,
+                        onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                        isLoading = AppState.isLyricsLoading,
+                        textSize = AppState.lyricsTextSize,
+                        isSelectionMode = isSelectionMode,
+                        selectedIndices = selectedIndices.toSet(),
+                        onToggleSelection = { idx ->
+                            if (selectedIndices.contains(idx)) {
+                                selectedIndices.remove(idx)
+                                if (selectedIndices.isEmpty()) isSelectionMode = false
+                            } else {
+                                selectedIndices.add(idx)
+                            }
+                        }
+                    )
                 }
             }
         }
