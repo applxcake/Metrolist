@@ -104,7 +104,7 @@ import com.metrolist.music.ui.component.BottomSheet
 import com.metrolist.music.ui.component.BottomSheetState
 import com.metrolist.music.ui.component.collapsedAnchor
 import com.metrolist.music.ui.component.rememberBottomSheetState
-import com.metrolist.music.ui.components.LyricsView
+import com.metrolist.music.ui.components.lyrics.LyricsView
 import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.viewmodels.PlayerViewModel
 import org.koin.compose.viewmodel.koinViewModel
