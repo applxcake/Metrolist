@@ -58,7 +58,6 @@ fun InlineLyricsLine(
     isActive: Boolean,
     distance: Int,
     currentPosition: Long,
-    activeColor: Color,
     isAutoScrollEnabled: Boolean,
     isLrcSynced: Boolean,
     onSeek: () -> Unit,
@@ -74,8 +73,6 @@ fun InlineLyricsLine(
     val fontSizeSp = if (isBackground) (lyricsTextSize * 0.7f).sp else lyricsTextSize.sp
     val lineHeightSp =
         if (isBackground) (lyricsTextSize * 0.7f * lyricsLineSpacing).sp else (lyricsTextSize * lyricsLineSpacing).sp
-
-    val timeUntilStart = entry.time - currentPosition
 
     val inactiveAlpha = if (isBackground) 0.08f else 0.2f
     val activeAlpha = 1f
@@ -95,8 +92,8 @@ fun InlineLyricsLine(
         tween(250),
         label = "lyricsLineVisibility"
     )
-    val lineColor = activeColor.copy(alpha = if (isBackground) focusedAlpha else animatedAlpha)
-    val expressiveAccent = colorScheme.primary
+    val lineColor = Color.White.copy(alpha = if (isBackground) focusedAlpha else animatedAlpha)
+    val expressiveAccent = Color.White
 
     val lyricStyle = TextStyle(
         fontSize = fontSizeSp,
@@ -156,19 +153,9 @@ fun InlineLyricsLine(
                 alignment = alignment
             )
         } else {
-            val highlightProgress by animateFloatAsState(
-                targetValue = if (isActive || (isLrcSynced && timeUntilStart in 0..250)) 1f else 0f,
-                animationSpec = tween(400),
-                label = "lineHighlightProgress"
-            )
-            val displayColor = if (isLrcSynced) {
-                lerp(lineColor, expressiveAccent, highlightProgress)
-            } else {
-                lineColor
-            }
             Text(
                 text = mainText,
-                style = lyricStyle.copy(color = displayColor),
+                style = lyricStyle.copy(color = lineColor),
                 modifier = Modifier.fillMaxWidth()
             )
         }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -366,7 +367,7 @@ fun LyricsView(
                                             gapEndMs = item.endMs - 650L,
                                             currentPositionMs = currentPosition,
                                             visible = visible,
-                                            color = colorScheme.primary,
+                                            color = Color.White,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .wrapContentWidth(Alignment.CenterHorizontally)
@@ -391,7 +392,6 @@ fun LyricsView(
                                             isActive = isActive,
                                             distance = lineDistance,
                                             currentPosition = currentPosition,
-                                            activeColor = colorScheme.onSurface,
                                             isAutoScrollEnabled = isAutoScrollEnabled,
                                             isLrcSynced = isLrcSynced,
                                             onSeek = {
