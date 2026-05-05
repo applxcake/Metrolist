@@ -6,10 +6,9 @@
 package com.metrolist.music.lyrics
 
 import android.content.Context
+import com.metrolist.shared.model.LyricsEntry
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import com.metrolist.shared.model.LyricsEntry
-import java.util.regex.Pattern
 
 object LyricsHelper {
 

@@ -6,8 +6,8 @@
 package com.metrolist.music.lyrics
 
 import android.content.Context
-import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider as SharedLrcLibProvider
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider as SharedLrcLibProvider
 
 object LrcLibLyricsProvider : LyricsProvider {
     override val name = "LrcLib"

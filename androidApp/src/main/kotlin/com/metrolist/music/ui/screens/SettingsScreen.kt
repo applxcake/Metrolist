@@ -33,21 +33,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import coil3.imageLoader
-import com.metrolist.music.ui.utils.formatFileSize
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import java.io.File
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import coil3.imageLoader
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
+import com.metrolist.music.ui.utils.formatFileSize
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

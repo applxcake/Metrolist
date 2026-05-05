@@ -15,9 +15,13 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.music.R
+import com.metrolist.music.constants.LyricsEnabledProvidersKey
+import com.metrolist.music.constants.LyricsProviderOrderKey
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.extractGradientColors
+import com.metrolist.music.utils.dataStore
+import com.metrolist.music.utils.get
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.SongItem
@@ -29,10 +33,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.get
-import com.metrolist.music.constants.LyricsProviderOrderKey
-import com.metrolist.music.constants.LyricsEnabledProvidersKey
 
 class PlayerViewModel(
     private val playerConnection: PlayerConnection,
