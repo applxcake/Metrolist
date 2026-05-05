@@ -51,15 +51,7 @@ fun LyricsSettingsScreen(
     var showPriorityDialog by remember { mutableStateOf(false) }
 
     val allProviders = remember {
-        listOf(
-            "BetterLyrics",
-            "SimpMusic",
-            "LrcLib",
-            "KuGou",
-            "LyricsPlus",
-            "YouTubeSubtitle",
-            "YouTube"
-        )
+        com.metrolist.shared.api.lyrics.LyricsProviderRegistry.getProviderNames()
     }
 
     val enabledProviders = remember(prefs.lyricsEnabledProviders.value) {

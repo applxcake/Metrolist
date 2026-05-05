@@ -179,6 +179,27 @@ fun PlayerScreen(
         if (!isDraggingSlider) sliderValue = progress
     }
 
+    val prefs = com.metrolist.music.constants.getPreferences()
+
+    var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(currentSong?.id, isLyricsVisible) {
+        if (isLyricsVisible && currentSong != null) {
+            if (lastFetchedSongId != currentSong.id) {
+                lastFetchedSongId = currentSong.id
+                viewModel.loadLyrics(
+                    songId = currentSong.id,
+                    title = currentSong.title,
+                    artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
+                    duration = currentSong.duration,
+                    album = currentSong.album,
+                    providerOrder = prefs.lyricsProviderOrder.value,
+                    enabledProviders = prefs.lyricsEnabledProviders.value
+                )
+            }
+        }
+    }
+
     val backgroundColor =
         when (playerBackground) {
             PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> MaterialTheme.colorScheme.surfaceContainer

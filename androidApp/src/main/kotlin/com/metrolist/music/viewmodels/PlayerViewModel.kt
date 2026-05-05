@@ -15,13 +15,10 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.music.R
-import com.metrolist.music.constants.LyricsEnabledProvidersKey
-import com.metrolist.music.constants.LyricsProviderOrderKey
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.extractGradientColors
-import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.get
+import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.SongItem
@@ -57,6 +54,7 @@ class PlayerViewModel(
                                     artists = it.artists,
                                     thumbnail = it.thumbnail,
                                     duration = it.duration.toDurationMillis(),
+                                    album = it.album?.name,
                                     isExplicit = it.isExplicit,
                                     isLiked = it.libraryRemoveToken != null,
                                 )
@@ -64,18 +62,6 @@ class PlayerViewModel(
                     )
                 // Extract dominant color when song changes
                 song?.thumbnail?.let { extractDominantColor(it) }
-
-                // Load lyrics when song changes
-                /* TODO: dont do this since this is a pretty bad idea and only do this when button is clicked */
-                song?.let {
-                    loadLyrics(
-                        songId = it.id,
-                        title = it.title,
-                        artist = it.artists.firstOrNull()?.name ?: "Unknown",
-                        duration = it.duration.toDurationMillis(),
-                        album = it.album?.name
-                    )
-                }
             }.launchIn(viewModelScope)
 
         // Collect playback state
@@ -259,12 +245,14 @@ class PlayerViewModel(
         artist: String,
         duration: Long,
         album: String? = null,
+        providerOrder: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
+        enabledProviders: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder())
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
-            val orderStr = context.dataStore.get(LyricsProviderOrderKey) ?: "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"
-            val enabledStr = context.dataStore.get(LyricsEnabledProvidersKey) ?: "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"
+            val orderStr = providerOrder
+            val enabledStr = enabledProviders
             
             val order = com.metrolist.shared.api.lyrics.LyricsProviderRegistry.deserializeProviderOrder(orderStr)
             val enabled = enabledStr.split(",").toSet()
@@ -334,6 +322,7 @@ class PlayerViewModel(
         val artists: List<ArtistTiny>,
         val thumbnail: String?,
         val duration: Long,
+        val album: String? = null,
         val isExplicit: Boolean = false,
         val isLiked: Boolean = false,
     )
