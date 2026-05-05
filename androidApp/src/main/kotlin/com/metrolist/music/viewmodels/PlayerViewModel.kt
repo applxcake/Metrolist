@@ -66,6 +66,7 @@ class PlayerViewModel(
                 song?.thumbnail?.let { extractDominantColor(it) }
 
                 // Load lyrics when song changes
+                /* TODO: dont do this since this is a pretty bad idea and only do this when button is clicked */
                 song?.let {
                     loadLyrics(
                         songId = it.id,
