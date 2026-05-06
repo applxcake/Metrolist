@@ -382,7 +382,6 @@ fun main() {
             title = "Metrolist",
             state = windowState,
             undecorated = true,
-            transparent = !isLinux,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(Unit) {
