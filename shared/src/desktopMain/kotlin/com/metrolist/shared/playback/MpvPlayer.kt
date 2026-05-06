@@ -124,21 +124,6 @@ interface MpvLib : Library {
             }
             return null
         }
-//            for (name in names) {
-//                try {
-//                    val lib = NativeLibrary.getInstance(name)
-//                    println("LOADED NATIVE LIB FROM: ${lib.file?.absolutePath}")
-//
-//                    val mpv = Native.load(name, MpvLib::class.java) as MpvLib
-//                    loadedLib = mpv
-//                    return mpv
-//                } catch (e: Throwable) {
-//                    println("FAILED TO LOAD: $name")
-//                    e.printStackTrace()
-//                }
-//            }
-//            return null
-//        }
     }
 }
 
