@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.extraction.models
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 data class ExtractedStream(
     val videoId: String,

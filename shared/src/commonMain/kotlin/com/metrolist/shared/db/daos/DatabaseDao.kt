@@ -49,9 +49,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -1384,16 +1384,16 @@ interface DatabaseDao {
         val time = Clock.System.now().toLocalDateTime(TimeZone.UTC)
         var oldCount: Int
         runBlocking {
-            oldCount = getPlayCountByMonth(songId, time.year, time.monthNumber).first()
+            oldCount = getPlayCountByMonth(songId, time.year, time.month.number).first()
         }
 
         if (oldCount <= 0) {
             runBlocking {
-                insert(PlayCountEntity(songId, time.year, time.monthNumber, 0))
+                insert(PlayCountEntity(songId, time.year, time.month.number, 0))
             }
         }
         runBlocking {
-            incrementPlayCount(songId, time.year, time.monthNumber)
+            incrementPlayCount(songId, time.year, time.month.number)
         }
     }
 

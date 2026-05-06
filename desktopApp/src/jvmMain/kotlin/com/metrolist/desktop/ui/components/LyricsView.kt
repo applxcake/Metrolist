@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -274,7 +275,7 @@ fun LyricsView(
                     } else {
                         val diff = absoluteTargetIndex - lazyListState.firstVisibleItemIndex
                         val avgHeightPx = with(density) { 72.dp.toPx() }
-                        (diff * avgHeightPx).toFloat()
+                        (diff * avgHeightPx)
                     }
 
                     if (abs(deltaPx) > 5f) {
@@ -1008,7 +1009,7 @@ private fun WordLevelLyrics(
                                 val baseGlowRadius = with(density) { 12.dp.toPx() } * impactFactor
                                 
                                 drawIntoCanvas { canvas ->
-                                    val skiaCanvas = canvas.nativeCanvas
+                                    val skiaCanvas = canvas.skiaCanvas
                                     val skiaPaint = Paint().apply {
                                         maskFilter = MaskFilter.makeBlur(FilterBlurMode.NORMAL, baseGlowRadius)
                                         color = expressiveAccent.copy(alpha = glowAlpha).toArgb()

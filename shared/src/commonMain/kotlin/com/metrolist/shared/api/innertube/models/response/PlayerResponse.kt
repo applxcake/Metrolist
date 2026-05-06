@@ -1,10 +1,12 @@
 package com.metrolist.shared.api.innertube.models.response
 
 import com.metrolist.shared.api.innertube.models.Thumbnails
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
 @Serializable
+@OptIn(ExperimentalSerializationApi::class)
 data class PlayerResponse(
     val playabilityStatus: PlayabilityStatus,
     val streamingData: StreamingData? = null,

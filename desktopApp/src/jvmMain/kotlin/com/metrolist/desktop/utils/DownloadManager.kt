@@ -61,7 +61,7 @@ data class DownloadedFile(
                         .ArtistTiny(id = null, name = artist),
                 ),
             thumbnail = thumbnailUrl,
-            duration = duration?.toLong(),
+            duration = duration,
             album = null,
         )
 }

@@ -228,7 +228,7 @@ fun PlayerMenuPanel(
                         val isDownloading =
                             currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING }
                                 ?: false
-                        if (isDownloading && currentTrack != null) {
+                        if (isDownloading) {
                             val progress = AppState.downloadProgress[currentTrack.id] ?: 0f
                             MenuActionRow(
                                 icon = Icons.Outlined.Download,
@@ -239,7 +239,7 @@ fun PlayerMenuPanel(
                             ) {
                                 onDismiss()
                             }
-                        } else if (isDownloaded && currentTrack != null) {
+                        } else if (isDownloaded) {
                             MenuActionRow(
                                 icon = Icons.Outlined.Download,
                                 title = "Remove Download",

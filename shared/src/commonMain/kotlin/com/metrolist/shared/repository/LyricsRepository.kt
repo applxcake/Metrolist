@@ -26,7 +26,7 @@ class LyricsRepository(
     ): LyricsWithProviderModel? {
         // 1. Try to load from database first
         databaseDao?.lyrics(videoId)?.firstOrNull()?.let { entity ->
-            return LyricsWithProviderModel(entity.lyrics ?: "", entity.provider)
+            return LyricsWithProviderModel(entity.lyrics, entity.provider)
         }
 
         // 2. Fetch from providers in order
@@ -45,14 +45,14 @@ class LyricsRepository(
                 )
 
                 if (result.lyrics != null) {
-                    val parsed = LyricsUtils.parseLyrics(result.lyrics!!)
+                    val parsed = LyricsUtils.parseLyrics(result.lyrics)
                     val hasWordSync = parsed.any { it.words != null }
 
                     if (hasWordSync) {
-                        bestResult = LyricsWithProviderModel(result.lyrics!!, result.provider)
+                        bestResult = LyricsWithProviderModel(result.lyrics, result.provider)
                         break // Found best possible lyrics
                     } else if (fallbackResult == null) {
-                        fallbackResult = LyricsWithProviderModel(result.lyrics!!, result.provider)
+                        fallbackResult = LyricsWithProviderModel(result.lyrics, result.provider)
                     }
                 }
             } catch (e: Exception) {
@@ -67,7 +67,7 @@ class LyricsRepository(
             databaseDao.upsert(
                 LyricsEntity(
                     id = videoId,
-                    lyrics = finalResult.lyrics ?: "",
+                    lyrics = finalResult.lyrics,
                     provider = finalResult.provider
                 )
             )

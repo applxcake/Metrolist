@@ -1,6 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 data class PlaybackResource(
     val videoId: String,

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
@@ -55,11 +56,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +76,7 @@ import com.metrolist.desktop.listentogether.ListenTogetherServers
 import com.metrolist.desktop.listentogether.LogEntry
 import com.metrolist.desktop.listentogether.LogLevel
 import com.metrolist.desktop.state.AppState
+import kotlinx.coroutines.launch
 
 
 @Composable
@@ -333,7 +339,7 @@ fun ListenTogetherSettingsScreen() {
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.List,
+                            Icons.AutoMirrored.Filled.List,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
@@ -421,7 +427,7 @@ fun ListenTogetherSettings(
                     ),
                 actions = {
                     IconButton(onClick = { showLogsDialog = true }) {
-                        Icon(Icons.Default.List, contentDescription = "View Logs")
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "View Logs")
                     }
                 },
             )
@@ -712,13 +718,15 @@ private fun SettingsSwitchItem(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun LogsDialog(
     manager: ListenTogetherManager,
     onDismiss: () -> Unit,
 ) {
     val logs by manager.logs.collectAsState()
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current
+    val scope = rememberCoroutineScope()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -754,7 +762,9 @@ private fun LogsDialog(
                                     logs.joinToString("\n") { entry ->
                                         "[${entry.timestamp}] ${entry.level}: ${entry.message}${entry.details?.let { " - $it" } ?: ""}"
                                     }
-                                clipboardManager.setText(AnnotatedString(logText))
+                                scope.launch {
+                                    clipboardManager.setClipEntry(ClipEntry(AnnotatedString(logText)))
+                                }
                             },
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = "Copy All")

@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -373,6 +374,7 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                 }
             }
 
+            /* TODO: do not use this deprecated component */
             ClickableText(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -605,6 +607,7 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     }
                 }
 
+                /* TODO: dont use deprecated text */
                 ClickableText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),

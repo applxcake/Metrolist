@@ -6,6 +6,7 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.AppState
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -113,7 +114,7 @@ object TrayManager {
                 osName.contains("windows") -> {
                     // Check Windows registry for theme setting
                     val result = Runtime.getRuntime()
-                        .exec("reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme")
+                        .exec(arrayOf("reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme"))
                         .inputStream.bufferedReader().readText()
 
                     result.contains("0x0") // Dark theme = 0, Light theme = 1
@@ -122,7 +123,7 @@ object TrayManager {
                 osName.contains("mac") -> {
                     // Check macOS appearance
                     val result = Runtime.getRuntime()
-                        .exec("defaults read -g AppleInterfaceStyle")
+                        .exec(arrayOf("defaults read -g AppleInterfaceStyle"))
                         .inputStream.bufferedReader().readText()
 
                     result.trim().equals("Dark", ignoreCase = true)
@@ -492,8 +493,8 @@ object TrayManager {
             menuWindow.pack()
             val mw = menuWindow.preferredSize.width
             val mh = menuWindow.preferredSize.height
-            val locX = p.x.toInt() - mw / 2
-            val locY = p.y.toInt() - mh / 2
+            val locX = p.x - mw / 2
+            val locY = p.y - mh / 2
             menuWindow.location = Point(locX, locY)
             // Show the window and request focus so WindowFocusListener receives focus loss when user clicks elsewhere
             try {
@@ -548,7 +549,7 @@ object TrayManager {
                         } catch (_: Exception) {
                         }
                         try {
-                            if (awtListener != null) java.awt.Toolkit.getDefaultToolkit()
+                            java.awt.Toolkit.getDefaultToolkit()
                                 .removeAWTEventListener(awtListener)
                         } catch (_: Exception) {
                         }
@@ -610,6 +611,7 @@ object TrayManager {
     /**
      * Toggle main window visibility
      */
+    @OptIn(DelicateCoroutinesApi::class)
     private fun toggleWindowVisibility() {
         window?.let { win ->
             GlobalScope.launch(Dispatchers.Main) {
@@ -627,6 +629,7 @@ object TrayManager {
     /**
      * Show miniplayer
      */
+    @OptIn(DelicateCoroutinesApi::class)
     private fun showMiniplayer() {
         GlobalScope.launch(Dispatchers.Main) {
             AppState.showMiniplayer = true
@@ -636,6 +639,7 @@ object TrayManager {
     /**
      * Show settings
      */
+    @OptIn(DelicateCoroutinesApi::class)
     private fun showSettings() {
         GlobalScope.launch(Dispatchers.Main) {
             AppState.showSettings = true

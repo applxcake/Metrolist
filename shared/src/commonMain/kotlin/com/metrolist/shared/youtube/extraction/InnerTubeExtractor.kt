@@ -7,8 +7,8 @@ import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
-import kotlinx.datetime.Instant
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 class InnerTubeExtractor(
     private val configParser: YtConfigParser,

@@ -73,6 +73,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -87,12 +89,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -108,6 +114,7 @@ import com.metrolist.desktop.listentogether.Suggestion
 import com.metrolist.desktop.listentogether.TrackInfo
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -136,7 +143,8 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
 
     LaunchedEffect(Unit) {
         if (savedUsername.isBlank()) {
-            val defaultName = "User_${(System.currentTimeMillis() % 10000).toString().padStart(4, '0')}"
+            val defaultName =
+                "User_${(System.currentTimeMillis() % 10000).toString().padStart(4, '0')}"
             manager.setUsername(defaultName)
         }
     }
@@ -156,7 +164,7 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        
+
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = Color.Transparent,
@@ -185,13 +193,19 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 },
                             ) {
                                 IconButton(onClick = { selectedTab = 2 }) {
-                                    Icon(Icons.Default.PersonAdd, contentDescription = "Join Requests")
+                                    Icon(
+                                        Icons.Default.PersonAdd,
+                                        contentDescription = "Join Requests"
+                                    )
                                 }
                             }
                         }
 
                         IconButton(onClick = { showLeaveDialog = true }) {
-                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Leave Room")
+                            Icon(
+                                Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = "Leave Room"
+                            )
                         }
                     }
                 }
@@ -220,19 +234,16 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
 
                     else -> {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            TabRow(
+                            SecondaryTabRow(
                                 selectedTabIndex = selectedTab,
                                 containerColor = Color.Transparent,
-                                indicator = { tabPositions ->
-                                    if (selectedTab < tabPositions.size) {
-                                        TabRowDefaults.SecondaryIndicator(
-                                            modifier =
-                                                Modifier
-                                                    .tabIndicatorOffset(tabPositions[selectedTab])
-                                                    .height(3.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
+                                indicator = {
+                                    TabRowDefaults.SecondaryIndicator(
+                                        modifier =
+                                            Modifier
+                                                .height(3.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
                                 },
                             ) {
                                 tabs.forEachIndexed { index, title ->
@@ -269,7 +280,10 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 }
 
                                 2 -> {
-                                    if (isHost) RequestsTab(manager = manager) else RoomTab(manager, isHost)
+                                    if (isHost) RequestsTab(manager = manager) else RoomTab(
+                                        manager,
+                                        isHost
+                                    )
                                 }
                             }
                         }
@@ -576,6 +590,7 @@ private fun ListenTogetherWelcomeScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun RoomTab(
     manager: ListenTogetherManager,
@@ -583,7 +598,8 @@ private fun RoomTab(
 ) {
     val roomState by manager.roomState.collectAsState()
     val connectionState by manager.connectionState.collectAsState()
-    val clipboardManager = LocalClipboardManager.current
+    val clipboardManager = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     var codeCopied by remember { mutableStateOf(false) }
 
     Column(
@@ -644,7 +660,9 @@ private fun RoomTab(
 
                     IconButton(
                         onClick = {
-                            clipboardManager.setText(AnnotatedString(roomState?.roomCode ?: ""))
+                            scope.launch {
+                                clipboardManager.setClipEntry(ClipEntry(AnnotatedString(roomState?.roomCode ?: "")))
+                            }
                             codeCopied = true
                         },
                     ) {
@@ -1366,7 +1384,11 @@ private fun SuggestionCard(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(onClick = onApprove) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("Add to Queue")
                 }
