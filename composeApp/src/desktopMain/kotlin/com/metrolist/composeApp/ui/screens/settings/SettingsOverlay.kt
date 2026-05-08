@@ -136,9 +136,13 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
             ) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.width(
-                            280.dp,
-                        ).fillMaxHeight().background(colorScheme.surfaceContainerLowest).padding(16.dp),
+                        modifier =
+                            Modifier
+                                .width(
+                                    280.dp,
+                                ).fillMaxHeight()
+                                .background(colorScheme.surfaceContainerLowest)
+                                .padding(16.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -181,9 +185,10 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                     androidx.compose.foundation.text.BasicTextField(
                                         value = searchQuery,
                                         onValueChange = { searchQuery = it },
-                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                            color = colorScheme.onSurface,
-                                        ),
+                                        textStyle =
+                                            MaterialTheme.typography.bodyMedium.copy(
+                                                color = colorScheme.onSurface,
+                                            ),
                                         modifier = Modifier.fillMaxSize(),
                                         singleLine = true,
                                         cursorBrush = SolidColor(colorScheme.primary),
@@ -214,14 +219,14 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 )
 
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable {
-                                            selectedSection = section
-                                            searchQuery = ""
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                selectedSection = section
+                                                searchQuery = ""
+                                            }.padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
@@ -270,21 +275,26 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                                 animationSpec = tween(300, easing = FastOutSlowInEasing),
                                                 initialOffsetY = { if (isForward) it else -it },
                                             ) + fadeIn(animationSpec = tween(300))
-                                            ) togetherWith (
+                                        ) togetherWith (
                                             slideOutVertically(
                                                 animationSpec = tween(300, easing = FastOutSlowInEasing),
                                                 targetOffsetY = { if (isForward) -it else it },
                                             ) + fadeOut(animationSpec = tween(200))
-                                            )
+                                        )
                                     },
                                     label = "settingsContent",
                                 ) { section ->
                                     when (section) {
-                                        SettingsSection.APPEARANCE -> AppearanceSettingsScreen(
-                                            colorScheme = colorScheme,
-                                            onNavigateToTheme = { AppState.showThemeSettings = true },
-                                        )
-                                        else -> section.screen(colorScheme)
+                                        SettingsSection.APPEARANCE -> {
+                                            AppearanceSettingsScreen(
+                                                colorScheme = colorScheme,
+                                                onNavigateToTheme = { AppState.showThemeSettings = true },
+                                            )
+                                        }
+
+                                        else -> {
+                                            section.screen(colorScheme)
+                                        }
                                     }
                                 }
                             }

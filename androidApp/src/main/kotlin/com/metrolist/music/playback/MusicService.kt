@@ -68,7 +68,9 @@ import java.net.UnknownHostException
 import kotlin.time.Clock
 
 @UnstableApi
-class MusicService : MediaSessionService(), KoinComponent {
+class MusicService :
+    MediaSessionService(),
+    KoinComponent {
     companion object {
         private const val TAG = "MusicService"
         const val ACTION_PLAY = "action_play"
@@ -140,17 +142,14 @@ class MusicService : MediaSessionService(), KoinComponent {
         fun getService(): MusicService = this@MusicService
     }
 
-    override fun onBind(intent: Intent): IBinder? {
-        return if (intent.getBooleanExtra("internal_bind", false)) {
+    override fun onBind(intent: Intent): IBinder? =
+        if (intent.getBooleanExtra("internal_bind", false)) {
             binder
         } else {
             super.onBind(intent)
         }
-    }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
-        return mediaSession
-    }
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onCreate() {
         super.onCreate()
@@ -189,7 +188,8 @@ class MusicService : MediaSessionService(), KoinComponent {
                     player.play(song, resource, currentPos)
                 } catch (e: Exception) {
                     Timber.tag(TAG).e(e, "refresh failed videoId=%s", failure.videoId)
-                    Timber.tag("MusicService")
+                    Timber
+                        .tag("MusicService")
                         .e(e, "Failed to refresh stream for ${failure.videoId}")
                     showPlaybackErrorToast(reasonFromThrowable(e))
                 }
@@ -211,7 +211,11 @@ class MusicService : MediaSessionService(), KoinComponent {
         Timber.tag(TAG).d("onCreate service init complete")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         super.onStartCommand(intent, flags, startId)
         when (intent?.action) {
             ACTION_PLAY -> player.resume()
@@ -225,20 +229,24 @@ class MusicService : MediaSessionService(), KoinComponent {
     private fun setupMediaSession() {
         val exoPlayer = player.exoPlayerInstance ?: return
 
-        val sessionActivityPendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val sessionActivityPendingIntent =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
 
-        mediaSession = MediaSession.Builder(this, exoPlayer)
-            .setSessionActivity(sessionActivityPendingIntent)
-            .setCallback(object : MediaSession.Callback {
-            })
-            .build()
+        mediaSession =
+            MediaSession
+                .Builder(this, exoPlayer)
+                .setSessionActivity(sessionActivityPendingIntent)
+                .setCallback(
+                    object : MediaSession.Callback {
+                    },
+                ).build()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -250,67 +258,81 @@ class MusicService : MediaSessionService(), KoinComponent {
 
     private fun startDiscordPresenceObserver() {
         discordPresenceObserverJob?.cancel()
-        discordPresenceObserverJob = discordScope.launch {
-            combine(
-                player.currentSong.filterNotNull(),
-                player.isPlaying,
-                player.duration
-            ) { song, isPlaying, duration ->
-                Triple(song, isPlaying, duration)
-            }.distinctUntilChanged().collectLatest { (song, isPlaying, duration) ->
-                if (!isPlaying) {
-                    pauseToleranceJob?.cancel()
-                    sendPresenceUpdate(song, duration, paused = true)
-                    pauseToleranceJob = discordScope.launch {
-                        delay(PAUSE_TOLERANCE_MS)
-                        discordClient?.clearPresence()
+        discordPresenceObserverJob =
+            discordScope.launch {
+                combine(
+                    player.currentSong.filterNotNull(),
+                    player.isPlaying,
+                    player.duration,
+                ) { song, isPlaying, duration ->
+                    Triple(song, isPlaying, duration)
+                }.distinctUntilChanged().collectLatest { (song, isPlaying, duration) ->
+                    if (!isPlaying) {
+                        pauseToleranceJob?.cancel()
+                        sendPresenceUpdate(song, duration, paused = true)
+                        pauseToleranceJob =
+                            discordScope.launch {
+                                delay(PAUSE_TOLERANCE_MS)
+                                discordClient?.clearPresence()
+                            }
+                    } else {
+                        pauseToleranceJob?.cancel()
+                        sendPresenceUpdate(song, duration, paused = false)
                     }
-                } else {
-                    pauseToleranceJob?.cancel()
-                    sendPresenceUpdate(song, duration, paused = false)
                 }
             }
-        }
     }
 
-    private fun sendPresenceUpdate(song: SongItem, duration: Long, paused: Boolean) {
+    private fun sendPresenceUpdate(
+        song: SongItem,
+        duration: Long,
+        paused: Boolean,
+    ) {
         val client = discordClient ?: return
 
         discordUpdateJob?.cancel()
-        discordUpdateJob = discordScope.launch {
-            try {
-                val currentPosition = player.currentPosition.value
-                Timber.tag("DiscordRPC")
-                    .d("Updating presence: ${song.title} by ${song.artists.joinToString(", ") { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)")
+        discordUpdateJob =
+            discordScope.launch {
+                try {
+                    val currentPosition = player.currentPosition.value
+                    Timber
+                        .tag("DiscordRPC")
+                        .d(
+                            "Updating presence: ${song.title} by ${song.artists.joinToString(
+                                ", ",
+                            ) { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)",
+                        )
 
-                val activity = DiscordPresenceMapper.mapToActivity(
-                    song = song,
-                    currentPositionMs = currentPosition,
-                    durationMs = duration,
-                    paused = paused
-                )
-                client.updatePresence(activity)
-            } catch (e: Exception) {
-                Timber.tag("DiscordRPC").e(e, "Failed to update presence")
+                    val activity =
+                        DiscordPresenceMapper.mapToActivity(
+                            song = song,
+                            currentPositionMs = currentPosition,
+                            durationMs = duration,
+                            paused = paused,
+                        )
+                    client.updatePresence(activity)
+                } catch (e: Exception) {
+                    Timber.tag("DiscordRPC").e(e, "Failed to update presence")
+                }
             }
-        }
     }
 
     private fun startDiscordPreferenceWatcher() {
         discordPreferenceJob?.cancel()
-        discordPreferenceJob = discordScope.launch {
-            dataStore.data
-                .filterNotNull()
-                .map { it[EnableDiscordRPCKey] ?: false }
-                .distinctUntilChanged()
-                .collectLatest { enabled ->
-                    if (enabled && discordClient == null) {
-                        waitForTokenAndConnect()
-                    } else if (!enabled) {
-                        disconnectDiscordClient()
+        discordPreferenceJob =
+            discordScope.launch {
+                dataStore.data
+                    .filterNotNull()
+                    .map { it[EnableDiscordRPCKey] ?: false }
+                    .distinctUntilChanged()
+                    .collectLatest { enabled ->
+                        if (enabled && discordClient == null) {
+                            waitForTokenAndConnect()
+                        } else if (!enabled) {
+                            disconnectDiscordClient()
+                        }
                     }
-                }
-        }
+            }
     }
 
     private suspend fun waitForTokenAndConnect() {
@@ -441,7 +463,10 @@ class MusicService : MediaSessionService(), KoinComponent {
         player.release()
     }
 
-    fun playSong(song: SongItem, resource: PlaybackResource) {
+    fun playSong(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
         Timber.tag(TAG).d(
@@ -458,7 +483,10 @@ class MusicService : MediaSessionService(), KoinComponent {
         )
     }
 
-    fun playSong(song: SongItem, url: String) {
+    fun playSong(
+        song: SongItem,
+        url: String,
+    ) {
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
             Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
@@ -532,25 +560,26 @@ class MusicService : MediaSessionService(), KoinComponent {
             )
 
             queuePopulationJob?.cancel()
-            queuePopulationJob = serviceScope.launch {
-                withQueueLoading {
-                    isPopulatingInitialQueue = true
-                    try {
-                        appendRemainingQueueItems(
-                            songs = songs,
-                            seedOriginalIndex = seed.originalIndex,
-                            queueStartTimeMs = queueStart,
-                            sessionId = sessionId,
-                        )
-                    } finally {
-                        isPopulatingInitialQueue = false
+            queuePopulationJob =
+                serviceScope.launch {
+                    withQueueLoading {
+                        isPopulatingInitialQueue = true
+                        try {
+                            appendRemainingQueueItems(
+                                songs = songs,
+                                seedOriginalIndex = seed.originalIndex,
+                                queueStartTimeMs = queueStart,
+                                sessionId = sessionId,
+                            )
+                        } finally {
+                            isPopulatingInitialQueue = false
+                        }
                     }
+                    maybeRequestQueuePrefetch(
+                        sessionId = sessionId,
+                        reason = "playQueue-initial-population",
+                    )
                 }
-                maybeRequestQueuePrefetch(
-                    sessionId = sessionId,
-                    reason = "playQueue-initial-population",
-                )
-            }
 
             bootstrapRecommendationsForSession(
                 sessionId = sessionId,
@@ -560,11 +589,12 @@ class MusicService : MediaSessionService(), KoinComponent {
         }
     }
 
-    private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult {
-        return fetchPlaybackResource(song.id, song.toContentHints())
-    }
+    private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult = fetchPlaybackResource(song.id, song.toContentHints())
 
-    private suspend fun resolveQueueSeed(songs: List<SongItem>, startIndex: Int): QueueSeedResult? {
+    private suspend fun resolveQueueSeed(
+        songs: List<SongItem>,
+        startIndex: Int,
+    ): QueueSeedResult? {
         if (songs.isEmpty()) return null
 
         val boundedStartIndex = startIndex.coerceIn(0, songs.lastIndex)
@@ -652,7 +682,10 @@ class MusicService : MediaSessionService(), KoinComponent {
 
         exoPlayer.addListener(
             object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int,
+                ) {
                     // Record playback for the previous song before switching
                     recordPlaybackEvent()
                     resetPlaybackTracking(mediaItem?.mediaId)
@@ -738,8 +771,9 @@ class MusicService : MediaSessionService(), KoinComponent {
 
             if (syncToYouTube) {
                 try {
-                    val trackingUrl = player.currentPlaybackResource?.playbackTrackingUrl
-                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                    val trackingUrl =
+                        player.currentPlaybackResource?.playbackTrackingUrl
+                            ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
                     if (!trackingUrl.isNullOrBlank()) {
                         GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
                         Timber.tag(TAG).d("Synced playback to YouTube history songId=%s", songId)
@@ -756,14 +790,15 @@ class MusicService : MediaSessionService(), KoinComponent {
 
     private fun startPlaybackHistoryMonitor() {
         if (playbackHistoryJob?.isActive == true) return
-        playbackHistoryJob = serviceScope.launch {
-            while (isActive) {
-                if (isCurrentlyPlaying && !hasRecordedPlaybackEvent) {
-                    recordPlaybackEvent()
+        playbackHistoryJob =
+            serviceScope.launch {
+                while (isActive) {
+                    if (isCurrentlyPlaying && !hasRecordedPlaybackEvent) {
+                        recordPlaybackEvent()
+                    }
+                    delay(HISTORY_RECORD_INTERVAL_MS)
                 }
-                delay(HISTORY_RECORD_INTERVAL_MS)
             }
-        }
     }
 
     private fun stopPlaybackHistoryMonitor() {
@@ -774,7 +809,7 @@ class MusicService : MediaSessionService(), KoinComponent {
     private suspend fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =
         try {
             com.metrolist.shared.youtube.playback.AudioQuality.valueOf(
-                dataStore.data.first()[AudioQualityKey] ?: "AUTO"
+                dataStore.data.first()[AudioQualityKey] ?: "AUTO",
             )
         } catch (_: Exception) {
             com.metrolist.shared.youtube.playback.AudioQuality.AUTO
@@ -785,12 +820,13 @@ class MusicService : MediaSessionService(), KoinComponent {
         if (sessionId <= 0L) return
         if (recommendationPrefetchJob?.isActive == true) return
 
-        recommendationPrefetchJob = serviceScope.launch {
-            maybeRequestQueuePrefetch(
-                sessionId = sessionId,
-                reason = reason,
-            )
-        }
+        recommendationPrefetchJob =
+            serviceScope.launch {
+                maybeRequestQueuePrefetch(
+                    sessionId = sessionId,
+                    reason = reason,
+                )
+            }
     }
 
     private fun resetQueueSession(
@@ -836,41 +872,43 @@ class MusicService : MediaSessionService(), KoinComponent {
         reason: String,
     ) {
         recommendationBootstrapJob?.cancel()
-        recommendationBootstrapJob = serviceScope.launch {
-            if (!isSimilarContentEnabled()) {
-                Timber.tag(TAG).d("recommendation bootstrap skipped: similar content disabled")
-                return@launch
-            }
-
-            val radioSongs = withQueueLoading {
-                withContext(Dispatchers.IO) {
-                    GlobalYouTubeRepository.instance.startRadio(seedSongId)
+        recommendationBootstrapJob =
+            serviceScope.launch {
+                if (!isSimilarContentEnabled()) {
+                    Timber.tag(TAG).d("recommendation bootstrap skipped: similar content disabled")
+                    return@launch
                 }
+
+                val radioSongs =
+                    withQueueLoading {
+                        withContext(Dispatchers.IO) {
+                            GlobalYouTubeRepository.instance.startRadio(seedSongId)
+                        }
+                    }
+                if (sessionId != queueSessionId) return@launch
+
+                recommendationSeedSongId = seedSongId
+                recommendationPool =
+                    radioSongs
+                        .asSequence()
+                        .filter { it.id.isNotBlank() }
+                        .filterNot { queuedSongIds.contains(it.id) }
+                        .distinctBy { it.id }
+                        .toList()
+                recommendationCursor = 0
+
+                Timber.tag(TAG).d(
+                    "recommendation bootstrap complete seedSongId=%s size=%d reason=%s",
+                    seedSongId,
+                    recommendationPool.size,
+                    reason,
+                )
+
+                maybeRequestQueuePrefetch(
+                    sessionId = sessionId,
+                    reason = "bootstrap:$reason",
+                )
             }
-            if (sessionId != queueSessionId) return@launch
-
-            recommendationSeedSongId = seedSongId
-            recommendationPool =
-                radioSongs
-                    .asSequence()
-                    .filter { it.id.isNotBlank() }
-                    .filterNot { queuedSongIds.contains(it.id) }
-                    .distinctBy { it.id }
-                    .toList()
-            recommendationCursor = 0
-
-            Timber.tag(TAG).d(
-                "recommendation bootstrap complete seedSongId=%s size=%d reason=%s",
-                seedSongId,
-                recommendationPool.size,
-                reason,
-            )
-
-            maybeRequestQueuePrefetch(
-                sessionId = sessionId,
-                reason = "bootstrap:$reason",
-            )
-        }
     }
 
     private suspend fun maybeRequestQueuePrefetch(
@@ -923,11 +961,12 @@ class MusicService : MediaSessionService(), KoinComponent {
 
         val seedSongId = player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
 
-        val radioSongs = withQueueLoading {
-            withContext(Dispatchers.IO) {
-                GlobalYouTubeRepository.instance.startRadio(seedSongId)
+        val radioSongs =
+            withQueueLoading {
+                withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.startRadio(seedSongId)
+                }
             }
-        }
         if (sessionId != queueSessionId) return false
 
         recommendationSeedSongId = seedSongId
@@ -1010,93 +1049,129 @@ class MusicService : MediaSessionService(), KoinComponent {
         return preferences[SimilarContent] ?: true
     }
 
-    private fun buildStreamMediaItem(song: SongItem, resource: PlaybackResource): MediaItem {
-        return MediaItem.Builder()
+    private fun buildStreamMediaItem(
+        song: SongItem,
+        resource: PlaybackResource,
+    ): MediaItem =
+        MediaItem
+            .Builder()
             .setMediaId(song.id)
             .setUri(resource.url)
             .setMediaMetadata(
-                androidx.media3.common.MediaMetadata.Builder()
+                androidx.media3.common.MediaMetadata
+                    .Builder()
                     .setTitle(song.title)
                     .setArtist(song.artists.joinToString(", ") { it.name })
                     .setAlbumTitle(song.album?.name)
                     .setArtworkUri(song.thumbnail?.toUri())
-                    .build()
-            )
-            .build()
-    }
+                    .build(),
+            ).build()
 
     private suspend fun fetchPlaybackResource(videoId: String): PlaybackFetchResult {
         val currentSong = player.currentSong.value
-        val hints = if (currentSong?.id == videoId) currentSong.toContentHints() else com.metrolist.shared.youtube.extraction.models.ContentHints()
+        val hints =
+            if (currentSong?.id ==
+                videoId
+            ) {
+                currentSong.toContentHints()
+            } else {
+                com.metrolist.shared.youtube.extraction.models
+                    .ContentHints()
+            }
         return fetchPlaybackResource(videoId, hints)
     }
 
     private suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
-    ): PlaybackFetchResult = withContext(Dispatchers.IO) {
-        val startTime = SystemClock.elapsedRealtime()
-        try {
-            val resolver = GlobalYouTubeRepository.streamResolver
-            if (resolver != null) {
-                val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
-                Timber.tag(TAG).d(
-                    "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
-                    videoId,
-                    SystemClock.elapsedRealtime() - startTime,
-                    resource.headers.size,
-                )
-                PlaybackFetchResult(resource = resource)
-            } else {
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                val resource = url?.let {
+    ): PlaybackFetchResult =
+        withContext(Dispatchers.IO) {
+            val startTime = SystemClock.elapsedRealtime()
+            try {
+                val resolver = GlobalYouTubeRepository.streamResolver
+                if (resolver != null) {
+                    val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
                     Timber.tag(TAG).d(
-                        "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
+                        "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
                         videoId,
                         SystemClock.elapsedRealtime() - startTime,
+                        resource.headers.size,
                     )
-                    PlaybackResource(
-                        videoId = videoId,
-                        url = it,
-                        headers = emptyMap(),
-                        loudnessDb = null,
-                        expiresAt = null
-                    )
+                    PlaybackFetchResult(resource = resource)
+                } else {
+                    val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                    val resource =
+                        url?.let {
+                            Timber.tag(TAG).d(
+                                "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
+                                videoId,
+                                SystemClock.elapsedRealtime() - startTime,
+                            )
+                            PlaybackResource(
+                                videoId = videoId,
+                                url = it,
+                                headers = emptyMap(),
+                                loudnessDb = null,
+                                expiresAt = null,
+                            )
+                        }
+                    if (resource !=
+                        null
+                    ) {
+                        PlaybackFetchResult(resource = resource)
+                    } else {
+                        PlaybackFetchResult(errorReason = "No stream URL returned for this track.")
+                    }
                 }
-                if (resource != null) PlaybackFetchResult(resource = resource) else PlaybackFetchResult(errorReason = "No stream URL returned for this track.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val reason = reasonFromThrowable(e)
+                Timber.tag(TAG).e(
+                    e,
+                    "fetchPlaybackResource failed videoId=%s elapsed=%dms",
+                    videoId,
+                    SystemClock.elapsedRealtime() - startTime,
+                )
+                Timber.tag("MusicService").e(e, "Failed to fetch playback resource for $videoId")
+                PlaybackFetchResult(errorReason = reason)
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val reason = reasonFromThrowable(e)
-            Timber.tag(TAG).e(e, "fetchPlaybackResource failed videoId=%s elapsed=%dms",
-                videoId,
-                SystemClock.elapsedRealtime() - startTime)
-            Timber.tag("MusicService").e(e, "Failed to fetch playback resource for $videoId")
-            PlaybackFetchResult(errorReason = reason)
         }
-    }
 
     private fun showPlaybackErrorToast(reason: String) {
-        Toast.makeText(
-            applicationContext,
-            "Playback error: $reason",
-            Toast.LENGTH_LONG,
-        ).show()
+        Toast
+            .makeText(
+                applicationContext,
+                "Playback error: $reason",
+                Toast.LENGTH_LONG,
+            ).show()
     }
 
     private fun reasonFromThrowable(error: Throwable): String =
         when (error) {
-            is StreamResolveException ->
+            is StreamResolveException -> {
                 when (error.reason) {
                     StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> "Explicit content is not supported yet."
                     StreamResolveException.Reason.NO_PLAYABLE_STREAM -> "No playable audio stream was found."
                     StreamResolveException.Reason.NETWORK -> "Could not reach YouTube to fetch stream data."
                     StreamResolveException.Reason.UNKNOWN -> "Unknown stream resolution error."
                 }
-            is UnknownHostException -> "No internet connection."
-            is SocketTimeoutException -> "Connection timed out while loading audio."
-            is IOException -> "Network I/O error while loading audio."
-            else -> error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+            }
+
+            is UnknownHostException -> {
+                "No internet connection."
+            }
+
+            is SocketTimeoutException -> {
+                "Connection timed out while loading audio."
+            }
+
+            is IOException -> {
+                "Network I/O error while loading audio."
+            }
+
+            else -> {
+                error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
+            }
         }
 }

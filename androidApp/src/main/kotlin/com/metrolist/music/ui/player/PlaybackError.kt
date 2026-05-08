@@ -40,40 +40,42 @@ fun PlaybackError(
     retry: () -> Unit,
 ) {
     // Build detailed error info for debugging
-    val rawErrorMessage = error.cause?.cause?.message 
-        ?: error.cause?.message 
-        ?: error.message 
-        ?: stringResource(R.string.error_unknown)
-    
+    val rawErrorMessage =
+        error.cause?.cause?.message
+            ?: error.cause?.message
+            ?: error.message
+            ?: stringResource(R.string.error_unknown)
+
     val errorMessage = rawErrorMessage
-    
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
     ) {
         // Error icon
         Icon(
             painter = painterResource(R.drawable.error),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(48.dp),
         )
-        
+
         Spacer(modifier = Modifier.height(12.dp))
-        
+
         // Main error message
         Text(
             text = stringResource(R.string.error_playback_failed),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         // Error details
         Text(
             text = errorMessage,
@@ -81,36 +83,38 @@ fun PlaybackError(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
         )
-        
+
         Spacer(modifier = Modifier.height(4.dp))
-        
+
         // Error code
         Text(
             text = "Code: ${getErrorCodeName(error.errorCode)} (${error.errorCode})",
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp
-            ),
+            style =
+                MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                ),
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Retry button
         Button(
             onClick = retry,
             shape = RoundedCornerShape(20.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            )
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                ),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Replay,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(text = stringResource(R.string.retry))
@@ -121,8 +125,8 @@ fun PlaybackError(
 /**
  * Get human-readable error code name from PlaybackException error code
  */
-private fun getErrorCodeName(errorCode: Int): String {
-    return when (errorCode) {
+private fun getErrorCodeName(errorCode: Int): String =
+    when (errorCode) {
         PlaybackException.ERROR_CODE_UNSPECIFIED -> "UNSPECIFIED"
         PlaybackException.ERROR_CODE_REMOTE_ERROR -> "REMOTE_ERROR"
         PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "BEHIND_LIVE_WINDOW"
@@ -159,4 +163,3 @@ private fun getErrorCodeName(errorCode: Int): String {
         PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED -> "DRM_LICENSE_EXPIRED"
         else -> "UNKNOWN_ERROR_$errorCode"
     }
-}

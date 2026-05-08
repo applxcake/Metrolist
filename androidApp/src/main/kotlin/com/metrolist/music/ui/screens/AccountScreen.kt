@@ -68,7 +68,7 @@ import org.koin.androidx.compose.koinViewModel
 fun AccountScreen(
     onNavigateBack: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    viewModel: AccountViewModel = koinViewModel()
+    viewModel: AccountViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val authManager = AuthManager(context)

@@ -12,11 +12,11 @@ fun formatFileSize(sizeBytes: Long): String {
     if (sizeBytes == 0L) return "0 B"
     val prefix = if (sizeBytes < 0) "-" else ""
     val bytes = sizeBytes.absoluteValue
-    
+
     val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB")
     val exp = (Math.log(bytes.toDouble()) / Math.log(1024.0)).toInt().coerceIn(0, units.size - 1)
     val value = bytes / Math.pow(1024.0, exp.toDouble())
-    
+
     val df = DecimalFormat("#.##")
     return "$prefix${df.format(value)} ${units[exp]}"
 }

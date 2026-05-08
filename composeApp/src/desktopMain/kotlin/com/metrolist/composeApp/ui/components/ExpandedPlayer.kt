@@ -143,9 +143,10 @@ fun ExpandedPlayerView(
 
     // Full-screen overlay that completely covers everything including top bar
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val width = maxWidth
@@ -156,10 +157,11 @@ fun ExpandedPlayerView(
             when (playerBackgroundStyle) {
                 PlayerBackgroundStyle.BLURRED_ARTWORK -> {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(60.dp)
-                            .scale(1.2f),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .blur(60.dp)
+                                .scale(1.2f),
                     ) {
                         AsyncImage(
                             url = currentTrack?.thumbnail ?: "",
@@ -169,36 +171,39 @@ fun ExpandedPlayerView(
                     }
 
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.5f)),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.5f)),
                     )
                 }
 
                 PlayerBackgroundStyle.GRADIENT -> {
                     // Use extracted gradient colors or fallback to seed color gradient
-                    val colors = remember(gradientColors, seedColor) {
-                        if (gradientColors.isNotEmpty()) {
-                            gradientColors
-                        } else {
-                            PlayerColorExtractor.getGradientColors(seedColor)
+                    val colors =
+                        remember(gradientColors, seedColor) {
+                            if (gradientColors.isNotEmpty()) {
+                                gradientColors
+                            } else {
+                                PlayerColorExtractor.getGradientColors(seedColor)
+                            }
                         }
-                    }
 
                     if (colors.isNotEmpty()) {
-                        val gradientColorStops = if (colors.size >= 3) {
-                            arrayOf(
-                                0.0f to colors[0],
-                                0.5f to colors[1],
-                                1.0f to colors[2],
-                            )
-                        } else {
-                            arrayOf(
-                                0.0f to colors[0],
-                                0.6f to colors[0].copy(alpha = 0.7f),
-                                1.0f to Color.Black,
-                            )
-                        }
+                        val gradientColorStops =
+                            if (colors.size >= 3) {
+                                arrayOf(
+                                    0.0f to colors[0],
+                                    0.5f to colors[1],
+                                    1.0f to colors[2],
+                                )
+                            } else {
+                                arrayOf(
+                                    0.0f to colors[0],
+                                    0.6f to colors[0].copy(alpha = 0.7f),
+                                    1.0f to Color.Black,
+                                )
+                            }
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -210,23 +215,25 @@ fun ExpandedPlayerView(
 
                 PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
                     // Use extracted gradient colors or fallback to seed color gradient
-                    val colors = remember(gradientColors, seedColor) {
-                        if (gradientColors.isNotEmpty()) {
-                            gradientColors
-                        } else {
-                            PlayerColorExtractor.getGradientColors(seedColor)
+                    val colors =
+                        remember(gradientColors, seedColor) {
+                            if (gradientColors.isNotEmpty()) {
+                                gradientColors
+                            } else {
+                                PlayerColorExtractor.getGradientColors(seedColor)
+                            }
                         }
-                    }
 
                     if (colors.isNotEmpty()) {
                         val transition = rememberInfiniteTransition(label = "animatedGradient")
                         val phase by transition.animateFloat(
                             initialValue = 0f,
                             targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
-                                AnimationRepeatMode.Reverse,
-                            ),
+                            animationSpec =
+                                infiniteRepeatable(
+                                    tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
+                                    AnimationRepeatMode.Reverse,
+                                ),
                             label = "phase",
                         )
 
@@ -239,14 +246,14 @@ fun ExpandedPlayerView(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to color1.copy(alpha = 0.5f + phase * 0.5f),
-                                            0.5f to color2.copy(alpha = 0.7f + phase * 0.3f),
-                                            1.0f to color3,
-                                        ),
+                                        colorStops =
+                                            arrayOf(
+                                                0.0f to color1.copy(alpha = 0.5f + phase * 0.5f),
+                                                0.5f to color2.copy(alpha = 0.7f + phase * 0.3f),
+                                                1.0f to color3,
+                                            ),
                                     ),
-                                )
-                                .background(Color.Black.copy(alpha = 0.2f)),
+                                ).background(Color.Black.copy(alpha = 0.2f)),
                         )
                     }
                 }
@@ -257,30 +264,34 @@ fun ExpandedPlayerView(
             // ========================================
             if (isWide) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 32.dp, vertical = 24.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp, vertical = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .weight(1f) // Takes 50% of screen
-                            .fillMaxHeight(),
+                        modifier =
+                            Modifier
+                                .weight(1f) // Takes 50% of screen
+                                .fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.8f)
-                                .aspectRatio(1f),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(0.8f)
+                                    .aspectRatio(1f),
                             contentAlignment = Alignment.Center,
                         ) {
                             AsyncImage(
                                 url = currentTrack?.thumbnail ?: "",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .shadow(24.dp, RoundedCornerShape(16.dp)),
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .shadow(24.dp, RoundedCornerShape(16.dp)),
                                 extractColor = true,
                             )
                         }
@@ -400,22 +411,46 @@ fun ExpandedPlayerView(
                         val expandedIsPlayPausePressed by expandedPlayPauseInteractionSource.collectIsPressedAsState()
 
                         val expandedPlayPauseWeight by animateFloatAsState(
-                            targetValue = if (expandedIsPlayPausePressed) 2.2f else if (expandedIsBackPressed || expandedIsNextPressed) 1.2f else 1.8f,
+                            targetValue =
+                                if (expandedIsPlayPausePressed) {
+                                    2.2f
+                                } else if (expandedIsBackPressed ||
+                                    expandedIsNextPressed
+                                ) {
+                                    1.2f
+                                } else {
+                                    1.8f
+                                },
                             animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                         )
                         val expandedBackButtonWeight by animateFloatAsState(
-                            targetValue = if (expandedIsBackPressed) 0.65f else if (expandedIsPlayPausePressed) 0.35f else 0.45f,
+                            targetValue =
+                                if (expandedIsBackPressed) {
+                                    0.65f
+                                } else if (expandedIsPlayPausePressed) {
+                                    0.35f
+                                } else {
+                                    0.45f
+                                },
                             animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                         )
                         val expandedNextButtonWeight by animateFloatAsState(
-                            targetValue = if (expandedIsNextPressed) 0.65f else if (expandedIsPlayPausePressed) 0.35f else 0.45f,
+                            targetValue =
+                                if (expandedIsNextPressed) {
+                                    0.65f
+                                } else if (expandedIsPlayPausePressed) {
+                                    0.35f
+                                } else {
+                                    0.45f
+                                },
                             animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                         )
 
                         Row(
-                            modifier = Modifier
-                                .width(280.dp)
-                                .wrapContentWidth(Alignment.CenterHorizontally),
+                            modifier =
+                                Modifier
+                                    .width(280.dp)
+                                    .wrapContentWidth(Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
@@ -424,14 +459,16 @@ fun ExpandedPlayerView(
                                 onClick = { AppState.skipPrevious() },
                                 shape = RoundedCornerShape(28.dp),
                                 interactionSource = expandedBackInteractionSource,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
+                                colors =
+                                    ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
                                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(52.dp)
-                                    .weight(expandedBackButtonWeight),
+                                modifier =
+                                    Modifier
+                                        .height(52.dp)
+                                        .weight(expandedBackButtonWeight),
                             ) {
                                 Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
                             }
@@ -439,25 +476,28 @@ fun ExpandedPlayerView(
                             Spacer(Modifier.width(8.dp))
 
                             // Play/Pause - pill button with weight animation
-                            val playButtonShape = if (AppState.useRoundedRectPlayButton) {
-                                RoundedCornerShape(16.dp)
-                            } else {
-                                RoundedCornerShape(28.dp)
-                            }
+                            val playButtonShape =
+                                if (AppState.useRoundedRectPlayButton) {
+                                    RoundedCornerShape(16.dp)
+                                } else {
+                                    RoundedCornerShape(28.dp)
+                                }
 
                             FilledTonalButton(
                                 onClick = { AppState.togglePlay() },
                                 shape = playButtonShape,
                                 interactionSource = expandedPlayPauseInteractionSource,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors =
+                                    ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(56.dp)
-                                    .widthIn(min = 160.dp)
-                                    .weight(expandedPlayPauseWeight),
+                                modifier =
+                                    Modifier
+                                        .height(56.dp)
+                                        .widthIn(min = 160.dp)
+                                        .weight(expandedPlayPauseWeight),
                             ) {
                                 Row(
                                     horizontalArrangement = Arrangement.Center,
@@ -485,14 +525,16 @@ fun ExpandedPlayerView(
                                 onClick = { AppState.skipNext() },
                                 shape = RoundedCornerShape(28.dp),
                                 interactionSource = expandedNextInteractionSource,
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
+                                colors =
+                                    ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
                                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                                modifier = Modifier
-                                    .height(52.dp)
-                                    .weight(expandedNextButtonWeight),
+                                modifier =
+                                    Modifier
+                                        .height(52.dp)
+                                        .weight(expandedNextButtonWeight),
                             ) {
                                 Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
                             }
@@ -500,10 +542,11 @@ fun ExpandedPlayerView(
                     }
 
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .background(Color.Transparent),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .background(Color.Transparent),
                     ) {
                         val lyricsRaw = AppState.currentLyrics ?: ""
                         val playerPos by AppState.player.currentPosition.collectAsState(0L)
@@ -537,20 +580,22 @@ fun ExpandedPlayerView(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { AppState.isExpanded = false }
-                                    .padding(4.dp),
+                                modifier =
+                                    Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { AppState.isExpanded = false }
+                                        .padding(4.dp),
                                 tint = Color.White.copy(alpha = 0.7f),
                             )
                         }
 
                         if (isSelectionMode) {
                             Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 32.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 32.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Button(
@@ -558,10 +603,11 @@ fun ExpandedPlayerView(
                                         isSelectionMode = false
                                         selectedIndices.clear()
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colorScheme.surfaceVariant,
-                                        contentColor = colorScheme.onSurfaceVariant,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.surfaceVariant,
+                                            contentColor = colorScheme.onSurfaceVariant,
+                                        ),
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
@@ -569,17 +615,20 @@ fun ExpandedPlayerView(
                                 }
                                 Button(
                                     onClick = {
-                                        val text = selectedIndices.sorted()
-                                            .mapNotNull { lyrics.getOrNull(it)?.text }
-                                            .joinToString("\n")
+                                        val text =
+                                            selectedIndices
+                                                .sorted()
+                                                .mapNotNull { lyrics.getOrNull(it)?.text }
+                                                .joinToString("\n")
                                         AppState.copyToClipboard(text)
                                         isSelectionMode = false
                                         selectedIndices.clear()
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colorScheme.primaryContainer,
-                                        contentColor = colorScheme.onPrimaryContainer,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.primaryContainer,
+                                            contentColor = colorScheme.onPrimaryContainer,
+                                        ),
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
@@ -592,9 +641,10 @@ fun ExpandedPlayerView(
             } else {
                 // Narrow: Album art on top, controls below, lyrics at bottom
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Close button (top)
@@ -615,18 +665,20 @@ fun ExpandedPlayerView(
 
                     // Album Art
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .fillMaxWidth(0.8f),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .fillMaxWidth(0.8f),
                         contentAlignment = Alignment.Center,
                     ) {
                         AsyncImage(
                             url = currentTrack?.thumbnail ?: "",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(12.dp))
-                                .shadow(24.dp, RoundedCornerShape(12.dp)),
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .shadow(24.dp, RoundedCornerShape(12.dp)),
                             extractColor = false,
                         )
                     }
@@ -669,10 +721,11 @@ fun ExpandedPlayerView(
                         }
                         FilledIconButton(
                             onClick = { AppState.togglePlay() },
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
+                            colors =
+                                IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
                         ) {
                             Icon(
                                 if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -684,11 +737,12 @@ fun ExpandedPlayerView(
                             Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         IconButton(onClick = {
-                            AppState.repeatMode = when (AppState.repeatMode) {
-                                RepeatMode.OFF -> RepeatMode.ALL
-                                RepeatMode.ALL -> RepeatMode.ONE
-                                RepeatMode.ONE -> RepeatMode.OFF
-                            }
+                            AppState.repeatMode =
+                                when (AppState.repeatMode) {
+                                    RepeatMode.OFF -> RepeatMode.ALL
+                                    RepeatMode.ALL -> RepeatMode.ONE
+                                    RepeatMode.ONE -> RepeatMode.OFF
+                                }
                         }) {
                             Icon(Icons.Outlined.Repeat, "Repeat", tint = Color.White.copy(alpha = 0.7f))
                         }
@@ -737,10 +791,11 @@ fun ExpandedPlayerView(
 
                     // Lyrics
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .background(Color.Transparent),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .background(Color.Transparent),
                     ) {
                         val lyricsRaw = AppState.currentLyrics ?: ""
                         val playerPos by AppState.player.currentPosition.collectAsState(0L)
@@ -771,9 +826,10 @@ fun ExpandedPlayerView(
 
                         if (isSelectionMode) {
                             Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(bottom = 32.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 32.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Button(
@@ -781,10 +837,11 @@ fun ExpandedPlayerView(
                                         isSelectionMode = false
                                         selectedIndices.clear()
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colorScheme.surfaceVariant,
-                                        contentColor = colorScheme.onSurfaceVariant,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.surfaceVariant,
+                                            contentColor = colorScheme.onSurfaceVariant,
+                                        ),
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
@@ -792,17 +849,20 @@ fun ExpandedPlayerView(
                                 }
                                 Button(
                                     onClick = {
-                                        val text = selectedIndices.sorted()
-                                            .mapNotNull { lyrics.getOrNull(it)?.text }
-                                            .joinToString("\n")
+                                        val text =
+                                            selectedIndices
+                                                .sorted()
+                                                .mapNotNull { lyrics.getOrNull(it)?.text }
+                                                .joinToString("\n")
                                         AppState.copyToClipboard(text)
                                         isSelectionMode = false
                                         selectedIndices.clear()
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colorScheme.primaryContainer,
-                                        contentColor = colorScheme.onPrimaryContainer,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.primaryContainer,
+                                            contentColor = colorScheme.onPrimaryContainer,
+                                        ),
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))

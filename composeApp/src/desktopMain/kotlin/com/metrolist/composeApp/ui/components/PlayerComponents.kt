@@ -159,7 +159,10 @@ private fun TopBarSearchField(
 }
 
 @Composable
-fun MiniTopBarPlayer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun MiniTopBarPlayer(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val track = AppState.currentTrack
 
     Row(
@@ -201,13 +204,17 @@ fun MiniTopBarPlayer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MiniPlayerInSidebar(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun MiniPlayerInSidebar(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val track = AppState.currentTrack
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
         shape = RoundedCornerShape(12.dp),
         color = colorScheme.surfaceContainerHigh,
     ) {

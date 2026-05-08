@@ -14,7 +14,10 @@ import androidx.compose.ui.graphics.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ContainedLoadingIndicator(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
+fun ContainedLoadingIndicator(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+) {
     LinearWavyProgressIndicator(
         modifier = modifier,
         color = color,

@@ -15,6 +15,7 @@ data class LikeBody(
     ) {
         companion object {
             fun video(id: String) = Target(videoId = id)
+
             fun playlist(id: String) = Target(playlistId = id)
         }
     }

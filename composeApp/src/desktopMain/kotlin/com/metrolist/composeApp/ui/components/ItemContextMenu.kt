@@ -28,7 +28,11 @@ private fun MenuSection(vararg items: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MenuItem(text: String, leadingIcon: ImageVector? = null, onClick: () -> Unit) {
+private fun MenuItem(
+    text: String,
+    leadingIcon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
     DropdownMenuItem(
         text = { Text(text) },
         leadingIcon = leadingIcon?.let { icon -> { Icon(icon, contentDescription = null) } },
@@ -37,7 +41,11 @@ private fun MenuItem(text: String, leadingIcon: ImageVector? = null, onClick: ()
 }
 
 @Composable
-fun SongContextMenu(song: SongItem, expanded: Boolean, onDismiss: () -> Unit) {
+fun SongContextMenu(
+    song: SongItem,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         val isLiked = AppState.isLiked(song.id)
 
@@ -73,16 +81,19 @@ fun SongContextMenu(song: SongItem, expanded: Boolean, onDismiss: () -> Unit) {
             )
         } else if (isDownloaded) {
             MenuItem("Remove Download", leadingIcon = Icons.Outlined.Download) {
-                com.metrolist.composeApp.utils.DownloadManager.removeDownloadMetadata(song.id)
+                com.metrolist.composeApp.utils.DownloadManager
+                    .removeDownloadMetadata(song.id)
                 com.metrolist.composeApp.state.AppState.downloadedFiles =
-                    com.metrolist.composeApp.utils.DownloadManager.getDownloadedFiles()
+                    com.metrolist.composeApp.utils.DownloadManager
+                        .getDownloadedFiles()
                 com.metrolist.composeApp.state.AppState.downloadStates =
                     com.metrolist.composeApp.utils.DownloadManager.downloadStates.value
                 onDismiss()
             }
         } else {
             MenuItem("Download", leadingIcon = Icons.Outlined.Download) {
-                com.metrolist.composeApp.utils.DownloadManager.download(song)
+                com.metrolist.composeApp.utils.DownloadManager
+                    .download(song)
                 onDismiss()
             }
         }
@@ -125,7 +136,12 @@ fun SongContextMenu(song: SongItem, expanded: Boolean, onDismiss: () -> Unit) {
 }
 
 @Composable
-fun AlbumContextMenu(album: AlbumItem, songs: List<SongItem> = emptyList(), expanded: Boolean, onDismiss: () -> Unit) {
+fun AlbumContextMenu(
+    album: AlbumItem,
+    songs: List<SongItem> = emptyList(),
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (songs.isNotEmpty()) {
             MenuItem("Play") {
@@ -179,7 +195,11 @@ fun AlbumContextMenu(album: AlbumItem, songs: List<SongItem> = emptyList(), expa
 }
 
 @Composable
-fun ArtistContextMenu(artist: ArtistItem, expanded: Boolean, onDismiss: () -> Unit) {
+fun ArtistContextMenu(
+    artist: ArtistItem,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         MenuItem("Share") {
             AppState.copyToClipboard("https://music.youtube.com/channel/${artist.id}")

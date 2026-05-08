@@ -78,13 +78,14 @@ fun QueueMenu(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 32.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = 32.dp),
         ) {
             // Header with song info
             item {
@@ -96,7 +97,7 @@ fun QueueMenu(
                     isLiked = isLiked,
                     onLike = {
                         onLike()
-                    }
+                    },
                 )
             }
 
@@ -105,7 +106,7 @@ fun QueueMenu(
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
@@ -114,7 +115,7 @@ fun QueueMenu(
                         onClick = {
                             onStartRadio()
                             onDismiss()
-                        }
+                        },
                     )
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
@@ -123,7 +124,7 @@ fun QueueMenu(
                         onClick = {
                             onAddToPlaylist()
                             onDismiss()
-                        }
+                        },
                     )
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
@@ -132,7 +133,7 @@ fun QueueMenu(
                         onClick = {
                             onShare()
                             onDismiss()
-                        }
+                        },
                     )
                 }
             }
@@ -141,34 +142,35 @@ fun QueueMenu(
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
-                    items = listOf(
-                        Material3CardItem(
-                            icon = Icons.Outlined.Delete,
-                            title = { Text(stringResource(R.string.remove_from_queue)) },
-                            onClick = {
-                                onRemoveFromQueue()
-                                onDismiss()
-                            }
+                    items =
+                        listOf(
+                            Material3CardItem(
+                                icon = Icons.Outlined.Delete,
+                                title = { Text(stringResource(R.string.remove_from_queue)) },
+                                onClick = {
+                                    onRemoveFromQueue()
+                                    onDismiss()
+                                },
+                            ),
+                            Material3CardItem(
+                                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                                title = { Text(stringResource(R.string.play_next)) },
+                                description = { Text(stringResource(R.string.play_next_desc)) },
+                                onClick = {
+                                    onPlayNext()
+                                    onDismiss()
+                                },
+                            ),
+                            Material3CardItem(
+                                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                                title = { Text(stringResource(R.string.add_to_queue)) },
+                                description = { Text(stringResource(R.string.add_to_queue_desc)) },
+                                onClick = {
+                                    onAddToQueue()
+                                    onDismiss()
+                                },
+                            ),
                         ),
-                        Material3CardItem(
-                            icon = Icons.AutoMirrored.Outlined.QueueMusic,
-                            title = { Text(stringResource(R.string.play_next)) },
-                            description = { Text(stringResource(R.string.play_next_desc)) },
-                            onClick = {
-                                onPlayNext()
-                                onDismiss()
-                            }
-                        ),
-                        Material3CardItem(
-                            icon = Icons.AutoMirrored.Outlined.QueueMusic,
-                            title = { Text(stringResource(R.string.add_to_queue)) },
-                            description = { Text(stringResource(R.string.add_to_queue_desc)) },
-                            onClick = {
-                                onAddToQueue()
-                                onDismiss()
-                            }
-                        )
-                    )
                 )
             }
 
@@ -176,17 +178,18 @@ fun QueueMenu(
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
-                    items = listOf(
-                        Material3CardItem(
-                            icon = Icons.Outlined.Download,
-                            title = { Text(stringResource(R.string.action_download)) },
-                            description = { Text(stringResource(R.string.download_desc)) },
-                            onClick = {
-                                onDownload()
-                                onDismiss()
-                            }
-                        )
-                    )
+                    items =
+                        listOf(
+                            Material3CardItem(
+                                icon = Icons.Outlined.Download,
+                                title = { Text(stringResource(R.string.action_download)) },
+                                description = { Text(stringResource(R.string.download_desc)) },
+                                onClick = {
+                                    onDownload()
+                                    onDismiss()
+                                },
+                            ),
+                        ),
                 )
             }
 
@@ -194,30 +197,32 @@ fun QueueMenu(
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
-                    items = listOfNotNull(
-                        Material3CardItem(
-                            icon = Icons.Outlined.Person,
-                            title = { Text(stringResource(R.string.view_artist)) },
-                            description = artistName.takeIf { it.isNotBlank() }?.let {
-                                { Text(it) }
-                            },
-                            onClick = {
-                                onGoToArtist()
-                                onDismiss()
-                            }
-                        ),
-                        albumName?.takeIf { it.isNotBlank() }?.let {
+                    items =
+                        listOfNotNull(
                             Material3CardItem(
-                                icon = Icons.Outlined.Album,
-                                title = { Text(stringResource(R.string.view_album)) },
-                                description = { Text(it) },
+                                icon = Icons.Outlined.Person,
+                                title = { Text(stringResource(R.string.view_artist)) },
+                                description =
+                                    artistName.takeIf { it.isNotBlank() }?.let {
+                                        { Text(it) }
+                                    },
                                 onClick = {
-                                    onGoToAlbum()
+                                    onGoToArtist()
                                     onDismiss()
-                                }
-                            )
-                        }
-                    )
+                                },
+                            ),
+                            albumName?.takeIf { it.isNotBlank() }?.let {
+                                Material3CardItem(
+                                    icon = Icons.Outlined.Album,
+                                    title = { Text(stringResource(R.string.view_album)) },
+                                    description = { Text(it) },
+                                    onClick = {
+                                        onGoToAlbum()
+                                        onDismiss()
+                                    },
+                                )
+                            },
+                        ),
                 )
             }
 
@@ -225,26 +230,27 @@ fun QueueMenu(
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
-                    items = listOf(
-                        Material3CardItem(
-                            icon = Icons.Outlined.Refresh,
-                            title = { Text(stringResource(R.string.refetch)) },
-                            description = { Text(stringResource(R.string.refetch_desc)) },
-                            onClick = {
-                                onRefetch()
-                                onDismiss()
-                            }
+                    items =
+                        listOf(
+                            Material3CardItem(
+                                icon = Icons.Outlined.Refresh,
+                                title = { Text(stringResource(R.string.refetch)) },
+                                description = { Text(stringResource(R.string.refetch_desc)) },
+                                onClick = {
+                                    onRefetch()
+                                    onDismiss()
+                                },
+                            ),
+                            Material3CardItem(
+                                icon = Icons.Outlined.Info,
+                                title = { Text(stringResource(R.string.details)) },
+                                description = { Text(stringResource(R.string.details_desc)) },
+                                onClick = {
+                                    onShowInfo()
+                                    onDismiss()
+                                },
+                            ),
                         ),
-                        Material3CardItem(
-                            icon = Icons.Outlined.Info,
-                            title = { Text(stringResource(R.string.details)) },
-                            description = { Text(stringResource(R.string.details_desc)) },
-                            onClick = {
-                                onShowInfo()
-                                onDismiss()
-                            }
-                        )
-                    )
                 )
             }
         }
@@ -259,49 +265,52 @@ private fun QueueMenuHeader(
     thumbnailUrl: String?,
     isLiked: Boolean,
     onLike: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = thumbnailUrl,
             contentDescription = null,
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Crop
+            modifier =
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Crop,
         )
 
         Spacer(modifier = Modifier.width(16.dp))
 
         Column(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         ) {
             Text(
                 text = songTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
 
-            val subtitle = buildString {
-                append(artistName)
-                if (duration != null) {
-                    append(" \u2022 ")
-                    append(duration)
+            val subtitle =
+                buildString {
+                    append(artistName)
+                    if (duration != null) {
+                        append(" \u2022 ")
+                        append(duration)
+                    }
                 }
-            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -309,7 +318,7 @@ private fun QueueMenuHeader(
             Icon(
                 imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = stringResource(R.string.like),
-                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -320,23 +329,23 @@ private fun QueueMenuActionButton(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Column(
             modifier = Modifier.padding(top = 14.dp, start = 12.dp, bottom = 14.dp, end = 12.dp),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
                 icon,
-                contentDescription = null
+                contentDescription = null,
             )
 
             Spacer(Modifier.height(4.dp))
@@ -345,7 +354,7 @@ private fun QueueMenuActionButton(
                 overflow = TextOverflow.Ellipsis,
                 softWrap = false,
                 fontSize = 12.sp,
-                text = title
+                text = title,
             )
         }
     }

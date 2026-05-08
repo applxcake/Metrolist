@@ -43,15 +43,16 @@ fun SearchResultsList(colorScheme: ColorScheme) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChipsRow(
-            chips = listOf(
-                null to "All",
-                SearchFilter.SONG to "Songs",
-                SearchFilter.VIDEO to "Videos",
-                SearchFilter.ALBUM to "Albums",
-                SearchFilter.ARTIST to "Artists",
-                SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
-                SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
-            ),
+            chips =
+                listOf(
+                    null to "All",
+                    SearchFilter.SONG to "Songs",
+                    SearchFilter.VIDEO to "Videos",
+                    SearchFilter.ALBUM to "Albums",
+                    SearchFilter.ARTIST to "Artists",
+                    SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
+                    SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
+                ),
             currentValue = selectedFilter,
             onValueUpdate = { AppState.updateSearchFilter(it) },
         )
@@ -75,15 +76,16 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                 NavigationTitle(
                                     title = summary.title,
                                     onClick = {
-                                        val filter = when (summary.title) {
-                                            "Songs" -> SearchFilter.SONG
-                                            "Videos" -> SearchFilter.VIDEO
-                                            "Albums" -> SearchFilter.ALBUM
-                                            "Artists" -> SearchFilter.ARTIST
-                                            "Community playlists" -> SearchFilter.COMMUNITY_PLAYLIST
-                                            "Featured playlists" -> SearchFilter.FEATURED_PLAYLIST
-                                            else -> null
-                                        }
+                                        val filter =
+                                            when (summary.title) {
+                                                "Songs" -> SearchFilter.SONG
+                                                "Videos" -> SearchFilter.VIDEO
+                                                "Albums" -> SearchFilter.ALBUM
+                                                "Artists" -> SearchFilter.ARTIST
+                                                "Community playlists" -> SearchFilter.COMMUNITY_PLAYLIST
+                                                "Featured playlists" -> SearchFilter.FEATURED_PLAYLIST
+                                                else -> null
+                                            }
                                         if (filter != null) AppState.updateSearchFilter(filter)
                                     },
                                 )

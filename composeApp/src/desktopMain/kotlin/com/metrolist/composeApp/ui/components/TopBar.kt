@@ -156,20 +156,22 @@ fun WindowScope.CustomTitleBar(
         val frosted = AppState.useFrostedGlassChrome
         val topColor = colorScheme.surface.copy(alpha = 0.88f)
         val midColor = colorScheme.surface.copy(alpha = 0.78f)
-        val bgColor = when {
-            AppState.isExpanded -> Color.Transparent
-            frosted -> Color.Transparent
-            else -> colorScheme.surfaceContainer
-        }
+        val bgColor =
+            when {
+                AppState.isExpanded -> Color.Transparent
+                frosted -> Color.Transparent
+                else -> colorScheme.surfaceContainer
+            }
         Box(
             modifier = Modifier.fillMaxWidth().height(48.dp).background(bgColor),
         ) {
             if (frosted) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(topColor, midColor, Color.Transparent),
-                        ),
+                        brush =
+                            Brush.verticalGradient(
+                                colors = listOf(topColor, midColor, Color.Transparent),
+                            ),
                     )
                 }
             }
@@ -228,9 +230,34 @@ fun WindowScope.CustomTitleBar(
                                     setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
                                 )
 
-                            val cookie = cookieRegex.find(token)?.groupValues?.get(1)?.trim()?.removePrefix("Cookie:")?.trim()?.removeSuffix(";")?.trim() ?: ""
-                            val visitorData = visitorDataRegex.find(token)?.groupValues?.get(1)?.trim()?.removePrefix("=")?.trim() ?: ""
-                            val dataSyncId = dataSyncIdRegex.find(token)?.groupValues?.get(1)?.trim()?.substringBefore("||")?.trim() ?: ""
+                            val cookie =
+                                cookieRegex
+                                    .find(
+                                        token,
+                                    )?.groupValues
+                                    ?.get(1)
+                                    ?.trim()
+                                    ?.removePrefix("Cookie:")
+                                    ?.trim()
+                                    ?.removeSuffix(";")
+                                    ?.trim()
+                                    ?: ""
+                            val visitorData =
+                                visitorDataRegex
+                                    .find(token)
+                                    ?.groupValues
+                                    ?.get(1)
+                                    ?.trim()
+                                    ?.removePrefix("=")
+                                    ?.trim() ?: ""
+                            val dataSyncId =
+                                dataSyncIdRegex
+                                    .find(token)
+                                    ?.groupValues
+                                    ?.get(1)
+                                    ?.trim()
+                                    ?.substringBefore("||")
+                                    ?.trim() ?: ""
 
                             return Triple(cookie, visitorData, dataSyncId)
                         }
@@ -313,13 +340,14 @@ fun WindowScope.CustomTitleBar(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Go back",
-                            tint = if (AppState.canGoBack) {
-                                colorScheme.onSurfaceVariant
-                            } else {
-                                colorScheme.onSurfaceVariant.copy(
-                                    alpha = 0.38f,
-                                )
-                            },
+                            tint =
+                                if (AppState.canGoBack) {
+                                    colorScheme.onSurfaceVariant
+                                } else {
+                                    colorScheme.onSurfaceVariant.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -345,13 +373,14 @@ fun WindowScope.CustomTitleBar(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Go forward",
-                            tint = if (AppState.canGoForward) {
-                                colorScheme.onSurfaceVariant
-                            } else {
-                                colorScheme.onSurfaceVariant.copy(
-                                    alpha = 0.38f,
-                                )
-                            },
+                            tint =
+                                if (AppState.canGoForward) {
+                                    colorScheme.onSurfaceVariant
+                                } else {
+                                    colorScheme.onSurfaceVariant.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -392,35 +421,36 @@ fun WindowScope.CustomTitleBar(
                                 value = searchText,
                                 onValueChange = onSearchChange,
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                                modifier = Modifier
-                                    .width(searchWidth)
-                                    .height(32.dp)
-                                    .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                    .onFocusChanged {
-                                        isSearchFocused = it.isFocused
-                                        onSearchFocusChange(it.isFocused)
-                                        AppState.isSearchFocused = it.isFocused
-                                    }
-                                    .onKeyEvent {
-                                        if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
-                                            AppState.isExpanded = false
-                                            AppState.addSearchQuery(searchText)
-                                            AppState.search(searchText)
-                                            focusManager.clearFocus()
-                                            false
-                                        } else {
-                                            false
-                                        }
-                                    },
+                                modifier =
+                                    Modifier
+                                        .width(searchWidth)
+                                        .height(32.dp)
+                                        .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                        .onFocusChanged {
+                                            isSearchFocused = it.isFocused
+                                            onSearchFocusChange(it.isFocused)
+                                            AppState.isSearchFocused = it.isFocused
+                                        }.onKeyEvent {
+                                            if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                                                AppState.isExpanded = false
+                                                AppState.addSearchQuery(searchText)
+                                                AppState.search(searchText)
+                                                focusManager.clearFocus()
+                                                false
+                                            } else {
+                                                false
+                                            }
+                                        },
                                 singleLine = true,
                                 cursorBrush = SolidColor(colorScheme.primary),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(onSearch = {
-                                    AppState.isExpanded = false
-                                    AppState.addSearchQuery(searchText)
-                                    AppState.search(searchText)
-                                    focusManager.clearFocus()
-                                }),
+                                keyboardActions =
+                                    KeyboardActions(onSearch = {
+                                        AppState.isExpanded = false
+                                        AppState.addSearchQuery(searchText)
+                                        AppState.search(searchText)
+                                        focusManager.clearFocus()
+                                    }),
                                 decorationBox = { innerTextField ->
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp),
@@ -458,7 +488,9 @@ fun WindowScope.CustomTitleBar(
                             DropdownMenu(
                                 expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
                                 onDismissRequest = { isSearchFocused = false },
-                                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                                properties =
+                                    androidx.compose.ui.window
+                                        .PopupProperties(focusable = false),
                                 modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
                             ) {
                                 AppState.searchHistory.forEach { query ->
@@ -517,27 +549,35 @@ fun WindowScope.CustomTitleBar(
 }
 
 @Composable
-private fun AccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, onShowAuthDialog: () -> Unit) {
+private fun AccountMenuPanel(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    onShowAuthDialog: () -> Unit,
+) {
     var showToken by remember { mutableStateOf(false) }
 
     Popup(
         alignment = Alignment.BottomEnd,
         offset = IntOffset(0, 4),
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+        properties =
+            androidx.compose.ui.window
+                .PopupProperties(focusable = false),
     ) {
         Card(
-            modifier = Modifier
-                .width(360.dp)
-                .heightIn(max = 640.dp),
+            modifier =
+                Modifier
+                    .width(360.dp)
+                    .heightIn(max = 640.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
             Column(
-                modifier = Modifier
-                    .padding(12.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -647,16 +687,16 @@ private fun AccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, on
                         var showTokenEditor by remember { mutableStateOf(false) }
 
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (!AppState.isSignedIn) {
-                                        onShowAuthDialog()
-                                    } else {
-                                        showTokenEditor = true
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (!AppState.isSignedIn) {
+                                            onShowAuthDialog()
+                                        } else {
+                                            showTokenEditor = true
+                                        }
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -759,16 +799,17 @@ private fun AccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, on
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable {
-                                    onDismiss()
-                                    AppState.showIntegrationsSettings = true
-                                    AppState.showSettings =
-                                        false
-                                    AppState.showSignIn = false
-                                    AppState.isExpanded = false
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        AppState.showIntegrationsSettings = true
+                                        AppState.showSettings =
+                                            false
+                                        AppState.showSignIn = false
+                                        AppState.isExpanded = false
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -792,16 +833,17 @@ private fun AccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, on
                         }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable {
-                                    onDismiss()
-                                    AppState.showSettings = true
-                                    AppState.showSignIn =
-                                        false
-                                    AppState.showIntegrations = false
-                                    AppState.isExpanded = false
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        AppState.showSettings = true
+                                        AppState.showSignIn =
+                                            false
+                                        AppState.showIntegrations = false
+                                        AppState.isExpanded = false
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -827,20 +869,22 @@ private fun AccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, on
                         if (pendingUpdate != null) {
                             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                             Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        try {
-                                            java.awt.Desktop.getDesktop()
-                                                .browse(
-                                                    java.net.URI(
-                                                        "https://github.com/LampDelivery/Metrolist-Desktop/releases/latest",
-                                                    ),
-                                                )
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onDismiss()
+                                            try {
+                                                java.awt.Desktop
+                                                    .getDesktop()
+                                                    .browse(
+                                                        java.net.URI(
+                                                            "https://github.com/LampDelivery/Metrolist-Desktop/releases/latest",
+                                                        ),
+                                                    )
+                                            } catch (_: Exception) {
+                                            }
+                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -880,20 +924,22 @@ fun WindowControlButton(
     isClose: Boolean = false,
 ) {
     var isHovered by remember { mutableStateOf(false) }
-    val backgroundColor = if (isHovered) {
-        if (isClose) Color.Red.copy(alpha = 0.8f) else Color.LightGray.copy(alpha = 0.2f)
-    } else {
-        Color.Transparent
-    }
+    val backgroundColor =
+        if (isHovered) {
+            if (isClose) Color.Red.copy(alpha = 0.8f) else Color.LightGray.copy(alpha = 0.2f)
+        } else {
+            Color.Transparent
+        }
     val contentColor = if (isHovered && isClose) Color.White else color
 
     Box(
-        modifier = Modifier
-            .size(46.dp, 32.dp)
-            .background(backgroundColor)
-            .clickable(onClick = onClick)
-            .onPointerEvent(PointerEventType.Enter) { isHovered = true }
-            .onPointerEvent(PointerEventType.Exit) { isHovered = false },
+        modifier =
+            Modifier
+                .size(46.dp, 32.dp)
+                .background(backgroundColor)
+                .clickable(onClick = onClick)
+                .onPointerEvent(PointerEventType.Enter) { isHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { isHovered = false },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -935,15 +981,36 @@ fun WindowScope.TopBarWithPlayer(
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
     val playPauseWeight by animateFloatAsState(
-        targetValue = if (isPlayPausePressed) 2.2f else if (isBackPressed || isNextPressed) 1.2f else 1.8f,
+        targetValue =
+            if (isPlayPausePressed) {
+                2.2f
+            } else if (isBackPressed || isNextPressed) {
+                1.2f
+            } else {
+                1.8f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
-        targetValue = if (isBackPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        targetValue =
+            if (isBackPressed) {
+                0.65f
+            } else if (isPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val nextButtonWeight by animateFloatAsState(
-        targetValue = if (isNextPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        targetValue =
+            if (isNextPressed) {
+                0.65f
+            } else if (isPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
 
@@ -989,13 +1056,14 @@ fun WindowScope.TopBarWithPlayer(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Back",
-                            tint = if (AppState.canGoBack) {
-                                colorScheme.onSurfaceVariant
-                            } else {
-                                colorScheme.onSurfaceVariant.copy(
-                                    alpha = 0.38f,
-                                )
-                            },
+                            tint =
+                                if (AppState.canGoBack) {
+                                    colorScheme.onSurfaceVariant
+                                } else {
+                                    colorScheme.onSurfaceVariant.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1016,13 +1084,14 @@ fun WindowScope.TopBarWithPlayer(
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Forward",
-                            tint = if (AppState.canGoForward) {
-                                colorScheme.onSurfaceVariant
-                            } else {
-                                colorScheme.onSurfaceVariant.copy(
-                                    alpha = 0.38f,
-                                )
-                            },
+                            tint =
+                                if (AppState.canGoForward) {
+                                    colorScheme.onSurfaceVariant
+                                } else {
+                                    colorScheme.onSurfaceVariant.copy(
+                                        alpha = 0.38f,
+                                    )
+                                },
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1037,19 +1106,21 @@ fun WindowScope.TopBarWithPlayer(
                         if (swapControls) {
                             Card(
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                ),
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                    ),
                                 modifier = Modifier.weight(1.5f),
                             ) {
                                 Column {
                                     Row(
-                                        modifier = Modifier.padding(
-                                            start = 8.dp,
-                                            end = 8.dp,
-                                            top = 8.dp,
-                                            bottom = 4.dp,
-                                        ),
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 8.dp,
+                                                end = 8.dp,
+                                                top = 8.dp,
+                                                bottom = 4.dp,
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
@@ -1081,12 +1152,18 @@ fun WindowScope.TopBarWithPlayer(
                                         }
                                     }
                                     Box(
-                                        modifier = Modifier.fillMaxWidth().height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
                                     ) {
                                         Box(
-                                            modifier = Modifier.fillMaxHeight().fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(progress)
+                                                    .background(colorScheme.onPrimaryContainer),
                                         )
                                     }
                                 }
@@ -1101,10 +1178,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = backInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.surfaceContainerHighest,
+                                            contentColor = colorScheme.onSurface,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(backButtonWeight),
                                 ) {
@@ -1117,10 +1195,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = playPauseInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.primary,
-                                        contentColor = colorScheme.onPrimary,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.primary,
+                                            contentColor = colorScheme.onPrimary,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 20.dp),
                                     modifier = Modifier.height(36.dp).weight(playPauseWeight),
                                 ) {
@@ -1149,10 +1228,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = nextInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.surfaceContainerHighest,
+                                            contentColor = colorScheme.onSurface,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(nextButtonWeight),
                                 ) {
@@ -1183,10 +1263,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = backInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.surfaceContainerHighest,
+                                            contentColor = colorScheme.onSurface,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(backButtonWeight),
                                 ) {
@@ -1199,10 +1280,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = playPauseInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.primary,
-                                        contentColor = colorScheme.onPrimary,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.primary,
+                                            contentColor = colorScheme.onPrimary,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 20.dp),
                                     modifier = Modifier.height(36.dp).weight(playPauseWeight),
                                 ) {
@@ -1231,10 +1313,11 @@ fun WindowScope.TopBarWithPlayer(
                                     onClick = { AppState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = nextInteractionSource,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = colorScheme.surfaceContainerHighest,
-                                        contentColor = colorScheme.onSurface,
-                                    ),
+                                    colors =
+                                        ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = colorScheme.surfaceContainerHighest,
+                                            contentColor = colorScheme.onSurface,
+                                        ),
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(nextButtonWeight),
                                 ) {
@@ -1250,7 +1333,14 @@ fun WindowScope.TopBarWithPlayer(
                                     Icon(
                                         if (AppState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
                                         contentDescription = "Repeat",
-                                        tint = if (AppState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        tint =
+                                            if (AppState.repeatMode !=
+                                                RepeatMode.OFF
+                                            ) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1258,19 +1348,21 @@ fun WindowScope.TopBarWithPlayer(
 
                             Card(
                                 shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                ),
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor = colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                    ),
                                 modifier = Modifier.weight(1.5f),
                             ) {
                                 Column {
                                     Row(
-                                        modifier = Modifier.padding(
-                                            start = 8.dp,
-                                            end = 8.dp,
-                                            top = 8.dp,
-                                            bottom = 4.dp,
-                                        ),
+                                        modifier =
+                                            Modifier.padding(
+                                                start = 8.dp,
+                                                end = 8.dp,
+                                                top = 8.dp,
+                                                bottom = 4.dp,
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
@@ -1302,12 +1394,18 @@ fun WindowScope.TopBarWithPlayer(
                                         }
                                     }
                                     Box(
-                                        modifier = Modifier.fillMaxWidth().height(3.dp)
-                                            .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .background(colorScheme.onPrimaryContainer.copy(alpha = 0.2f)),
                                     ) {
                                         Box(
-                                            modifier = Modifier.fillMaxHeight().fillMaxWidth(progress)
-                                                .background(colorScheme.onPrimaryContainer),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .fillMaxWidth(progress)
+                                                    .background(colorScheme.onPrimaryContainer),
                                         )
                                     }
                                 }

@@ -10,28 +10,39 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-private data class BetterLyricsResponse(val ttml: String)
+private data class BetterLyricsResponse(
+    val ttml: String,
+)
 
-class BetterLyricsProvider(private val httpClient: HttpClient) {
+class BetterLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun getLyrics(title: String, artist: String, duration: Long?, album: String? = null): String? = try {
-        val response = httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
-            parameter("s", title)
-            parameter("a", artist)
-            if (duration != null && duration > 0) parameter("d", duration)
-            if (!album.isNullOrBlank()) parameter("al", album)
-            header("Accept", "application/json")
-        }
-        if (response.status == HttpStatusCode.OK) {
-            val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
-            parseTtmlToLrc(ttml).takeIf { it.isNotBlank() }
-        } else {
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+    ): String? =
+        try {
+            val response =
+                httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
+                    parameter("s", title)
+                    parameter("a", artist)
+                    if (duration != null && duration > 0) parameter("d", duration)
+                    if (!album.isNullOrBlank()) parameter("al", album)
+                    header("Accept", "application/json")
+                }
+            if (response.status == HttpStatusCode.OK) {
+                val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
+                parseTtmlToLrc(ttml).takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
             null
         }
-    } catch (_: Exception) {
-        null
-    }
 }
 
 // ── Improved TTML → LRC conversion (KMP-safe, handles namespace attributes) ──
@@ -73,7 +84,12 @@ private data class ParsedLine(
 
 private fun parseTtmlToLrc(ttml: String): String {
     // Extract global offset (Apple TTML style)
-    val globalOffset = audioOffsetRegex.find(ttml)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
+    val globalOffset =
+        audioOffsetRegex
+            .find(ttml)
+            ?.groupValues
+            ?.get(1)
+            ?.toDoubleOrNull() ?: 0.0
 
     val lines = mutableListOf<ParsedLine>()
 
@@ -142,13 +158,15 @@ private fun parseTtmlToLrc(ttml: String): String {
         val mergedWords = mergeSpansIntoWords(spanInfos)
 
         // Build line text from merged words
-        val lineText = if (mergedWords.isNotEmpty()) {
-            mergedWords.joinToString("") { word ->
-                word.text + if (word.hasTrailingSpace) " " else ""
-            }.trim()
-        } else {
-            stripTags(pContent).trim()
-        }
+        val lineText =
+            if (mergedWords.isNotEmpty()) {
+                mergedWords
+                    .joinToString("") { word ->
+                        word.text + if (word.hasTrailingSpace) " " else ""
+                    }.trim()
+            } else {
+                stripTags(pContent).trim()
+            }
 
         if (lineText.isNotEmpty() || backgroundLines.isNotEmpty()) {
             lines.add(
@@ -177,12 +195,13 @@ private fun parseTtmlToLrc(ttml: String): String {
             val attrs = match.groupValues[1]
             val id = getAttr(attrs, "xml:id") ?: return@forEach
             val type = getAttr(attrs, "type")?.lowercase() ?: "person"
-            val prefix = when (type) {
-                "person" -> "v"
-                "other" -> "o"
-                "group" -> "g"
-                else -> "v"
-            }
+            val prefix =
+                when (type) {
+                    "person" -> "v"
+                    "other" -> "o"
+                    "group" -> "g"
+                    else -> "v"
+                }
             val count = typeCounts.getOrDefault(prefix, 0) + 1
             typeCounts[prefix] = count
             agentMap[id] = "$prefix$count"
@@ -205,21 +224,23 @@ private fun parseTtmlToLrc(ttml: String): String {
             val timestamp = "[${minutes.pad()}:${seconds.pad()}.${centiseconds.pad()}]"
 
             val mappedAgent = line.agent?.let { agentMap[it] }
-            val agentTag = when {
-                line.isBackground || line.agent == "v1000" -> "{bg}"
-                isMultiAgent && mappedAgent != null -> "{agent:$mappedAgent}"
-                else -> ""
-            }
+            val agentTag =
+                when {
+                    line.isBackground || line.agent == "v1000" -> "{bg}"
+                    isMultiAgent && mappedAgent != null -> "{agent:$mappedAgent}"
+                    else -> ""
+                }
 
-            val endTimestamp = if (line.words.isEmpty() && line.endTime != null && line.endTime > line.startTime) {
-                val endMs = (line.endTime * 1000).toLong()
-                val eMin = endMs / 60000
-                val eSec = (endMs % 60000) / 1000
-                val eCs = (endMs % 1000) / 10
-                "[${eMin.pad()}:${eSec.pad()}.${eCs.pad()}]"
-            } else {
-                ""
-            }
+            val endTimestamp =
+                if (line.words.isEmpty() && line.endTime != null && line.endTime > line.startTime) {
+                    val endMs = (line.endTime * 1000).toLong()
+                    val eMin = endMs / 60000
+                    val eSec = (endMs % 60000) / 1000
+                    val eCs = (endMs % 1000) / 10
+                    "[${eMin.pad()}:${eSec.pad()}.${eCs.pad()}]"
+                } else {
+                    ""
+                }
 
             if (line.words.isNotEmpty()) {
                 appendLine("$timestamp$agentTag${line.text}$endTimestamp")
@@ -232,7 +253,10 @@ private fun parseTtmlToLrc(ttml: String): String {
     }
 }
 
-private fun parseNestedSpans(content: String, globalOffset: Double): List<ParsedWord> {
+private fun parseNestedSpans(
+    content: String,
+    globalOffset: Double,
+): List<ParsedWord> {
     val words = mutableListOf<ParsedWord>()
 
     innerSpanRegex.findAll(content).forEach { spanMatch ->
@@ -315,14 +339,25 @@ private fun mergeSpansIntoWords(spans: List<ParsedWord>): List<ParsedWord> {
     return merged
 }
 
-private fun getAttr(attrs: String, name: String): String? {
+private fun getAttr(
+    attrs: String,
+    name: String,
+): String? {
     // Try plain attribute first
     val plainRegex = Regex("""(?:^|\s)$name="([^"]+)"""", RegexOption.IGNORE_CASE)
-    plainRegex.find(attrs)?.groupValues?.get(1)?.let { return it }
+    plainRegex
+        .find(attrs)
+        ?.groupValues
+        ?.get(1)
+        ?.let { return it }
 
     // Try namespace-prefixed attribute (ttm:role, etc.)
     val nsRegex = Regex("""(?:^|\s)ttm:$name="([^"]+)"""", RegexOption.IGNORE_CASE)
-    nsRegex.find(attrs)?.groupValues?.get(1)?.let { return it }
+    nsRegex
+        .find(attrs)
+        ?.groupValues
+        ?.get(1)
+        ?.let { return it }
 
     return null
 }
@@ -331,23 +366,39 @@ private fun stripTags(s: String) = s.replace(anyTagRegex, "")
 
 private fun Long.pad() = toString().padStart(2, '0')
 
-private fun parseTime(t: String): Double = try {
-    val trimmed = t.trim().lowercase()
-    when {
-        trimmed.endsWith("ms") -> trimmed.removeSuffix("ms").toDoubleOrNull()?.div(1000.0) ?: 0.0
-        trimmed.endsWith("s") -> trimmed.removeSuffix("s").toDoubleOrNull() ?: 0.0
-        trimmed.endsWith("m") -> trimmed.removeSuffix("m").toDoubleOrNull()?.times(60.0) ?: 0.0
-        trimmed.endsWith("h") -> trimmed.removeSuffix("h").toDoubleOrNull()?.times(3600.0) ?: 0.0
-        trimmed.contains(":") -> {
-            val parts = trimmed.split(":")
-            when (parts.size) {
-                2 -> parts[0].toDouble() * 60 + parts[1].toDouble()
-                3 -> parts[0].toDouble() * 3600 + parts[1].toDouble() * 60 + parts[2].toDouble()
-                else -> trimmed.toDoubleOrNull() ?: 0.0
+private fun parseTime(t: String): Double =
+    try {
+        val trimmed = t.trim().lowercase()
+        when {
+            trimmed.endsWith("ms") -> {
+                trimmed.removeSuffix("ms").toDoubleOrNull()?.div(1000.0) ?: 0.0
+            }
+
+            trimmed.endsWith("s") -> {
+                trimmed.removeSuffix("s").toDoubleOrNull() ?: 0.0
+            }
+
+            trimmed.endsWith("m") -> {
+                trimmed.removeSuffix("m").toDoubleOrNull()?.times(60.0) ?: 0.0
+            }
+
+            trimmed.endsWith("h") -> {
+                trimmed.removeSuffix("h").toDoubleOrNull()?.times(3600.0) ?: 0.0
+            }
+
+            trimmed.contains(":") -> {
+                val parts = trimmed.split(":")
+                when (parts.size) {
+                    2 -> parts[0].toDouble() * 60 + parts[1].toDouble()
+                    3 -> parts[0].toDouble() * 3600 + parts[1].toDouble() * 60 + parts[2].toDouble()
+                    else -> trimmed.toDoubleOrNull() ?: 0.0
+                }
+            }
+
+            else -> {
+                trimmed.toDoubleOrNull() ?: 0.0
             }
         }
-        else -> trimmed.toDoubleOrNull() ?: 0.0
+    } catch (_: Exception) {
+        0.0
     }
-} catch (_: Exception) {
-    0.0
-}

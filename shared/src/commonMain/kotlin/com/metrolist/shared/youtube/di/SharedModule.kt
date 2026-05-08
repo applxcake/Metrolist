@@ -8,34 +8,38 @@ import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy
 import com.metrolist.shared.youtube.strategy.ContentAwareFallbackStrategy
 import org.koin.dsl.module
 
-val sharedModule = module {
-    single<YtConfigParser> { YtConfigParserImpl(get(), get()) }
+val sharedModule =
+    module {
+        single<YtConfigParser> { YtConfigParserImpl(get(), get()) }
 
-    single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
+        single<ClientFallbackStrategy> { ContentAwareFallbackStrategy() }
 
-    single {
-        PlayerClientDirector(
-            innerTube = get(),
-            fallbackStrategy = get(),
-            tokenProvider = get(),
-        )
+        single {
+            PlayerClientDirector(
+                innerTube = get(),
+                fallbackStrategy = get(),
+                tokenProvider = get(),
+            )
+        }
+
+        single { YouTubeCipherService(get()) }
+
+        single<TokenProvider> { PlatformTokenProvider() }
+
+        single {
+            InnerTubeExtractor(
+                configParser = get(),
+                clientDirector = get(),
+                cipherService = get(),
+                innerTube = get<InnerTube>(),
+            )
+        }
+
+        single<StreamResolver> { DefaultStreamResolver(get()) }
+
+        single { com.metrolist.shared.state.GlobalYouTube.repository }
+        single {
+            com.metrolist.shared.repository
+                .LyricsRepository(get(), getOrNull())
+        }
     }
-
-    single { YouTubeCipherService(get()) }
-
-    single<TokenProvider> { PlatformTokenProvider() }
-
-    single {
-        InnerTubeExtractor(
-            configParser = get(),
-            clientDirector = get(),
-            cipherService = get(),
-            innerTube = get<InnerTube>(),
-        )
-    }
-
-    single<StreamResolver> { DefaultStreamResolver(get()) }
-
-    single { com.metrolist.shared.state.GlobalYouTube.repository }
-    single { com.metrolist.shared.repository.LyricsRepository(get(), getOrNull()) }
-}

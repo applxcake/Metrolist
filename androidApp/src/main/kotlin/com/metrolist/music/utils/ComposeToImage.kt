@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 enum class LyricsBackgroundStyle {
     SOLID,
     BLUR,
-    GRADIENT
+    GRADIENT,
 }
 
 object ComposeToImage {

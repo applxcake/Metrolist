@@ -69,30 +69,43 @@ private val wordTagRegex = Regex("""<(\d{1,2}):(\d{2})\.(\d{2,3})>\s*([^<]*)""")
 private val betterWordRegex = Regex("""^<([^>]+)>$""")
 private val agentRegex = Regex("""\{agent:([^}]+)\}""")
 
-private fun parseTimeMs(min: Long, sec: Long, msStr: String): Long {
+private fun parseTimeMs(
+    min: Long,
+    sec: Long,
+    msStr: String,
+): Long {
     val millis = if (msStr.length == 3) msStr.toLong() else msStr.toLong() * 10
     return min * 60_000 + sec * 1000 + millis
 }
 
-private fun decodeHtmlEntities(text: String): String = text
-    .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-    .replace("&quot;", "\"").replace("&apos;", "'").replace("&#x27;", "'")
-    .replace("&#39;", "'").replace("&nbsp;", "\u00A0")
-    .replace("&#x2019;", "\u2019").replace("&#x2018;", "\u2018")
-    .replace("&#x201C;", "\u201C").replace("&#x201D;", "\u201D")
+private fun decodeHtmlEntities(text: String): String =
+    text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#x27;", "'")
+        .replace("&#39;", "'")
+        .replace("&nbsp;", "\u00A0")
+        .replace("&#x2019;", "\u2019")
+        .replace("&#x2018;", "\u2018")
+        .replace("&#x201C;", "\u201C")
+        .replace("&#x201D;", "\u201D")
 
 private fun parseBetterLyricsWords(data: String): List<WordTimestamp>? {
-    val words = data.split("|").mapNotNull { segment ->
-        val tokens = segment.split(":")
-        if (tokens.size == 3) {
-            val text = decodeHtmlEntities(tokens[0].trim())
-            val startSecs = tokens[1].toDoubleOrNull() ?: return@mapNotNull null
-            val endSecs = tokens[2].toDoubleOrNull() ?: return@mapNotNull null
-            if (text.isNotBlank()) WordTimestamp(text, startSecs, endSecs) else null
-        } else {
-            null
+    val words =
+        data.split("|").mapNotNull { segment ->
+            val tokens = segment.split(":")
+            if (tokens.size == 3) {
+                val text = decodeHtmlEntities(tokens[0].trim())
+                val startSecs = tokens[1].toDoubleOrNull() ?: return@mapNotNull null
+                val endSecs = tokens[2].toDoubleOrNull() ?: return@mapNotNull null
+                if (text.isNotBlank()) WordTimestamp(text, startSecs, endSecs) else null
+            } else {
+                null
+            }
         }
-    }
     return words.ifEmpty { null }
 }
 
@@ -105,11 +118,12 @@ fun parseLrc(lyrics: String): List<LyricsEntry> {
         val line = lines[i].trim()
         val match = lineRegex.matchEntire(line)
         if (match != null) {
-            val lineTime = parseTimeMs(
-                match.groupValues[1].toLong(),
-                match.groupValues[2].toLong(),
-                match.groupValues[3],
-            )
+            val lineTime =
+                parseTimeMs(
+                    match.groupValues[1].toLong(),
+                    match.groupValues[2].toLong(),
+                    match.groupValues[3],
+                )
             var rawText = decodeHtmlEntities(match.groupValues[4])
 
             val agentMatch = agentRegex.find(rawText)
@@ -123,23 +137,26 @@ fun parseLrc(lyrics: String): List<LyricsEntry> {
 
             if (wordTagRegex.containsMatchIn(rawText)) {
                 val wordMatches = wordTagRegex.findAll(rawText).toList()
-                val words = wordMatches.mapIndexedNotNull { idx, wm ->
-                    val wordText = decodeHtmlEntities(wm.groupValues[4].trim())
-                    if (wordText.isBlank()) {
-                        null
-                    } else {
-                        val wordStartMs = parseTimeMs(
-                            wm.groupValues[1].toLong(),
-                            wm.groupValues[2].toLong(),
-                            wm.groupValues[3],
-                        )
-                        val wordEndMs = wordMatches.getOrNull(idx + 1)?.let {
-                            parseTimeMs(it.groupValues[1].toLong(), it.groupValues[2].toLong(), it.groupValues[3])
-                        } ?: (wordStartMs + 500L)
+                val words =
+                    wordMatches.mapIndexedNotNull { idx, wm ->
+                        val wordText = decodeHtmlEntities(wm.groupValues[4].trim())
+                        if (wordText.isBlank()) {
+                            null
+                        } else {
+                            val wordStartMs =
+                                parseTimeMs(
+                                    wm.groupValues[1].toLong(),
+                                    wm.groupValues[2].toLong(),
+                                    wm.groupValues[3],
+                                )
+                            val wordEndMs =
+                                wordMatches.getOrNull(idx + 1)?.let {
+                                    parseTimeMs(it.groupValues[1].toLong(), it.groupValues[2].toLong(), it.groupValues[3])
+                                } ?: (wordStartMs + 500L)
 
-                        WordTimestamp(wordText, wordStartMs / 1000.0, wordEndMs / 1000.0)
+                            WordTimestamp(wordText, wordStartMs / 1000.0, wordEndMs / 1000.0)
+                        }
                     }
-                }
                 val plainText = rawText.replace(Regex("""<\d{1,2}:\d{2}\.\d{2,3}>\s*"""), "").trim()
                 result.add(
                     LyricsEntry(
@@ -153,11 +170,12 @@ fun parseLrc(lyrics: String): List<LyricsEntry> {
             } else {
                 val nextLine = lines.getOrNull(i + 1)?.trim() ?: ""
                 val betterWordMatch = betterWordRegex.matchEntire(nextLine)
-                val words = if (betterWordMatch != null) {
-                    parseBetterLyricsWords(betterWordMatch.groupValues[1]).also { i++ }
-                } else {
-                    null
-                }
+                val words =
+                    if (betterWordMatch != null) {
+                        parseBetterLyricsWords(betterWordMatch.groupValues[1]).also { i++ }
+                    } else {
+                        null
+                    }
 
                 result.add(LyricsEntry(lineTime, rawText, words, agent = agent, isBackground = isBackground))
             }
@@ -184,12 +202,14 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
     val loading = AppState.isLyricsLoading
     val provider = AppState.currentLyricsProvider
     val lyrics = remember(lyricsRaw) { parseLyricsForDisplay(lyricsRaw) }
-    val isLrcSynced = remember(lyricsRaw, lyrics) {
-        lyricsRaw?.trimStart()?.startsWith("[") == true && lyrics.isNotEmpty()
-    }
-    val isNotFound = remember(lyricsRaw) {
-        lyricsRaw?.trim().equals("Lyrics not found", ignoreCase = true) == true
-    }
+    val isLrcSynced =
+        remember(lyricsRaw, lyrics) {
+            lyricsRaw?.trimStart()?.startsWith("[") == true && lyrics.isNotEmpty()
+        }
+    val isNotFound =
+        remember(lyricsRaw) {
+            lyricsRaw?.trim().equals("Lyrics not found", ignoreCase = true) == true
+        }
 
     val playerPos by AppState.player.currentPosition.collectAsState(0L)
     val lazyListState = rememberLazyListState()
@@ -205,25 +225,28 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
         }
     }
 
-    val activeLineIndices = remember(effectivePosition, lyrics, isLrcSynced) {
-        if (!isLrcSynced || lyrics.isEmpty()) {
-            emptySet()
-        } else {
-            com.metrolist.shared.api.lyrics.LyricsUtils.findActiveLineIndices(lyrics, effectivePosition)
+    val activeLineIndices =
+        remember(effectivePosition, lyrics, isLrcSynced) {
+            if (!isLrcSynced || lyrics.isEmpty()) {
+                emptySet()
+            } else {
+                com.metrolist.shared.api.lyrics.LyricsUtils
+                    .findActiveLineIndices(lyrics, effectivePosition)
+            }
         }
-    }
 
-    val currentLineIndex = remember(activeLineIndices) {
-        if (activeLineIndices.isEmpty()) {
-            -1
-        } else {
-            activeLineIndices
-                .filter { lyrics.getOrNull(it)?.isBackground == false }
-                .maxOrNull()
-                ?: activeLineIndices.maxOrNull()
-                ?: -1
+    val currentLineIndex =
+        remember(activeLineIndices) {
+            if (activeLineIndices.isEmpty()) {
+                -1
+            } else {
+                activeLineIndices
+                    .filter { lyrics.getOrNull(it)?.isBackground == false }
+                    .maxOrNull()
+                    ?: activeLineIndices.maxOrNull()
+                    ?: -1
+            }
         }
-    }
 
     var isAutoScrollEnabled by remember { mutableStateOf(true) }
     var isAutoScrolling by remember { mutableStateOf(false) }
@@ -252,42 +275,52 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
-            loading -> LoadingScreen()
-            isNotFound -> Text(
-                "Lyrics not found",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                fontWeight = FontWeight.Medium,
-            )
+            loading -> {
+                LoadingScreen()
+            }
 
-            lyrics.isEmpty() -> Text(
-                "No lyrics for this track",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
+            isNotFound -> {
+                Text(
+                    "Lyrics not found",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            lyrics.isEmpty() -> {
+                Text(
+                    "No lyrics for this track",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                )
+            }
 
             else -> {
-                val surfaceColor = if (transparentBackground) {
-                    Color.Transparent
-                } else {
-                    colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
-                }
+                val surfaceColor =
+                    if (transparentBackground) {
+                        Color.Transparent
+                    } else {
+                        colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+                    }
                 val surfaceTonal = if (transparentBackground) 0.dp else 1.dp
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     Surface(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
                         shape = RoundedCornerShape(20.dp),
                         tonalElevation = surfaceTonal,
                         color = surfaceColor,
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 20.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 state = lazyListState,
                                 contentPadding = PaddingValues(top = 72.dp, bottom = 96.dp),
@@ -298,9 +331,10 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
                                 ) { idx, entry ->
                                     val active = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                     val past = if (!isLrcSynced) false else idx < currentLineIndex
-                                    val bgVisible = entry.isBackground && (
-                                        activeLineIndices.contains(idx) ||
-                                            activeLineIndices.contains(idx - 1)
+                                    val bgVisible =
+                                        entry.isBackground && (
+                                            activeLineIndices.contains(idx) ||
+                                                activeLineIndices.contains(idx - 1)
                                         )
                                     LyricsLine(
                                         entry = entry,
@@ -320,9 +354,10 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
                                             text = "Lyrics provided by $provider",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = colorScheme.onSurface.copy(alpha = 0.4f),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 16.dp, bottom = 32.dp),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = 16.dp, bottom = 32.dp),
                                             textAlign = TextAlign.Start,
                                         )
                                     }
@@ -330,32 +365,36 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
                             }
 
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(56.dp)
-                                    .align(Alignment.TopCenter),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp)
+                                        .align(Alignment.TopCenter),
                             ) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to colorScheme.surfaceContainerLow,
-                                            1f to Color.Transparent,
-                                        ),
+                                        brush =
+                                            Brush.verticalGradient(
+                                                0f to colorScheme.surfaceContainerLow,
+                                                1f to Color.Transparent,
+                                            ),
                                     )
                                 }
                             }
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(72.dp)
-                                    .align(Alignment.BottomCenter),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(72.dp)
+                                        .align(Alignment.BottomCenter),
                             ) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     drawRect(
-                                        brush = Brush.verticalGradient(
-                                            0f to Color.Transparent,
-                                            1f to colorScheme.surfaceContainerLow,
-                                        ),
+                                        brush =
+                                            Brush.verticalGradient(
+                                                0f to Color.Transparent,
+                                                1f to colorScheme.surfaceContainerLow,
+                                            ),
                                     )
                                 }
                             }
@@ -386,19 +425,27 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
     }
 }
 
-private fun agentTextAlign(agent: String?, isBackground: Boolean): TextAlign = when {
-    isBackground -> TextAlign.Center
-    agent == "v1" -> TextAlign.Start
-    agent == "v2" -> TextAlign.End
-    else -> TextAlign.Center
-}
+private fun agentTextAlign(
+    agent: String?,
+    isBackground: Boolean,
+): TextAlign =
+    when {
+        isBackground -> TextAlign.Center
+        agent == "v1" -> TextAlign.Start
+        agent == "v2" -> TextAlign.End
+        else -> TextAlign.Center
+    }
 
-private fun agentWordRowAlign(agent: String?, isBackground: Boolean): Arrangement.Horizontal = when {
-    isBackground -> Arrangement.Center
-    agent == "v1" -> Arrangement.Start
-    agent == "v2" -> Arrangement.End
-    else -> Arrangement.Center
-}
+private fun agentWordRowAlign(
+    agent: String?,
+    isBackground: Boolean,
+): Arrangement.Horizontal =
+    when {
+        isBackground -> Arrangement.Center
+        agent == "v1" -> Arrangement.Start
+        agent == "v2" -> Arrangement.End
+        else -> Arrangement.Center
+    }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -428,23 +475,26 @@ private fun LyricsLine(
 
     if (words != null) {
         FlowRow(
-            modifier = fillModifier
-                .padding(vertical = 4.dp)
-                .clickable { onSeek() },
+            modifier =
+                fillModifier
+                    .padding(vertical = 4.dp)
+                    .clickable { onSeek() },
             horizontalArrangement = wordAlign,
         ) {
             words.forEachIndexed { idx, word ->
-                val isWordActive = isActive &&
-                    effectivePosition >= word.startTime &&
-                    effectivePosition < word.endTime
+                val isWordActive =
+                    isActive &&
+                        effectivePosition >= word.startTime &&
+                        effectivePosition < word.endTime
                 val hasWordPassed = (isActive && effectivePosition >= word.endTime) || isPast
 
-                val targetAlpha = when {
-                    hasWordPassed || isWordActive -> 1f * bgAlphaMul
-                    isActive -> 0.35f * bgAlphaMul
-                    isPast -> 0.6f * bgAlphaMul
-                    else -> 0.35f * bgAlphaMul
-                }
+                val targetAlpha =
+                    when {
+                        hasWordPassed || isWordActive -> 1f * bgAlphaMul
+                        isActive -> 0.35f * bgAlphaMul
+                        isPast -> 0.6f * bgAlphaMul
+                        else -> 0.35f * bgAlphaMul
+                    }
                 val alpha by animateFloatAsState(
                     targetValue = targetAlpha,
                     animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
@@ -455,11 +505,12 @@ private fun LyricsLine(
                     animationSpec = spring(stiffness = Spring.StiffnessMedium),
                     label = "wordGlow",
                 )
-                val fontWeight = when {
-                    hasWordPassed -> FontWeight.Bold
-                    isWordActive -> FontWeight.ExtraBold
-                    else -> FontWeight.Medium
-                }
+                val fontWeight =
+                    when {
+                        hasWordPassed -> FontWeight.Bold
+                        isWordActive -> FontWeight.ExtraBold
+                        else -> FontWeight.Medium
+                    }
 
                 Text(
                     text = if (idx < words.lastIndex) "${word.text} " else word.text,
@@ -467,27 +518,30 @@ private fun LyricsLine(
                     fontWeight = fontWeight,
                     fontSize = if (isActive) activeFontSp else idleFontSp,
                     lineHeight = if (isActive) activeLineHSp else idleLineHSp,
-                    style = if (glowIntensity > 0.02f) {
-                        LocalTextStyle.current.copy(
-                            shadow = Shadow(
-                                color = activeColor.copy(alpha = 0.8f * glowIntensity),
-                                offset = Offset.Zero,
-                                blurRadius = 18f * glowIntensity,
-                            ),
-                        )
-                    } else {
-                        LocalTextStyle.current
-                    },
+                    style =
+                        if (glowIntensity > 0.02f) {
+                            LocalTextStyle.current.copy(
+                                shadow =
+                                    Shadow(
+                                        color = activeColor.copy(alpha = 0.8f * glowIntensity),
+                                        offset = Offset.Zero,
+                                        blurRadius = 18f * glowIntensity,
+                                    ),
+                            )
+                        } else {
+                            LocalTextStyle.current
+                        },
                     textAlign = textAlign,
                 )
             }
         }
     } else {
-        val targetAlpha = when {
-            isActive -> 1f * bgAlphaMul
-            isPast -> 0.6f * bgAlphaMul
-            else -> 0.35f * bgAlphaMul
-        }
+        val targetAlpha =
+            when {
+                isActive -> 1f * bgAlphaMul
+                isPast -> 0.6f * bgAlphaMul
+                else -> 0.35f * bgAlphaMul
+            }
         val alpha by animateFloatAsState(
             targetValue = targetAlpha,
             animationSpec = tween(durationMillis = 200),
@@ -500,9 +554,10 @@ private fun LyricsLine(
             textAlign = textAlign,
             lineHeight = if (isActive) activeLineHSp else idleLineHSp,
             color = activeColor.copy(alpha = alpha),
-            modifier = fillModifier
-                .padding(vertical = 2.dp)
-                .clickable { onSeek() },
+            modifier =
+                fillModifier
+                    .padding(vertical = 2.dp)
+                    .clickable { onSeek() },
         )
     }
 }

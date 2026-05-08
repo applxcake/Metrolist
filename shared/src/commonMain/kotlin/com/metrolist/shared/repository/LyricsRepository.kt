@@ -34,14 +34,15 @@ class LyricsRepository(
 
         for (provider in preferredProviders) {
             try {
-                val result = youtubeRepository.getLyrics(
-                    title = title,
-                    artist = artist,
-                    duration = duration,
-                    album = album,
-                    videoId = videoId,
-                    provider = provider,
-                )
+                val result =
+                    youtubeRepository.getLyrics(
+                        title = title,
+                        artist = artist,
+                        duration = duration,
+                        album = album,
+                        videoId = videoId,
+                        provider = provider,
+                    )
 
                 if (result.lyrics != null) {
                     val parsed = LyricsUtils.parseLyrics(result.lyrics)

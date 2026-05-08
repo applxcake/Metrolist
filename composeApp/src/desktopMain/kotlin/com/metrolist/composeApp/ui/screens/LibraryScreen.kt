@@ -107,7 +107,10 @@ private data class AutoPlaylist(
 )
 
 @Composable
-fun LibraryScreen(sections: Map<String, List<YTItem>>, colorScheme: ColorScheme) {
+fun LibraryScreen(
+    sections: Map<String, List<YTItem>>,
+    colorScheme: ColorScheme,
+) {
     var currentFilter by remember { mutableStateOf(LibraryFilter.LIBRARY) }
     var viewType by remember { mutableStateOf(AppState.libraryViewType) }
     var sortType by remember { mutableStateOf(LibrarySortType.CREATE_DATE) }
@@ -182,9 +185,10 @@ private fun LibraryHeader(
             Box {
                 ElevatedButton(
                     onClick = { onShowSortMenuChange(true) },
-                    colors = ButtonDefaults.elevatedButtonColors(
-                        containerColor = colorScheme.surfaceContainer,
-                    ),
+                    colors =
+                        ButtonDefaults.elevatedButtonColors(
+                            containerColor = colorScheme.surfaceContainer,
+                        ),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -217,11 +221,12 @@ private fun LibraryHeader(
                                 onSortTypeChange(sort)
                                 onShowSortMenuChange(false)
                             },
-                            leadingIcon = if (sortType == sort) {
-                                { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
-                            } else {
-                                null
-                            },
+                            leadingIcon =
+                                if (sortType == sort) {
+                                    { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
+                                } else {
+                                    null
+                                },
                         )
                     }
                 }
@@ -259,13 +264,14 @@ private fun FilterChipsRow(
     colorScheme: ColorScheme,
 ) {
     ChipsRow(
-        chips = listOf(
-            LibraryFilter.LIBRARY to "Mix",
-            LibraryFilter.PLAYLISTS to "Playlists",
-            LibraryFilter.SONGS to "Songs",
-            LibraryFilter.ARTISTS to "Artists",
-            LibraryFilter.ALBUMS to "Albums",
-        ),
+        chips =
+            listOf(
+                LibraryFilter.LIBRARY to "Mix",
+                LibraryFilter.PLAYLISTS to "Playlists",
+                LibraryFilter.SONGS to "Songs",
+                LibraryFilter.ARTISTS to "Artists",
+                LibraryFilter.ALBUMS to "Albums",
+            ),
         currentValue = currentFilter,
         onValueUpdate = onFilterChange,
         modifier = Modifier.padding(vertical = 8.dp),
@@ -300,16 +306,19 @@ private fun LibraryMixContent(
 ) {
     val autoPlaylists = getAutoPlaylists()
     // Filter out YTM's "Liked Music" playlist to avoid duplicates
-    val allItems = sections.values.flatten()
-        .filterNot { item ->
-            item is PlaylistItem &&
-                (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true))
+    val allItems =
+        sections.values
+            .flatten()
+            .filterNot { item ->
+                item is PlaylistItem &&
+                    (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true))
+            }
+    val filteredItems =
+        if (searchQuery.isEmpty()) {
+            allItems
+        } else {
+            allItems.filter { it.title.contains(searchQuery, ignoreCase = true) }
         }
-    val filteredItems = if (searchQuery.isEmpty()) {
-        allItems
-    } else {
-        allItems.filter { it.title.contains(searchQuery, ignoreCase = true) }
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (viewType == LibraryViewType.LIST) {
@@ -400,14 +409,18 @@ private fun LibraryPlaylistsContent(
 ) {
     val autoPlaylists = getAutoPlaylists()
     // Filter out YTM's "Liked Music" playlist to avoid duplicates
-    val playlists = sections.values.flatten().filterIsInstance<PlaylistItem>()
-        .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
+    val playlists =
+        sections.values
+            .flatten()
+            .filterIsInstance<PlaylistItem>()
+            .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
     val sortedPlaylists = sortPlaylists(playlists, sortType)
-    val filteredPlaylists = if (searchQuery.isEmpty()) {
-        sortedPlaylists
-    } else {
-        sortedPlaylists.filter { it.title.contains(searchQuery, ignoreCase = true) }
-    }
+    val filteredPlaylists =
+        if (searchQuery.isEmpty()) {
+            sortedPlaylists
+        } else {
+            sortedPlaylists.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -461,11 +474,12 @@ private fun LibrarySongsContent(
 ) {
     val songs = sections.values.flatten().filterIsInstance<SongItem>()
     val sortedSongs = sortSongs(songs, sortType)
-    val filteredSongs = if (searchQuery.isEmpty()) {
-        sortedSongs
-    } else {
-        sortedSongs.filter { it.title.contains(searchQuery, ignoreCase = true) }
-    }
+    val filteredSongs =
+        if (searchQuery.isEmpty()) {
+            sortedSongs
+        } else {
+            sortedSongs.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -502,11 +516,12 @@ private fun LibraryArtistsContent(
 ) {
     val artists = sections.values.flatten().filterIsInstance<ArtistItem>()
     val sortedArtists = sortArtists(artists, sortType)
-    val filteredArtists = if (searchQuery.isEmpty()) {
-        sortedArtists
-    } else {
-        sortedArtists.filter { it.title.contains(searchQuery, ignoreCase = true) }
-    }
+    val filteredArtists =
+        if (searchQuery.isEmpty()) {
+            sortedArtists
+        } else {
+            sortedArtists.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -550,11 +565,12 @@ private fun LibraryAlbumsContent(
 
     val allAlbums = (likedAlbums + albums).distinctBy { it.id }
     val sortedAlbums = sortAlbums(allAlbums, sortType)
-    val filteredAlbums = if (searchQuery.isEmpty()) {
-        sortedAlbums
-    } else {
-        sortedAlbums.filter { it.title.contains(searchQuery, ignoreCase = true) }
-    }
+    val filteredAlbums =
+        if (searchQuery.isEmpty()) {
+            sortedAlbums
+        } else {
+            sortedAlbums.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
 
     if (viewType == LibraryViewType.LIST) {
         LazyColumn(
@@ -627,20 +643,26 @@ private fun LibraryPodcastsContent(
 }
 
 @Composable
-private fun AutoPlaylistListItem(playlist: AutoPlaylist, colorScheme: ColorScheme, onClick: () -> Unit) {
+private fun AutoPlaylistListItem(
+    playlist: AutoPlaylist,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onClick() }
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(playlist.iconBackground()),
+            modifier =
+                Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(playlist.iconBackground()),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -672,21 +694,27 @@ private fun AutoPlaylistListItem(playlist: AutoPlaylist, colorScheme: ColorSchem
 }
 
 @Composable
-private fun AutoPlaylistGridItem(playlist: AutoPlaylist, colorScheme: ColorScheme, onClick: () -> Unit) {
+private fun AutoPlaylistGridItem(
+    playlist: AutoPlaylist,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Column(
-        modifier = Modifier
-            .width(160.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(bottom = 8.dp),
+        modifier =
+            Modifier
+                .width(160.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onClick() }
+                .padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(playlist.iconBackground()),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(playlist.iconBackground()),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -716,30 +744,38 @@ private fun AutoPlaylistGridItem(playlist: AutoPlaylist, colorScheme: ColorSchem
 }
 
 @Composable
-private fun AlbumListItem(album: AlbumItem, isLiked: Boolean, colorScheme: ColorScheme, onClick: () -> Unit) {
+private fun AlbumListItem(
+    album: AlbumItem,
+    isLiked: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { onClick() }
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(modifier = Modifier.size(56.dp)) {
             com.metrolist.composeApp.ui.components.AsyncImage(
                 url = album.thumbnail ?: "",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp)),
             )
 
             if (isLiked) {
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(16.dp)
-                        .background(colorScheme.error, CircleShape),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(16.dp)
+                            .background(colorScheme.error, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -775,30 +811,38 @@ private fun AlbumListItem(album: AlbumItem, isLiked: Boolean, colorScheme: Color
 }
 
 @Composable
-private fun AlbumGridItem(album: AlbumItem, isLiked: Boolean, colorScheme: ColorScheme, onClick: () -> Unit) {
+private fun AlbumGridItem(
+    album: AlbumItem,
+    isLiked: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onClick() }
+                .padding(8.dp),
         horizontalAlignment = Alignment.Start,
     ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
             com.metrolist.composeApp.ui.components.AsyncImage(
                 url = album.thumbnail ?: "",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(12.dp)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
             )
 
             if (isLiked) {
                 Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(20.dp)
-                        .background(colorScheme.error, CircleShape),
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .size(20.dp)
+                            .background(colorScheme.error, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -904,79 +948,110 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
     )
 }
 
-private fun getSortOptionsForFilter(filter: LibraryFilter): List<LibrarySortType> {
-    return when (filter) {
-        LibraryFilter.PLAYLISTS -> listOf(
-            LibrarySortType.CREATE_DATE,
-            LibrarySortType.NAME,
-            LibrarySortType.LAST_UPDATED,
-            LibrarySortType.SONG_COUNT,
-        )
-
-        LibraryFilter.SONGS -> listOf(
-            LibrarySortType.CREATE_DATE,
-            LibrarySortType.NAME,
-            LibrarySortType.ARTIST,
-        )
-
-        LibraryFilter.ARTISTS, LibraryFilter.ALBUMS -> listOf(
-            LibrarySortType.CREATE_DATE,
-            LibrarySortType.NAME,
-        )
-
-        else -> listOf(LibrarySortType.CREATE_DATE, LibrarySortType.NAME)
-    }
-}
-
-private fun sortPlaylists(playlists: List<PlaylistItem>, sortType: LibrarySortType): List<PlaylistItem> {
-    return when (sortType) {
-        LibrarySortType.NAME -> playlists.sortedBy { it.title }
-        LibrarySortType.SONG_COUNT -> playlists.sortedByDescending {
-            it.songCount?.toIntOrNull() ?: 0
+private fun getSortOptionsForFilter(filter: LibraryFilter): List<LibrarySortType> =
+    when (filter) {
+        LibraryFilter.PLAYLISTS -> {
+            listOf(
+                LibrarySortType.CREATE_DATE,
+                LibrarySortType.NAME,
+                LibrarySortType.LAST_UPDATED,
+                LibrarySortType.SONG_COUNT,
+            )
         }
 
-        LibrarySortType.LAST_UPDATED, LibrarySortType.CREATE_DATE -> playlists.reversed()
-        else -> playlists
-    }
-}
+        LibraryFilter.SONGS -> {
+            listOf(
+                LibrarySortType.CREATE_DATE,
+                LibrarySortType.NAME,
+                LibrarySortType.ARTIST,
+            )
+        }
 
-private fun sortSongs(songs: List<SongItem>, sortType: LibrarySortType): List<SongItem> {
-    return when (sortType) {
+        LibraryFilter.ARTISTS, LibraryFilter.ALBUMS -> {
+            listOf(
+                LibrarySortType.CREATE_DATE,
+                LibrarySortType.NAME,
+            )
+        }
+
+        else -> {
+            listOf(LibrarySortType.CREATE_DATE, LibrarySortType.NAME)
+        }
+    }
+
+private fun sortPlaylists(
+    playlists: List<PlaylistItem>,
+    sortType: LibrarySortType,
+): List<PlaylistItem> =
+    when (sortType) {
+        LibrarySortType.NAME -> {
+            playlists.sortedBy { it.title }
+        }
+
+        LibrarySortType.SONG_COUNT -> {
+            playlists.sortedByDescending {
+                it.songCount?.toIntOrNull() ?: 0
+            }
+        }
+
+        LibrarySortType.LAST_UPDATED, LibrarySortType.CREATE_DATE -> {
+            playlists.reversed()
+        }
+
+        else -> {
+            playlists
+        }
+    }
+
+private fun sortSongs(
+    songs: List<SongItem>,
+    sortType: LibrarySortType,
+): List<SongItem> =
+    when (sortType) {
         LibrarySortType.NAME -> songs.sortedBy { it.title }
         LibrarySortType.ARTIST -> songs.sortedBy { it.artists.firstOrNull()?.name ?: "" }
         LibrarySortType.CREATE_DATE -> songs.reversed()
         else -> songs
     }
-}
 
-private fun sortArtists(artists: List<ArtistItem>, sortType: LibrarySortType): List<ArtistItem> {
-    return when (sortType) {
+private fun sortArtists(
+    artists: List<ArtistItem>,
+    sortType: LibrarySortType,
+): List<ArtistItem> =
+    when (sortType) {
         LibrarySortType.NAME -> artists.sortedBy { it.title }
         LibrarySortType.CREATE_DATE -> artists.reversed()
         else -> artists
     }
-}
 
-private fun sortAlbums(albums: List<AlbumItem>, sortType: LibrarySortType): List<AlbumItem> {
-    return when (sortType) {
+private fun sortAlbums(
+    albums: List<AlbumItem>,
+    sortType: LibrarySortType,
+): List<AlbumItem> =
+    when (sortType) {
         LibrarySortType.NAME -> albums.sortedBy { it.title }
         LibrarySortType.ARTIST -> albums.sortedBy { it.artists.firstOrNull()?.name ?: "" }
         LibrarySortType.CREATE_DATE -> albums.reversed()
         else -> albums
     }
-}
 
 private val LibrarySortType.displayName: String
-    get() = when (this) {
-        LibrarySortType.CREATE_DATE -> "Recently Added"
-        LibrarySortType.NAME -> "Name"
-        LibrarySortType.LAST_UPDATED -> "Recently Played"
-        LibrarySortType.SONG_COUNT -> "Song Count"
-        LibrarySortType.ARTIST -> "Artist"
-    }
+    get() =
+        when (this) {
+            LibrarySortType.CREATE_DATE -> "Recently Added"
+            LibrarySortType.NAME -> "Name"
+            LibrarySortType.LAST_UPDATED -> "Recently Played"
+            LibrarySortType.SONG_COUNT -> "Song Count"
+            LibrarySortType.ARTIST -> "Artist"
+        }
 
 @Composable
-private fun ViewTypeButton(selected: Boolean, onClick: () -> Unit, icon: ImageVector, colorScheme: ColorScheme) {
+private fun ViewTypeButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    colorScheme: ColorScheme,
+) {
     Surface(
         onClick = onClick,
         color = if (selected) colorScheme.primary else Color.Transparent,
@@ -1026,7 +1101,10 @@ private fun SignInItem(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun EmptySearchItem(query: String, colorScheme: ColorScheme) {
+private fun EmptySearchItem(
+    query: String,
+    colorScheme: ColorScheme,
+) {
     Box(
         modifier = Modifier.fillMaxWidth().padding(32.dp),
         contentAlignment = Alignment.Center,

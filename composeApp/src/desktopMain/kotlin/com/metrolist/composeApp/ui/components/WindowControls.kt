@@ -209,13 +209,13 @@ fun OverlayWindowControls(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .padding(16.dp)
-            .background(
-                Color.Black.copy(alpha = 0.3f),
-                RoundedCornerShape(20.dp),
-            )
-            .padding(8.dp),
+        modifier =
+            modifier
+                .padding(16.dp)
+                .background(
+                    Color.Black.copy(alpha = 0.3f),
+                    RoundedCornerShape(20.dp),
+                ).padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -268,7 +268,11 @@ fun OverlayWindowControls(
 }
 
 @Composable
-fun FloatingAccountPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun FloatingAccountPanel(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var showToken by remember { mutableStateOf(false) }
     var showAuthDialog by remember { mutableStateOf(false) }
 
@@ -276,7 +280,9 @@ fun FloatingAccountPanel(colorScheme: ColorScheme, onDismiss: () -> Unit, modifi
         alignment = Alignment.BottomStart,
         offset = IntOffset(x = 280, y = -80),
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+        properties =
+            androidx.compose.ui.window
+                .PopupProperties(focusable = false),
     ) {
         com.metrolist.composeApp.ui.layouts.FullAccountMenuPanel(
             colorScheme = colorScheme,

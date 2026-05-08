@@ -20,42 +20,49 @@ enum class StatPeriod {
 
     fun toTimeMillis(): Long =
         when (this) {
-            WEEK_1 ->
+            WEEK_1 -> {
                 LocalDateTime
                     .now()
                     .minusWeeks(1)
                     .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
+            }
 
-            MONTH_1 ->
+            MONTH_1 -> {
                 LocalDateTime
                     .now()
                     .minusMonths(1)
                     .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
+            }
 
-            MONTH_3 ->
+            MONTH_3 -> {
                 LocalDateTime
                     .now()
                     .minusMonths(3)
                     .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
+            }
 
-            MONTH_6 ->
+            MONTH_6 -> {
                 LocalDateTime
                     .now()
                     .minusMonths(6)
                     .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
+            }
 
-            YEAR_1 ->
+            YEAR_1 -> {
                 LocalDateTime
                     .now()
                     .minusMonths(12)
                     .toInstant(ZoneOffset.UTC)
                     .toEpochMilli()
+            }
 
-            ALL -> 0
+            ALL -> {
+                0
+            }
         }
 }
 
@@ -73,7 +80,7 @@ enum class StatPeriod {
 //                 .toInstant(ZoneOffset.UTC)
 //                 .toEpochMilli()
 //         }
-// 
+//
 //         OptionStats.MONTHS -> {
 //             LocalDateTime
 //                 .now()
@@ -82,7 +89,7 @@ enum class StatPeriod {
 //                 .toInstant(ZoneOffset.UTC)
 //                 .toEpochMilli()
 //         }
-// 
+//
 //         OptionStats.YEARS -> {
 //             LocalDateTime
 //                 .now()
@@ -93,7 +100,7 @@ enum class StatPeriod {
 //                     ZoneOffset.UTC,
 //                 ).toEpochMilli()
 //         }
-// 
+//
 //         OptionStats.CONTINUOUS -> {
 //             val index = if (test >= StatPeriod.entries.size) 0 else test
 //             StatPeriod.entries[index].toTimeMillis()

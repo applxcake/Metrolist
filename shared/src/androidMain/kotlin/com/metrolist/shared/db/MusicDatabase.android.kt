@@ -11,138 +11,146 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-val MIGRATION_36_37 = object : Migration(36, 37) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("PRAGMA foreign_keys = OFF")
+val MIGRATION_36_37 =
+    object : Migration(36, 37) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("PRAGMA foreign_keys = OFF")
 
-        try {
-            // 1. Handle speed_dial table rename / index column
-            val sdCursor = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
-            val hasOldSd = try {
-                sdCursor.moveToFirst()
-            } finally {
-                sdCursor.close()
-            }
-            if (hasOldSd) {
-                db.execSQL("ALTER TABLE speed_dial_item RENAME TO speed_dial")
-                db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
-            } else {
-                val pragmaCursor = db.query("PRAGMA table_info(speed_dial)")
-                var hasIndex = false
-                try {
-                    val nameIndex = pragmaCursor.getColumnIndexOrThrow("name")
-                    while (pragmaCursor.moveToNext()) {
-                        if (pragmaCursor.getString(nameIndex) == "index") {
-                            hasIndex = true
-                            break
-                        }
+            try {
+                // 1. Handle speed_dial table rename / index column
+                val sdCursor = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
+                val hasOldSd =
+                    try {
+                        sdCursor.moveToFirst()
+                    } finally {
+                        sdCursor.close()
                     }
-                } finally {
-                    pragmaCursor.close()
-                }
-                if (!hasIndex) {
+                if (hasOldSd) {
+                    db.execSQL("ALTER TABLE speed_dial_item RENAME TO speed_dial")
                     db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
-                }
-            }
-
-            // Helper to check whether a column has a given literal default value
-            fun columnDefaultIs(db: SupportSQLiteDatabase, table: String, column: String, expected: String): Boolean {
-                val c = db.query("PRAGMA table_info($table)")
-                return try {
-                    val nameIdx = c.getColumnIndexOrThrow("name")
-                    val dfltIdx = c.getColumnIndexOrThrow("dflt_value")
-                    var match = false
-                    while (c.moveToNext()) {
-                        if (c.getString(nameIdx) == column) {
-                            match = c.getString(dfltIdx) == expected
-                            break
+                } else {
+                    val pragmaCursor = db.query("PRAGMA table_info(speed_dial)")
+                    var hasIndex = false
+                    try {
+                        val nameIndex = pragmaCursor.getColumnIndexOrThrow("name")
+                        while (pragmaCursor.moveToNext()) {
+                            if (pragmaCursor.getString(nameIndex) == "index") {
+                                hasIndex = true
+                                break
+                            }
                         }
+                    } finally {
+                        pragmaCursor.close()
                     }
-                    match
-                } finally {
-                    c.close()
+                    if (!hasIndex) {
+                        db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
+                    }
                 }
-            }
 
-            // 2. Fix `song` table defaults (legacy used 0 instead of false)
-            if (!columnDefaultIs(db, "song", "explicit", "false")) {
-                db.execSQL(
-                    """
-                    CREATE TABLE song_new (
-                        id TEXT NOT NULL PRIMARY KEY,
-                        title TEXT NOT NULL,
-                        duration INTEGER NOT NULL,
-                        thumbnailUrl TEXT,
-                        albumId TEXT,
-                        albumName TEXT,
-                        explicit INTEGER NOT NULL DEFAULT false,
-                        year INTEGER,
-                        date INTEGER,
-                        dateModified INTEGER,
-                        liked INTEGER NOT NULL,
-                        likedDate INTEGER,
-                        totalPlayTime INTEGER NOT NULL,
-                        inLibrary INTEGER,
-                        dateDownload INTEGER,
-                        isLocal INTEGER NOT NULL DEFAULT false,
-                        libraryAddToken TEXT,
-                        libraryRemoveToken TEXT,
-                        lyricsOffset INTEGER NOT NULL DEFAULT 0,
-                        romanizeLyrics INTEGER NOT NULL DEFAULT true,
-                        isDownloaded INTEGER NOT NULL DEFAULT false,
-                        isUploaded INTEGER NOT NULL DEFAULT false,
-                        isVideo INTEGER NOT NULL DEFAULT false,
-                        isEpisode INTEGER NOT NULL DEFAULT false,
-                        playbackPosition INTEGER DEFAULT NULL,
-                        uploadEntityId TEXT DEFAULT NULL,
-                        isCached INTEGER NOT NULL DEFAULT false
-                    )
-                    """.trimIndent(),
-                )
-                db.execSQL("INSERT INTO song_new SELECT * FROM song")
-                db.execSQL("DROP TABLE song")
-                db.execSQL("ALTER TABLE song_new RENAME TO song")
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_song_albumId ON song(albumId)")
-            }
+                // Helper to check whether a column has a given literal default value
+                fun columnDefaultIs(
+                    db: SupportSQLiteDatabase,
+                    table: String,
+                    column: String,
+                    expected: String,
+                ): Boolean {
+                    val c = db.query("PRAGMA table_info($table)")
+                    return try {
+                        val nameIdx = c.getColumnIndexOrThrow("name")
+                        val dfltIdx = c.getColumnIndexOrThrow("dflt_value")
+                        var match = false
+                        while (c.moveToNext()) {
+                            if (c.getString(nameIdx) == column) {
+                                match = c.getString(dfltIdx) == expected
+                                break
+                            }
+                        }
+                        match
+                    } finally {
+                        c.close()
+                    }
+                }
 
-            // 3. Fix `album` table defaults
-            if (!columnDefaultIs(db, "album", "explicit", "false")) {
-                db.execSQL(
-                    """
-                    CREATE TABLE album_new (
-                        id TEXT NOT NULL PRIMARY KEY,
-                        playlistId TEXT,
-                        title TEXT NOT NULL,
-                        year INTEGER,
-                        thumbnailUrl TEXT,
-                        themeColor INTEGER,
-                        songCount INTEGER NOT NULL,
-                        duration INTEGER NOT NULL,
-                        explicit INTEGER NOT NULL DEFAULT false,
-                        lastUpdateTime INTEGER NOT NULL,
-                        bookmarkedAt INTEGER,
-                        likedDate INTEGER,
-                        inLibrary INTEGER,
-                        isLocal INTEGER NOT NULL DEFAULT false,
-                        isUploaded INTEGER NOT NULL DEFAULT false
+                // 2. Fix `song` table defaults (legacy used 0 instead of false)
+                if (!columnDefaultIs(db, "song", "explicit", "false")) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE song_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            title TEXT NOT NULL,
+                            duration INTEGER NOT NULL,
+                            thumbnailUrl TEXT,
+                            albumId TEXT,
+                            albumName TEXT,
+                            explicit INTEGER NOT NULL DEFAULT false,
+                            year INTEGER,
+                            date INTEGER,
+                            dateModified INTEGER,
+                            liked INTEGER NOT NULL,
+                            likedDate INTEGER,
+                            totalPlayTime INTEGER NOT NULL,
+                            inLibrary INTEGER,
+                            dateDownload INTEGER,
+                            isLocal INTEGER NOT NULL DEFAULT false,
+                            libraryAddToken TEXT,
+                            libraryRemoveToken TEXT,
+                            lyricsOffset INTEGER NOT NULL DEFAULT 0,
+                            romanizeLyrics INTEGER NOT NULL DEFAULT true,
+                            isDownloaded INTEGER NOT NULL DEFAULT false,
+                            isUploaded INTEGER NOT NULL DEFAULT false,
+                            isVideo INTEGER NOT NULL DEFAULT false,
+                            isEpisode INTEGER NOT NULL DEFAULT false,
+                            playbackPosition INTEGER DEFAULT NULL,
+                            uploadEntityId TEXT DEFAULT NULL,
+                            isCached INTEGER NOT NULL DEFAULT false
+                        )
+                        """.trimIndent(),
                     )
-                    """.trimIndent(),
-                )
-                db.execSQL("INSERT INTO album_new SELECT * FROM album")
-                db.execSQL("DROP TABLE album")
-                db.execSQL("ALTER TABLE album_new RENAME TO album")
+                    db.execSQL("INSERT INTO song_new SELECT * FROM song")
+                    db.execSQL("DROP TABLE song")
+                    db.execSQL("ALTER TABLE song_new RENAME TO song")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_song_albumId ON song(albumId)")
+                }
+
+                // 3. Fix `album` table defaults
+                if (!columnDefaultIs(db, "album", "explicit", "false")) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE album_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            playlistId TEXT,
+                            title TEXT NOT NULL,
+                            year INTEGER,
+                            thumbnailUrl TEXT,
+                            themeColor INTEGER,
+                            songCount INTEGER NOT NULL,
+                            duration INTEGER NOT NULL,
+                            explicit INTEGER NOT NULL DEFAULT false,
+                            lastUpdateTime INTEGER NOT NULL,
+                            bookmarkedAt INTEGER,
+                            likedDate INTEGER,
+                            inLibrary INTEGER,
+                            isLocal INTEGER NOT NULL DEFAULT false,
+                            isUploaded INTEGER NOT NULL DEFAULT false
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("INSERT INTO album_new SELECT * FROM album")
+                    db.execSQL("DROP TABLE album")
+                    db.execSQL("ALTER TABLE album_new RENAME TO album")
+                }
+            } finally {
+                db.execSQL("PRAGMA foreign_keys = ON")
             }
-        } finally {
-            db.execSQL("PRAGMA foreign_keys = ON")
         }
     }
-}
 
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
     val appContext = context as? Context ?: throw IllegalArgumentException("Context is required for Android")
     val dbFile = appContext.getDatabasePath("song.db")
-    return Room.databaseBuilder<MusicDatabase>(
-        context = appContext,
-        name = dbFile.absolutePath,
-    ).addMigrations(MIGRATION_36_37)
+    return Room
+        .databaseBuilder<MusicDatabase>(
+            context = appContext,
+            name = dbFile.absolutePath,
+        ).addMigrations(MIGRATION_36_37)
 }

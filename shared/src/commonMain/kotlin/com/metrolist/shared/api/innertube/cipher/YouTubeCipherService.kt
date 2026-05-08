@@ -132,7 +132,11 @@ class YouTubeCipherService(
             }
 
             // --- n-parameter (batch EJS, then parser fallback) ---
-            data class NTask(val index: Int, val url: String, val nValue: String)
+            data class NTask(
+                val index: Int,
+                val url: String,
+                val nValue: String,
+            )
 
             val nTasks = mutableListOf<NTask>()
             for ((i, format) in working.withIndex()) {
@@ -235,7 +239,10 @@ class YouTubeCipherService(
         return format
     }
 
-    private suspend fun processNParameterWithSolver(solver: CachedSolver, url: String): String? {
+    private suspend fun processNParameterWithSolver(
+        solver: CachedSolver,
+        url: String,
+    ): String? {
         val nMatch = Regex("[&?]n=([^&]+)").find(url) ?: return null
         val nValue = nMatch.groupValues[1]
         val solvedN = solver.nSolver(nValue) ?: return null
@@ -249,7 +256,10 @@ class YouTubeCipherService(
      * @param cipher The cipher string from the format
      * @return The deobfuscated URL or null if failed
      */
-    suspend fun deobfuscateSignatureCipher(playerUrl: String, cipher: String): String? =
+    suspend fun deobfuscateSignatureCipher(
+        playerUrl: String,
+        cipher: String,
+    ): String? =
         withContext(Dispatchers.Default) {
             try {
                 val params = parseCipherParams(cipher)
@@ -287,31 +297,35 @@ class YouTubeCipherService(
      * @param url The URL with n parameter
      * @return The URL with processed n parameter or null if failed
      */
-    suspend fun processNParameter(playerUrl: String, url: String): String? = withContext(Dispatchers.Default) {
-        try {
-            val nMatch = Regex("[&?]n=([^&]+)").find(url)
-            val nValue = nMatch?.groupValues?.get(1) ?: return@withContext null
-            val solver = getOrCreateSolver(playerUrl)
-            val solvedN =
-                solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
-                    ?: run {
-                        val r =
-                            ejs.solve(
-                                playerUrl,
-                                solver.playerCode,
-                                listOf("n" to listOf(nValue)),
-                            )
-                        r.nByChallenge[nValue]
-                    }
-            if (solvedN != null) {
-                url.replace("n=$nValue", "n=$solvedN")
-            } else {
+    suspend fun processNParameter(
+        playerUrl: String,
+        url: String,
+    ): String? =
+        withContext(Dispatchers.Default) {
+            try {
+                val nMatch = Regex("[&?]n=([^&]+)").find(url)
+                val nValue = nMatch?.groupValues?.get(1) ?: return@withContext null
+                val solver = getOrCreateSolver(playerUrl)
+                val solvedN =
+                    solver.nSolver(nValue).takeUnless { it.isNullOrBlank() }
+                        ?: run {
+                            val r =
+                                ejs.solve(
+                                    playerUrl,
+                                    solver.playerCode,
+                                    listOf("n" to listOf(nValue)),
+                                )
+                            r.nByChallenge[nValue]
+                        }
+                if (solvedN != null) {
+                    url.replace("n=$nValue", "n=$solvedN")
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
                 null
             }
-        } catch (e: Exception) {
-            null
         }
-    }
 
     private suspend fun getOrCreateSolver(playerUrl: String): CachedSolver {
         cacheMutex.withLock {
@@ -321,7 +335,10 @@ class YouTubeCipherService(
         return getOrCreateSolver(playerUrl, playerCode)
     }
 
-    private suspend fun getOrCreateSolver(playerUrl: String, playerCode: String): CachedSolver {
+    private suspend fun getOrCreateSolver(
+        playerUrl: String,
+        playerCode: String,
+    ): CachedSolver {
         cacheMutex.withLock {
             cache[playerUrl]?.let { return it }
         }
@@ -340,7 +357,10 @@ class YouTubeCipherService(
     /**
      * Create a solver from the player JavaScript code using the parser (QuickJS _solveN / _solveSig).
      */
-    private suspend fun createSolver(playerUrl: String, playerCode: String): CachedSolver {
+    private suspend fun createSolver(
+        playerUrl: String,
+        playerCode: String,
+    ): CachedSolver {
         val parseResult = PlayerScriptParser.parse(playerCode)
         val solverScript = PlayerScriptParser.generateSolverScript(parseResult)
 

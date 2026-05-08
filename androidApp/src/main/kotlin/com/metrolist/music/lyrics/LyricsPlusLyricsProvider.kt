@@ -21,7 +21,8 @@ object LyricsPlusLyricsProvider : LyricsProvider {
         artist: String,
         duration: Int,
         album: String?,
-    ): Result<String> = runCatching {
-        provider.getLyrics(title, artist, duration.toLong() * 1000, id) ?: throw Exception("Lyrics not found")
-    }
+    ): Result<String> =
+        runCatching {
+            provider.getLyrics(title, artist, duration.toLong() * 1000, id) ?: throw Exception("Lyrics not found")
+        }
 }

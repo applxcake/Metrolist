@@ -103,7 +103,7 @@ fun getPreferences(): Preferences =
         rememberPreference(ShowMonthlyListenersKey, true),
         rememberPreference(RandomizeHomeOrderKey, false),
         rememberPreference(EnableHighRefreshRateKey, false),
-        rememberPreference(DynamicThemeKey,  Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
+        rememberPreference(DynamicThemeKey, Build.VERSION.SDK_INT >= Build.VERSION_CODES.S),
         rememberPreference(PureBlackKey, false),
         rememberPreference(PureBlackMiniPlayerKey, false),
         rememberPreference(HidePlayerThumbnailKey, false),
@@ -176,5 +176,5 @@ fun getPreferences(): Preferences =
         rememberPreference(EnableLrcLibKey, true),
         rememberPreference(EnableLyricsPlus, true),
         rememberPreference(LyricsProviderOrderKey, "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"),
-        rememberPreference(LyricsEnabledProvidersKey, "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube")
+        rememberPreference(LyricsEnabledProvidersKey, "BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube"),
     )

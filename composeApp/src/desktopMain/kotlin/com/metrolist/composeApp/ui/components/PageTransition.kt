@@ -15,14 +15,17 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 
 @Composable
-public fun PageTransition(pageKey: String, content: @Composable (String) -> Unit) {
+public fun PageTransition(
+    pageKey: String,
+    content: @Composable (String) -> Unit,
+) {
     AnimatedContent(
         targetState = pageKey,
         transitionSpec = {
             (
                 fadeIn(tween(200, easing = FastOutSlowInEasing)) +
                     slideInVertically(tween(200, easing = FastOutSlowInEasing)) { (it * 0.03f).toInt() }
-                ) togetherWith
+            ) togetherWith
                 fadeOut(tween(150, easing = FastOutSlowInEasing))
         },
         label = "pageTransition",

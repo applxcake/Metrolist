@@ -65,44 +65,51 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 
     Box(Modifier.fillMaxSize()) {
         when {
-            isLoading -> LoadingScreen()
-            entries.isEmpty() -> Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(
-                    Icons.Outlined.History,
-                    null,
-                    modifier = Modifier.size(64.dp),
-                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    "No play history yet",
-                    color = colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium,
-                )
+            isLoading -> {
+                LoadingScreen()
             }
 
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                grouped.forEach { (header, sectionEntries) ->
-                    item(key = header) {
-                        Text(
-                            header,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.primary,
-                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
-                        )
-                    }
-                    itemsIndexed(
-                        sectionEntries,
-                        key = { _, e -> "${e.songId}_${e.playedAt}" },
-                    ) { _, entry ->
-                        HistoryEntryRow(entry, colorScheme)
+            entries.isEmpty() -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        Icons.Outlined.History,
+                        null,
+                        modifier = Modifier.size(64.dp),
+                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "No play history yet",
+                        color = colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    grouped.forEach { (header, sectionEntries) ->
+                        item(key = header) {
+                            Text(
+                                header,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.primary,
+                                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+                            )
+                        }
+                        itemsIndexed(
+                            sectionEntries,
+                            key = { _, e -> "${e.songId}_${e.playedAt}" },
+                        ) { _, entry ->
+                            HistoryEntryRow(entry, colorScheme)
+                        }
                     }
                 }
             }
@@ -111,13 +118,17 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun HistoryEntryRow(entry: HistoryEntry, colorScheme: ColorScheme) {
+private fun HistoryEntryRow(
+    entry: HistoryEntry,
+    colorScheme: ColorScheme,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playFromId(entry.songId) }
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { AppState.playFromId(entry.songId) }
+                .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -158,13 +169,14 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
     val result = LinkedHashMap<String, List<HistoryEntry>>()
     for (entry in entries) {
         val date = Instant.ofEpochMilli(entry.playedAt).atZone(tz).toLocalDate()
-        val bucket = when {
-            date == now -> "Today"
-            date == now.minusDays(1) -> "Yesterday"
-            date.isAfter(now.minusDays(7)) -> "This Week"
-            date.isAfter(now.minusDays(14)) -> "Last Week"
-            else -> date.format(monthFmt)
-        }
+        val bucket =
+            when {
+                date == now -> "Today"
+                date == now.minusDays(1) -> "Yesterday"
+                date.isAfter(now.minusDays(7)) -> "This Week"
+                date.isAfter(now.minusDays(14)) -> "Last Week"
+                else -> date.format(monthFmt)
+            }
         @Suppress("UNCHECKED_CAST")
         (result.getOrPut(bucket) { mutableListOf<HistoryEntry>() } as MutableList<HistoryEntry>).add(entry)
     }

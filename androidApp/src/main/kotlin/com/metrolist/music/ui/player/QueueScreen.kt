@@ -1043,7 +1043,10 @@ fun QueueScreen(
                     song.album?.id?.let { onNavigateToAlbum(it) }
                 },
                 onGoToArtist = {
-                    song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }
+                    song.artists
+                        .firstOrNull()
+                        ?.id
+                        ?.let { onNavigateToArtist(it) }
                 },
                 onShare = {
                     viewModel.shareSong()

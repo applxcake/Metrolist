@@ -84,13 +84,13 @@ fun ShowMediaInfo(videoId: String) {
 
     LazyColumn(
         state = rememberLazyListState(),
-        modifier = Modifier
-            .padding(
-                windowInsets
-                    .asPaddingValues()
-            )
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+        modifier =
+            Modifier
+                .padding(
+                    windowInsets
+                        .asPaddingValues(),
+                ).fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
     ) {
         // TODO: Re-implement when database and innertube are available
         // This is a placeholder implementation
@@ -99,29 +99,30 @@ fun ShowMediaInfo(videoId: String) {
                 // TODO: Replace with actual implementation when dependencies are available
                 Text(
                     text = "Media Info - Video ID: $videoId",
-                    modifier = Modifier.padding(16.dp)
+                    modifier = Modifier.padding(16.dp),
                 )
-                
+
                 // TODO: Replace stringResource when R class is available
                 val cardsList = mutableListOf<Material3SettingsItem>()
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                
-                cardsList += Material3SettingsItem(
-                    title = { Text("Video ID") },
-                    description = { Text(videoId) },
-                    onClick = {
-                        cm.setPrimaryClip(ClipData.newPlainText("text", videoId))
-                        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-                    },
-                )
+
+                cardsList +=
+                    Material3SettingsItem(
+                        title = { Text("Video ID") },
+                        description = { Text(videoId) },
+                        onClick = {
+                            cm.setPrimaryClip(ClipData.newPlainText("text", videoId))
+                            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+                        },
+                    )
 
                 Material3SettingsGroup(
                     title = "Information",
-                    items = cardsList
+                    items = cardsList,
                 )
             }
         }
-        
+
         /*
         if (info != null && song != null) {
             item(contentType = "MediaDetails") {
@@ -248,6 +249,6 @@ fun ShowMediaInfo(videoId: String) {
                 }
             }
         }
-        */
+         */
     }
 }

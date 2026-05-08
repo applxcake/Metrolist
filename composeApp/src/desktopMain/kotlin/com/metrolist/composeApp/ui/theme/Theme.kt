@@ -27,12 +27,13 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
 @Composable
-fun InterFontFamily(): FontFamily {
-    return FontFamily(
-        androidx.compose.ui.text.platform.Font("font/Inter-Regular.ttf", FontWeight.Normal),
-        androidx.compose.ui.text.platform.Font("font/Inter-Bold.ttf", FontWeight.Bold),
+fun InterFontFamily(): FontFamily =
+    FontFamily(
+        androidx.compose.ui.text.platform
+            .Font("font/Inter-Regular.ttf", FontWeight.Normal),
+        androidx.compose.ui.text.platform
+            .Font("font/Inter-Bold.ttf", FontWeight.Bold),
     )
-}
 
 @Composable
 fun AppTypography(): Typography {
@@ -45,21 +46,24 @@ fun AppTypography(): Typography {
         headlineLarge = defaultTypography.headlineLarge.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
         headlineMedium = defaultTypography.headlineMedium.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
         headlineSmall = defaultTypography.headlineSmall.copy(fontFamily = inter, fontWeight = FontWeight.Medium),
-        titleLarge = defaultTypography.titleLarge.copy(
-            fontFamily = inter,
-            fontWeight = FontWeight.Medium,
-            fontSize = 22.sp,
-        ),
-        titleMedium = defaultTypography.titleMedium.copy(
-            fontFamily = inter,
-            fontWeight = FontWeight.Medium,
-            fontSize = 18.sp,
-        ),
-        titleSmall = defaultTypography.titleSmall.copy(
-            fontFamily = inter,
-            fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
-        ),
+        titleLarge =
+            defaultTypography.titleLarge.copy(
+                fontFamily = inter,
+                fontWeight = FontWeight.Medium,
+                fontSize = 22.sp,
+            ),
+        titleMedium =
+            defaultTypography.titleMedium.copy(
+                fontFamily = inter,
+                fontWeight = FontWeight.Medium,
+                fontSize = 18.sp,
+            ),
+        titleSmall =
+            defaultTypography.titleSmall.copy(
+                fontFamily = inter,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+            ),
         bodyLarge = defaultTypography.bodyLarge.copy(fontFamily = inter, fontSize = 16.sp),
         bodyMedium = defaultTypography.bodyMedium.copy(fontFamily = inter, fontSize = 14.sp),
         bodySmall = defaultTypography.bodySmall.copy(fontFamily = inter, fontSize = 12.sp),
@@ -76,12 +80,13 @@ fun Color.toHsv(): FloatArray {
     val max = maxOf(r, maxOf(g, b))
     val min = minOf(r, minOf(g, b))
     val d = max - min
-    val h = when {
-        max == min -> 0f
-        max == r -> (g - b) / d + (if (g < b) 6 else 0)
-        max == g -> (b - r) / d + 2
-        else -> (r - g) / d + 4
-    }
+    val h =
+        when {
+            max == min -> 0f
+            max == r -> (g - b) / d + (if (g < b) 6 else 0)
+            max == g -> (b - r) / d + 2
+            else -> (r - g) / d + 4
+        }
     val s = if (max == 0f) 0f else d / max
     val v = max
 
@@ -90,18 +95,24 @@ fun Color.toHsv(): FloatArray {
 }
 
 @Composable
-fun MetrolistTheme(seedColor: Color, pureBlack: Boolean = AppState.pureBlack, content: @Composable () -> Unit) {
+fun MetrolistTheme(
+    seedColor: Color,
+    pureBlack: Boolean = AppState.pureBlack,
+    content: @Composable () -> Unit,
+) {
     val isDark = AppState.getCurrentThemeIsDark()
 
-    val baseColorScheme = rememberDynamicColorScheme(
-        seedColor = seedColor,
-        isDark = isDark,
-        style = PaletteStyle.TonalSpot,
-    )
+    val baseColorScheme =
+        rememberDynamicColorScheme(
+            seedColor = seedColor,
+            isDark = isDark,
+            style = PaletteStyle.TonalSpot,
+        )
 
-    val colorScheme = remember(baseColorScheme, pureBlack, isDark) {
-        if (pureBlack && isDark) baseColorScheme.pureBlack() else baseColorScheme
-    }
+    val colorScheme =
+        remember(baseColorScheme, pureBlack, isDark) {
+            if (pureBlack && isDark) baseColorScheme.pureBlack() else baseColorScheme
+        }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -110,16 +121,17 @@ fun MetrolistTheme(seedColor: Color, pureBlack: Boolean = AppState.pureBlack, co
     )
 }
 
-fun ColorScheme.pureBlack() = copy(
-    surface = Color.Black,
-    background = Color.Black,
-    surfaceContainer = Color.Black,
-    surfaceContainerHigh = Color.Black,
-    surfaceContainerLow = Color.Black,
-    surfaceContainerLowest = Color.Black,
-    surfaceContainerHighest = Color.Black,
-    surfaceVariant = Color.Black,
-)
+fun ColorScheme.pureBlack() =
+    copy(
+        surface = Color.Black,
+        background = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerLow = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerHighest = Color.Black,
+        surfaceVariant = Color.Black,
+    )
 
 object PlayerColorExtractor {
     fun extractSeedColor(image: Image): Color {
@@ -147,11 +159,13 @@ object PlayerColorExtractor {
             colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
         }
 
-        val bestColorArgb = colorsToPopulation.maxByOrNull { entry ->
-            val hsv = Color(entry.key).toHsv()
-            val score = entry.value.toFloat() * (hsv[1] + 0.1f)
-            score
-        }?.key ?: DefaultThemeColor.toArgb()
+        val bestColorArgb =
+            colorsToPopulation
+                .maxByOrNull { entry ->
+                    val hsv = Color(entry.key).toHsv()
+                    val score = entry.value.toFloat() * (hsv[1] + 0.1f)
+                    score
+                }?.key ?: DefaultThemeColor.toArgb()
 
         return Color(bestColorArgb)
     }
@@ -185,7 +199,10 @@ object PlayerColorExtractor {
         return listOf(c1, c2, c3, Color.Black)
     }
 
-    fun extractGradientColors(image: Image, fallbackColor: Color = DefaultThemeColor): List<Color> {
+    fun extractGradientColors(
+        image: Image,
+        fallbackColor: Color = DefaultThemeColor,
+    ): List<Color> {
         val bitmap = Bitmap()
         val imageInfo = ImageInfo(image.width, image.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
         bitmap.allocPixels(imageInfo)
@@ -211,14 +228,21 @@ object PlayerColorExtractor {
             colorCounts[argb] = colorCounts.getOrDefault(argb, 0) + 1
         }
 
-        val topColors = colorCounts.entries
-            .sortedByDescending { it.value * (Color(it.key).toHsv()[1] + 0.1f) }
-            .take(3)
-            .map { Color(it.key) }
+        val topColors =
+            colorCounts.entries
+                .sortedByDescending { it.value * (Color(it.key).toHsv()[1] + 0.1f) }
+                .take(3)
+                .map { Color(it.key) }
 
         return when (topColors.size) {
-            0 -> getGradientColors(fallbackColor)
-            1 -> getGradientColors(topColors[0])
+            0 -> {
+                getGradientColors(fallbackColor)
+            }
+
+            1 -> {
+                getGradientColors(topColors[0])
+            }
+
             2 -> {
                 val c1 = topColors[0]
                 val c2 = topColors[1]
@@ -226,6 +250,7 @@ object PlayerColorExtractor {
                 val c3 = Color.hsv((hsv1[0] + 30f) % 360f, hsv1[1].coerceIn(0.3f, 0.5f), 0.1f)
                 listOf(c1, c2, c3, Color.Black)
             }
+
             else -> {
                 val c1 = topColors[0]
                 val c2 = topColors[1]

@@ -63,16 +63,17 @@ object HistoryRepository {
 
     fun recordPlay(song: SongItem) {
         try {
-            connection.prepareStatement(
-                "INSERT INTO play_history(song_id, title, artists, thumbnail_url, played_at) VALUES (?, ?, ?, ?, ?)",
-            ).use { stmt ->
-                stmt.setString(1, song.id)
-                stmt.setString(2, song.title)
-                stmt.setString(3, song.artists.joinToString(", ") { it.name })
-                stmt.setString(4, song.thumbnail)
-                stmt.setLong(5, System.currentTimeMillis())
-                stmt.executeUpdate()
-            }
+            connection
+                .prepareStatement(
+                    "INSERT INTO play_history(song_id, title, artists, thumbnail_url, played_at) VALUES (?, ?, ?, ?, ?)",
+                ).use { stmt ->
+                    stmt.setString(1, song.id)
+                    stmt.setString(2, song.title)
+                    stmt.setString(3, song.artists.joinToString(", ") { it.name })
+                    stmt.setString(4, song.thumbnail)
+                    stmt.setLong(5, System.currentTimeMillis())
+                    stmt.executeUpdate()
+                }
 
             connection.createStatement().use { stmt ->
                 stmt.execute(
@@ -83,78 +84,96 @@ object HistoryRepository {
         }
     }
 
-    fun getRecentHistory(limit: Int = 50): List<HistoryEntry> = try {
-        connection.prepareStatement(
-            "SELECT song_id, title, artists, thumbnail_url, played_at FROM play_history ORDER BY played_at DESC LIMIT ?",
-        ).use { stmt ->
-            stmt.setInt(1, limit)
-            val rs = stmt.executeQuery()
-            buildList {
-                while (rs.next()) add(
-                    HistoryEntry(
-                        songId = rs.getString("song_id"),
-                        title = rs.getString("title"),
-                        artists = rs.getString("artists"),
-                        thumbnailUrl = rs.getString("thumbnail_url"),
-                        playedAt = rs.getLong("played_at"),
-                    ),
-                )
-            }
+    fun getRecentHistory(limit: Int = 50): List<HistoryEntry> =
+        try {
+            connection
+                .prepareStatement(
+                    "SELECT song_id, title, artists, thumbnail_url, played_at FROM play_history ORDER BY played_at DESC LIMIT ?",
+                ).use { stmt ->
+                    stmt.setInt(1, limit)
+                    val rs = stmt.executeQuery()
+                    buildList {
+                        while (rs.next()) {
+                            add(
+                                HistoryEntry(
+                                    songId = rs.getString("song_id"),
+                                    title = rs.getString("title"),
+                                    artists = rs.getString("artists"),
+                                    thumbnailUrl = rs.getString("thumbnail_url"),
+                                    playedAt = rs.getLong("played_at"),
+                                ),
+                            )
+                        }
+                    }
+                }
+        } catch (_: Exception) {
+            emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
-    }
 
-    fun getMostPlayed(limit: Int = 20, sinceMs: Long = 0L): List<HistoryStat> = try {
-        connection.prepareStatement(
-            """
-            SELECT song_id, title, artists, thumbnail_url,
-                   COUNT(*) AS play_count, MAX(played_at) AS last_played
-            FROM play_history
-            WHERE played_at >= ?
-            GROUP BY song_id
-            ORDER BY play_count DESC, last_played DESC
-            LIMIT ?
-            """.trimIndent(),
-        ).use { stmt ->
-            stmt.setLong(1, sinceMs)
-            stmt.setInt(2, limit)
-            val rs = stmt.executeQuery()
-            buildList {
-                while (rs.next()) add(
-                    HistoryStat(
-                        songId = rs.getString("song_id"),
-                        title = rs.getString("title"),
-                        artists = rs.getString("artists"),
-                        thumbnailUrl = rs.getString("thumbnail_url"),
-                        playCount = rs.getInt("play_count"),
-                        lastPlayedAt = rs.getLong("last_played"),
-                    ),
-                )
-            }
+    fun getMostPlayed(
+        limit: Int = 20,
+        sinceMs: Long = 0L,
+    ): List<HistoryStat> =
+        try {
+            connection
+                .prepareStatement(
+                    """
+                    SELECT song_id, title, artists, thumbnail_url,
+                           COUNT(*) AS play_count, MAX(played_at) AS last_played
+                    FROM play_history
+                    WHERE played_at >= ?
+                    GROUP BY song_id
+                    ORDER BY play_count DESC, last_played DESC
+                    LIMIT ?
+                    """.trimIndent(),
+                ).use { stmt ->
+                    stmt.setLong(1, sinceMs)
+                    stmt.setInt(2, limit)
+                    val rs = stmt.executeQuery()
+                    buildList {
+                        while (rs.next()) {
+                            add(
+                                HistoryStat(
+                                    songId = rs.getString("song_id"),
+                                    title = rs.getString("title"),
+                                    artists = rs.getString("artists"),
+                                    thumbnailUrl = rs.getString("thumbnail_url"),
+                                    playCount = rs.getInt("play_count"),
+                                    lastPlayedAt = rs.getLong("last_played"),
+                                ),
+                            )
+                        }
+                    }
+                }
+        } catch (_: Exception) {
+            emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
-    }
 
-    fun getArtistStats(limit: Int = 20, sinceMs: Long = 0L): List<ArtistStat> = try {
-        val rows = connection.prepareStatement(
-            "SELECT artists FROM play_history WHERE played_at >= ? ORDER BY played_at DESC LIMIT 2000",
-        ).use { stmt ->
-            stmt.setLong(1, sinceMs)
-            val rs = stmt.executeQuery()
-            buildList { while (rs.next()) add(rs.getString("artists")) }
+    fun getArtistStats(
+        limit: Int = 20,
+        sinceMs: Long = 0L,
+    ): List<ArtistStat> =
+        try {
+            val rows =
+                connection
+                    .prepareStatement(
+                        "SELECT artists FROM play_history WHERE played_at >= ? ORDER BY played_at DESC LIMIT 2000",
+                    ).use { stmt ->
+                        stmt.setLong(1, sinceMs)
+                        val rs = stmt.executeQuery()
+                        buildList { while (rs.next()) add(rs.getString("artists")) }
+                    }
+            rows
+                .flatMap { artists -> artists.split(", ").map { it.trim() }.filter { it.isNotBlank() } }
+                .groupingBy { it }
+                .eachCount()
+                .entries
+                .sortedByDescending { it.value }
+                .take(limit)
+                .map { ArtistStat(it.key, it.value) }
+        } catch (_: Exception) {
+            emptyList()
         }
-        rows.flatMap { artists -> artists.split(", ").map { it.trim() }.filter { it.isNotBlank() } }
-            .groupingBy { it }
-            .eachCount()
-            .entries
-            .sortedByDescending { it.value }
-            .take(limit)
-            .map { ArtistStat(it.key, it.value) }
-    } catch (_: Exception) {
-        emptyList()
-    }
 
     fun clearHistory() {
         try {
@@ -165,26 +184,33 @@ object HistoryRepository {
         }
     }
 
-    fun getRecentHistorySince(sinceMs: Long, limit: Int = 2000): List<HistoryEntry> = try {
-        connection.prepareStatement(
-            "SELECT song_id, title, artists, thumbnail_url, played_at FROM play_history WHERE played_at >= ? ORDER BY played_at DESC LIMIT ?",
-        ).use { stmt ->
-            stmt.setLong(1, sinceMs)
-            stmt.setInt(2, limit)
-            val rs = stmt.executeQuery()
-            buildList {
-                while (rs.next()) add(
-                    HistoryEntry(
-                        songId = rs.getString("song_id"),
-                        title = rs.getString("title"),
-                        artists = rs.getString("artists"),
-                        thumbnailUrl = rs.getString("thumbnail_url"),
-                        playedAt = rs.getLong("played_at"),
-                    ),
-                )
-            }
+    fun getRecentHistorySince(
+        sinceMs: Long,
+        limit: Int = 2000,
+    ): List<HistoryEntry> =
+        try {
+            connection
+                .prepareStatement(
+                    "SELECT song_id, title, artists, thumbnail_url, played_at FROM play_history WHERE played_at >= ? ORDER BY played_at DESC LIMIT ?",
+                ).use { stmt ->
+                    stmt.setLong(1, sinceMs)
+                    stmt.setInt(2, limit)
+                    val rs = stmt.executeQuery()
+                    buildList {
+                        while (rs.next()) {
+                            add(
+                                HistoryEntry(
+                                    songId = rs.getString("song_id"),
+                                    title = rs.getString("title"),
+                                    artists = rs.getString("artists"),
+                                    thumbnailUrl = rs.getString("thumbnail_url"),
+                                    playedAt = rs.getLong("played_at"),
+                                ),
+                            )
+                        }
+                    }
+                }
+        } catch (_: Exception) {
+            emptyList()
         }
-    } catch (_: Exception) {
-        emptyList()
-    }
 }

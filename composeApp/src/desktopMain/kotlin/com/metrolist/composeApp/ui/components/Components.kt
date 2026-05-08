@@ -82,12 +82,13 @@ fun MetrolistVolumeSlider(
     val volumeDownIcon = rememberVectorPainter(MetrolistVolumeDownIcon)
     val volumeUpIcon = rememberVectorPainter(MetrolistVolumeUpIcon)
 
-    val currentIcon = when {
-        value <= 0f -> volumeOffIcon
-        value < 0.33f -> volumeMuteIcon
-        value < 0.66f -> volumeDownIcon
-        else -> volumeUpIcon
-    }
+    val currentIcon =
+        when {
+            value <= 0f -> volumeOffIcon
+            value < 0.33f -> volumeMuteIcon
+            value < 0.66f -> volumeDownIcon
+            else -> volumeUpIcon
+        }
 
     val iconColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
 
@@ -122,29 +123,33 @@ fun MetrolistVolumeSlider(
             },
             track = { sliderState ->
                 val fraction =
-                    (sliderState.value - sliderState.valueRange.start) / (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
+                    (sliderState.value - sliderState.valueRange.start) /
+                        (sliderState.valueRange.endInclusive - sliderState.valueRange.start)
 
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accentColor.copy(alpha = 0.2f)),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentColor.copy(alpha = 0.2f)),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction)
-                            .fillMaxHeight()
-                            .background(accentColor),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .background(accentColor),
                     ) {
                         if (showIconInside) {
                             Icon(
                                 painter = currentIcon,
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .align(Alignment.CenterStart)
-                                    .padding(start = 12.dp)
-                                    .size(20.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = 12.dp)
+                                        .size(20.dp),
                                 tint = iconColor,
                             )
                         }

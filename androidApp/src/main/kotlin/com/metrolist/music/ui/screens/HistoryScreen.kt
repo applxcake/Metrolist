@@ -54,33 +54,36 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class HistoryFilter(val displayName: String) {
+enum class HistoryFilter(
+    val displayName: String,
+) {
     ALL("All"),
     TODAY("Today"),
     YESTERDAY("Yesterday"),
     THIS_WEEK("This Week"),
-    THIS_MONTH("This Month")
+    THIS_MONTH("This Month"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
     onNavigateBack: () -> Unit,
-    viewModel: HistoryViewModel = koinViewModel()
+    viewModel: HistoryViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var selectedFilter by remember { mutableStateOf(HistoryFilter.ALL) }
     var showClearDialog by remember { mutableStateOf(false) }
 
-    val filteredHistory = remember(uiState.history, selectedFilter) {
-        when (selectedFilter) {
-            HistoryFilter.ALL -> uiState.history
-            HistoryFilter.TODAY -> uiState.todayHistory
-            HistoryFilter.YESTERDAY -> uiState.yesterdayHistory
-            HistoryFilter.THIS_WEEK -> uiState.thisWeekHistory
-            HistoryFilter.THIS_MONTH -> uiState.thisMonthHistory
+    val filteredHistory =
+        remember(uiState.history, selectedFilter) {
+            when (selectedFilter) {
+                HistoryFilter.ALL -> uiState.history
+                HistoryFilter.TODAY -> uiState.todayHistory
+                HistoryFilter.YESTERDAY -> uiState.yesterdayHistory
+                HistoryFilter.THIS_WEEK -> uiState.thisWeekHistory
+                HistoryFilter.THIS_MONTH -> uiState.thisMonthHistory
+            }
         }
-    }
 
     Scaffold(
         topBar = {
@@ -94,18 +97,19 @@ fun HistoryScreen(
                 actions = {
                     IconButton(
                         onClick = { showClearDialog = true },
-                        enabled = uiState.history.isNotEmpty()
+                        enabled = uiState.history.isNotEmpty(),
                     ) {
                         Icon(Icons.Default.Clear, contentDescription = "Clear History")
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             // Filter chips
             ChipsRow(
@@ -114,40 +118,41 @@ fun HistoryScreen(
                 onChipSelected = { index ->
                     selectedFilter = HistoryFilter.values()[index]
                 },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
             // Statistics card
             if (uiState.history.isNotEmpty()) {
                 ElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp)
+                        modifier = Modifier.padding(16.dp),
                     ) {
                         Text(
                             text = "Statistics",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             StatItem(
                                 label = "Total Plays",
-                                value = uiState.totalPlays.toString()
+                                value = uiState.totalPlays.toString(),
                             )
                             StatItem(
                                 label = "Today",
-                                value = uiState.todayPlays.toString()
+                                value = uiState.todayPlays.toString(),
                             )
                             StatItem(
                                 label = "This Week",
-                                value = uiState.weekPlays.toString()
+                                value = uiState.weekPlays.toString(),
                             )
                         }
                     }
@@ -158,43 +163,44 @@ fun HistoryScreen(
             if (filteredHistory.isEmpty()) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.Center,
                 ) {
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
                             Icons.Default.History,
                             contentDescription = null,
                             modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = when (selectedFilter) {
-                                HistoryFilter.ALL -> "No listening history yet"
-                                else -> "No history for ${selectedFilter.displayName.lowercase()}"
-                            },
+                            text =
+                                when (selectedFilter) {
+                                    HistoryFilter.ALL -> "No listening history yet"
+                                    else -> "No history for ${selectedFilter.displayName.lowercase()}"
+                                },
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Start playing some music!",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredHistory) { historyItem ->
                         HistoryListItem(
                             historyItem = historyItem,
-                            onPlayClick = { viewModel.playFromHistory(historyItem) }
+                            onPlayClick = { viewModel.playFromHistory(historyItem) },
                         )
                     }
                 }
@@ -213,7 +219,7 @@ fun HistoryScreen(
                     onClick = {
                         viewModel.clearHistory()
                         showClearDialog = false
-                    }
+                    },
                 ) {
                     Text("Clear", color = MaterialTheme.colorScheme.error)
                 }
@@ -222,7 +228,7 @@ fun HistoryScreen(
                 TextButton(onClick = { showClearDialog = false }) {
                     Text("Cancel")
                 }
-            }
+            },
         )
     }
 }
@@ -231,22 +237,22 @@ fun HistoryScreen(
 private fun StatItem(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -256,42 +262,44 @@ private fun StatItem(
 private fun HistoryListItem(
     historyItem: HistoryItem,
     onPlayClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     ElevatedCard(
         onClick = onPlayClick,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Thumbnail placeholder
             Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .padding(end = 12.dp),
-                contentAlignment = Alignment.Center
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .padding(end = 12.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Default.MusicNote,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
 
             // Song info
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(
                     text = historyItem.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (historyItem.artist.isNotEmpty()) {
                     Text(
@@ -299,13 +307,13 @@ private fun HistoryListItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     text = formatRelativeTime(historyItem.playedAt),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -314,13 +322,13 @@ private fun HistoryListItem(
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = 8.dp),
                 ) {
                     Text(
                         text = "${historyItem.playCount}x",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -351,7 +359,7 @@ data class HistoryItem(
     val artist: String,
     val playedAt: Long,
     val playCount: Int = 1,
-    val duration: Long = 0
+    val duration: Long = 0,
 )
 
 // This would typically be injected from a repository/database
@@ -363,5 +371,5 @@ class HistoryUiState(
     val thisMonthHistory: List<HistoryItem> = emptyList(),
     val totalPlays: Int = 0,
     val todayPlays: Int = 0,
-    val weekPlays: Int = 0
+    val weekPlays: Int = 0,
 )

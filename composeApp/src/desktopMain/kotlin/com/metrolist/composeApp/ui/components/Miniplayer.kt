@@ -107,7 +107,10 @@ fun MiniplayerWindow() {
 }
 
 @Composable
-private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
+private fun StandardMiniplayer(
+    colorScheme: ColorScheme,
+    isNightMode: Boolean,
+) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(16.dp),
@@ -127,23 +130,25 @@ private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
             // Remove overlay in expanded mode (focus mode) so album art is not hidden
             if (!AppState.miniplayerFocusMode) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            if (isNightMode) {
-                                Color.Black.copy(alpha = 0.99f)
-                            } else {
-                                colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
-                            },
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (isNightMode) {
+                                    Color.Black.copy(alpha = 0.99f)
+                                } else {
+                                    colorScheme.surfaceContainerHigh.copy(alpha = 0.98f)
+                                },
+                            ),
                 )
             }
 
             // Main content shifted slightly up to remove gap and make room for slider
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Album Art
@@ -245,7 +250,10 @@ private fun StandardMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
 }
 
 @Composable
-private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) {
+private fun FocusModeMiniplayer(
+    colorScheme: ColorScheme,
+    isNightMode: Boolean,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
@@ -258,24 +266,26 @@ private fun FocusModeMiniplayer(colorScheme: ColorScheme, isNightMode: Boolean) 
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
                 url = AppState.currentTrack?.thumbnail ?: "",
-                modifier = Modifier.fillMaxSize().then(
-                    if (isHovered) Modifier.blur(150.dp) else Modifier,
-                ),
+                modifier =
+                    Modifier.fillMaxSize().then(
+                        if (isHovered) Modifier.blur(150.dp) else Modifier,
+                    ),
                 shape = RoundedCornerShape(0.dp),
             )
 
             // Overlay only when hovered
             if (isHovered) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            if (isNightMode) {
-                                Color.Black.copy(alpha = 0.99f)
-                            } else {
-                                Color.Black.copy(alpha = 0.94f)
-                            },
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (isNightMode) {
+                                    Color.Black.copy(alpha = 0.99f)
+                                } else {
+                                    Color.Black.copy(alpha = 0.94f)
+                                },
+                            ),
                 )
             }
 
@@ -394,15 +404,36 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
     val playPauseWeight by animateFloatAsState(
-        targetValue = if (isPlayPausePressed) 1.8f else if (isBackPressed || isNextPressed) 1.1f else 1.3f,
+        targetValue =
+            if (isPlayPausePressed) {
+                1.8f
+            } else if (isBackPressed || isNextPressed) {
+                1.1f
+            } else {
+                1.3f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
-        targetValue = if (isBackPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        targetValue =
+            if (isBackPressed) {
+                0.65f
+            } else if (isPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val nextButtonWeight by animateFloatAsState(
-        targetValue = if (isNextPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+        targetValue =
+            if (isNextPressed) {
+                0.65f
+            } else if (isPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
 
@@ -414,12 +445,14 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             onClick = { AppState.skipPrevious() },
             shape = RoundedCornerShape(50),
             interactionSource = backInteractionSource,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = colorScheme.surfaceContainerHighest.copy(
-                    alpha = 1.0f,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor =
+                        colorScheme.surfaceContainerHighest.copy(
+                            alpha = 1.0f,
+                        ),
+                    contentColor = colorScheme.onSurface,
                 ),
-                contentColor = colorScheme.onSurface,
-            ),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight),
         ) { Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
 
@@ -440,12 +473,14 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
             onClick = { AppState.skipNext() },
             shape = RoundedCornerShape(50),
             interactionSource = nextInteractionSource,
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = colorScheme.surfaceContainerHighest.copy(
-                    alpha = 1.0f,
+            colors =
+                IconButtonDefaults.filledIconButtonColors(
+                    containerColor =
+                        colorScheme.surfaceContainerHighest.copy(
+                            alpha = 1.0f,
+                        ),
+                    contentColor = colorScheme.onSurface,
                 ),
-                contentColor = colorScheme.onSurface,
-            ),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight),
         ) { Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
     }

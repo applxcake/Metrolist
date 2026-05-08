@@ -6,15 +6,16 @@ package com.metrolist.shared.api.lyrics
  * utilities for serialization/deserialization of provider order.
  */
 object LyricsProviderRegistry {
-    fun getProviderNames(): List<String> = listOf(
-        "BetterLyrics",
-        "SimpMusic",
-        "LrcLib",
-        "KuGou",
-        "LyricsPlus",
-        "YouTubeSubtitle",
-        "YouTube",
-    )
+    fun getProviderNames(): List<String> =
+        listOf(
+            "BetterLyrics",
+            "SimpMusic",
+            "LrcLib",
+            "KuGou",
+            "LyricsPlus",
+            "YouTubeSubtitle",
+            "YouTube",
+        )
 
     fun deserializeProviderOrder(orderString: String): List<String> {
         if (orderString.isBlank()) {
@@ -29,15 +30,16 @@ object LyricsProviderRegistry {
         return providers.filter { it in providerNames }.joinToString(",")
     }
 
-    fun getDefaultProviderOrder(): List<String> = listOf(
-        "BetterLyrics",
-        "SimpMusic",
-        "LrcLib",
-        "KuGou",
-        "LyricsPlus",
-        "YouTubeSubtitle",
-        "YouTube",
-    )
+    fun getDefaultProviderOrder(): List<String> =
+        listOf(
+            "BetterLyrics",
+            "SimpMusic",
+            "LrcLib",
+            "KuGou",
+            "LyricsPlus",
+            "YouTubeSubtitle",
+            "YouTube",
+        )
 
     /**
      * Get ordered providers from enum list.

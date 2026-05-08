@@ -82,7 +82,7 @@ fun Material3SettingsGroup(
             transitionSpec = {
                 fadeIn(tween(300)) togetherWith fadeOut(tween(300))
             },
-            label = "itemsTransition"
+            label = "itemsTransition",
         ) { currentItems ->
             if (currentItems.isNotEmpty()) {
                 Column(
@@ -124,7 +124,7 @@ private fun Material3SettingsItemRow(
     val animatedCornerRadius by animateFloatAsState(
         targetValue = if (isFirst || isLast) cornerRadius.value else reducedRadius.value,
         animationSpec = tween(300),
-        label = "cornerRadius"
+        label = "cornerRadius",
     )
 
     // Create shape based on position
@@ -140,12 +140,13 @@ private fun Material3SettingsItemRow(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val backgroundColor by animateColorAsState(
-        targetValue = if (isPressed) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        label = "backgroundColor"
+        targetValue =
+            if (isPressed) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+        label = "backgroundColor",
     )
 
     Row(
@@ -160,8 +161,7 @@ private fun Material3SettingsItemRow(
                     indication = null,
                     enabled = item.enabled && item.onClick != null,
                     onClick = { item.onClick?.invoke() },
-                )
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                ).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.leadingContent != null) {

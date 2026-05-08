@@ -75,7 +75,6 @@ sealed class PendingAction {
 }
 
 sealed class ListenTogetherEvent {
-
     data class Connected(
         val userId: String,
     ) : ListenTogetherEvent()
@@ -201,9 +200,10 @@ class ListenTogetherClient {
         @Volatile
         private var instance: ListenTogetherClient? = null
 
-        fun getInstance(): ListenTogetherClient = instance ?: synchronized(this) {
-            instance ?: ListenTogetherClient().also { instance = it }
-        }
+        fun getInstance(): ListenTogetherClient =
+            instance ?: synchronized(this) {
+                instance ?: ListenTogetherClient().also { instance = it }
+            }
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -275,7 +275,11 @@ class ListenTogetherClient {
         return cappedDelay + jitter
     }
 
-    private fun log(level: LogLevel, message: String, details: String? = null) {
+    private fun log(
+        level: LogLevel,
+        message: String,
+        details: String? = null,
+    ) {
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"))
         val entry = LogEntry(timestamp, level, message, details)
 
@@ -601,9 +605,9 @@ class ListenTogetherClient {
                         _roomState.value?.copy(
                             hostId = payload.newHostId,
                             users =
-                            _roomState.value!!.users.map {
-                                it.copy(isHost = it.userId == payload.newHostId)
-                            },
+                                _roomState.value!!.users.map {
+                                    it.copy(isHost = it.userId == payload.newHostId)
+                                },
                         )
                     if (payload.newHostId == _userId.value) {
                         _role.value = RoomRole.HOST
@@ -818,7 +822,10 @@ class ListenTogetherClient {
         }
     }
 
-    private inline fun <reified T> sendMessage(type: String, payload: T?) {
+    private inline fun <reified T> sendMessage(
+        type: String,
+        payload: T?,
+    ) {
         try {
             val data = codec.encode(type, payload)
             log(LogLevel.DEBUG, "Sending message", "$type (protobuf)")
@@ -852,7 +859,10 @@ class ListenTogetherClient {
         sendMessage(MessageTypes.CREATE_ROOM, CreateRoomPayload(username))
     }
 
-    private fun sendJoinRoom(roomCode: String, username: String) {
+    private fun sendJoinRoom(
+        roomCode: String,
+        username: String,
+    ) {
         sendMessage(MessageTypes.JOIN_ROOM, JoinRoomPayload(roomCode, username))
     }
 
@@ -870,7 +880,10 @@ class ListenTogetherClient {
         }
     }
 
-    fun joinRoom(roomCode: String, username: String) {
+    fun joinRoom(
+        roomCode: String,
+        username: String,
+    ) {
         storedUsername = username
         storedRoomCode = roomCode
         if (_connectionState.value == ConnectionState.CONNECTED) {
@@ -890,11 +903,17 @@ class ListenTogetherClient {
         sendMessage(MessageTypes.APPROVE_JOIN, ApproveJoinPayload(userId))
     }
 
-    fun rejectJoin(userId: String, reason: String? = null) {
+    fun rejectJoin(
+        userId: String,
+        reason: String? = null,
+    ) {
         sendMessage(MessageTypes.REJECT_JOIN, RejectJoinPayload(userId, reason))
     }
 
-    fun kickUser(userId: String, reason: String? = null) {
+    fun kickUser(
+        userId: String,
+        reason: String? = null,
+    ) {
         sendMessage(MessageTypes.KICK_USER, KickUserPayload(userId, reason))
     }
 
@@ -944,7 +963,10 @@ class ListenTogetherClient {
         _pendingSuggestions.value = _pendingSuggestions.value.filter { it.suggestionId != suggestionId }
     }
 
-    fun rejectSuggestion(suggestionId: String, reason: String? = null) {
+    fun rejectSuggestion(
+        suggestionId: String,
+        reason: String? = null,
+    ) {
         sendMessage(MessageTypes.REJECT_SUGGESTION, RejectSuggestionPayload(suggestionId, reason))
         _pendingSuggestions.value = _pendingSuggestions.value.filter { it.suggestionId != suggestionId }
     }

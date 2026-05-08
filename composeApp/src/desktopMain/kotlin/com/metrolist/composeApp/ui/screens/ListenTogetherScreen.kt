@@ -169,10 +169,11 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
             shadowElevation = 4.dp,
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = 16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -238,8 +239,8 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                                 indicator = {
                                     TabRowDefaults.SecondaryIndicator(
                                         modifier =
-                                        Modifier
-                                            .height(3.dp),
+                                            Modifier
+                                                .height(3.dp),
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                 },
@@ -330,9 +331,9 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                             showKickDialog = null
                         },
                         colors =
-                        androidx.compose.material3.ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                        ),
+                            androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                            ),
                     ) {
                         Text("Kick")
                     }
@@ -348,9 +349,9 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
         if (toastVisible && toastMessage != null) {
             Box(
                 modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
+                    Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 LaunchedEffect(toastVisible) {
@@ -360,11 +361,11 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = toastVisible,
                     enter =
-                    slideInVertically { it } + fadeIn() +
-                        scaleIn(
-                            initialScale = 0.8f,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        ),
+                        slideInVertically { it } + fadeIn() +
+                            scaleIn(
+                                initialScale = 0.8f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            ),
                     exit = slideOutVertically { it / 4 } + fadeOut(),
                 ) {
                     Surface(
@@ -399,7 +400,10 @@ fun ListenTogetherScreen(manager: ListenTogetherManager) {
 }
 
 @Composable
-private fun ListenTogetherWelcomeScreen(manager: ListenTogetherManager, connectionState: ConnectionState) {
+private fun ListenTogetherWelcomeScreen(
+    manager: ListenTogetherManager,
+    connectionState: ConnectionState,
+) {
     val savedUsername by manager.username.collectAsState()
     var username by remember { mutableStateOf(savedUsername) }
     var roomCode by remember { mutableStateOf("") }
@@ -415,27 +419,27 @@ private fun ListenTogetherWelcomeScreen(manager: ListenTogetherManager, connecti
 
     Column(
         modifier =
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier =
-            Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors =
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer,
+                Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors =
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                ),
                         ),
                     ),
-                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -492,18 +496,18 @@ private fun ListenTogetherWelcomeScreen(manager: ListenTogetherManager, connecti
             enabled = usernameValid,
             shape = RoundedCornerShape(16.dp),
             keyboardOptions =
-            KeyboardOptions(
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Done,
-            ),
+                KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Done,
+                ),
             keyboardActions =
-            KeyboardActions(
-                onDone = {
-                    if (roomCodeValid && usernameValid) {
-                        manager.joinRoom(roomCode)
-                    }
-                },
-            ),
+                KeyboardActions(
+                    onDone = {
+                        if (roomCodeValid && usernameValid) {
+                            manager.joinRoom(roomCode)
+                        }
+                    },
+                ),
         )
 
         Spacer(modifier = Modifier.height(32.dp))
@@ -590,7 +594,10 @@ private fun ListenTogetherWelcomeScreen(manager: ListenTogetherManager, connecti
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
+private fun RoomTab(
+    manager: ListenTogetherManager,
+    isHost: Boolean,
+) {
     val roomState by manager.roomState.collectAsState()
     val connectionState by manager.connectionState.collectAsState()
     val clipboardManager = LocalClipboard.current
@@ -599,25 +606,25 @@ private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
 
     Column(
         modifier =
-        Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
+            Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
             colors =
-            CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-            ),
+                CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                ),
             shape = RoundedCornerShape(20.dp),
         ) {
             Column(
                 modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
@@ -649,8 +656,8 @@ private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         letterSpacing =
-                        androidx.compose.ui.unit
-                            .TextUnit(6f, androidx.compose.ui.unit.TextUnitType.Sp),
+                            androidx.compose.ui.unit
+                                .TextUnit(6f, androidx.compose.ui.unit.TextUnitType.Sp),
                     )
 
                     IconButton(
@@ -690,9 +697,9 @@ private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
             ) {
                 Box(
                     modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -717,45 +724,45 @@ private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             colors =
-            CardDefaults.outlinedCardColors(
-                containerColor =
-                when (connectionState) {
-                    ConnectionState.CONNECTED -> {
-                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f)
-                    }
+                CardDefaults.outlinedCardColors(
+                    containerColor =
+                        when (connectionState) {
+                            ConnectionState.CONNECTED -> {
+                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f)
+                            }
 
-                    ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> {
-                        MaterialTheme.colorScheme.secondaryContainer.copy(
-                            alpha = 0.3f,
-                        )
-                    }
+                            ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> {
+                                MaterialTheme.colorScheme.secondaryContainer.copy(
+                                    alpha = 0.3f,
+                                )
+                            }
 
-                    else -> {
-                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-                    }
-                },
-            ),
+                            else -> {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
+                            }
+                        },
+                ),
         ) {
             Row(
                 modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier =
-                    Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (connectionState) {
-                                ConnectionState.CONNECTED -> MaterialTheme.colorScheme.tertiary
-                                ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
-                                else -> MaterialTheme.colorScheme.error
-                            },
-                        ),
+                        Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (connectionState) {
+                                    ConnectionState.CONNECTED -> MaterialTheme.colorScheme.tertiary
+                                    ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondary
+                                    else -> MaterialTheme.colorScheme.error
+                                },
+                            ),
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -783,33 +790,36 @@ private fun RoomTab(manager: ListenTogetherManager, isHost: Boolean) {
 }
 
 @Composable
-private fun CurrentTrackCard(track: TrackInfo, isPlaying: Boolean) {
+private fun CurrentTrackCard(
+    track: TrackInfo,
+    isPlaying: Boolean,
+) {
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
     ) {
         Row(
             modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Box(
                 modifier =
-                Modifier
-                    .size(88.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors =
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.tertiaryContainer,
+                    Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors =
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.tertiaryContainer,
+                                    ),
                             ),
                         ),
-                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -857,22 +867,22 @@ private fun CurrentTrackCard(track: TrackInfo, isPlaying: Boolean) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color =
-                if (isPlaying) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
+                    if (isPlaying) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
                 modifier = Modifier.padding(4.dp),
             ) {
                 Icon(
                     if (isPlaying) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                     contentDescription = if (isPlaying) "Playing" else "Paused",
                     tint =
-                    if (isPlaying) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                        if (isPlaying) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -881,7 +891,10 @@ private fun CurrentTrackCard(track: TrackInfo, isPlaying: Boolean) {
 }
 
 @Composable
-private fun QueueTab(manager: ListenTogetherManager, roomState: com.metrolist.shared.listentogether.network.RoomState?) {
+private fun QueueTab(
+    manager: ListenTogetherManager,
+    roomState: com.metrolist.shared.listentogether.network.RoomState?,
+) {
     val queue = roomState?.queue ?: emptyList()
 
     if (queue.isEmpty()) {
@@ -908,8 +921,8 @@ private fun QueueTab(manager: ListenTogetherManager, roomState: com.metrolist.sh
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding =
-            androidx.compose.foundation.layout
-                .PaddingValues(16.dp),
+                androidx.compose.foundation.layout
+                    .PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(queue) { track ->
@@ -927,18 +940,18 @@ private fun QueueItemCard(track: TrackInfo) {
     ) {
         Row(
             modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
-                Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -988,8 +1001,8 @@ private fun UsersTab(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding =
-        androidx.compose.foundation.layout
-            .PaddingValues(16.dp),
+            androidx.compose.foundation.layout
+                .PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(users) { user ->
@@ -1016,46 +1029,46 @@ private fun UserCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors =
-        CardDefaults.outlinedCardColors(
-            containerColor =
-            if (isCurrentUser) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-        ),
+            CardDefaults.outlinedCardColors(
+                containerColor =
+                    if (isCurrentUser) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+            ),
     ) {
         Row(
             modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isHost) {
-                            MaterialTheme.colorScheme.tertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    ),
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isHost) {
+                                MaterialTheme.colorScheme.tertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     if (isHost) Icons.Default.Star else Icons.Outlined.Person,
                     contentDescription = null,
                     tint =
-                    if (isHost) {
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                        if (isHost) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
 
@@ -1163,8 +1176,8 @@ private fun RequestsTab(manager: ListenTogetherManager) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding =
-                        androidx.compose.foundation.layout
-                            .PaddingValues(16.dp),
+                            androidx.compose.foundation.layout
+                                .PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(pendingRequests) { request ->
@@ -1203,8 +1216,8 @@ private fun RequestsTab(manager: ListenTogetherManager) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding =
-                        androidx.compose.foundation.layout
-                            .PaddingValues(16.dp),
+                            androidx.compose.foundation.layout
+                                .PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(pendingSugs) { suggestion ->
@@ -1222,25 +1235,29 @@ private fun RequestsTab(manager: ListenTogetherManager) {
 }
 
 @Composable
-private fun JoinRequestCard(request: JoinRequest, onApprove: () -> Unit, onReject: () -> Unit) {
+private fun JoinRequestCard(
+    request: JoinRequest,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
             modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1267,9 +1284,9 @@ private fun JoinRequestCard(request: JoinRequest, onApprove: () -> Unit, onRejec
                 FilledTonalIconButton(
                     onClick = onReject,
                     colors =
-                    IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
+                        IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
                 ) {
                     Icon(
                         Icons.Default.Close,
@@ -1291,16 +1308,20 @@ private fun JoinRequestCard(request: JoinRequest, onApprove: () -> Unit, onRejec
 }
 
 @Composable
-private fun SuggestionCard(suggestion: Suggestion, onApprove: () -> Unit, onReject: () -> Unit) {
+private fun SuggestionCard(
+    suggestion: Suggestion,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
     OutlinedCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(
             modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1308,18 +1329,18 @@ private fun SuggestionCard(suggestion: Suggestion, onApprove: () -> Unit, onReje
             ) {
                 Box(
                     modifier =
-                    Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors =
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.tertiaryContainer,
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors =
+                                        listOf(
+                                            MaterialTheme.colorScheme.primaryContainer,
+                                            MaterialTheme.colorScheme.tertiaryContainer,
+                                        ),
                                 ),
                             ),
-                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

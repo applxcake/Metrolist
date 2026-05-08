@@ -32,11 +32,12 @@ class App : Application() {
             modules(coreModule, sharedModule, appModule)
         }
 
-        val channel = NotificationChannel(
-            "updates",
-            "Updates",
-            NotificationManager.IMPORTANCE_DEFAULT
-        )
+        val channel =
+            NotificationChannel(
+                "updates",
+                "Updates",
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)

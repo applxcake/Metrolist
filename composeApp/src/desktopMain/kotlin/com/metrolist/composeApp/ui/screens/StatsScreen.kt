@@ -47,7 +47,10 @@ import com.metrolist.shared.ui.components.LoadingScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class StatPeriod(val label: String, val days: Int?) {
+private enum class StatPeriod(
+    val label: String,
+    val days: Int?,
+) {
     WEEK("Past week", 7),
     MONTH("Past month", 30),
     THREE_MONTHS("Past 3 months", 90),
@@ -79,51 +82,57 @@ fun StatsScreen(colorScheme: ColorScheme) {
         )
 
         when {
-            isLoading -> LoadingScreen()
+            isLoading -> {
+                LoadingScreen()
+            }
 
-            topSongs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        MetrolistStatsIcon,
-                        null,
-                        modifier = Modifier.size(64.dp),
-                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "No data for this period",
-                        color = colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+            topSongs.isEmpty() -> {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            MetrolistStatsIcon,
+                            null,
+                            modifier = Modifier.size(64.dp),
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "No data for this period",
+                            color = colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 }
             }
 
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                item {
-                    Text(
-                        "Most Played Songs",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                itemsIndexed(topSongs, key = { _, s -> s.songId }) { idx, stat ->
-                    StatSongRow(idx + 1, stat, colorScheme)
-                }
-                if (topArtists.isNotEmpty()) {
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                ) {
                     item {
                         Text(
-                            "Most Played Artists",
+                            "Most Played Songs",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    itemsIndexed(topArtists, key = { _, a -> a.name }) { idx, artist ->
-                        ArtistStatRow(idx + 1, artist, colorScheme)
+                    itemsIndexed(topSongs, key = { _, s -> s.songId }) { idx, stat ->
+                        StatSongRow(idx + 1, stat, colorScheme)
+                    }
+                    if (topArtists.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Most Played Artists",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+                            )
+                        }
+                        itemsIndexed(topArtists, key = { _, a -> a.name }) { idx, artist ->
+                            ArtistStatRow(idx + 1, artist, colorScheme)
+                        }
                     }
                 }
             }
@@ -132,13 +141,18 @@ fun StatsScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun StatSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme) {
+private fun StatSongRow(
+    rank: Int,
+    stat: HistoryStat,
+    colorScheme: ColorScheme,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { AppState.playFromId(stat.songId) }
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { AppState.playFromId(stat.songId) }
+                .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -180,12 +194,17 @@ private fun StatSongRow(rank: Int, stat: HistoryStat, colorScheme: ColorScheme) 
 }
 
 @Composable
-private fun ArtistStatRow(rank: Int, artist: ArtistStat, colorScheme: ColorScheme) {
+private fun ArtistStatRow(
+    rank: Int,
+    artist: ArtistStat,
+    colorScheme: ColorScheme,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

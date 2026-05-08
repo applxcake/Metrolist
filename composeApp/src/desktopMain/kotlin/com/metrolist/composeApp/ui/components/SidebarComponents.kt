@@ -117,13 +117,14 @@ fun SidebarContent(
     val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    val iconMap = mapOf(
-        LayoutConstants.NavIds.HOME to (Icons.Outlined.Home to Icons.Default.Home),
-        LayoutConstants.NavIds.LIBRARY to (Icons.Outlined.LibraryMusic to Icons.Default.LibraryMusic),
-        LayoutConstants.NavIds.HISTORY to (Icons.Outlined.History to Icons.Default.History),
-        LayoutConstants.NavIds.STATS to (MyStatsIcon to MyStatsIcon),
-        LayoutConstants.NavIds.TOGETHER to (MyTogetherIcon to MyTogetherIcon),
-    )
+    val iconMap =
+        mapOf(
+            LayoutConstants.NavIds.HOME to (Icons.Outlined.Home to Icons.Default.Home),
+            LayoutConstants.NavIds.LIBRARY to (Icons.Outlined.LibraryMusic to Icons.Default.LibraryMusic),
+            LayoutConstants.NavIds.HISTORY to (Icons.Outlined.History to Icons.Default.History),
+            LayoutConstants.NavIds.STATS to (MyStatsIcon to MyStatsIcon),
+            LayoutConstants.NavIds.TOGETHER to (MyTogetherIcon to MyTogetherIcon),
+        )
 
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
 
@@ -181,10 +182,11 @@ private fun SidebarSearchField(
 
     Box {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp)
-                .height(40.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .height(40.dp),
             shape = RoundedCornerShape(12.dp),
             color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ) {
@@ -211,20 +213,23 @@ private fun SidebarSearchField(
                         value = searchText,
                         onValueChange = onSearchChange,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                        modifier = Modifier.fillMaxSize()
-                            .onFocusChanged {
-                                onSearchFocusChange(it.isFocused)
-                                AppState.isSearchFocused = it.isFocused
-                            },
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .onFocusChanged {
+                                    onSearchFocusChange(it.isFocused)
+                                    AppState.isSearchFocused = it.isFocused
+                                },
                         singleLine = true,
                         cursorBrush = SolidColor(colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
-                            AppState.isExpanded = false
-                            AppState.addSearchQuery(searchText)
-                            AppState.search(searchText)
-                            focusManager.clearFocus()
-                        }),
+                        keyboardActions =
+                            KeyboardActions(onSearch = {
+                                AppState.isExpanded = false
+                                AppState.addSearchQuery(searchText)
+                                AppState.search(searchText)
+                                focusManager.clearFocus()
+                            }),
                         decorationBox = { innerTextField -> innerTextField() },
                     )
                 }
@@ -232,8 +237,10 @@ private fun SidebarSearchField(
                     Icon(
                         Icons.Default.Close,
                         contentDescription = "Clear",
-                        modifier = Modifier.size(16.dp)
-                            .clickable { onSearchChange("") },
+                        modifier =
+                            Modifier
+                                .size(16.dp)
+                                .clickable { onSearchChange("") },
                         tint = colorScheme.onSurfaceVariant,
                     )
                 }
@@ -274,12 +281,13 @@ private fun ColumnScope.EditableSidebarNavigation(
     colorScheme: ColorScheme,
 ) {
     val lazyListState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        val newList = AppState.sidebarNavItems.toMutableList()
-        val item = newList.removeAt(from.index)
-        newList.add(to.index, item)
-        AppState.saveSidebarNavItems(newList)
-    }
+    val reorderableState =
+        rememberReorderableLazyListState(lazyListState) { from, to ->
+            val newList = AppState.sidebarNavItems.toMutableList()
+            val item = newList.removeAt(from.index)
+            newList.add(to.index, item)
+            AppState.saveSidebarNavItems(newList)
+        }
 
     LazyColumn(
         state = lazyListState,
@@ -292,9 +300,10 @@ private fun ColumnScope.EditableSidebarNavigation(
                     navItem = navItem,
                     icon = icons.first,
                     onToggleVisibility = {
-                        val newList = AppState.sidebarNavItems.map {
-                            if (it.id == navItem.id) it.copy(visible = !it.visible) else it
-                        }
+                        val newList =
+                            AppState.sidebarNavItems.map {
+                                if (it.id == navItem.id) it.copy(visible = !it.visible) else it
+                            }
                         AppState.saveSidebarNavItems(newList)
                     },
                     colorScheme = colorScheme,
@@ -328,20 +337,22 @@ private fun StandardSidebarNavigation(
     Column(modifier = Modifier.fillMaxWidth()) {
         visibleItems.forEachIndexed { idx, navItem ->
             val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
-            val selected = selectedNavIndex == idx && !AppState.showSignIn && !AppState.showSettings &&
-                !AppState.showIntegrations && AppState.selectedArtistId == null &&
-                AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
+            val selected =
+                selectedNavIndex == idx && !AppState.showSignIn && !AppState.showSettings &&
+                    !AppState.showIntegrations && AppState.selectedArtistId == null &&
+                    AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 
             if (isSidebarExpanded) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(if (selected) colorScheme.secondaryContainer else Color.Transparent)
-                        .clickable(onClick = onClick)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(if (selected) colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable(onClick = onClick)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -360,21 +371,23 @@ private fun StandardSidebarNavigation(
                 }
             } else {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onClick,
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onClick,
+                            ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainer),
+                        modifier =
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -391,7 +404,10 @@ private fun StandardSidebarNavigation(
 }
 
 @Composable
-private fun ColumnScope.SidebarLibrarySection(expansionProgress: Float, colorScheme: ColorScheme) {
+private fun ColumnScope.SidebarLibrarySection(
+    expansionProgress: Float,
+    colorScheme: ColorScheme,
+) {
     val focusManager = LocalFocusManager.current
 
     Spacer(Modifier.height(8.dp))
@@ -401,18 +417,20 @@ private fun ColumnScope.SidebarLibrarySection(expansionProgress: Float, colorSch
     var libraryViewMode by remember { mutableStateOf("List") }
     var showSortMenu by remember { mutableStateOf(false) }
 
-    val rawPlaylists = AppState.librarySections["Library"]
-        ?.filterIsInstance<PlaylistItem>()
-        ?.filter { it.id !in AppState.hiddenPlaylistIds }
-        ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
-        ?: emptyList()
+    val rawPlaylists =
+        AppState.librarySections["Library"]
+            ?.filterIsInstance<PlaylistItem>()
+            ?.filter { it.id !in AppState.hiddenPlaylistIds }
+            ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
+            ?: emptyList()
 
-    val sortedPlaylists = when (librarySortMode) {
-        "Alphabetical" -> rawPlaylists.sortedBy { it.title }
-        "Creator" -> rawPlaylists.sortedBy { it.author ?: "" }
-        "Recently Added" -> rawPlaylists.reversed()
-        else -> AppState.getOrderedPlaylists(rawPlaylists)
-    }
+    val sortedPlaylists =
+        when (librarySortMode) {
+            "Alphabetical" -> rawPlaylists.sortedBy { it.title }
+            "Creator" -> rawPlaylists.sortedBy { it.author ?: "" }
+            "Recently Added" -> rawPlaylists.reversed()
+            else -> AppState.getOrderedPlaylists(rawPlaylists)
+        }
 
     SidebarSectionHeader(
         title = "Library",
@@ -454,11 +472,12 @@ private fun ColumnScope.SidebarLibrarySection(expansionProgress: Float, colorSch
                                         librarySortMode = mode
                                         showSortMenu = false
                                     },
-                                    leadingIcon = if (librarySortMode == mode) {
-                                        { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
-                                    } else {
-                                        null
-                                    },
+                                    leadingIcon =
+                                        if (librarySortMode == mode) {
+                                            { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
+                                        } else {
+                                            null
+                                        },
                                 )
                             }
                         }
@@ -512,12 +531,13 @@ private fun ColumnScope.SidebarLibrarySection(expansionProgress: Float, colorSch
 @Composable
 private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
-    val rawPlaylists = AppState.getOrderedPlaylists(
-        AppState.librarySections["Library"]
-            ?.filterIsInstance<PlaylistItem>()
-            ?.filter { it.id !in AppState.hiddenPlaylistIds }
-            ?: emptyList(),
-    )
+    val rawPlaylists =
+        AppState.getOrderedPlaylists(
+            AppState.librarySections["Library"]
+                ?.filterIsInstance<PlaylistItem>()
+                ?.filter { it.id !in AppState.hiddenPlaylistIds }
+                ?: emptyList(),
+        )
 
     LazyColumn(
         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -536,19 +556,22 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
 
 @Composable
 private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
-    val editPlaylists = AppState.librarySections["Library"]
-        ?.filterIsInstance<PlaylistItem>() ?: emptyList()
+    val editPlaylists =
+        AppState.librarySections["Library"]
+            ?.filterIsInstance<PlaylistItem>() ?: emptyList()
 
     if (editPlaylists.isNotEmpty()) {
         val playlistListState = rememberLazyListState()
-        val playlistReorderState = rememberReorderableLazyListState(playlistListState) { from, to ->
-            val current = AppState.librarySections["Library"]
-                ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-            val ids = AppState.getOrderedPlaylists(current).map { it.id }.toMutableList()
-            val moved = ids.removeAt(from.index)
-            ids.add(to.index, moved)
-            AppState.savePlaylistOrder(ids)
-        }
+        val playlistReorderState =
+            rememberReorderableLazyListState(playlistListState) { from, to ->
+                val current =
+                    AppState.librarySections["Library"]
+                        ?.filterIsInstance<PlaylistItem>() ?: emptyList()
+                val ids = AppState.getOrderedPlaylists(current).map { it.id }.toMutableList()
+                val moved = ids.removeAt(from.index)
+                ids.add(to.index, moved)
+                AppState.savePlaylistOrder(ids)
+            }
         LazyColumn(
             state = playlistListState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -579,10 +602,11 @@ fun SidebarWithPlayerAndSearch(
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .height(40.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .height(40.dp),
             shape = RoundedCornerShape(12.dp),
             color = colorScheme.surfaceVariant.copy(alpha = 0.5f),
         ) {
@@ -622,9 +646,10 @@ fun SidebarWithPlayerAndSearch(
 fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
     val track = AppState.currentTrack
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
         shape = RoundedCornerShape(12.dp),
         color = colorScheme.surfaceContainerHigh,
     ) {
@@ -682,22 +707,22 @@ fun SidebarSectionHeader(
     )
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (isExpanded) {
-                    colorScheme.surfaceContainer.copy(alpha = 0.5f)
-                } else {
-                    Color.Transparent
-                },
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { onToggle() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(
+                    if (isExpanded) {
+                        colorScheme.surfaceContainer.copy(alpha = 0.5f)
+                    } else {
+                        Color.Transparent
+                    },
+                ).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { onToggle() }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -723,28 +748,33 @@ fun SidebarSectionHeader(
 }
 
 @Composable
-fun SidebarDragHandle(sidebarWidth: Float, onWidthChange: (Float) -> Unit, colorScheme: ColorScheme) {
+fun SidebarDragHandle(
+    sidebarWidth: Float,
+    onWidthChange: (Float) -> Unit,
+    colorScheme: ColorScheme,
+) {
     Box(
-        modifier = Modifier
-            .width(8.dp)
-            .fillMaxHeight()
-            .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR)))
-            .pointerInput(Unit) {
-                detectDragGestures { change ->
-                    val newWidth = (sidebarWidth + change.x).coerceIn(
-                        SideRailCollapsedWidth.value,
-                        400f,
+        modifier =
+            Modifier
+                .width(8.dp)
+                .fillMaxHeight()
+                .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR)))
+                .pointerInput(Unit) {
+                    detectDragGestures { change ->
+                        val newWidth =
+                            (sidebarWidth + change.x).coerceIn(
+                                SideRailCollapsedWidth.value,
+                                400f,
+                            )
+                        onWidthChange(newWidth)
+                    }
+                }.drawBehind {
+                    drawLine(
+                        color = colorScheme.outline.copy(alpha = 0.3f),
+                        start = Offset(size.width / 2, 0f),
+                        end = Offset(size.width / 2, size.height),
+                        strokeWidth = 1.dp.toPx(),
                     )
-                    onWidthChange(newWidth)
-                }
-            }
-            .drawBehind {
-                drawLine(
-                    color = colorScheme.outline.copy(alpha = 0.3f),
-                    start = Offset(size.width / 2, 0f),
-                    end = Offset(size.width / 2, size.height),
-                    strokeWidth = 1.dp.toPx(),
-                )
-            },
+                },
     )
 }

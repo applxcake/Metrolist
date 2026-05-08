@@ -68,7 +68,10 @@ import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 
 @Composable
-fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
+fun FullAccountMenuPanel(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+) {
     var showToken by remember { mutableStateOf(false) }
     var showLoginDialog by remember { mutableStateOf(false) }
     var loginToken by remember { mutableStateOf("") }
@@ -78,20 +81,24 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
         alignment = Alignment.BottomEnd,
         offset = IntOffset(0, 4),
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+        properties =
+            androidx.compose.ui.window
+                .PopupProperties(focusable = false),
     ) {
         Card(
-            modifier = Modifier
-                .width(360.dp)
-                .heightIn(max = 640.dp),
+            modifier =
+                Modifier
+                    .width(360.dp)
+                    .heightIn(max = 640.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
             Column(
-                modifier = Modifier
-                    .padding(12.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .padding(12.dp)
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -201,16 +208,16 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
                         var showTokenEditor by remember { mutableStateOf(false) }
 
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (!AppState.isSignedIn) {
-                                        showLoginDialog = true
-                                    } else {
-                                        showTokenEditor = true
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (!AppState.isSignedIn) {
+                                            showLoginDialog = true
+                                        } else {
+                                            showTokenEditor = true
+                                        }
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -313,16 +320,17 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
                 Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
                     Column {
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable {
-                                    onDismiss()
-                                    AppState.showIntegrationsSettings = true
-                                    AppState.showSettings =
-                                        false
-                                    AppState.showSignIn = false
-                                    AppState.isExpanded = false
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        AppState.showIntegrationsSettings = true
+                                        AppState.showSettings =
+                                            false
+                                        AppState.showSignIn = false
+                                        AppState.isExpanded = false
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -346,16 +354,17 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
                         }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable {
-                                    onDismiss()
-                                    AppState.showSettings = true
-                                    AppState.showSignIn =
-                                        false
-                                    AppState.showIntegrations = false
-                                    AppState.isExpanded = false
-                                }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        AppState.showSettings = true
+                                        AppState.showSignIn =
+                                            false
+                                        AppState.showIntegrations = false
+                                        AppState.isExpanded = false
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
@@ -421,10 +430,11 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
                     }
 
                     val cookieMap = parseCookieString(cookieString)
-                    val hasAuth = cookieMap.containsKey("SAPISID") ||
-                        cookieMap.containsKey("APISID") ||
-                        cookieMap.containsKey("__Secure-3PAPISID") ||
-                        cookieMap.containsKey("__Secure-1PAPISID")
+                    val hasAuth =
+                        cookieMap.containsKey("SAPISID") ||
+                            cookieMap.containsKey("APISID") ||
+                            cookieMap.containsKey("__Secure-3PAPISID") ||
+                            cookieMap.containsKey("__Secure-1PAPISID")
 
                     if (!hasAuth) {
                         loginError = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."
@@ -437,8 +447,19 @@ fun FullAccountMenuPanel(colorScheme: ColorScheme, onDismiss: () -> Unit) {
                     val dataSyncIdRegex =
                         Regex("""DATASYNC[_ ]?ID\s*[:=]\s*["']?([^"'\s;]+)""", RegexOption.IGNORE_CASE)
 
-                    val visitorData = visitorDataRegex.find(cookieString)?.groupValues?.get(1)?.trim() ?: ""
-                    val dataSyncId = dataSyncIdRegex.find(cookieString)?.groupValues?.get(1)?.trim()?.substringBefore("||") ?: ""
+                    val visitorData =
+                        visitorDataRegex
+                            .find(cookieString)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim() ?: ""
+                    val dataSyncId =
+                        dataSyncIdRegex
+                            .find(cookieString)
+                            ?.groupValues
+                            ?.get(1)
+                            ?.trim()
+                            ?.substringBefore("||") ?: ""
 
                     AppState.updateAuth(cookieString, visitorData, dataSyncId)
                     showLoginDialog = false

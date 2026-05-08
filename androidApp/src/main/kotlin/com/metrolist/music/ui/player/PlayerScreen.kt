@@ -179,7 +179,9 @@ fun PlayerScreen(
         if (!isDraggingSlider) sliderValue = progress
     }
 
-    val prefs = com.metrolist.music.constants.getPreferences()
+    val prefs =
+        com.metrolist.music.constants
+            .getPreferences()
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
@@ -194,7 +196,7 @@ fun PlayerScreen(
                     duration = currentSong.duration,
                     album = currentSong.album,
                     providerOrder = prefs.lyricsProviderOrder.value,
-                    enabledProviders = prefs.lyricsEnabledProviders.value
+                    enabledProviders = prefs.lyricsEnabledProviders.value,
                 )
             }
         }
@@ -332,27 +334,28 @@ fun PlayerScreen(
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Always show album art next to title if lyrics are visible
                         AnimatedVisibility(
                             visible = isLyricsVisible && currentSong?.thumbnail != null,
                             enter = fadeIn() + expandHorizontally(),
-                            exit = fadeOut() + shrinkHorizontally()
+                            exit = fadeOut() + shrinkHorizontally(),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
                                     model = currentSong?.thumbnail,
                                     contentDescription = "Small Art",
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(8.dp)),
+                                    modifier =
+                                        Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
                                     contentScale = ContentScale.Crop,
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                             }
                         }
-                        
+
                         Column(modifier = Modifier.weight(1f)) {
                             AnimatedContent(
                                 targetState = currentSong?.title ?: "Unknown",
@@ -385,10 +388,11 @@ fun PlayerScreen(
                             FilledIconButton(
                                 onClick = { isLyricsExpanded = !isLyricsExpanded },
                                 shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors =
+                                    IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
@@ -401,10 +405,11 @@ fun PlayerScreen(
                             FilledIconButton(
                                 onClick = { /* TODO: Implement options in next iteration */ },
                                 shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors =
+                                    IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
@@ -418,10 +423,11 @@ fun PlayerScreen(
                             FilledIconButton(
                                 onClick = { viewModel.shareSong() },
                                 shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors =
+                                    IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
@@ -433,10 +439,11 @@ fun PlayerScreen(
                             FilledIconButton(
                                 onClick = { viewModel.toggleLike() },
                                 shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
+                                colors =
+                                    IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ),
                                 modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
@@ -490,7 +497,7 @@ fun PlayerScreen(
                 AnimatedVisibility(
                     visible = !isLyricsExpanded,
                     enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
+                    exit = shrinkVertically() + fadeOut(),
                 ) {
                     Column {
                         Spacer(modifier = Modifier.height(24.dp))
@@ -520,7 +527,7 @@ fun PlayerScreen(
             AnimatedVisibility(
                 visible = !isLyricsExpanded,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
-                exit = fadeOut() + slideOutVertically(targetOffsetY = { it })
+                exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
             ) {
                 BottomSheet(
                     state = queueSheetState,
@@ -564,7 +571,7 @@ fun PlayerScreen(
                 PlayerMenu(
                     playerViewModel = viewModel,
                     onDismiss = { showPlayerMenu = false },
-                    onNavigateToArtist = onNavigateToArtist
+                    onNavigateToArtist = onNavigateToArtist,
                 )
             }
         }

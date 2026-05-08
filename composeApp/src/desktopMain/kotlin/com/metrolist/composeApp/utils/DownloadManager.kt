@@ -51,18 +51,19 @@ data class DownloadedFile(
     val duration: Long?,
     val downloadDate: Long,
 ) {
-    fun toSongItem(): SongItem = SongItem(
-        id = songId,
-        title = title,
-        artists =
-        listOf(
-            com.metrolist.shared.model
-                .ArtistTiny(id = null, name = artist),
-        ),
-        thumbnail = thumbnailUrl,
-        duration = duration,
-        album = null,
-    )
+    fun toSongItem(): SongItem =
+        SongItem(
+            id = songId,
+            title = title,
+            artists =
+                listOf(
+                    com.metrolist.shared.model
+                        .ArtistTiny(id = null, name = artist),
+                ),
+            thumbnail = thumbnailUrl,
+            duration = duration,
+            album = null,
+        )
 }
 
 object DownloadManager {
@@ -94,51 +95,59 @@ object DownloadManager {
         dir
     }
 
-    private suspend fun downloadFile(url: String, destinationPath: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            println("[DownloadManager] Starting download: $url -> $destinationPath")
-            val response = client.get(url)
-            if (!response.status.isSuccess()) {
-                println("[DownloadManager] Download failed: HTTP ${response.status.value}")
-                return@withContext false
-            }
+    private suspend fun downloadFile(
+        url: String,
+        destinationPath: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                println("[DownloadManager] Starting download: $url -> $destinationPath")
+                val response = client.get(url)
+                if (!response.status.isSuccess()) {
+                    println("[DownloadManager] Download failed: HTTP ${response.status.value}")
+                    return@withContext false
+                }
 
-            val file = File(destinationPath)
-            val tempFile = File("$destinationPath.tmp")
+                val file = File(destinationPath)
+                val tempFile = File("$destinationPath.tmp")
 
-            response.bodyAsChannel().toInputStream().use { input ->
-                tempFile.outputStream().use { output ->
-                    val buffer = ByteArray(8192)
-                    var bytesRead: Int
-                    while (input.read(buffer).also { bytesRead = it } != -1) {
-                        output.write(buffer, 0, bytesRead)
+                response.bodyAsChannel().toInputStream().use { input ->
+                    tempFile.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                        }
                     }
                 }
-            }
 
-            tempFile.renameTo(file)
-            if (!file.exists() || file.length() < 1024) {
-                println("[DownloadManager] Downloaded file is missing or too small: ${file.absolutePath}")
+                tempFile.renameTo(file)
+                if (!file.exists() || file.length() < 1024) {
+                    println("[DownloadManager] Downloaded file is missing or too small: ${file.absolutePath}")
+                    return@withContext false
+                }
+                println("[DownloadManager] Download completed: ${file.absolutePath} (${file.length()} bytes)")
+                return@withContext true
+            } catch (e: Exception) {
+                println("[DownloadManager] Exception during download: ${e.message}")
+                e.printStackTrace()
                 return@withContext false
             }
-            println("[DownloadManager] Download completed: ${file.absolutePath} (${file.length()} bytes)")
-            return@withContext true
-        } catch (e: Exception) {
-            println("[DownloadManager] Exception during download: ${e.message}")
-            e.printStackTrace()
-            return@withContext false
         }
+
+    private fun updateState(
+        songId: String,
+        state: DownloadState,
+    ) {
     }
 
-    private fun updateState(songId: String, state: DownloadState) {
+    private fun updateProgress(
+        songId: String,
+        progress: Float?,
+    ) {
     }
 
-    private fun updateProgress(songId: String, progress: Float?) {
-    }
-
-    private suspend fun getAudioStreamUrl(songId: String): String {
-        return GlobalYouTubeRepository.instance.getStreamUrl(songId) ?: ""
-    }
+    private suspend fun getAudioStreamUrl(songId: String): String = GlobalYouTubeRepository.instance.getStreamUrl(songId) ?: ""
 
     init {
 
@@ -151,8 +160,7 @@ object DownloadManager {
 
     private fun getAudioFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.audio").absolutePath
 
-    private fun getThumbnailFilePath(songId: String): String =
-        File(getDownloadDirectory(), "$songId.thumb").absolutePath
+    private fun getThumbnailFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.thumb").absolutePath
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
 

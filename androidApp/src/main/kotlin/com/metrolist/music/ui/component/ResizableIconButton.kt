@@ -33,7 +33,7 @@ fun ResizableIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -45,10 +45,12 @@ fun ResizableIconButton(
                     // Button pressed - haptic feedback
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 }
+
                 is PressInteraction.Release -> {
                     // Button released
                     onPressEnd()
                 }
+
                 is PressInteraction.Cancel -> {
                     // Press cancelled
                     onPressEnd()
@@ -58,21 +60,23 @@ fun ResizableIconButton(
     }
 
     Box(
-        modifier = modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .clickable(
-                onClick = onClick,
-                enabled = enabled,
-                role = Role.Button,
-                interactionSource = interactionSource,
-                indication = ripple(
-                    bounded = false,
-                    radius = 28.dp,
-                    color = Color.White.copy(alpha = 0.2f)
-                )
-            ),
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .clickable(
+                    onClick = onClick,
+                    enabled = enabled,
+                    role = Role.Button,
+                    interactionSource = interactionSource,
+                    indication =
+                        ripple(
+                            bounded = false,
+                            radius = 28.dp,
+                            color = Color.White.copy(alpha = 0.2f),
+                        ),
+                ),
+        contentAlignment = Alignment.Center,
     ) {
         content()
     }

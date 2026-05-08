@@ -71,9 +71,10 @@ fun PlayerMenuPanel(
         properties = PopupProperties(focusable = true),
     ) {
         Card(
-            modifier = Modifier
-                .width(320.dp)
-                .heightIn(max = 500.dp),
+            modifier =
+                Modifier
+                    .width(320.dp)
+                    .heightIn(max = 500.dp),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
             elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
@@ -194,14 +195,15 @@ fun PlayerMenuPanel(
                         val sleepActive = AppState.sleepTimerEnabled
                         MenuActionRow(
                             icon = Icons.Outlined.Bedtime,
-                            title = if (sleepActive) {
-                                when {
-                                    AppState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
-                                    else -> "Sleep: ${formatSleepTime(AppState.sleepTimerTimeLeftMs)}"
-                                }
-                            } else {
-                                "Sleep Timer"
-                            },
+                            title =
+                                if (sleepActive) {
+                                    when {
+                                        AppState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
+                                        else -> "Sleep: ${formatSleepTime(AppState.sleepTimerTimeLeftMs)}"
+                                    }
+                                } else {
+                                    "Sleep Timer"
+                                },
                             subtitle = if (sleepActive) "Tap to modify or cancel" else "Stop music after a set time",
                             colorScheme = colorScheme,
                         ) {
@@ -216,7 +218,9 @@ fun PlayerMenuPanel(
                             currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED }
                                 ?: false
                         val isDownloading =
-                            currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING }
+                            currentTrack?.id?.let {
+                                AppState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
+                            }
                                 ?: false
                         if (isDownloading) {
                             val progress = AppState.downloadProgress[currentTrack.id] ?: 0f
@@ -236,9 +240,11 @@ fun PlayerMenuPanel(
                                 subtitle = "Remove from offline listening",
                                 colorScheme = colorScheme,
                             ) {
-                                com.metrolist.composeApp.utils.DownloadManager.removeDownloadMetadata(currentTrack.id)
+                                com.metrolist.composeApp.utils.DownloadManager
+                                    .removeDownloadMetadata(currentTrack.id)
                                 AppState.downloadedFiles =
-                                    com.metrolist.composeApp.utils.DownloadManager.getDownloadedFiles()
+                                    com.metrolist.composeApp.utils.DownloadManager
+                                        .getDownloadedFiles()
                                 AppState.downloadStates =
                                     com.metrolist.composeApp.utils.DownloadManager.downloadStates.value
                                 onDismiss()
@@ -250,7 +256,8 @@ fun PlayerMenuPanel(
                                 subtitle = "Save for offline listening",
                                 colorScheme = colorScheme,
                             ) {
-                                com.metrolist.composeApp.utils.DownloadManager.download(currentTrack)
+                                com.metrolist.composeApp.utils.DownloadManager
+                                    .download(currentTrack)
                                 onDismiss()
                             }
                         }
@@ -271,17 +278,19 @@ private fun AndroidStyleActionButton(
     onClick: () -> Unit,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable { onClick() },
         colors = CardDefaults.cardColors(containerColor = backgroundColor),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -296,11 +305,12 @@ private fun AndroidStyleActionButton(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = text,
-                style = if (text.length > 12) {
-                    MaterialTheme.typography.labelSmall
-                } else {
-                    MaterialTheme.typography.labelMedium
-                },
+                style =
+                    if (text.length > 12) {
+                        MaterialTheme.typography.labelSmall
+                    } else {
+                        MaterialTheme.typography.labelMedium
+                    },
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -331,11 +341,12 @@ private fun MenuActionRow(
     )
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = enabled) { onClick() }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {

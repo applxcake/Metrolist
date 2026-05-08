@@ -44,9 +44,7 @@ import kotlinx.coroutines.launch
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LoginScreen(
-    onNavigateBack: () -> Unit,
-) {
+fun LoginScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val authManager = AuthManager(context)
     val coroutineScope = rememberCoroutineScope()

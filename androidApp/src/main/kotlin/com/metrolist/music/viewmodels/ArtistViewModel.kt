@@ -11,7 +11,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class ArtistViewModel(
-    val artistId: String? = null
+    val artistId: String? = null,
 ) : ViewModel() {
     private val _artistInfo = mutableStateOf<ArtistItem?>(null)
     val artistInfo: State<ArtistItem?> = _artistInfo
@@ -51,7 +51,10 @@ class ArtistViewModel(
         }
     }
 
-    fun subscribe(channelId: String, subscribe: Boolean) {
+    fun subscribe(
+        channelId: String,
+        subscribe: Boolean,
+    ) {
         viewModelScope.launch {
             when {
                 subscribe -> GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)

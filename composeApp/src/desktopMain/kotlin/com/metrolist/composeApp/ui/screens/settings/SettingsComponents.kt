@@ -78,10 +78,11 @@ fun SettingsToggleWithIcon(
     colorScheme: ColorScheme,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icon container to match Android app style
@@ -94,9 +95,10 @@ fun SettingsToggleWithIcon(
                 icon,
                 contentDescription = title,
                 tint = colorScheme.onSecondaryContainer,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
             )
         }
         Spacer(Modifier.width(16.dp))
@@ -156,9 +158,10 @@ fun SettingsNavigationWithIcon(
                     icon,
                     contentDescription = title,
                     tint = colorScheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(8.dp),
                 )
             }
             Spacer(Modifier.width(16.dp))
@@ -196,9 +199,10 @@ fun SettingsGroup(
 
     // Filter based on search query
     if (searchQuery.isNotEmpty() && searchKeywords.isNotEmpty()) {
-        val matches = searchKeywords.any { keyword ->
-            keyword.lowercase().contains(searchQuery) || searchQuery.contains(keyword.lowercase())
-        }
+        val matches =
+            searchKeywords.any { keyword ->
+                keyword.lowercase().contains(searchQuery) || searchQuery.contains(keyword.lowercase())
+            }
         if (!matches) return
     }
 
@@ -228,10 +232,11 @@ fun SettingsToggle(
     colorScheme: ColorScheme,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
@@ -268,12 +273,18 @@ fun SettingsToggle(
 }
 
 @Composable
-fun SettingsActionRow(title: String, subtitle: String, colorScheme: ColorScheme, onClick: () -> Unit) {
+fun SettingsActionRow(
+    title: String,
+    subtitle: String,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onClick() }
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -293,19 +304,23 @@ fun SettingsActionRow(title: String, subtitle: String, colorScheme: ColorScheme,
     }
 }
 
-internal fun lyricsProviderLabel(provider: LyricsProvider) = when (provider) {
-    LyricsProvider.AUTO -> "Auto"
-    LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-    LyricsProvider.SIMPMUSIC -> "SimpMusic"
-    LyricsProvider.LRCLIB -> "LrcLib"
-    LyricsProvider.KUGOU -> "KuGou"
-    LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
-    LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-    LyricsProvider.YOUTUBE -> "YouTube"
-}
+internal fun lyricsProviderLabel(provider: LyricsProvider) =
+    when (provider) {
+        LyricsProvider.AUTO -> "Auto"
+        LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+        LyricsProvider.SIMPMUSIC -> "SimpMusic"
+        LyricsProvider.LRCLIB -> "LrcLib"
+        LyricsProvider.KUGOU -> "KuGou"
+        LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
+        LyricsProvider.LYRICSPLUS -> "LyricsPlus"
+        LyricsProvider.YOUTUBE -> "YouTube"
+    }
 
 @Composable
-fun LyricsProviderPriorityDialog(onDismiss: () -> Unit, colorScheme: ColorScheme) {
+fun LyricsProviderPriorityDialog(
+    onDismiss: () -> Unit,
+    colorScheme: ColorScheme,
+) {
     val listState = rememberLazyListState()
 
     var localOrder by remember { mutableStateOf(AppState.lyricsProviderOrder) }
@@ -339,15 +354,17 @@ fun LyricsProviderPriorityDialog(onDismiss: () -> Unit, colorScheme: ColorScheme
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
 
-                val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-                    localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
-                }
+                val reorderableState =
+                    rememberReorderableLazyListState(listState) { from, to ->
+                        localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                    }
 
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(300.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     items(localOrder, key = { it.name }) { provider ->
@@ -418,10 +435,11 @@ fun LanguageDialog(
             ) {
                 items(sortedLanguages) { (code, name) ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(code) }
-                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(code) }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -472,10 +490,11 @@ fun CountryDialog(
             ) {
                 items(sortedCountries) { (code, name) ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(code) }
-                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(code) }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -501,7 +520,12 @@ fun CountryDialog(
 }
 
 @Composable
-fun TopListLengthDialog(onDismiss: () -> Unit, onSelect: (Float) -> Unit, current: Float, colorScheme: ColorScheme) {
+fun TopListLengthDialog(
+    onDismiss: () -> Unit,
+    onSelect: (Float) -> Unit,
+    current: Float,
+    colorScheme: ColorScheme,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -536,11 +560,12 @@ fun TopListLengthDialog(onDismiss: () -> Unit, onSelect: (Float) -> Unit, curren
                         valueRange = 1f..100f,
                         steps = 98,
                         modifier = Modifier.weight(1f),
-                        colors = SliderDefaults.colors(
-                            thumbColor = colorScheme.primary,
-                            activeTrackColor = colorScheme.primary,
-                            inactiveTrackColor = colorScheme.outline,
-                        ),
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = colorScheme.primary,
+                                activeTrackColor = colorScheme.primary,
+                                inactiveTrackColor = colorScheme.outline,
+                            ),
                     )
                     Text("100", style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
                 }
@@ -558,11 +583,17 @@ fun TopListLengthDialog(onDismiss: () -> Unit, onSelect: (Float) -> Unit, curren
 }
 
 @Composable
-fun QuickPicksDialog(onDismiss: () -> Unit, onSelect: (String) -> Unit, current: String, colorScheme: ColorScheme) {
-    val options = listOf(
-        "QUICK_PICKS" to "Quick Picks",
-        "LAST_LISTEN" to "Last Listen",
-    )
+fun QuickPicksDialog(
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+    current: String,
+    colorScheme: ColorScheme,
+) {
+    val options =
+        listOf(
+            "QUICK_PICKS" to "Quick Picks",
+            "LAST_LISTEN" to "Last Listen",
+        )
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -585,10 +616,11 @@ fun QuickPicksDialog(onDismiss: () -> Unit, onSelect: (String) -> Unit, current:
 
                 options.forEach { (code, name) ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(code) }
-                            .padding(vertical = 12.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(code) }
+                                .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -613,7 +645,11 @@ fun QuickPicksDialog(onDismiss: () -> Unit, onSelect: (String) -> Unit, current:
 }
 
 @Composable
-fun SliderStyleDialog(colorScheme: ColorScheme, onDismiss: () -> Unit, onStyleSelected: (SliderStyle) -> Unit) {
+fun SliderStyleDialog(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    onStyleSelected: (SliderStyle) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -689,18 +725,20 @@ fun SliderStyleOption(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(12.dp),
+        modifier =
+            modifier
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                .clickable { onClick() }
+                .padding(12.dp),
     ) {
         // Slider preview based on style
         Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             when (style) {
@@ -710,32 +748,36 @@ fun SliderStyleOption(
                         value = 0.6f,
                         onValueChange = { /* preview only */ },
                         enabled = false,
-                        colors = SliderDefaults.colors(
-                            thumbColor = colorScheme.primary,
-                            activeTrackColor = colorScheme.primary,
-                            inactiveTrackColor = colorScheme.outlineVariant,
-                        ),
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = colorScheme.primary,
+                                activeTrackColor = colorScheme.primary,
+                                inactiveTrackColor = colorScheme.outlineVariant,
+                            ),
                     )
                 }
 
                 SliderStyle.WAVY -> {
                     // Wavy slider preview - simplified representation
                     Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            val width = size.width
-                            val height = size.height
-                            moveTo(0f, height / 2)
-                            // Create wavy pattern
-                            for (i in 0..10) {
-                                val x = width * i / 10f
-                                val y = height / 2 + kotlin.math.sin(i * 0.8) * height / 4
-                                lineTo(x, y.toFloat())
+                        val path =
+                            androidx.compose.ui.graphics.Path().apply {
+                                val width = size.width
+                                val height = size.height
+                                moveTo(0f, height / 2)
+                                // Create wavy pattern
+                                for (i in 0..10) {
+                                    val x = width * i / 10f
+                                    val y = height / 2 + kotlin.math.sin(i * 0.8) * height / 4
+                                    lineTo(x, y.toFloat())
+                                }
                             }
-                        }
                         drawPath(
                             path,
                             color = colorScheme.primary,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()),
+                            style =
+                                androidx.compose.ui.graphics.drawscope
+                                    .Stroke(width = 4.dp.toPx()),
                         )
                     }
                 }
@@ -743,16 +785,18 @@ fun SliderStyleOption(
                 SliderStyle.SLIM -> {
                     // Slim slider preview
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(colorScheme.outlineVariant, RoundedCornerShape(1.dp)),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(colorScheme.outlineVariant, RoundedCornerShape(1.dp)),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.6f)
-                                .height(2.dp)
-                                .background(colorScheme.primary, RoundedCornerShape(1.dp)),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(0.6f)
+                                    .height(2.dp)
+                                    .background(colorScheme.primary, RoundedCornerShape(1.dp)),
                         )
                     }
                 }
@@ -760,16 +804,18 @@ fun SliderStyleOption(
                 SliderStyle.SQUIGGLY -> {
                     // Squiggly slider preview
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(colorScheme.outlineVariant, RoundedCornerShape(4.dp)),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(colorScheme.outlineVariant, RoundedCornerShape(4.dp)),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.6f)
-                                .height(8.dp)
-                                .background(colorScheme.primary, RoundedCornerShape(4.dp)),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth(0.6f)
+                                    .height(8.dp)
+                                    .background(colorScheme.primary, RoundedCornerShape(4.dp)),
                         )
                     }
                 }
@@ -803,10 +849,11 @@ fun PlayerBackgroundStyleDialog(
             ) {
                 PlayerBackgroundStyle.entries.forEach { style ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onStyleSelected(style) }
-                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onStyleSelected(style) }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -816,19 +863,21 @@ fun PlayerBackgroundStyleDialog(
                         )
                         Column {
                             Text(
-                                text = when (style) {
-                                    PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred Artwork"
-                                    PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated Gradient"
-                                },
+                                text =
+                                    when (style) {
+                                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred Artwork"
+                                        PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated Gradient"
+                                    },
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                             Text(
-                                text = when (style) {
-                                    PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred album artwork as background"
-                                    PlayerBackgroundStyle.GRADIENT -> "Static gradient based on album color"
-                                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient based on album color"
-                                },
+                                text =
+                                    when (style) {
+                                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred album artwork as background"
+                                        PlayerBackgroundStyle.GRADIENT -> "Static gradient based on album color"
+                                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient based on album color"
+                                    },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colorScheme.onSurfaceVariant,
                             )

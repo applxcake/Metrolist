@@ -30,76 +30,78 @@ import okio.Path.Companion.toPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
-val appModule = module {
-    single<CoroutineScope> {
-        CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    }
-
-    single<MusicDatabase> {
-        getDatabaseBuilder(androidContext()).build()
-    }
-
-    single<SimpleCache> {
-        val cacheSize = runBlocking { androidContext().dataStore.data.first()[MaxSongCacheSizeKey] ?: 1024 }
-        val evictor = when (cacheSize) {
-            0 -> NoOpCacheEvictor()
-            -1 -> NoOpCacheEvictor()
-            else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
+val appModule =
+    module {
+        single<CoroutineScope> {
+            CoroutineScope(SupervisorJob() + Dispatchers.Default)
         }
-        SimpleCache(
-            androidContext().filesDir.resolve("exoplayer"),
-            evictor,
-            get<DatabaseProvider>(),
-        )
-    }
 
-    single<DatabaseDao> {
-        get<MusicDatabase>().dao()
-    }
-
-    single<DatabaseProvider> {
-        StandaloneDatabaseProvider(androidContext())
-    }
-
-    /* TODO: add downloading once its actually implemented */
-
-    single<ImageLoader> {
-        val maxImageCacheSize = runBlocking {
-            androidContext().dataStore.data.first()[MaxImageCacheSizeKey] ?: 512
+        single<MusicDatabase> {
+            getDatabaseBuilder(androidContext()).build()
         }
-        ImageLoader
-            .Builder(androidContext())
-            .memoryCache {
-                MemoryCache
-                    .Builder()
-                    .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
-                    .build()
-            }
-            .apply {
-                if (maxImageCacheSize == 0) {
-                    diskCachePolicy(CachePolicy.DISABLED)
-                } else {
-                    diskCache {
-                        DiskCache
-                            .Builder()
-                            .directory(
-                                androidContext().cacheDir
-                                    .resolve("coil")
-                                    .absolutePath
-                                    .toPath(),
-                            ).maxSizeBytes(maxImageCacheSize * 1024 * 1024L)
-                            .build()
-                    }
-                    diskCachePolicy(CachePolicy.ENABLED)
+
+        single<SimpleCache> {
+            val cacheSize = runBlocking { androidContext().dataStore.data.first()[MaxSongCacheSizeKey] ?: 1024 }
+            val evictor =
+                when (cacheSize) {
+                    0 -> NoOpCacheEvictor()
+                    -1 -> NoOpCacheEvictor()
+                    else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
                 }
-            }
-            .memoryCachePolicy(CachePolicy.ENABLED)
-            .build()
-    }
+            SimpleCache(
+                androidContext().filesDir.resolve("exoplayer"),
+                evictor,
+                get<DatabaseProvider>(),
+            )
+        }
 
-    single<PlayerConnection> {
-        PlayerConnection(androidContext(), scope = get())
-    }
+        single<DatabaseDao> {
+            get<MusicDatabase>().dao()
+        }
 
-    includes(viewModelsModule)
-}
+        single<DatabaseProvider> {
+            StandaloneDatabaseProvider(androidContext())
+        }
+
+        // TODO: add downloading once its actually implemented
+
+        single<ImageLoader> {
+            val maxImageCacheSize =
+                runBlocking {
+                    androidContext().dataStore.data.first()[MaxImageCacheSizeKey] ?: 512
+                }
+            ImageLoader
+                .Builder(androidContext())
+                .memoryCache {
+                    MemoryCache
+                        .Builder()
+                        .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
+                        .build()
+                }.apply {
+                    if (maxImageCacheSize == 0) {
+                        diskCachePolicy(CachePolicy.DISABLED)
+                    } else {
+                        diskCache {
+                            DiskCache
+                                .Builder()
+                                .directory(
+                                    androidContext()
+                                        .cacheDir
+                                        .resolve("coil")
+                                        .absolutePath
+                                        .toPath(),
+                                ).maxSizeBytes(maxImageCacheSize * 1024 * 1024L)
+                                .build()
+                        }
+                        diskCachePolicy(CachePolicy.ENABLED)
+                    }
+                }.memoryCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+
+        single<PlayerConnection> {
+            PlayerConnection(androidContext(), scope = get())
+        }
+
+        includes(viewModelsModule)
+    }

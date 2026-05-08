@@ -56,11 +56,12 @@ fun Player.getQueueWindows(): List<Timeline.Window> {
             }
         }
         if (firstMediaItemIndex != C.INDEX_UNSET && queue.size < queueSize) {
-            firstMediaItemIndex = timeline.getPreviousWindowIndex(
-                firstMediaItemIndex,
-                REPEAT_MODE_OFF,
-                shuffleModeEnabled
-            )
+            firstMediaItemIndex =
+                timeline.getPreviousWindowIndex(
+                    firstMediaItemIndex,
+                    REPEAT_MODE_OFF,
+                    shuffleModeEnabled,
+                )
             if (firstMediaItemIndex != C.INDEX_UNSET) {
                 queue.addFirst(timeline.getWindow(firstMediaItemIndex, Timeline.Window()))
             }
@@ -76,11 +77,12 @@ fun Player.getCurrentQueueIndex(): Int {
     var index = 0
     var currentMediaItemIndex = currentMediaItemIndex
     while (currentMediaItemIndex != C.INDEX_UNSET) {
-        currentMediaItemIndex = currentTimeline.getPreviousWindowIndex(
-            currentMediaItemIndex,
-            REPEAT_MODE_OFF,
-            shuffleModeEnabled
-        )
+        currentMediaItemIndex =
+            currentTimeline.getPreviousWindowIndex(
+                currentMediaItemIndex,
+                REPEAT_MODE_OFF,
+                shuffleModeEnabled,
+            )
         if (currentMediaItemIndex != C.INDEX_UNSET) {
             index++
         }
@@ -110,17 +112,18 @@ fun Player.findNextMediaItemById(mediaId: String): MediaItem? {
 }
 
 fun Player.setOffloadEnabled(enabled: Boolean) {
-    trackSelectionParameters = trackSelectionParameters.buildUpon()
-        .setAudioOffloadPreferences(
-            TrackSelectionParameters.AudioOffloadPreferences
-                .Builder()
-                .setAudioOffloadMode(
-                    if (enabled) {
-                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-                    } else {
-                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-                    }
-                )
-                .build()
-        ).build()
+    trackSelectionParameters =
+        trackSelectionParameters
+            .buildUpon()
+            .setAudioOffloadPreferences(
+                TrackSelectionParameters.AudioOffloadPreferences
+                    .Builder()
+                    .setAudioOffloadMode(
+                        if (enabled) {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                        } else {
+                            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+                        },
+                    ).build(),
+            ).build()
 }

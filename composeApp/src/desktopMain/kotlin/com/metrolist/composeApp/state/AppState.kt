@@ -357,7 +357,10 @@ object AppState {
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
-    fun setCustomArtistBanner(artistId: String, imageUrl: String) {
+    fun setCustomArtistBanner(
+        artistId: String,
+        imageUrl: String,
+    ) {
         customBanners[artistId] = imageUrl
         prefs.put("CUSTOM_BANNER_$artistId", imageUrl)
         try {
@@ -379,8 +382,7 @@ object AppState {
         artistBannerCache.remove(artistId)
     }
 
-    fun getCustomArtistBanner(artistId: String): String? =
-        customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
 
     val player = MusicPlayer()
     val queue = MusicQueue()
@@ -435,13 +437,9 @@ object AppState {
     private val homeLazyListStates = mutableMapOf<String, LazyListState>()
     private val homeLazyGridStates = mutableMapOf<String, LazyGridState>()
 
-    fun getLazyListState(key: String): LazyListState {
-        return homeLazyListStates.getOrPut(key) { LazyListState() }
-    }
+    fun getLazyListState(key: String): LazyListState = homeLazyListStates.getOrPut(key) { LazyListState() }
 
-    fun getLazyGridState(key: String): LazyGridState {
-        return homeLazyGridStates.getOrPut(key) { LazyGridState() }
-    }
+    fun getLazyGridState(key: String): LazyGridState = homeLazyGridStates.getOrPut(key) { LazyGridState() }
 
     var selectedArtistId by mutableStateOf<String?>(null)
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
@@ -591,7 +589,9 @@ object AppState {
     }
 
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository by lazy {
-        org.koin.core.context.GlobalContext.get().get()
+        org.koin.core.context.GlobalContext
+            .get()
+            .get()
     }
     var currentLyrics by mutableStateOf<String?>(null)
     var isLyricsLoading by mutableStateOf(false)
@@ -661,9 +661,11 @@ object AppState {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             // Fallback to old ID-based system if JSON parsing fails
-            val oldIds = prefs.get("LIKED_SONG_IDS", "")
-                .split(",")
-                .filter { it.isNotBlank() }
+            val oldIds =
+                prefs
+                    .get("LIKED_SONG_IDS", "")
+                    .split(",")
+                    .filter { it.isNotBlank() }
             // Convert old IDs to basic song items
             oldIds.map { id ->
                 SongItem(
@@ -697,6 +699,7 @@ object AppState {
     }
 
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }
+
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
@@ -828,7 +831,7 @@ object AppState {
                                                 } else {
                                                     null
                                                 }
-                                                )
+                                            )
                                     }
 
                                     ArtistSource.ITUNES -> {
@@ -1036,7 +1039,10 @@ object AppState {
         }
     }
 
-    private fun isNewerVersion(latest: String, current: String): Boolean {
+    private fun isNewerVersion(
+        latest: String,
+        current: String,
+    ): Boolean {
         val l = latest.split(".").mapNotNull { it.toIntOrNull() }
         val c = current.split(".").mapNotNull { it.toIntOrNull() }
         for (i in 0 until maxOf(l.size, c.size)) {
@@ -1331,8 +1337,9 @@ object AppState {
     var hidePlayerThumbnail by mutableStateOf(prefs.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
     var cropAlbumArt by mutableStateOf(prefs.getBoolean("CROP_ALBUM_ART", false))
     var playerBackgroundStyle: PlayerBackgroundStyle
-        get() = PlayerBackgroundStyle.entries.getOrNull(prefs.getInt("PLAYER_BACKGROUND_STYLE", 0))
-            ?: PlayerBackgroundStyle.BLURRED_ARTWORK
+        get() =
+            PlayerBackgroundStyle.entries.getOrNull(prefs.getInt("PLAYER_BACKGROUND_STYLE", 0))
+                ?: PlayerBackgroundStyle.BLURRED_ARTWORK
         set(value) {
             prefs.putInt("PLAYER_BACKGROUND_STYLE", value.ordinal)
             try {
@@ -1393,7 +1400,10 @@ object AppState {
     }
 
     // Function to toggle section visibility dynamically
-    fun toggleHomeSectionVisibility(sectionTitle: String, visible: Boolean) {
+    fun toggleHomeSectionVisibility(
+        sectionTitle: String,
+        visible: Boolean,
+    ) {
         homeSectionVisibility =
             homeSectionVisibility.toMutableMap().apply {
                 this[sectionTitle] = visible
@@ -1525,37 +1535,41 @@ object AppState {
     private fun isListenTogetherGuest(): Boolean =
         listenTogetherManager.isInRoom.value && !listenTogetherManager.isHost.value && !listenTogetherManager.isSyncing
 
-    fun playTrack(track: SongItem, list: List<SongItem>? = null) {
+    fun playTrack(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
         // Guests in Listen Together cannot control playback (except during sync)
         if (isListenTogetherGuest()) return
 
         playTrackInternal(track, list)
     }
 
-    private suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        return fetchPlaybackResource(song.id, song.toContentHints())
-    }
+    private suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? =
+        fetchPlaybackResource(song.id, song.toContentHints())
 
-    private suspend fun fetchPlaybackResource(
-        videoId: String,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
+    private suspend fun fetchPlaybackResource(videoId: String): com.metrolist.shared.youtube.playback.PlaybackResource? {
         val queuedSong = queue.items.value.firstOrNull { it.id == videoId }
-        val hints = queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models.ContentHints()
+        val hints =
+            queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models
+                .ContentHints()
         return fetchPlaybackResource(videoId, hints)
     }
 
     private suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        return try {
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? =
+        try {
             val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
             if (resolver != null) {
-                val quality = try {
-                    com.metrolist.shared.youtube.playback.AudioQuality.valueOf(audioQuality)
-                } catch (e: Exception) {
-                    com.metrolist.shared.youtube.playback.AudioQuality.AUTO
-                }
+                val quality =
+                    try {
+                        com.metrolist.shared.youtube.playback.AudioQuality
+                            .valueOf(audioQuality)
+                    } catch (e: Exception) {
+                        com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                    }
                 resolver.resolve(videoId, hints, quality)
             } else {
                 val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
@@ -1572,13 +1586,15 @@ object AppState {
         } catch (_: Exception) {
             null
         }
-    }
 
     /**
      * Internal method to play a track without guest checks.
      * Used by ListenTogetherManager for sync operations.
      */
-    internal fun playTrackInternal(track: SongItem, list: List<SongItem>? = null) {
+    internal fun playTrackInternal(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
         scope.launch {
             // Set up queue if list is provided (like Android app)
             if (list != null && list.isNotEmpty()) {
@@ -1626,7 +1642,10 @@ object AppState {
      * Fetches URL on IO dispatcher, then plays on Main.
      * Blocks until the player has actually started playing.
      */
-    internal suspend fun playTrackInternalSuspend(track: SongItem, list: List<SongItem>? = null) {
+    internal suspend fun playTrackInternalSuspend(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
         withContext(Dispatchers.IO) {
             // Set up queue if list is provided (like Android app)
             if (list != null && list.isNotEmpty()) {
@@ -1756,13 +1775,14 @@ object AppState {
 
         try {
             val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
-            val candidates = radioSongs
-                .asSequence()
-                .filter { it.id.isNotBlank() }
-                .filterNot { queuedSongIds.contains(it.id) }
-                .distinctBy { it.id }
-                .take(4)
-                .toList()
+            val candidates =
+                radioSongs
+                    .asSequence()
+                    .filter { it.id.isNotBlank() }
+                    .filterNot { queuedSongIds.contains(it.id) }
+                    .distinctBy { it.id }
+                    .take(4)
+                    .toList()
 
             if (candidates.isEmpty()) return
 
@@ -1795,13 +1815,14 @@ object AppState {
 
             try {
                 val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
-                val candidates = radioSongs
-                    .asSequence()
-                    .filter { it.id.isNotBlank() }
-                    .filterNot { queuedSongIds.contains(it.id) }
-                    .distinctBy { it.id }
-                    .take(6)
-                    .toList()
+                val candidates =
+                    radioSongs
+                        .asSequence()
+                        .filter { it.id.isNotBlank() }
+                        .filterNot { queuedSongIds.contains(it.id) }
+                        .distinctBy { it.id }
+                        .take(6)
+                        .toList()
 
                 if (candidates.isEmpty()) return@launch
 
@@ -1859,7 +1880,11 @@ object AppState {
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
 
-    fun startSleepTimer(minutes: Int, stopAfterCurrentSong: Boolean, fadeOut: Boolean) {
+    fun startSleepTimer(
+        minutes: Int,
+        stopAfterCurrentSong: Boolean,
+        fadeOut: Boolean,
+    ) {
         sleepTimerJob?.cancel()
         sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
         sleepTimerEnabled = true
@@ -2000,7 +2025,10 @@ object AppState {
         }
     }
 
-    fun addToPlaylist(playlistId: String, song: SongItem) {
+    fun addToPlaylist(
+        playlistId: String,
+        song: SongItem,
+    ) {
         scope.launch {
             GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
         }
@@ -2016,7 +2044,10 @@ object AppState {
         currentTrack?.let { fetchLyrics(it) }
     }
 
-    fun toggleLyricsProvider(provider: LyricsProvider, enabled: Boolean) {
+    fun toggleLyricsProvider(
+        provider: LyricsProvider,
+        enabled: Boolean,
+    ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
         prefs.put("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
         try {
@@ -2324,59 +2355,60 @@ object AppState {
         }
     }
 
-    fun getCurrentThemeIsDark(): Boolean = when (themeMode) {
-        ThemeMode.LIGHT -> {
-            false
-        }
+    fun getCurrentThemeIsDark(): Boolean =
+        when (themeMode) {
+            ThemeMode.LIGHT -> {
+                false
+            }
 
-        ThemeMode.DARK -> {
-            true
-        }
+            ThemeMode.DARK -> {
+                true
+            }
 
-        ThemeMode.PURE_BLACK -> {
-            true
-        }
+            ThemeMode.PURE_BLACK -> {
+                true
+            }
 
-        ThemeMode.AUTO -> {
-            // Check system dark mode (Windows registry or JavaFX preference)
-            try {
-                val osName = System.getProperty("os.name").lowercase()
-                when {
-                    osName.contains("windows") -> {
-                        // Check Windows registry for dark mode
-                        val process =
-                            ProcessBuilder(
-                                "reg",
-                                "query",
-                                "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                                "/v",
-                                "AppsUseLightTheme",
-                            ).start()
-                        val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                        process.waitFor()
-                        // AppsUseLightTheme: 0 = dark, 1 = light
-                        !output.contains("0x1")
+            ThemeMode.AUTO -> {
+                // Check system dark mode (Windows registry or JavaFX preference)
+                try {
+                    val osName = System.getProperty("os.name").lowercase()
+                    when {
+                        osName.contains("windows") -> {
+                            // Check Windows registry for dark mode
+                            val process =
+                                ProcessBuilder(
+                                    "reg",
+                                    "query",
+                                    "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                                    "/v",
+                                    "AppsUseLightTheme",
+                                ).start()
+                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+                            process.waitFor()
+                            // AppsUseLightTheme: 0 = dark, 1 = light
+                            !output.contains("0x1")
+                        }
+
+                        osName.contains("mac") -> {
+                            // Check macOS system preference
+                            val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
+                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+                            process.waitFor()
+                            output.trim().lowercase() == "dark"
+                        }
+
+                        else -> {
+                            // Linux/other: fallback to current pure black setting
+                            pureBlack
+                        }
                     }
-
-                    osName.contains("mac") -> {
-                        // Check macOS system preference
-                        val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
-                        val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                        process.waitFor()
-                        output.trim().lowercase() == "dark"
-                    }
-
-                    else -> {
-                        // Linux/other: fallback to current pure black setting
-                        pureBlack
-                    }
+                } catch (_: Exception) {
+                    // Fallback to current pure black setting if detection fails
+                    pureBlack
                 }
-            } catch (_: Exception) {
-                // Fallback to current pure black setting if detection fails
-                pureBlack
             }
         }
-    }
 
     fun toggleHideExplicit(enabled: Boolean) {
         hideExplicit = enabled
@@ -2536,14 +2568,15 @@ object AppState {
 
     private fun startYouTubeSyncMonitor() {
         if (youtubeSyncJob?.isActive == true) return
-        youtubeSyncJob = scope.launch {
-            while (isActive) {
-                if (isCurrentlyPlaying && !hasSyncedCurrentSongToYouTube) {
-                    trySyncCurrentSongToYouTube()
+        youtubeSyncJob =
+            scope.launch {
+                while (isActive) {
+                    if (isCurrentlyPlaying && !hasSyncedCurrentSongToYouTube) {
+                        trySyncCurrentSongToYouTube()
+                    }
+                    delay(YOUTUBE_SYNC_INTERVAL_MS)
                 }
-                delay(YOUTUBE_SYNC_INTERVAL_MS)
             }
-        }
     }
 
     private fun stopYouTubeSyncMonitor() {
@@ -2565,8 +2598,9 @@ object AppState {
 
         scope.launch {
             try {
-                val trackingUrl = player.currentPlaybackResource?.playbackTrackingUrl
-                    ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                val trackingUrl =
+                    player.currentPlaybackResource?.playbackTrackingUrl
+                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
                 if (!trackingUrl.isNullOrBlank()) {
                     GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
                 }
@@ -2768,7 +2802,11 @@ object AppState {
         }
     }
 
-    fun updateAuth(cookie: String, visitorData: String, dataSyncId: String) {
+    fun updateAuth(
+        cookie: String,
+        visitorData: String,
+        dataSyncId: String,
+    ) {
         prefs.put("COOKIES", cookie)
         prefs.put("VISITOR_DATA", visitorData)
         prefs.put("DATASYNC_ID", dataSyncId)
@@ -2842,9 +2880,10 @@ object AppState {
                     val allSections = result.sections.toMutableList()
                     var continuation = result.continuation
                     while (continuation != null) {
-                        val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                            continuation,
-                        )
+                        val (moreSections, nextToken) =
+                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                                continuation,
+                            )
                         allSections.addAll(moreSections)
                         continuation = nextToken
                     }
@@ -2933,7 +2972,11 @@ object AppState {
         }
     }
 
-    fun fetchArtistSection(sectionTitle: String, browseId: String, params: String?) {
+    fun fetchArtistSection(
+        sectionTitle: String,
+        browseId: String,
+        params: String?,
+    ) {
         artistSectionTitle = sectionTitle
         artistSectionItems = emptyList()
         isArtistSectionLoading = true
@@ -2984,7 +3027,10 @@ object AppState {
         }
     }
 
-    fun fetchArtistPhotos(name: String, artistId: String? = null) {
+    fun fetchArtistPhotos(
+        name: String,
+        artistId: String? = null,
+    ) {
         isArtistPhotosLoading = true
         scope.launch(Dispatchers.IO) {
             try {
@@ -3027,13 +3073,22 @@ object AppState {
                     if (artistId != null) {
                         val bannerUrl =
                             when (artistBannerSource) {
-                                ArtistSource.ITUNES -> itunesPhoto
-                                ArtistSource.LASTFM ->
+                                ArtistSource.ITUNES -> {
+                                    itunesPhoto
+                                }
+
+                                ArtistSource.LASTFM -> {
                                     selectedLastFmPhotoUrl
                                         ?: photos.firstOrNull { it.source == "Last.fm" }?.url
+                                }
 
-                                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
-                                else -> null
+                                ArtistSource.CUSTOM -> {
+                                    getCustomArtistBanner(artistId)
+                                }
+
+                                else -> {
+                                    null
+                                }
                             }
                         bannerUrl?.let { artistBannerCache[artistId] = it }
                     }
@@ -3117,7 +3172,10 @@ object AppState {
     // Persistent manual photo selection: saves and restores last selected photo per artist
     private fun getSavedLastFmPhotoUrl(artistId: String): String? = prefs.get("LASTFM_MANUAL_PHOTO_$artistId", null)
 
-    private fun saveLastFmPhotoUrl(artistId: String, url: String) {
+    private fun saveLastFmPhotoUrl(
+        artistId: String,
+        url: String,
+    ) {
         prefs.put("LASTFM_MANUAL_PHOTO_$artistId", url)
         try {
             prefs.flush()
@@ -3267,7 +3325,10 @@ object AppState {
         }
     }
 
-    fun fetchPlaylistData(id: String, thumbnailHint: String? = null) {
+    fun fetchPlaylistData(
+        id: String,
+        thumbnailHint: String? = null,
+    ) {
         navigateTo(playlistId = id)
         isExpanded = false
         selectedPlaylistId = id
@@ -3309,14 +3370,15 @@ object AppState {
         scope.launch {
             try {
                 val orderedEnabled = lyricsProviderOrder.filter { it in lyricsEnabledProviders }
-                val result = lyricsRepository.getLyrics(
-                    videoId = song.id,
-                    title = song.title,
-                    artist = song.artists.joinToString { it.name },
-                    duration = (song.duration ?: 0) * 1000,
-                    album = song.album?.name,
-                    preferredProviders = orderedEnabled,
-                )
+                val result =
+                    lyricsRepository.getLyrics(
+                        videoId = song.id,
+                        title = song.title,
+                        artist = song.artists.joinToString { it.name },
+                        duration = (song.duration ?: 0) * 1000,
+                        album = song.album?.name,
+                        preferredProviders = orderedEnabled,
+                    )
 
                 if (currentTrack?.id != song.id) return@launch
 
@@ -3354,7 +3416,11 @@ object AppState {
     }
 
     // Artist photo fetching methods
-    fun fetchArtistIconOnDemand(artistId: String, artistName: String, source: ArtistSource) {
+    fun fetchArtistIconOnDemand(
+        artistId: String,
+        artistName: String,
+        source: ArtistSource,
+    ) {
         scope.launch(Dispatchers.IO) {
             try {
                 val photoUrl =
@@ -3386,27 +3452,32 @@ object AppState {
         }
     }
 
-    suspend fun fetchArtistBannerOnDemand(artistId: String, artistName: String, source: ArtistSource): String? = try {
-        when (source) {
-            ArtistSource.LASTFM -> {
-                fetchLastFmIcon(artistName)
-            }
+    suspend fun fetchArtistBannerOnDemand(
+        artistId: String,
+        artistName: String,
+        source: ArtistSource,
+    ): String? =
+        try {
+            when (source) {
+                ArtistSource.LASTFM -> {
+                    fetchLastFmIcon(artistName)
+                }
 
-            ArtistSource.ITUNES -> {
-                GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
-            }
+                ArtistSource.ITUNES -> {
+                    GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
+                }
 
-            ArtistSource.CUSTOM -> {
-                getCustomArtistBanner(artistId)
-            }
+                ArtistSource.CUSTOM -> {
+                    getCustomArtistBanner(artistId)
+                }
 
-            else -> {
-                null
+                else -> {
+                    null
+                }
             }
+        } catch (e: Exception) {
+            null
         }
-    } catch (e: Exception) {
-        null
-    }
 
     // Album playback method
     fun playAlbum(albumId: String) {

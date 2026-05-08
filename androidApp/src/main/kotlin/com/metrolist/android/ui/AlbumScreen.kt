@@ -64,10 +64,11 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun AlbumScreen(
     albumId: String,
-    viewModel: AlbumViewModel = koinViewModel(
-        key = albumId,
-        parameters = { parametersOf(albumId) }
-    ),
+    viewModel: AlbumViewModel =
+        koinViewModel(
+            key = albumId,
+            parameters = { parametersOf(albumId) },
+        ),
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
 ) {
@@ -88,24 +89,30 @@ fun AlbumScreen(
     fun playSong(song: SongItem) {
         playerConnection?.let { pc ->
             scope.launch {
-                val resource = withContext(Dispatchers.IO) {
-                    val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
-                    if (resolver != null) {
-                        try { resolver.resolve(song.id, song.toContentHints()) } catch (_: Exception) { null }
-                    } else {
-                        val url = com.metrolist.shared.state.GlobalYouTubeRepository.instance
-                            .getStreamUrl(song.id)
-                        url?.let {
-                            com.metrolist.shared.youtube.playback.PlaybackResource(
-                                videoId = song.id,
-                                url = it,
-                                headers = emptyMap(),
-                                loudnessDb = null,
-                                expiresAt = null
-                            )
+                val resource =
+                    withContext(Dispatchers.IO) {
+                        val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+                        if (resolver != null) {
+                            try {
+                                resolver.resolve(song.id, song.toContentHints())
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else {
+                            val url =
+                                com.metrolist.shared.state.GlobalYouTubeRepository.instance
+                                    .getStreamUrl(song.id)
+                            url?.let {
+                                com.metrolist.shared.youtube.playback.PlaybackResource(
+                                    videoId = song.id,
+                                    url = it,
+                                    headers = emptyMap(),
+                                    loudnessDb = null,
+                                    expiresAt = null,
+                                )
+                            }
                         }
                     }
-                }
                 if (resource != null) pc.playSong(song, resource)
             }
         }

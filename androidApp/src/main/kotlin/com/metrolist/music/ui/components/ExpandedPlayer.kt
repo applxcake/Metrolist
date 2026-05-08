@@ -50,13 +50,13 @@ import com.metrolist.music.playback.PlayerConnection
 @Composable
 fun ExpandedPlayer(
     playerConnection: PlayerConnection?,
-    onCollapse: () -> Unit = {}
+    onCollapse: () -> Unit = {},
 ) {
     if (playerConnection == null) {
         onCollapse()
         return
     }
-    
+
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
     val progress by playerConnection.progress.collectAsState(initial = 0f)
@@ -78,7 +78,7 @@ fun ExpandedPlayer(
                     IconButton(onClick = onCollapse) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
+                            contentDescription = "Back",
                         )
                     }
                 },
@@ -86,40 +86,44 @@ fun ExpandedPlayer(
                     IconButton(onClick = { /* Show options */ }) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options"
+                            contentDescription = "More options",
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(32.dp))
 
             // Album Art
             Card(
-                modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .aspectRatio(1f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth(0.85f)
+                        .aspectRatio(1f),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
             ) {
                 AsyncImage(
                     model = currentSong?.thumbnail,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
                 )
             }
 
@@ -132,7 +136,7 @@ fun ExpandedPlayer(
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -144,7 +148,7 @@ fun ExpandedPlayer(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             if (currentSong?.album?.name != null) {
@@ -156,7 +160,7 @@ fun ExpandedPlayer(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
@@ -168,31 +172,31 @@ fun ExpandedPlayer(
 
             Slider(
                 value = if (isDragging > 0) sliderPosition else progress,
-                onValueChange = { 
+                onValueChange = {
                     isDragging = 1f
-                    sliderPosition = it 
+                    sliderPosition = it
                 },
                 onValueChangeFinished = {
                     playerConnection.seekTo((sliderPosition * duration).toLong())
                     isDragging = 0f
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             // Time indicators
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = formatDuration(if (isDragging > 0) (sliderPosition * duration).toLong() else currentPosition),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = formatDuration(duration),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -202,73 +206,83 @@ fun ExpandedPlayer(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Shuffle
                 IconButton(
                     onClick = { playerConnection.toggleShuffle() },
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Text(
                         text = "SHUF",
-                        color = if (shuffleEnabled) MaterialTheme.colorScheme.primary 
-                              else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
+                        color =
+                            if (shuffleEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
 
                 // Previous
                 IconButton(
                     onClick = { playerConnection.skipToPrevious() },
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 ) {
                     Text(
                         text = "|<<",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
 
                 // Play/Pause
                 IconButton(
                     onClick = { playerConnection.togglePlayPause() },
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
+                    modifier =
+                        Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                 ) {
                     Text(
                         text = if (isPlaying) "PAUSE" else "PLAY",
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
 
                 // Next
                 IconButton(
                     onClick = { playerConnection.skipToNext() },
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 ) {
                     Text(
                         text = ">>|",
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
 
                 // Repeat
                 IconButton(
                     onClick = { playerConnection.cycleRepeatMode() },
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(48.dp),
                 ) {
-                    val repeatText = when (repeatMode) {
-                        Player.REPEAT_MODE_ONE -> "RP1"
-                        Player.REPEAT_MODE_ALL -> "RPL"
-                        else -> "RPO"
-                    }
+                    val repeatText =
+                        when (repeatMode) {
+                            Player.REPEAT_MODE_ONE -> "RP1"
+                            Player.REPEAT_MODE_ALL -> "RPL"
+                            else -> "RPO"
+                        }
                     Text(
                         text = repeatText,
-                        color = if (repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary
-                              else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall
+                        color =
+                            if (repeatMode != Player.REPEAT_MODE_OFF) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }

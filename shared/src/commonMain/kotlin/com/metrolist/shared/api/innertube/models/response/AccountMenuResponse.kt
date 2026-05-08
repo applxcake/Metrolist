@@ -41,12 +41,13 @@ data class AccountMenuResponse(
                             val channelHandle: Runs? = null,
                             val accountPhoto: Thumbnails,
                         ) {
-                            fun toAccountInfo() = AccountInfo(
-                                name = accountName.runs?.firstOrNull()?.text ?: "Unknown",
-                                email = email?.runs?.firstOrNull()?.text,
-                                channelHandle = channelHandle?.runs?.firstOrNull()?.text,
-                                thumbnailUrl = accountPhoto.thumbnails.lastOrNull()?.url,
-                            )
+                            fun toAccountInfo() =
+                                AccountInfo(
+                                    name = accountName.runs?.firstOrNull()?.text ?: "Unknown",
+                                    email = email?.runs?.firstOrNull()?.text,
+                                    channelHandle = channelHandle?.runs?.firstOrNull()?.text,
+                                    thumbnailUrl = accountPhoto.thumbnails.lastOrNull()?.url,
+                                )
                         }
                     }
                 }

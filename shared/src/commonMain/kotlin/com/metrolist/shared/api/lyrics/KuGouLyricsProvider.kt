@@ -10,39 +10,51 @@ import io.ktor.http.encodeURLParameter
  * KuGou Lyrics Provider
  * Fetches lyrics from KuGou's lyrics API
  */
-class KuGouLyricsProvider(private val httpClient: HttpClient) {
-
+class KuGouLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     companion object {
         private const val DURATION_TOLERANCE = 8
         private const val PAGE_SIZE = 8
     }
 
-    suspend fun getLyrics(title: String, artist: String, duration: Int, album: String? = null): String? = try {
-        val keyword = generateKeyword(title, artist, album)
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Int,
+        album: String? = null,
+    ): String? =
+        try {
+            val keyword = generateKeyword(title, artist, album)
 
-        // Search for songs first
-        val searchResult = searchSongs(keyword, duration)
-        if (searchResult != null) {
-            val content = downloadLyrics(searchResult.first, searchResult.second)
-            content?.normalize()
-        } else {
+            // Search for songs first
+            val searchResult = searchSongs(keyword, duration)
+            if (searchResult != null) {
+                val content = downloadLyrics(searchResult.first, searchResult.second)
+                content?.normalize()
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            println("KuGou lyrics error: ${e.message}")
             null
         }
-    } catch (e: Exception) {
-        println("KuGou lyrics error: ${e.message}")
-        null
-    }
 
-    private suspend fun searchSongs(keyword: Keyword, duration: Int): Pair<Long, String>? {
-        return try {
-            val response = httpClient.get("https://mobileservice.kugou.com/api/v3/search/song") {
-                parameter("version", 9108)
-                parameter("plat", 0)
-                parameter("pagesize", PAGE_SIZE)
-                parameter("showtype", 0)
-                val searchQuery = "${keyword.title} - ${keyword.artist}${keyword.album?.let { " $it" } ?: ""}"
-                url.encodedParameters.append("keyword", searchQuery.encodeURLParameter(spaceToPlus = false))
-            }.body<String>()
+    private suspend fun searchSongs(
+        keyword: Keyword,
+        duration: Int,
+    ): Pair<Long, String>? =
+        try {
+            val response =
+                httpClient
+                    .get("https://mobileservice.kugou.com/api/v3/search/song") {
+                        parameter("version", 9108)
+                        parameter("plat", 0)
+                        parameter("pagesize", PAGE_SIZE)
+                        parameter("showtype", 0)
+                        val searchQuery = "${keyword.title} - ${keyword.artist}${keyword.album?.let { " $it" } ?: ""}"
+                        url.encodedParameters.append("keyword", searchQuery.encodeURLParameter(spaceToPlus = false))
+                    }.body<String>()
 
             // Simple parsing to get hash - in production use proper JSON parsing
             // For now return null as this is simplified
@@ -50,34 +62,40 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
         } catch (e: Exception) {
             null
         }
-    }
 
-    private suspend fun downloadLyrics(id: Long, accessKey: String): String? {
-        return try {
-            val response = httpClient.get("https://lyrics.kugou.com/download") {
-                parameter("fmt", "lrc")
-                parameter("charset", "utf8")
-                parameter("client", "pc")
-                parameter("ver", 1)
-                parameter("id", id)
-                parameter("accesskey", accessKey)
-            }.body<String>()
+    private suspend fun downloadLyrics(
+        id: Long,
+        accessKey: String,
+    ): String? =
+        try {
+            val response =
+                httpClient
+                    .get("https://lyrics.kugou.com/download") {
+                        parameter("fmt", "lrc")
+                        parameter("charset", "utf8")
+                        parameter("client", "pc")
+                        parameter("ver", 1)
+                        parameter("id", id)
+                        parameter("accesskey", accessKey)
+                    }.body<String>()
             response
         } catch (e: Exception) {
             null
         }
-    }
 
-    private fun generateKeyword(title: String, artist: String, album: String? = null): Keyword {
-        return Keyword(
+    private fun generateKeyword(
+        title: String,
+        artist: String,
+        album: String? = null,
+    ): Keyword =
+        Keyword(
             title = normalizeTitle(title),
             artist = normalizeArtist(artist),
             album = album,
         )
-    }
 
-    private fun normalizeTitle(title: String): String {
-        return title
+    private fun normalizeTitle(title: String): String =
+        title
             .replace(Regex("\\(.*\\)"), "")
             .replace(Regex("（.*）"), "")
             .replace(Regex("「.*」"), "")
@@ -87,10 +105,9 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             .replace(Regex("〈.*〉"), "")
             .replace(Regex("＜.*＞"), "")
             .trim()
-    }
 
-    private fun normalizeArtist(artist: String): String {
-        return artist
+    private fun normalizeArtist(artist: String): String =
+        artist
             .replace(", ", "、")
             .replace(" & ", "、")
             .replace(".", "")
@@ -98,7 +115,6 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             .replace(Regex("\\(.*\\)"), "")
             .replace(Regex("（.*）"), "")
             .trim()
-    }
 
     private fun String.normalize(): String {
         val acceptedRegex = Regex("""\[(\d\d):(\d\d)\.(\d{2,3})\].*""")

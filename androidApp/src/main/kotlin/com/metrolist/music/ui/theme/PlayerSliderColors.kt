@@ -12,7 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 enum class PlayerBackgroundStyle {
-    DEFAULT, BLUR, GRADIENT
+    DEFAULT,
+    BLUR,
+    GRADIENT,
 }
 
 /**
@@ -22,7 +24,6 @@ enum class PlayerBackgroundStyle {
  * used in the music player interface, ensuring visual consistency and proper contrast.
  */
 object PlayerSliderColors {
-
     /**
      * Standard slider colors for all slider types
      *
@@ -35,20 +36,22 @@ object PlayerSliderColors {
     fun getSliderColors(
         activeColor: Color,
         playerBackground: PlayerBackgroundStyle,
-        useDarkTheme: Boolean
+        useDarkTheme: Boolean,
     ): SliderColors {
-        val inactiveTrackColor = when (playerBackground) {
-            PlayerBackgroundStyle.DEFAULT -> {
-                if (useDarkTheme) {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+        val inactiveTrackColor =
+            when (playerBackground) {
+                PlayerBackgroundStyle.DEFAULT -> {
+                    if (useDarkTheme) {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                    }
+                }
+
+                PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> {
+                    Color.White.copy(alpha = 0.4f)
                 }
             }
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> {
-                Color.White.copy(alpha = 0.4f)
-            }
-        }
 
         return SliderDefaults.colors(
             activeTrackColor = activeColor,
@@ -57,7 +60,7 @@ object PlayerSliderColors {
             inactiveTrackColor = inactiveTrackColor,
             disabledActiveTrackColor = activeColor,
             disabledInactiveTrackColor = inactiveTrackColor,
-            disabledThumbColor = activeColor
+            disabledThumbColor = activeColor,
         )
     }
 }

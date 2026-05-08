@@ -14,9 +14,10 @@ import kotlin.time.Instant
 
 class Converters {
     @TypeConverter
-    fun fromTimestamp(value: Long?): LocalDateTime? = value?.let {
-        Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC)
-    }
+    fun fromTimestamp(value: Long?): LocalDateTime? =
+        value?.let {
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC)
+        }
 
     @TypeConverter
     fun dateToTimestamp(date: LocalDateTime?): Long? = date?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()

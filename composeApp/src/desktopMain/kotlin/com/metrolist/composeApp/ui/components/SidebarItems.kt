@@ -64,10 +64,11 @@ fun EditingSidebarNavItem(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -108,10 +109,11 @@ fun EditingPlaylistItem(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .padding(horizontal = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -154,18 +156,18 @@ fun SidebarPlaylistEntry(
     val thumbShape = RoundedCornerShape(6.dp)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
-            .hoverable(hoverIS)
-            .clickable {
-                AppState.isExpanded = false
-                AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
-                onClick()
-            }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+                .hoverable(hoverIS)
+                .clickable {
+                    AppState.isExpanded = false
+                    AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
+                    onClick()
+                }.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlaylistThumbnailWithOverlay(
@@ -222,17 +224,17 @@ fun SidebarPlaylistGridEntry(
     val thumbShape = RoundedCornerShape(8.dp)
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
-            .hoverable(hoverIS)
-            .clickable {
-                AppState.isExpanded = false
-                AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
-                onClick()
-            }
-            .padding(6.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
+                .hoverable(hoverIS)
+                .clickable {
+                    AppState.isExpanded = false
+                    AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
+                    onClick()
+                }.padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
@@ -274,15 +276,16 @@ fun CollapsedPlaylistThumb(
     val thumbShape = RoundedCornerShape(8.dp)
 
     Box(
-        modifier = modifier
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .hoverable(hoverIS)
-            .clickable {
-                AppState.isExpanded = false
-                AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
-                onClick()
-            },
+        modifier =
+            modifier
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .fillMaxWidth()
+                .hoverable(hoverIS)
+                .clickable {
+                    AppState.isExpanded = false
+                    AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
+                    onClick()
+                },
         contentAlignment = Alignment.Center,
     ) {
         PlaylistThumbnailWithOverlay(
@@ -332,18 +335,20 @@ private fun BoxScope.PlayOverlayBox(
     colorScheme: ColorScheme,
 ) {
     Box(
-        modifier = Modifier
-            .matchParentSize()
-            .alpha(hoverAlpha)
-            .clip(shape)
-            .background(Color.Black.copy(alpha = 0.45f)),
+        modifier =
+            Modifier
+                .matchParentSize()
+                .alpha(hoverAlpha)
+                .clip(shape)
+                .background(Color.Black.copy(alpha = 0.45f)),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier
-                .size(playButtonSize)
-                .clip(CircleShape)
-                .background(colorScheme.primaryContainer),
+            modifier =
+                Modifier
+                    .size(playButtonSize)
+                    .clip(CircleShape)
+                    .background(colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

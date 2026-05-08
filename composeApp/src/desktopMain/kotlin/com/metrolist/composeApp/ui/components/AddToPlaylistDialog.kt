@@ -106,11 +106,12 @@ fun AddToPlaylistDialog() {
                                         )
                                     }
                                 },
-                                modifier = Modifier.clickable {
-                                    AppState.addToPlaylist(playlist.id, song)
-                                    addResult = "Added to \"${playlist.title}\"!"
-                                    // Optionally update playlist state here
-                                },
+                                modifier =
+                                    Modifier.clickable {
+                                        AppState.addToPlaylist(playlist.id, song)
+                                        addResult = "Added to \"${playlist.title}\"!"
+                                        // Optionally update playlist state here
+                                    },
                             )
                         }
                     }

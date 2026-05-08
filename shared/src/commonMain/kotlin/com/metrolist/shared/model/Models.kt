@@ -140,7 +140,10 @@ data class SearchSummaryPage(
 )
 
 @Serializable
-enum class SearchFilter(val value: String, val label: String) {
+enum class SearchFilter(
+    val value: String,
+    val label: String,
+) {
     SONG("EgWKAQIIAWoKEAkQBRAKEAMQBA%3D%3D", "Songs"),
     VIDEO("EgWKAQIQAWoKEAkQChAFEAMQBA%3D%3D", "Videos"),
     ALBUM("EgWKAQIYAWoKEAkQChAFEAMQBA%3D%3D", "Albums"),
@@ -167,42 +170,48 @@ data class SearchSuggestions(
 typealias Track = SongItem
 
 // Filtering extensions for search results
-fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> = if (!hideExplicit) {
-    this
-} else {
-    this.filter {
-        when (it) {
-            is SongItem -> !it.isExplicit
-            is AlbumItem -> !it.isExplicit
-            else -> true
+fun List<YTItem>.filterExplicit(hideExplicit: Boolean): List<YTItem> =
+    if (!hideExplicit) {
+        this
+    } else {
+        this.filter {
+            when (it) {
+                is SongItem -> !it.isExplicit
+                is AlbumItem -> !it.isExplicit
+                else -> true
+            }
         }
     }
-}
 
-fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> = if (!hideVideoSongs) {
-    this
-} else {
-    this.filter {
-        when (it) {
-            is SongItem -> it.endpointParams?.contains("videoId") != true
-            else -> true
+fun List<YTItem>.filterVideoSongs(hideVideoSongs: Boolean): List<YTItem> =
+    if (!hideVideoSongs) {
+        this
+    } else {
+        this.filter {
+            when (it) {
+                is SongItem -> it.endpointParams?.contains("videoId") != true
+                else -> true
+            }
         }
     }
-}
 
-fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> = if (!hideYoutubeShorts) {
-    this
-} else {
-    this.filter {
-        when (it) {
-            is SongItem -> it.endpointParams?.contains("shortsId") != true
-            else -> true
+fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
+    if (!hideYoutubeShorts) {
+        this
+    } else {
+        this.filter {
+            when (it) {
+                is SongItem -> it.endpointParams?.contains("shortsId") != true
+                else -> true
+            }
         }
     }
-}
 
 enum class LyricsProvider { AUTO, BETTERLYRICS, SIMPMUSIC, LRCLIB, KUGOU, YOUTUBESUBTITLE, LYRICSPLUS, YOUTUBE }
 
 enum class ArtistSource { YOUTUBE, ITUNES, LASTFM, CUSTOM }
 
-data class ArtistPhoto(val url: String, val source: String)
+data class ArtistPhoto(
+    val url: String,
+    val source: String,
+)

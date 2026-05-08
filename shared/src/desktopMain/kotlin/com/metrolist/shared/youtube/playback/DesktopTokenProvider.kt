@@ -20,32 +20,45 @@ class DesktopTokenProvider : TokenProvider {
     }
 
     private var process: Process? = null
-    private val client = HttpClient(CIO) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true })
+    private val client =
+        HttpClient(CIO) {
+            install(ContentNegotiation) {
+                json(Json { ignoreUnknownKeys = true })
+            }
         }
-    }
 
-    override suspend fun getPoToken(videoId: String, cookie: String?): String? = withContext(Dispatchers.IO) {
-        val startTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        ensureServerRunning()
-        try {
-            val response: JsonObject = client.get("http://127.0.0.1:4416/token") {
-                parameter("video_id", videoId)
-            }.body()
-            val token = response["po_token"]?.jsonPrimitive?.content
-                ?: response["poToken"]?.jsonPrimitive?.content
-                ?: response["token"]?.jsonPrimitive?.content
-            YtLogger.d(
-                TAG,
-                "getPoToken videoId=$videoId tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System.now().toEpochMilliseconds() - startTime}ms",
-            )
-            token
-        } catch (e: Exception) {
-            YtLogger.e(TAG, "getPoToken failed videoId=$videoId", e)
-            null
+    override suspend fun getPoToken(
+        videoId: String,
+        cookie: String?,
+    ): String? =
+        withContext(Dispatchers.IO) {
+            val startTime =
+                kotlin.time.Clock.System
+                    .now()
+                    .toEpochMilliseconds()
+            ensureServerRunning()
+            try {
+                val response: JsonObject =
+                    client
+                        .get("http://127.0.0.1:4416/token") {
+                            parameter("video_id", videoId)
+                        }.body()
+                val token =
+                    response["po_token"]?.jsonPrimitive?.content
+                        ?: response["poToken"]?.jsonPrimitive?.content
+                        ?: response["token"]?.jsonPrimitive?.content
+                YtLogger.d(
+                    TAG,
+                    "getPoToken videoId=$videoId tokenAvailable=${!token.isNullOrBlank()} elapsed=${kotlin.time.Clock.System
+                        .now()
+                        .toEpochMilliseconds() - startTime}ms",
+                )
+                token
+            } catch (e: Exception) {
+                YtLogger.e(TAG, "getPoToken failed videoId=$videoId", e)
+                null
+            }
         }
-    }
 
     private fun ensureServerRunning() {
         if (isServerRunning()) return
@@ -53,31 +66,37 @@ class DesktopTokenProvider : TokenProvider {
         startServer()
     }
 
-    private fun isServerRunning(): Boolean {
-        return try {
+    private fun isServerRunning(): Boolean =
+        try {
             java.net.Socket("127.0.0.1", 4416).use { it.isConnected }
         } catch (_: Exception) {
             false
         }
-    }
 
     private fun startServer() {
-        val binaryName = when {
-            System.getProperty("os.name").lowercase().contains("win") -> "bgutil-ytdlp-pot-provider-rs.exe"
-            else -> "bgutil-ytdlp-pot-provider-rs"
-        }
+        val binaryName =
+            when {
+                System.getProperty("os.name").lowercase().contains("win") -> "bgutil-ytdlp-pot-provider-rs.exe"
+                else -> "bgutil-ytdlp-pot-provider-rs"
+            }
 
         val searchPaths = mutableListOf<String>()
         System.getProperty("compose.application.resources.dir")?.let {
-            searchPaths.add(java.io.File(it).resolve(binaryName).absolutePath)
+            searchPaths.add(
+                java.io
+                    .File(it)
+                    .resolve(binaryName)
+                    .absolutePath,
+            )
         }
         searchPaths.add(java.io.File(System.getProperty("user.dir"), binaryName).absolutePath)
         searchPaths.add(binaryName) // PATH lookup
 
         for (path in searchPaths) {
             try {
-                val pb = ProcessBuilder(path, "server", "--port", "4416")
-                    .redirectErrorStream(true)
+                val pb =
+                    ProcessBuilder(path, "server", "--port", "4416")
+                        .redirectErrorStream(true)
                 val p = pb.start()
                 process = p
                 // Give the server a moment to start

@@ -46,12 +46,13 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             var showQualityDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Audio quality",
-                subtitle = when (AppState.audioQuality) {
-                    "VERY_HIGH" -> "Very high quality"
-                    "HIGH" -> "High quality"
-                    "LOW" -> "Low quality"
-                    else -> "Auto"
-                },
+                subtitle =
+                    when (AppState.audioQuality) {
+                        "VERY_HIGH" -> "Very high quality"
+                        "HIGH" -> "High quality"
+                        "LOW" -> "Low quality"
+                        else -> "Auto"
+                    },
                 colorScheme = colorScheme,
                 onClick = { showQualityDialog = true },
             )

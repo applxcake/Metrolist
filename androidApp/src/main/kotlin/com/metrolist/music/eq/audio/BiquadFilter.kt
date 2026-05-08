@@ -17,7 +17,7 @@ class BiquadFilter(
     private val frequency: Double,
     private val gain: Double,
     private val q: Double = 1.41,
-    private val filterType: FilterType = FilterType.PK
+    private val filterType: FilterType = FilterType.PK,
 ) {
     // Filter coefficients
     private var a0 = 0.0
@@ -48,9 +48,18 @@ class BiquadFilter(
      */
     private fun calculateCoefficients() {
         when (filterType) {
-            FilterType.PK -> calculatePeakingCoefficients()
-            FilterType.LSC -> calculateLowShelfCoefficients()
-            FilterType.HSC -> calculateHighShelfCoefficients()
+            FilterType.PK -> {
+                calculatePeakingCoefficients()
+            }
+
+            FilterType.LSC -> {
+                calculateLowShelfCoefficients()
+            }
+
+            FilterType.HSC -> {
+                calculateHighShelfCoefficients()
+            }
+
             else -> {
                 // Handle any unexpected filter type
                 calculatePeakingCoefficients()
@@ -172,7 +181,10 @@ class BiquadFilter(
     /**
      * Process stereo samples (left and right channels)
      */
-    fun processStereo(inputLeft: Double, inputRight: Double): Pair<Double, Double> {
+    fun processStereo(
+        inputLeft: Double,
+        inputRight: Double,
+    ): Pair<Double, Double> {
         // Left channel
         val outputLeft = b0 * inputLeft + b1 * x1L + b2 * x2L - a1 * y1L - a2 * y2L
         x2L = x1L

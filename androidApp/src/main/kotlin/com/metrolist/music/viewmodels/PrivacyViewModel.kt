@@ -12,9 +12,8 @@ import kotlinx.coroutines.launch
 
 class PrivacyViewModel(
     private val dao: DatabaseDao,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
 ) : ViewModel() {
-
     fun clearListenHistory() {
         scope.launch {
             dao.clearListenHistory()

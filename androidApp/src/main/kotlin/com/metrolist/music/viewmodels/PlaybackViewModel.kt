@@ -53,9 +53,10 @@ class PlaybackViewModel(
     val seedColor: StateFlow<Color> = _seedColor.asStateFlow()
     private var colorExtractionJob: Job? = null
 
-    val hasMedia: StateFlow<Boolean> = currentSong
-        .map { it != null }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val hasMedia: StateFlow<Boolean> =
+        currentSong
+            .map { it != null }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         viewModelScope.launch {
@@ -70,43 +71,56 @@ class PlaybackViewModel(
         }
     }
 
-    private fun extractColor(url: String, context: Context) {
+    private fun extractColor(
+        url: String,
+        context: Context,
+    ) {
         colorExtractionJob?.cancel()
-        colorExtractionJob = viewModelScope.launch {
-            try {
-                val request = ImageRequest.Builder(context)
-                    .data(url)
-                    .size(128, 128)
-                    .allowHardware(false)
-                    .build()
-                val result = imageLoader.execute(request)
-                if (result is SuccessResult) {
-                    val bitmap = result.image.toBitmap()
-                    val color = withContext(Dispatchers.Default) {
-                        bitmap.extractThemeColor()
+        colorExtractionJob =
+            viewModelScope.launch {
+                try {
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(url)
+                            .size(128, 128)
+                            .allowHardware(false)
+                            .build()
+                    val result = imageLoader.execute(request)
+                    if (result is SuccessResult) {
+                        val bitmap = result.image.toBitmap()
+                        val color =
+                            withContext(Dispatchers.Default) {
+                                bitmap.extractThemeColor()
+                            }
+                        _seedColor.value = color
                     }
-                    _seedColor.value = color
+                } catch (e: Exception) {
+                    // Fallback handled by extractThemeColor
                 }
-            } catch (e: Exception) {
-                // Fallback handled by extractThemeColor
             }
-        }
     }
 
     fun togglePlayPause() = playerConnection.togglePlayPause()
+
     fun seekTo(position: Long) = playerConnection.seekTo(position)
+
     fun skipToNext() = playerConnection.skipToNext()
+
     fun skipToPrevious() = playerConnection.skipToPrevious()
+
     fun setRepeatMode(mode: Int) = playerConnection.setRepeatMode(mode)
+
     fun toggleShuffle() = playerConnection.toggleShuffle()
 
     fun cycleRepeatMode() {
-        val nextMode = when (repeatMode.value) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
-            else -> Player.REPEAT_MODE_OFF
-        }
+        val nextMode =
+            when (repeatMode.value) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_OFF
+                else -> Player.REPEAT_MODE_OFF
+            }
         setRepeatMode(nextMode)
     }
 

@@ -37,7 +37,13 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
     fun formatBytes(bytes: Long): String {
         val mb = bytes / (1024L * 1024L)
         val kb = bytes / 1024L
-        return if (mb > 0) "$mb MB" else if (kb > 0) "$kb KB" else "$bytes B"
+        return if (mb > 0) {
+            "$mb MB"
+        } else if (kb > 0) {
+            "$kb KB"
+        } else {
+            "$bytes B"
+        }
     }
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
@@ -56,11 +62,12 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 val downloadedFiles = AppState.downloadedFiles
-                val totalSizeBytes = downloadedFiles.sumOf { f ->
-                    val a = File(f.audioFilePath).length()
-                    val t = f.thumbnailFilePath?.let { File(it).length() } ?: 0L
-                    a + t
-                }
+                val totalSizeBytes =
+                    downloadedFiles.sumOf { f ->
+                        val a = File(f.audioFilePath).length()
+                        val t = f.thumbnailFilePath?.let { File(it).length() } ?: 0L
+                        a + t
+                    }
                 val count = downloadedFiles.size
                 Text(text = "Total downloaded: $count song(s)")
                 Text(text = "Total size: ${formatBytes(totalSizeBytes)}")
@@ -109,11 +116,12 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                         SongCacheManager.setMaxCacheSizeMB(next)
                     },
                     valueRange = 0f..(values.size - 1).toFloat(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = colorScheme.primary,
-                        activeTrackColor = colorScheme.primary,
-                        inactiveTrackColor = colorScheme.outlineVariant,
-                    ),
+                    colors =
+                        SliderDefaults.colors(
+                            thumbColor = colorScheme.primary,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.outlineVariant,
+                        ),
                 )
 
                 val limitLabel = if (maxCache == -1L) "Unlimited" else "$maxCache MB"
@@ -155,7 +163,13 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 val formatBytes = { bytes: Long ->
                     val mb = bytes / (1024L * 1024L)
                     val kb = bytes / 1024L
-                    if (mb > 0) "$mb MB" else if (kb > 0) "$kb KB" else "$bytes B"
+                    if (mb > 0) {
+                        "$mb MB"
+                    } else if (kb > 0) {
+                        "$kb KB"
+                    } else {
+                        "$bytes B"
+                    }
                 }
                 Text(text = "Cached images: ${imageFiles.size}")
                 Text(text = "Total size: ${formatBytes(totalSize)}")

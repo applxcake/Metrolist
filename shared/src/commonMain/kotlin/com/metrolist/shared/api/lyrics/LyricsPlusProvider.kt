@@ -52,14 +52,21 @@ private data class LyricsPlusResponse(
     val lyrics: List<LyricLine>? = null,
 )
 
-class LyricsPlusProvider(private val httpClient: HttpClient) {
+class LyricsPlusProvider(
+    private val httpClient: HttpClient,
+) {
     companion object {
         private var lastWorkingBackend: String? = null
     }
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun getLyrics(title: String, artist: String, duration: Long?, videoId: String? = null): String? {
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        videoId: String? = null,
+    ): String? {
         val prioritizedBackends = getPrioritizedBackends()
 
         for (backend in prioritizedBackends) {
@@ -78,23 +85,25 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
         artist: String,
         duration: Long?,
         videoId: String?,
-    ): String? = try {
-        val response = httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
-            parameter("title", title)
-            parameter("artist", artist)
-            if (duration != null && duration > 0) parameter("duration", duration / 1000)
-            if (videoId != null) parameter("videoId", videoId)
-        }
+    ): String? =
+        try {
+            val response =
+                httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
+                    parameter("title", title)
+                    parameter("artist", artist)
+                    if (duration != null && duration > 0) parameter("duration", duration / 1000)
+                    if (videoId != null) parameter("videoId", videoId)
+                }
 
-        if (response.status == HttpStatusCode.OK) {
-            val data = response.body<LyricsPlusResponse>()
-            convertToLrc(data)
-        } else {
+            if (response.status == HttpStatusCode.OK) {
+                val data = response.body<LyricsPlusResponse>()
+                convertToLrc(data)
+            } else {
+                null
+            }
+        } catch (_: Exception) {
             null
         }
-    } catch (_: Exception) {
-        null
-    }
 
     private fun convertToLrc(response: LyricsPlusResponse): String? {
         val lyrics = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
@@ -106,12 +115,13 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
 
         response.metadata?.agents?.forEach { (id, info) ->
             val type = info.type?.lowercase() ?: "person"
-            val prefix = when (type) {
-                "person" -> "v"
-                "other" -> "o"
-                "group" -> "g"
-                else -> "v"
-            }
+            val prefix =
+                when (type) {
+                    "person" -> "v"
+                    "other" -> "o"
+                    "group" -> "g"
+                    else -> "v"
+                }
             val count = typeCounts.getOrDefault(prefix, 0) + 1
             typeCounts[prefix] = count
             agentMap[id.lowercase()] = "$prefix$count"
@@ -127,14 +137,16 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
             val mainWords = line.syllabus?.filter { !it.isBackground } ?: emptyList()
             val bgWords = line.syllabus?.filter { it.isBackground } ?: emptyList()
 
-            val isFullBgLine = line.syllabus != null &&
-                mainWords.isEmpty() && bgWords.isNotEmpty()
+            val isFullBgLine =
+                line.syllabus != null &&
+                    mainWords.isEmpty() && bgWords.isNotEmpty()
 
-            val mainText = when {
-                isWordSync && mainWords.isNotEmpty() -> buildText(mainWords)
-                isFullBgLine -> ""
-                else -> line.text.trim()
-            }
+            val mainText =
+                when {
+                    isWordSync && mainWords.isNotEmpty() -> buildText(mainWords)
+                    isFullBgLine -> ""
+                    else -> line.text.trim()
+                }
 
             // main line
             if (mainText.isNotBlank()) {
@@ -146,10 +158,11 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
             }
 
             // background vocals
-            val bgToEmit = when {
-                bgWords.isNotEmpty() -> bgWords
-                else -> emptyList()
-            }
+            val bgToEmit =
+                when {
+                    bgWords.isNotEmpty() -> bgWords
+                    else -> emptyList()
+                }
             if (bgToEmit.isNotEmpty()) {
                 val bgText = if (isWordSync) buildText(bgToEmit) else line.text.trim()
                 if (bgText.isNotBlank()) {
@@ -168,7 +181,12 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
 
     private fun buildText(words: List<LyricWord>): String = words.joinToString("") { it.text }.trim()
 
-    private fun StringBuilder.appendLrcLine(timeMs: Long, durationMs: Long, tag: String, text: String) {
+    private fun StringBuilder.appendLrcLine(
+        timeMs: Long,
+        durationMs: Long,
+        tag: String,
+        text: String,
+    ) {
         append(formatLrcTime(timeMs))
         append(tag)
         append(text)
@@ -209,12 +227,13 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
     }
 
     private fun getPrioritizedBackends(): List<String> {
-        val backends = listOf(
-            "https://lyricsplus.binimum.org",
-            "https://lyricsplus.atomix.one/",
-            "https://lyricsplus.prjktla.my.id",
-            "https://lyricsplus-seven.vercel.app",
-        )
+        val backends =
+            listOf(
+                "https://lyricsplus.binimum.org",
+                "https://lyricsplus.atomix.one/",
+                "https://lyricsplus.prjktla.my.id",
+                "https://lyricsplus-seven.vercel.app",
+            )
         val last = lastWorkingBackend
         return if (last != null && backends.contains(last)) {
             listOf(last) + backends.filter { it != last }

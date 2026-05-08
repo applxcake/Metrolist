@@ -52,7 +52,7 @@ fun DraggableScrollbar(
     trackWidth: Dp = 24.dp,
     minItemCountForScroll: Int = 15,
     minScrollRangeForDrag: Int = 5,
-    headerItems: Int = 0
+    headerItems: Int = 0,
 ) {
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
@@ -82,84 +82,88 @@ fun DraggableScrollbar(
     var lastTargetIndex by remember { mutableIntStateOf(-1) }
 
     BoxWithConstraints(
-        modifier = modifier
-            .width(trackWidth)
-            .fillMaxHeight()
-            .pointerInput(scrollState) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        lastTargetIndex = -1
+        modifier =
+            modifier
+                .width(trackWidth)
+                .fillMaxHeight()
+                .pointerInput(scrollState) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            isDragging = true
+                            lastTargetIndex = -1
+                            val viewportHeight = size.height.toFloat()
+                            val constThumbHeight = with(density) { thumbHeight.toPx() }
+                            val maxThumbY = viewportHeight - constThumbHeight
+                            smoothedThumbY = (offset.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            lastScrollTime = 0L
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            lastScrollTime = 0L
+                        },
+                    ) { change, _ ->
+                        val currentTime = System.currentTimeMillis()
                         val viewportHeight = size.height.toFloat()
                         val constThumbHeight = with(density) { thumbHeight.toPx() }
                         val maxThumbY = viewportHeight - constThumbHeight
-                        smoothedThumbY = (offset.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
-                    },
-                    onDragEnd = { 
-                        isDragging = false
-                        lastScrollTime = 0L
-                    },
-                    onDragCancel = { 
-                        isDragging = false 
-                        lastScrollTime = 0L
-                    }
-                ) { change, _ ->
-                    val currentTime = System.currentTimeMillis()
-                    val viewportHeight = size.height.toFloat()
-                    val constThumbHeight = with(density) { thumbHeight.toPx() }
-                    val maxThumbY = viewportHeight - constThumbHeight
-                    
-                    val targetThumbY = (change.position.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
-                    
-                    val layoutInfo = scrollState.layoutInfo
-                    val totalContentItems = layoutInfo.totalItemsCount - headerItems
-                    
-                    val thumbSmoothingFactor = when {
-                        totalContentItems < 20 -> 0.1f
-                        totalContentItems < 50 -> 0.3f
-                        else -> 0.7f
-                    }
-                    
-                    smoothedThumbY = smoothedThumbY * (1f - thumbSmoothingFactor) + targetThumbY * thumbSmoothingFactor
-                    
-                    if (currentTime - lastScrollTime < 40) return@detectDragGestures
-                    lastScrollTime = currentTime
 
-                    val visibleItems = layoutInfo.visibleItemsInfo
-                    if (visibleItems.isEmpty()) return@detectDragGestures
+                        val targetThumbY = (change.position.y - constThumbHeight / 2).coerceIn(0f, maxThumbY)
 
-                    val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
+                        val layoutInfo = scrollState.layoutInfo
+                        val totalContentItems = layoutInfo.totalItemsCount - headerItems
 
-                    if (maxScrollIndex > minScrollRangeForDrag) {
-                        val touchProgress = (change.position.y / size.height).coerceIn(0f, 1f)
-                        
-                        val listSmoothingFactor = when {
-                            totalContentItems < 20 -> 0.15f
-                            totalContentItems < 50 -> 0.4f
-                            else -> 0.8f
-                        }
-                        
-                        smoothedY = smoothedY * (1f - listSmoothingFactor) + touchProgress * listSmoothingFactor
-                        
-                        val targetFractionalIndex = smoothedY * maxScrollIndex
-                        val targetIndex = (headerItems + targetFractionalIndex.toInt())
-                            .coerceIn(headerItems, layoutInfo.totalItemsCount - 1)
+                        val thumbSmoothingFactor =
+                            when {
+                                totalContentItems < 20 -> 0.1f
+                                totalContentItems < 50 -> 0.3f
+                                else -> 0.7f
+                            }
 
-                        if (abs(targetIndex - lastTargetIndex) >= 1) {
-                            lastTargetIndex = targetIndex
-                            coroutineScope.launch {
-                                try {
-                                    scrollState.animateScrollToItem(
-                                        index = targetIndex,
-                                        scrollOffset = 0
-                                    )
-                                } catch (e: Exception) {
+                        smoothedThumbY = smoothedThumbY * (1f - thumbSmoothingFactor) + targetThumbY * thumbSmoothingFactor
+
+                        if (currentTime - lastScrollTime < 40) return@detectDragGestures
+                        lastScrollTime = currentTime
+
+                        val visibleItems = layoutInfo.visibleItemsInfo
+                        if (visibleItems.isEmpty()) return@detectDragGestures
+
+                        val maxScrollIndex = max(1, totalContentItems - visibleItems.size)
+
+                        if (maxScrollIndex > minScrollRangeForDrag) {
+                            val touchProgress = (change.position.y / size.height).coerceIn(0f, 1f)
+
+                            val listSmoothingFactor =
+                                when {
+                                    totalContentItems < 20 -> 0.15f
+                                    totalContentItems < 50 -> 0.4f
+                                    else -> 0.8f
+                                }
+
+                            smoothedY = smoothedY * (1f - listSmoothingFactor) + touchProgress * listSmoothingFactor
+
+                            val targetFractionalIndex = smoothedY * maxScrollIndex
+                            val targetIndex =
+                                (headerItems + targetFractionalIndex.toInt())
+                                    .coerceIn(headerItems, layoutInfo.totalItemsCount - 1)
+
+                            if (abs(targetIndex - lastTargetIndex) >= 1) {
+                                lastTargetIndex = targetIndex
+                                coroutineScope.launch {
+                                    try {
+                                        scrollState.animateScrollToItem(
+                                            index = targetIndex,
+                                            scrollOffset = 0,
+                                        )
+                                    } catch (e: Exception) {
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            }
+                },
     ) {
         val viewportHeight = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
         val constThumbHeight = with(density) { thumbHeight.toPx() }
@@ -176,15 +180,15 @@ fun DraggableScrollbar(
 
                 val rawIndex = (scrollState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)
 
-                val scrollProgress = if (totalContentItems < 30) {
-
-                    val currentProgress = rawIndex.toFloat() / maxScrollIndex
-                    val smoothingFactor = 0.2f
-                    val previousProgress = lastThumbPosition / (viewportHeight - constThumbHeight)
-                    previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
-                } else {
-                    rawIndex.toFloat() / maxScrollIndex
-                }
+                val scrollProgress =
+                    if (totalContentItems < 30) {
+                        val currentProgress = rawIndex.toFloat() / maxScrollIndex
+                        val smoothingFactor = 0.2f
+                        val previousProgress = lastThumbPosition / (viewportHeight - constThumbHeight)
+                        previousProgress * (1f - smoothingFactor) + currentProgress * smoothingFactor
+                    } else {
+                        rawIndex.toFloat() / maxScrollIndex
+                    }
 
                 val maxThumbY = viewportHeight - constThumbHeight
                 val newPosition = (scrollProgress * maxThumbY).coerceIn(0f, maxThumbY)
@@ -197,41 +201,46 @@ fun DraggableScrollbar(
         LaunchedEffect(targetThumbY, isDragging, isUserScrolling, smoothedThumbY) {
             val layoutInfo = scrollState.layoutInfo
             val totalContentItems = layoutInfo.totalItemsCount - headerItems
-            
+
             when {
                 isDragging -> {
                     animatedThumbY.snapTo(smoothedThumbY)
                 }
+
                 isUserScrolling -> {
                     if (totalContentItems < 30) {
                         animatedThumbY.animateTo(
                             targetValue = targetThumbY,
-                            animationSpec = spring(
-                                stiffness = 100f,
-                                dampingRatio = 1.2f
-                            )
+                            animationSpec =
+                                spring(
+                                    stiffness = 100f,
+                                    dampingRatio = 1.2f,
+                                ),
                         )
                     } else {
                         animatedThumbY.snapTo(targetThumbY)
                     }
                 }
+
                 else -> {
                     animatedThumbY.animateTo(
                         targetValue = targetThumbY,
-                        animationSpec = spring(
-                            stiffness = if (totalContentItems < 30) 80f else 150f,
-                            dampingRatio = if (totalContentItems < 30) 1.5f else 0.9f
-                        )
+                        animationSpec =
+                            spring(
+                                stiffness = if (totalContentItems < 30) 80f else 150f,
+                                dampingRatio = if (totalContentItems < 30) 1.5f else 0.9f,
+                            ),
                     )
                 }
             }
         }
 
         Canvas(
-            modifier = Modifier
-                .width(thumbWidth)
-                .fillMaxHeight()
-                .align(Alignment.CenterEnd)
+            modifier =
+                Modifier
+                    .width(thumbWidth)
+                    .fillMaxHeight()
+                    .align(Alignment.CenterEnd),
         ) {
             val color = if (isDragging) thumbColorActive else thumbColor
             val cornerRadiusPx = thumbCornerRadius.toPx()
@@ -240,7 +249,7 @@ fun DraggableScrollbar(
                 color = color,
                 topLeft = Offset(0f, animatedThumbY.value),
                 size = Size(this.size.width, constThumbHeight),
-                cornerRadius = CornerRadius(cornerRadiusPx)
+                cornerRadius = CornerRadius(cornerRadiusPx),
             )
         }
     }

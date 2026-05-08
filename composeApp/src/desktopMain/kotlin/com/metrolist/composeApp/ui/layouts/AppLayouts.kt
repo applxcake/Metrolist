@@ -80,7 +80,11 @@ data class LayoutState(
 )
 
 @Composable
-fun WindowScope.ExpressLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+fun WindowScope.ExpressLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     val colorScheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
 
@@ -100,29 +104,30 @@ fun WindowScope.ExpressLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMax
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
-    val layoutState = LayoutState(
-        searchText = searchText,
-        onSearchChange = { searchText = it },
-        isSearchFocused = isSearchFocused,
-        onSearchFocusChange = {
-            isSearchFocused = it
-            AppState.isSearchFocused = it
-        },
-        selectedNavIndex = selectedNavIndex,
-        onNavSelect = { idx ->
-            LayoutUtils.clearNavigationAndReturn(
-                mainTabIndex = idx,
-                clearSearch = { searchText = "" },
-                clearFocus = { focusManager.clearFocus() },
-            )
-            selectedNavIndex = idx
-        },
-        showAccountPanel = showAccountPanel,
-        onShowAccountPanel = { showAccountPanel = true },
-        onDismissAccountPanel = { showAccountPanel = false },
-        sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = { sidebarWidth = it },
-    )
+    val layoutState =
+        LayoutState(
+            searchText = searchText,
+            onSearchChange = { searchText = it },
+            isSearchFocused = isSearchFocused,
+            onSearchFocusChange = {
+                isSearchFocused = it
+                AppState.isSearchFocused = it
+            },
+            selectedNavIndex = selectedNavIndex,
+            onNavSelect = { idx ->
+                LayoutUtils.clearNavigationAndReturn(
+                    mainTabIndex = idx,
+                    clearSearch = { searchText = "" },
+                    clearFocus = { focusManager.clearFocus() },
+                )
+                selectedNavIndex = idx
+            },
+            showAccountPanel = showAccountPanel,
+            onShowAccountPanel = { showAccountPanel = true },
+            onDismissAccountPanel = { showAccountPanel = false },
+            sidebarWidth = sidebarWidth,
+            onSidebarWidthChange = { sidebarWidth = it },
+        )
 
     StandardLayoutWithSidebar(
         layoutState = layoutState,
@@ -145,22 +150,38 @@ fun WindowScope.ExpressLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMax
 }
 
 @Composable
-fun WindowScope.ComfortableLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+fun WindowScope.ComfortableLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     SidebarPriorityLayout(onClose, onMinimize, onMaximize)
 }
 
 @Composable
-fun WindowScope.FocusedLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+fun WindowScope.FocusedLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     TopBarPlayerLayout(onClose, onMinimize, onMaximize)
 }
 
 @Composable
-fun WindowScope.DynamicLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+fun WindowScope.DynamicLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     TopBarPlayerLayout(onClose, onMinimize, onMaximize)
 }
 
 @Composable
-private fun WindowScope.SidebarPriorityLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+private fun WindowScope.SidebarPriorityLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
 
     var searchText by remember { mutableStateOf("") }
@@ -176,29 +197,30 @@ private fun WindowScope.SidebarPriorityLayout(onClose: () -> Unit, onMinimize: (
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
-    val layoutState = LayoutState(
-        searchText = searchText,
-        onSearchChange = { searchText = it },
-        isSearchFocused = isSearchFocused,
-        onSearchFocusChange = {
-            isSearchFocused = it
-            AppState.isSearchFocused = it
-        },
-        selectedNavIndex = selectedNavIndex,
-        onNavSelect = { idx ->
-            LayoutUtils.clearNavigationAndReturn(
-                mainTabIndex = idx,
-                clearSearch = { searchText = "" },
-                clearFocus = { focusManager.clearFocus() },
-            )
-            selectedNavIndex = idx
-        },
-        showAccountPanel = showAccountPanel,
-        onShowAccountPanel = { showAccountPanel = true },
-        onDismissAccountPanel = { showAccountPanel = false },
-        sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = { sidebarWidth = it },
-    )
+    val layoutState =
+        LayoutState(
+            searchText = searchText,
+            onSearchChange = { searchText = it },
+            isSearchFocused = isSearchFocused,
+            onSearchFocusChange = {
+                isSearchFocused = it
+                AppState.isSearchFocused = it
+            },
+            selectedNavIndex = selectedNavIndex,
+            onNavSelect = { idx ->
+                LayoutUtils.clearNavigationAndReturn(
+                    mainTabIndex = idx,
+                    clearSearch = { searchText = "" },
+                    clearFocus = { focusManager.clearFocus() },
+                )
+                selectedNavIndex = idx
+            },
+            showAccountPanel = showAccountPanel,
+            onShowAccountPanel = { showAccountPanel = true },
+            onDismissAccountPanel = { showAccountPanel = false },
+            sidebarWidth = sidebarWidth,
+            onSidebarWidthChange = { sidebarWidth = it },
+        )
 
     Column(Modifier.fillMaxSize()) {
         // Main content area with sidebar priority
@@ -273,14 +295,16 @@ private fun WindowScope.SidebarPriorityLayout(onClose: () -> Unit, onMinimize: (
 
                 // Content surface - no rounded corners on left when sidebar is visible
                 Surface(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(
-                        start = if (!isSidebarVisible) 8.dp else 0.dp,
-                        end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-                    ),
-                    shape = RoundedCornerShape(
-                        topStart = if (isSidebarVisible) 0.dp else 16.dp,
-                        topEnd = 16.dp,
-                    ),
+                    modifier =
+                        Modifier.weight(1f).fillMaxWidth().padding(
+                            start = if (!isSidebarVisible) 8.dp else 0.dp,
+                            end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                        ),
+                    shape =
+                        RoundedCornerShape(
+                            topStart = if (isSidebarVisible) 0.dp else 16.dp,
+                            topEnd = 16.dp,
+                        ),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -326,7 +350,11 @@ private fun WindowScope.SidebarPriorityLayout(onClose: () -> Unit, onMinimize: (
  * Layout with player in top bar (used by Focused and Dynamic)
  */
 @Composable
-private fun WindowScope.TopBarPlayerLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+private fun WindowScope.TopBarPlayerLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
 
     // Shared state
@@ -342,29 +370,30 @@ private fun WindowScope.TopBarPlayerLayout(onClose: () -> Unit, onMinimize: () -
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
-    val layoutState = LayoutState(
-        searchText = searchText,
-        onSearchChange = { searchText = it },
-        isSearchFocused = isSearchFocused,
-        onSearchFocusChange = {
-            isSearchFocused = it
-            AppState.isSearchFocused = it
-        },
-        selectedNavIndex = selectedNavIndex,
-        onNavSelect = { idx ->
-            LayoutUtils.clearNavigationAndReturn(
-                mainTabIndex = idx,
-                clearSearch = { searchText = "" },
-                clearFocus = { focusManager.clearFocus() },
-            )
-            selectedNavIndex = idx
-        },
-        showAccountPanel = showAccountPanel,
-        onShowAccountPanel = { showAccountPanel = true },
-        onDismissAccountPanel = { showAccountPanel = false },
-        sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = { sidebarWidth = it },
-    )
+    val layoutState =
+        LayoutState(
+            searchText = searchText,
+            onSearchChange = { searchText = it },
+            isSearchFocused = isSearchFocused,
+            onSearchFocusChange = {
+                isSearchFocused = it
+                AppState.isSearchFocused = it
+            },
+            selectedNavIndex = selectedNavIndex,
+            onNavSelect = { idx ->
+                LayoutUtils.clearNavigationAndReturn(
+                    mainTabIndex = idx,
+                    clearSearch = { searchText = "" },
+                    clearFocus = { focusManager.clearFocus() },
+                )
+                selectedNavIndex = idx
+            },
+            showAccountPanel = showAccountPanel,
+            onShowAccountPanel = { showAccountPanel = true },
+            onDismissAccountPanel = { showAccountPanel = false },
+            sidebarWidth = sidebarWidth,
+            onSidebarWidthChange = { sidebarWidth = it },
+        )
 
     Column(Modifier.fillMaxSize()) {
         // Top bar with player
@@ -429,16 +458,18 @@ private fun WindowScope.TopBarPlayerLayout(onClose: () -> Unit, onMinimize: () -
 
             // Main content surface
             Surface(
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(
-                    start = if (!isSidebarVisible) 8.dp else 0.dp,
-                    end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-                ),
-                shape = RoundedCornerShape(
-                    topStart = if (isSidebarVisible) 0.dp else 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = 0.dp,
-                    bottomEnd = 0.dp,
-                ),
+                modifier =
+                    Modifier.weight(1f).fillMaxHeight().padding(
+                        start = if (!isSidebarVisible) 8.dp else 0.dp,
+                        end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                    ),
+                shape =
+                    RoundedCornerShape(
+                        topStart = if (isSidebarVisible) 0.dp else 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = 0.dp,
+                        bottomEnd = 0.dp,
+                    ),
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -479,7 +510,11 @@ private fun WindowScope.TopBarPlayerLayout(onClose: () -> Unit, onMinimize: () -
  * Layout with search in sidebar (used by Focused - same as Express but with sidebar search)
  */
 @Composable
-private fun WindowScope.SidebarSearchLayout(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit) {
+private fun WindowScope.SidebarSearchLayout(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
 
     // Shared state using utilities
@@ -500,29 +535,30 @@ private fun WindowScope.SidebarSearchLayout(onClose: () -> Unit, onMinimize: () 
     val pageKey by LayoutUtils.rememberPageKey(searchText, visibleItems, selectedNavIndex)
     val expansionProgress by LayoutUtils.rememberExpansionProgress(sidebarWidth)
 
-    val layoutState = LayoutState(
-        searchText = searchText,
-        onSearchChange = { searchText = it },
-        isSearchFocused = isSearchFocused,
-        onSearchFocusChange = {
-            isSearchFocused = it
-            AppState.isSearchFocused = it
-        },
-        selectedNavIndex = selectedNavIndex,
-        onNavSelect = { idx ->
-            LayoutUtils.clearNavigationAndReturn(
-                mainTabIndex = idx,
-                clearSearch = { searchText = "" },
-                clearFocus = { focusManager.clearFocus() },
-            )
-            selectedNavIndex = idx
-        },
-        showAccountPanel = showAccountPanel,
-        onShowAccountPanel = { showAccountPanel = true },
-        onDismissAccountPanel = { showAccountPanel = false },
-        sidebarWidth = sidebarWidth,
-        onSidebarWidthChange = { sidebarWidth = it },
-    )
+    val layoutState =
+        LayoutState(
+            searchText = searchText,
+            onSearchChange = { searchText = it },
+            isSearchFocused = isSearchFocused,
+            onSearchFocusChange = {
+                isSearchFocused = it
+                AppState.isSearchFocused = it
+            },
+            selectedNavIndex = selectedNavIndex,
+            onNavSelect = { idx ->
+                LayoutUtils.clearNavigationAndReturn(
+                    mainTabIndex = idx,
+                    clearSearch = { searchText = "" },
+                    clearFocus = { focusManager.clearFocus() },
+                )
+                selectedNavIndex = idx
+            },
+            showAccountPanel = showAccountPanel,
+            onShowAccountPanel = { showAccountPanel = true },
+            onDismissAccountPanel = { showAccountPanel = false },
+            sidebarWidth = sidebarWidth,
+            onSidebarWidthChange = { sidebarWidth = it },
+        )
 
     Column(Modifier.fillMaxSize()) {
         // Top bar without search
@@ -591,8 +627,10 @@ private fun ColumnScope.SidebarSearchLayoutContent(
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxSize()
-                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
         ) {
             // Sidebar with search
             AnimatedVisibility(
@@ -622,16 +660,18 @@ private fun ColumnScope.SidebarSearchLayoutContent(
 
             // Main content surface
             Surface(
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(
-                    start = if (!isSidebarVisible) 8.dp else 0.dp,
-                    end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-                ),
-                shape = RoundedCornerShape(
-                    topStart = if (isSidebarVisible) 0.dp else 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = 0.dp,
-                    bottomEnd = 0.dp,
-                ),
+                modifier =
+                    Modifier.weight(1f).fillMaxHeight().padding(
+                        start = if (!isSidebarVisible) 8.dp else 0.dp,
+                        end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                    ),
+                shape =
+                    RoundedCornerShape(
+                        topStart = if (isSidebarVisible) 0.dp else 16.dp,
+                        topEnd = 16.dp,
+                        bottomStart = 0.dp,
+                        bottomEnd = 0.dp,
+                    ),
                 color = colorScheme.surfaceContainer,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -794,8 +834,11 @@ private fun FloatingContentLayout(
         }
 
         Box(
-            modifier = Modifier.weight(1f).fillMaxSize()
-                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // Expanded sidebar
@@ -924,8 +967,10 @@ private fun ColumnScope.MainLayoutContent(
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content area with bottom padding for player
         Row(
-            modifier = Modifier.fillMaxSize()
-                .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
         ) {
             // Sidebar with animation
             AnimatedVisibility(
@@ -1000,10 +1045,11 @@ private fun RowScope.StandardContentSurface(
     bottomPadding: Dp = 0.dp,
 ) {
     Surface(
-        modifier = Modifier.weight(1f).fillMaxHeight().padding(
-            start = if (!isSidebarVisible) 8.dp else 0.dp,
-            end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-        ),
+        modifier =
+            Modifier.weight(1f).fillMaxHeight().padding(
+                start = if (!isSidebarVisible) 8.dp else 0.dp,
+                end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+            ),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer,
     ) {
@@ -1070,10 +1116,11 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
     bottomPadding: Dp = 0.dp,
 ) {
     Surface(
-        modifier = Modifier.weight(1f).fillMaxSize().padding(
-            start = 8.dp,
-            end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
-        ),
+        modifier =
+            Modifier.weight(1f).fillMaxSize().padding(
+                start = 8.dp,
+                end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+            ),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer,
     ) {
@@ -1093,8 +1140,8 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
 /**
  * Utility extension for LayoutUtils
  */
-fun LayoutUtils.getDefaultNavIndex(): Int {
-    return AppState.sidebarNavItems.filter { it.visible }
+fun LayoutUtils.getDefaultNavIndex(): Int =
+    AppState.sidebarNavItems
+        .filter { it.visible }
         .indexOfFirst { it.id == AppState.defaultOpenTab }
         .coerceAtLeast(0)
-}

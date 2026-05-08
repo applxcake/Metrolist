@@ -44,9 +44,10 @@ fun AutoPlaylistListItem(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable { onClick() },
         color = Color.Transparent,
     ) {
         Row(
@@ -55,10 +56,11 @@ fun AutoPlaylistListItem(
         ) {
             // Thumbnail with icon background matching Android
             Box(
-                modifier = Modifier
-                    .size(56.dp) // Standard list thumbnail size
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(iconBackground),
+                modifier =
+                    Modifier
+                        .size(56.dp) // Standard list thumbnail size
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBackground),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -106,9 +108,10 @@ fun AutoPlaylistGridItem(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier
-            .aspectRatio(1f)
-            .clickable { onClick() },
+        modifier =
+            Modifier
+                .aspectRatio(1f)
+                .clickable { onClick() },
         color = Color.Transparent,
     ) {
         Column(
@@ -117,11 +120,12 @@ fun AutoPlaylistGridItem(
         ) {
             // Thumbnail with icon background matching Android
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBackground),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconBackground),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

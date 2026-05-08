@@ -1,7 +1,7 @@
 /**
  * Metrolist Project (C) 2026
  * Licensed under GPL-3.0 | See git history for contributors
- * 
+ *
  * Snap utilities for Thumbnail grid navigation
  * Copyright (C) OuterTune Project - Custom SnapLayoutInfoProvider idea belongs to OuterTune
  */
@@ -32,52 +32,56 @@ fun ThumbnailSnapLayoutInfoProvider(
         (layoutSize / 2f - itemSize / 2f)
     },
     velocityThreshold: Float = 1000f,
-): SnapLayoutInfoProvider = object : SnapLayoutInfoProvider {
-    private val layoutInfo: LazyGridLayoutInfo
-        get() = lazyGridState.layoutInfo
+): SnapLayoutInfoProvider =
+    object : SnapLayoutInfoProvider {
+        private val layoutInfo: LazyGridLayoutInfo
+            get() = lazyGridState.layoutInfo
 
-    override fun calculateApproachOffset(velocity: Float, decayOffset: Float): Float = 0f
-    
-    override fun calculateSnapOffset(velocity: Float): Float {
-        val bounds = calculateSnappingOffsetBounds()
+        override fun calculateApproachOffset(
+            velocity: Float,
+            decayOffset: Float,
+        ): Float = 0f
 
-        // Only snap when velocity exceeds threshold
-        if (abs(velocity) < velocityThreshold) {
-            return if (abs(bounds.start) < abs(bounds.endInclusive)) {
-                bounds.start
-            } else {
-                bounds.endInclusive
+        override fun calculateSnapOffset(velocity: Float): Float {
+            val bounds = calculateSnappingOffsetBounds()
+
+            // Only snap when velocity exceeds threshold
+            if (abs(velocity) < velocityThreshold) {
+                return if (abs(bounds.start) < abs(bounds.endInclusive)) {
+                    bounds.start
+                } else {
+                    bounds.endInclusive
+                }
+            }
+
+            return when {
+                velocity < 0 -> bounds.start
+                velocity > 0 -> bounds.endInclusive
+                else -> 0f
             }
         }
 
-        return when {
-            velocity < 0 -> bounds.start
-            velocity > 0 -> bounds.endInclusive
-            else -> 0f
+        private fun calculateSnappingOffsetBounds(): ClosedFloatingPointRange<Float> {
+            var lowerBoundOffset = Float.NEGATIVE_INFINITY
+            var upperBoundOffset = Float.POSITIVE_INFINITY
+
+            layoutInfo.visibleItemsInfo.fastForEach { item ->
+                val offset = calculateDistanceToDesiredSnapPosition(layoutInfo, item, positionInLayout)
+
+                // Find item that is closest to the center
+                if (offset <= 0 && offset > lowerBoundOffset) {
+                    lowerBoundOffset = offset
+                }
+
+                // Find item that is closest to center, but after it
+                if (offset >= 0 && offset < upperBoundOffset) {
+                    upperBoundOffset = offset
+                }
+            }
+
+            return lowerBoundOffset.rangeTo(upperBoundOffset)
         }
     }
-
-    private fun calculateSnappingOffsetBounds(): ClosedFloatingPointRange<Float> {
-        var lowerBoundOffset = Float.NEGATIVE_INFINITY
-        var upperBoundOffset = Float.POSITIVE_INFINITY
-
-        layoutInfo.visibleItemsInfo.fastForEach { item ->
-            val offset = calculateDistanceToDesiredSnapPosition(layoutInfo, item, positionInLayout)
-
-            // Find item that is closest to the center
-            if (offset <= 0 && offset > lowerBoundOffset) {
-                lowerBoundOffset = offset
-            }
-
-            // Find item that is closest to center, but after it
-            if (offset >= 0 && offset < upperBoundOffset) {
-                upperBoundOffset = offset
-            }
-        }
-
-        return lowerBoundOffset.rangeTo(upperBoundOffset)
-    }
-}
 
 /**
  * Calculates the distance from an item's current position to its desired snap position.

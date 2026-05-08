@@ -61,14 +61,20 @@ actual class MusicPlayer actual constructor() {
         }
     }
 
-    actual fun play(song: SongItem, url: String) {
+    actual fun play(
+        song: SongItem,
+        url: String,
+    ) {
         println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
         _currentSong.value = song
         currentPlaybackResource = null
         mpvPlayer.play(url)
     }
 
-    actual fun play(song: SongItem, resource: PlaybackResource) {
+    actual fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
         println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
         _currentSong.value = song
         currentPlaybackResource = resource
@@ -98,7 +104,10 @@ actual class MusicPlayer actual constructor() {
         mpvPlayer.setVolume(level)
     }
 
-    actual fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
+    actual fun setQueue(
+        songs: List<SongItem>,
+        startPlaying: Boolean,
+    ) {
         println("[MusicPlayer] setQueue called with ${songs.size} songs (handled by AppState.queue)")
         if (startPlaying && songs.isNotEmpty()) {
             // This would typically start playing the first song, but we handle this elsewhere

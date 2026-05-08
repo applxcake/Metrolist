@@ -44,24 +44,28 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
-fun LyricsSettingsScreen(
-    onNavigateBack: () -> Unit,
-) {
+fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
     val prefs = getPreferences()
     var showPriorityDialog by remember { mutableStateOf(false) }
 
-    val allProviders = remember {
-        com.metrolist.shared.api.lyrics.LyricsProviderRegistry.getProviderNames()
-    }
+    val allProviders =
+        remember {
+            com.metrolist.shared.api.lyrics.LyricsProviderRegistry
+                .getProviderNames()
+        }
 
-    val enabledProviders = remember(prefs.lyricsEnabledProviders.value) {
-        prefs.lyricsEnabledProviders.value.split(",").filter { it.isNotBlank() }.toSet()
-    }
+    val enabledProviders =
+        remember(prefs.lyricsEnabledProviders.value) {
+            prefs.lyricsEnabledProviders.value
+                .split(",")
+                .filter { it.isNotBlank() }
+                .toSet()
+        }
 
     if (showPriorityDialog) {
         LyricsProviderPriorityDialog(
             prefs = prefs,
-            onDismiss = { showPriorityDialog = false }
+            onDismiss = { showPriorityDialog = false },
         )
     }
 
@@ -72,42 +76,45 @@ fun LyricsSettingsScreen(
         SettingsSubScreenGroup(
             title = stringResource(R.string.lyrics_providers),
         ) {
-            val items = allProviders.map { providerName ->
-                val checked = providerName in enabledProviders
-                SwitchSettingsItem(
-                    title = providerName,
-                    checked = checked,
-                    onCheckedChange = { isChecked ->
-                        val newEnabled = if (isChecked) {
-                            enabledProviders + providerName
-                        } else {
-                            enabledProviders - providerName
-                        }
-                        prefs.lyricsEnabledProviders.value = newEnabled.joinToString(",")
-                    }
-                )
-            }
-            
+            val items =
+                allProviders.map { providerName ->
+                    val checked = providerName in enabledProviders
+                    SwitchSettingsItem(
+                        title = providerName,
+                        checked = checked,
+                        onCheckedChange = { isChecked ->
+                            val newEnabled =
+                                if (isChecked) {
+                                    enabledProviders + providerName
+                                } else {
+                                    enabledProviders - providerName
+                                }
+                            prefs.lyricsEnabledProviders.value = newEnabled.joinToString(",")
+                        },
+                    )
+                }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items.forEachIndexed { index, item ->
                     SettingsSubScreenItemRow(
                         item = item,
                         isFirst = index == 0,
-                        isLast = false
+                        isLast = false,
                     )
                 }
-                
+
                 SettingsSubScreenItemRow(
-                    item = NavigationSettingsItem(
-                        title = stringResource(R.string.lyrics_provider_priority),
-                        description = stringResource(R.string.lyrics_provider_priority_desc),
-                        onClick = { showPriorityDialog = true }
-                    ),
+                    item =
+                        NavigationSettingsItem(
+                            title = stringResource(R.string.lyrics_provider_priority),
+                            description = stringResource(R.string.lyrics_provider_priority_desc),
+                            onClick = { showPriorityDialog = true },
+                        ),
                     isFirst = false,
-                    isLast = true
+                    isLast = true,
                 )
             }
         }
@@ -129,12 +136,15 @@ fun LyricsSettingsScreen(
 @Composable
 private fun LyricsProviderPriorityDialog(
     prefs: Preferences,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    val providerOrder = remember(prefs.lyricsProviderOrder.value) {
-        prefs.lyricsProviderOrder.value.split(",").filter { it.isNotBlank() }
-    }
-    
+    val providerOrder =
+        remember(prefs.lyricsProviderOrder.value) {
+            prefs.lyricsProviderOrder.value
+                .split(",")
+                .filter { it.isNotBlank() }
+        }
+
     var localOrder by remember { mutableStateOf(providerOrder) }
 
     AlertDialog(
@@ -151,20 +161,22 @@ private fun LyricsProviderPriorityDialog(
                     text = stringResource(R.string.lyrics_provider_priority_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp)
+                    modifier = Modifier.padding(bottom = 16.dp),
                 )
-                
+
                 val listState = rememberLazyListState()
-                val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-                    localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
-                }
+                val reorderableState =
+                    rememberReorderableLazyListState(listState) { from, to ->
+                        localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                    }
 
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(300.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(localOrder, key = { it }) { providerName ->
                         ReorderableItem(reorderableState, key = providerName) { isDragging ->
@@ -173,23 +185,23 @@ private fun LyricsProviderPriorityDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                                 shadowElevation = elevation,
-                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
                                         Icons.Default.DragIndicator,
                                         contentDescription = "Drag to reorder",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(24.dp).draggableHandle()
+                                        modifier = Modifier.size(24.dp).draggableHandle(),
                                     )
                                     Spacer(Modifier.width(16.dp))
                                     Text(
                                         providerName,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
@@ -203,7 +215,7 @@ private fun LyricsProviderPriorityDialog(
                 onClick = {
                     prefs.lyricsProviderOrder.value = localOrder.joinToString(",")
                     onDismiss()
-                }
+                },
             ) {
                 Text(stringResource(R.string.save))
             }

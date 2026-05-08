@@ -70,7 +70,10 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.ThemeMode
 
 @Composable
-fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> Unit = {}) {
+fun AppearanceSettingsScreen(
+    colorScheme: ColorScheme,
+    onNavigateToTheme: () -> Unit = {},
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
     ) {
@@ -84,16 +87,17 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
         SettingsGroup(
             title = "Display",
             colorScheme = colorScheme,
-            searchKeywords = listOf(
-                "display",
-                "refresh",
-                "rate",
-                "high",
-                "theme",
-                "dynamic",
-                "black",
-                "contrast",
-            ),
+            searchKeywords =
+                listOf(
+                    "display",
+                    "refresh",
+                    "rate",
+                    "high",
+                    "theme",
+                    "dynamic",
+                    "black",
+                    "contrast",
+                ),
         ) {
             SettingsToggle(
                 title = "Enable high refresh rate",
@@ -129,24 +133,26 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
         SettingsGroup(
             title = "Layouts",
             colorScheme = colorScheme,
-            searchKeywords = listOf(
-                "layout",
-                "drawer",
-                "sidebar",
-                "gradient",
-                "persistent",
-                "cider",
-            ),
+            searchKeywords =
+                listOf(
+                    "layout",
+                    "drawer",
+                    "sidebar",
+                    "gradient",
+                    "persistent",
+                    "cider",
+                ),
         ) {
             // App layout selector
             SettingsActionRow(
                 title = "App Layout",
-                subtitle = when (AppState.appLayout) {
-                    AppLayout.EXPRESS -> "Canvas - Clean foundation"
-                    AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
-                    AppLayout.FOCUSED -> "Stage - Performance focused"
-                    AppLayout.DYNAMIC -> "Flow - Streamlined experience"
-                },
+                subtitle =
+                    when (AppState.appLayout) {
+                        AppLayout.EXPRESS -> "Canvas - Clean foundation"
+                        AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
+                        AppLayout.FOCUSED -> "Stage - Performance focused"
+                        AppLayout.DYNAMIC -> "Flow - Streamlined experience"
+                    },
                 colorScheme = colorScheme,
                 onClick = { AppState.showLayoutDialog = true },
             )
@@ -184,11 +190,12 @@ fun AppearanceSettingsScreen(colorScheme: ColorScheme, onNavigateToTheme: () -> 
 
             SettingsActionRow(
                 title = "Player background style",
-                subtitle = when (AppState.playerBackgroundStyle) {
-                    com.metrolist.composeApp.constants.PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
-                    com.metrolist.composeApp.constants.PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                    com.metrolist.composeApp.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
-                },
+                subtitle =
+                    when (AppState.playerBackgroundStyle) {
+                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                    },
                 colorScheme = colorScheme,
                 onClick = { AppState.showPlayerBackgroundStyleDialog = true },
             )
@@ -268,14 +275,17 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
             searchKeywords = listOf("preview", "theme"),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 ThemeMockup(
                     themeMode = AppState.themeMode,
-                    selectedThemeColor = androidx.compose.ui.graphics.Color(AppState.selectedThemeColor.toULong()),
+                    selectedThemeColor =
+                        androidx.compose.ui.graphics
+                            .Color(AppState.selectedThemeColor.toULong()),
                     colorScheme = colorScheme,
                 )
             }
@@ -289,9 +299,10 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
             searchKeywords = listOf("mode", "dark", "light", "auto", "pure black", "theme"),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -344,14 +355,25 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 // Color palette grid (like Android app)
-                val colors = listOf(
-                    "Dynamic" to androidx.compose.ui.graphics.Color.Transparent,
-                    "Red" to androidx.compose.ui.graphics.Color(0xFFED5564),
-                    "Blue" to androidx.compose.ui.graphics.Color(0xFF1E88E5),
-                    "Green" to androidx.compose.ui.graphics.Color(0xFF43A047),
-                    "Purple" to androidx.compose.ui.graphics.Color(0xFF8E24AA),
-                    "Orange" to androidx.compose.ui.graphics.Color(0xFFFB8C00),
-                )
+                val colors =
+                    listOf(
+                        "Dynamic" to androidx.compose.ui.graphics.Color.Transparent,
+                        "Red" to
+                            androidx.compose.ui.graphics
+                                .Color(0xFFED5564),
+                        "Blue" to
+                            androidx.compose.ui.graphics
+                                .Color(0xFF1E88E5),
+                        "Green" to
+                            androidx.compose.ui.graphics
+                                .Color(0xFF43A047),
+                        "Purple" to
+                            androidx.compose.ui.graphics
+                                .Color(0xFF8E24AA),
+                        "Orange" to
+                            androidx.compose.ui.graphics
+                                .Color(0xFFFB8C00),
+                    )
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -361,11 +383,12 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                         PaletteItem(
                             name = name,
                             color = color,
-                            isSelected = if (name == "Dynamic") {
-                                AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
-                            } else {
-                                AppState.selectedThemeColor == color.value.toLong()
-                            },
+                            isSelected =
+                                if (name == "Dynamic") {
+                                    AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
+                                } else {
+                                    AppState.selectedThemeColor == color.value.toLong()
+                                },
                             colorScheme = colorScheme,
                             onClick = {
                                 if (name == "Dynamic") {
@@ -391,10 +414,11 @@ fun ThemeMockup(
     colorScheme: ColorScheme,
 ) {
     Card(
-        modifier = Modifier
-            .widthIn(max = 500.dp)
-            .fillMaxWidth()
-            .height(280.dp),
+        modifier =
+            Modifier
+                .widthIn(max = 500.dp)
+                .fillMaxWidth()
+                .height(280.dp),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
         border = BorderStroke(1.dp, colorScheme.outlineVariant),
@@ -403,11 +427,12 @@ fun ThemeMockup(
         Column(modifier = Modifier.fillMaxSize()) {
             // Title bar — matches actual TopBar layout
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(colorScheme.surfaceContainerHigh)
-                    .padding(horizontal = 14.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -429,15 +454,18 @@ fun ThemeMockup(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(
-                            Modifier.size(8.dp)
+                            Modifier
+                                .size(8.dp)
                                 .background(colorScheme.error.copy(alpha = 0.8f), CircleShape),
                         )
                         Box(
-                            Modifier.size(8.dp)
+                            Modifier
+                                .size(8.dp)
                                 .background(colorScheme.tertiary.copy(alpha = 0.8f), CircleShape),
                         )
                         Box(
-                            Modifier.size(8.dp)
+                            Modifier
+                                .size(8.dp)
                                 .background(colorScheme.primary.copy(alpha = 0.8f), CircleShape),
                         )
                     }
@@ -448,43 +476,47 @@ fun ThemeMockup(
             Row(modifier = Modifier.weight(1f)) {
                 // Navigation sidebar (NavigationRail style)
                 Column(
-                    modifier = Modifier
-                        .width(60.dp)
-                        .fillMaxHeight()
-                        .background(colorScheme.surfaceContainerLow)
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier
+                            .width(60.dp)
+                            .fillMaxHeight()
+                            .background(colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val navIcons = listOf(
-                        Icons.Outlined.Home,
-                        Icons.Outlined.LibraryMusic,
-                        Icons.Outlined.History,
-                        Icons.Outlined.BarChart,
-                    )
+                    val navIcons =
+                        listOf(
+                            Icons.Outlined.Home,
+                            Icons.Outlined.LibraryMusic,
+                            Icons.Outlined.History,
+                            Icons.Outlined.BarChart,
+                        )
                     navIcons.forEachIndexed { index, icon ->
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(36.dp)
-                                .background(
-                                    if (index == 0) {
-                                        colorScheme.secondaryContainer
-                                    } else {
-                                        colorScheme.surfaceContainerLow
-                                    },
-                                    RoundedCornerShape(10.dp),
-                                ),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .background(
+                                        if (index == 0) {
+                                            colorScheme.secondaryContainer
+                                        } else {
+                                            colorScheme.surfaceContainerLow
+                                        },
+                                        RoundedCornerShape(10.dp),
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 icon,
                                 contentDescription = null,
-                                tint = if (index == 0) {
-                                    colorScheme.onSecondaryContainer
-                                } else {
-                                    colorScheme.onSurfaceVariant
-                                },
+                                tint =
+                                    if (index == 0) {
+                                        colorScheme.onSecondaryContainer
+                                    } else {
+                                        colorScheme.onSurfaceVariant
+                                    },
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -493,16 +525,19 @@ fun ThemeMockup(
 
                 // Main content area
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(colorScheme.surface)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(colorScheme.surface)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     // Page heading
                     Box(
-                        Modifier.width(72.dp).height(7.dp)
+                        Modifier
+                            .width(72.dp)
+                            .height(7.dp)
                             .background(
                                 colorScheme.onSurface.copy(alpha = 0.7f),
                                 RoundedCornerShape(4.dp),
@@ -514,18 +549,18 @@ fun ThemeMockup(
                     val subtitleWidths = listOf(50.dp, 44.dp, 56.dp, 38.dp)
                     repeat(4) { index ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(30.dp)
-                                .background(
-                                    if (index == 0) {
-                                        colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                    } else {
-                                        colorScheme.surface
-                                    },
-                                    RoundedCornerShape(6.dp),
-                                )
-                                .padding(horizontal = 6.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(30.dp)
+                                    .background(
+                                        if (index == 0) {
+                                            colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                        } else {
+                                            colorScheme.surface
+                                        },
+                                        RoundedCornerShape(6.dp),
+                                    ).padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -551,7 +586,9 @@ fun ThemeMockup(
                                     ),
                                 )
                                 Box(
-                                    Modifier.width(subtitleWidths[index]).height(3.dp)
+                                    Modifier
+                                        .width(subtitleWidths[index])
+                                        .height(3.dp)
                                         .background(
                                             colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                             RoundedCornerShape(2.dp),
@@ -565,14 +602,17 @@ fun ThemeMockup(
 
             // Bottom player bar — album art + track info on left, prev/play/next on right
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .background(colorScheme.surfaceContainerHigh),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(colorScheme.surfaceContainerHigh),
             ) {
                 // Progress bar
                 Box(
-                    Modifier.fillMaxWidth().height(2.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
                         .background(colorScheme.surfaceContainerHighest),
                 ) {
                     Box(
@@ -589,7 +629,8 @@ fun ThemeMockup(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Box(
-                            Modifier.size(26.dp)
+                            Modifier
+                                .size(26.dp)
                                 .background(
                                     colorScheme.primary.copy(alpha = 0.4f),
                                     RoundedCornerShape(4.dp),
@@ -648,7 +689,12 @@ fun ThemeMockup(
 }
 
 @Composable
-fun ThemeModeButton(mode: ThemeMode, isSelected: Boolean, colorScheme: ColorScheme, onClick: () -> Unit) {
+fun ThemeModeButton(
+    mode: ThemeMode,
+    isSelected: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     val borderWidth by animateFloatAsState(
         targetValue = if (isSelected) 3f else 1f,
         animationSpec = tween(200),
@@ -659,12 +705,13 @@ fun ThemeModeButton(mode: ThemeMode, isSelected: Boolean, colorScheme: ColorSche
         animationSpec = tween(200),
     )
 
-    val backgroundColor = when (mode) {
-        ThemeMode.LIGHT -> androidx.compose.ui.graphics.Color.White
-        ThemeMode.DARK -> androidx.compose.ui.graphics.Color.Black
-        ThemeMode.AUTO -> colorScheme.surface
-        ThemeMode.PURE_BLACK -> androidx.compose.ui.graphics.Color.Black
-    }
+    val backgroundColor =
+        when (mode) {
+            ThemeMode.LIGHT -> androidx.compose.ui.graphics.Color.White
+            ThemeMode.DARK -> androidx.compose.ui.graphics.Color.Black
+            ThemeMode.AUTO -> colorScheme.surface
+            ThemeMode.PURE_BLACK -> androidx.compose.ui.graphics.Color.Black
+        }
 
     val borderColor = if (isSelected) colorScheme.primary else colorScheme.outline
 
@@ -673,16 +720,16 @@ fun ThemeModeButton(mode: ThemeMode, isSelected: Boolean, colorScheme: ColorSche
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier
-                .size(48.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(CircleShape)
-                .background(backgroundColor)
-                .border(borderWidth.dp, borderColor, CircleShape)
-                .clickable { onClick() },
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.clip(CircleShape)
+                    .background(backgroundColor)
+                    .border(borderWidth.dp, borderColor, CircleShape)
+                    .clickable { onClick() },
             contentAlignment = Alignment.Center,
         ) {
             when (mode) {
@@ -725,12 +772,13 @@ fun ThemeModeButton(mode: ThemeMode, isSelected: Boolean, colorScheme: ColorSche
         }
 
         Text(
-            text = when (mode) {
-                ThemeMode.AUTO -> "Auto"
-                ThemeMode.LIGHT -> "Light"
-                ThemeMode.DARK -> "Dark"
-                ThemeMode.PURE_BLACK -> "Pure Black"
-            },
+            text =
+                when (mode) {
+                    ThemeMode.AUTO -> "Auto"
+                    ThemeMode.LIGHT -> "Light"
+                    ThemeMode.DARK -> "Dark"
+                    ThemeMode.PURE_BLACK -> "Pure Black"
+                },
             style = MaterialTheme.typography.labelSmall,
             color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
         )
@@ -765,20 +813,19 @@ fun PaletteItem(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier
-                .size(48.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(RoundedCornerShape(cornerRadius.dp))
-                .background(if (name == "Dynamic") colorScheme.primary else color)
-                .border(
-                    borderWidth.dp,
-                    if (isSelected) colorScheme.primary else colorScheme.outline,
-                    RoundedCornerShape(cornerRadius.dp),
-                )
-                .clickable { onClick() },
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.clip(RoundedCornerShape(cornerRadius.dp))
+                    .background(if (name == "Dynamic") colorScheme.primary else color)
+                    .border(
+                        borderWidth.dp,
+                        if (isSelected) colorScheme.primary else colorScheme.outline,
+                        RoundedCornerShape(cornerRadius.dp),
+                    ).clickable { onClick() },
             contentAlignment = Alignment.Center,
         ) {
             if (name == "Dynamic") {
@@ -802,7 +849,12 @@ fun PaletteItem(
 }
 
 @Composable
-fun AppLayoutPreview(layout: AppLayout, isSelected: Boolean, colorScheme: ColorScheme, onClick: () -> Unit) {
+fun AppLayoutPreview(
+    layout: AppLayout,
+    isSelected: Boolean,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     val borderWidth by animateFloatAsState(
         targetValue = if (isSelected) 3f else 1f,
         animationSpec = tween(200),
@@ -823,19 +875,20 @@ fun AppLayoutPreview(layout: AppLayout, isSelected: Boolean, colorScheme: ColorS
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Card(
-            modifier = Modifier
-                .size(width = 140.dp, height = 100.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clickable { onClick() },
+            modifier =
+                Modifier
+                    .size(width = 140.dp, height = 100.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.clickable { onClick() },
             shape = RoundedCornerShape(cornerRadius.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-            border = BorderStroke(
-                borderWidth.dp,
-                if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
-            ),
+            border =
+                BorderStroke(
+                    borderWidth.dp,
+                    if (isSelected) colorScheme.primary else colorScheme.outlineVariant,
+                ),
             elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 4.dp else 2.dp),
         ) {
             when (layout) {
@@ -847,24 +900,26 @@ fun AppLayoutPreview(layout: AppLayout, isSelected: Boolean, colorScheme: ColorS
         }
 
         Text(
-            text = when (layout) {
-                AppLayout.EXPRESS -> "Canvas"
-                AppLayout.COMFORTABLE -> "Studio"
-                AppLayout.FOCUSED -> "Stage"
-                AppLayout.DYNAMIC -> "Flow"
-            },
+            text =
+                when (layout) {
+                    AppLayout.EXPRESS -> "Canvas"
+                    AppLayout.COMFORTABLE -> "Studio"
+                    AppLayout.FOCUSED -> "Stage"
+                    AppLayout.DYNAMIC -> "Flow"
+                },
             style = MaterialTheme.typography.labelMedium,
             color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
         )
 
         Text(
-            text = when (layout) {
-                AppLayout.EXPRESS -> "Clean foundation"
-                AppLayout.COMFORTABLE -> "Expanded workspace"
-                AppLayout.FOCUSED -> "Performance focused"
-                AppLayout.DYNAMIC -> "Streamlined experience"
-            },
+            text =
+                when (layout) {
+                    AppLayout.EXPRESS -> "Clean foundation"
+                    AppLayout.COMFORTABLE -> "Expanded workspace"
+                    AppLayout.FOCUSED -> "Performance focused"
+                    AppLayout.DYNAMIC -> "Streamlined experience"
+                },
             style = MaterialTheme.typography.labelSmall,
             color = colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -878,11 +933,12 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top player bar - Calico style
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(32.dp)
-                .background(colorScheme.primary.copy(alpha = 0.1f))
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(32.dp)
+                    .background(colorScheme.primary.copy(alpha = 0.1f))
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -891,7 +947,8 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
-                    Modifier.size(16.dp)
+                    Modifier
+                        .size(16.dp)
                         .background(
                             colorScheme.primary.copy(alpha = 0.4f),
                             RoundedCornerShape(2.dp),
@@ -936,37 +993,40 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
         Row(modifier = Modifier.weight(1f)) {
             // Left sidebar
             Column(
-                modifier = Modifier
-                    .width(24.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceContainerLow)
-                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                modifier =
+                    Modifier
+                        .width(24.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceContainerLow)
+                        .padding(vertical = 4.dp, horizontal = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 repeat(4) { index ->
                     Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.secondaryContainer
-                                } else {
-                                    colorScheme.surfaceContainerLow
-                                },
-                                RoundedCornerShape(2.dp),
-                            ),
+                        modifier =
+                            Modifier
+                                .size(12.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.secondaryContainer
+                                    } else {
+                                        colorScheme.surfaceContainerLow
+                                    },
+                                    RoundedCornerShape(2.dp),
+                                ),
                     )
                 }
             }
 
             // Main content
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(colorScheme.surface)
-                    .padding(4.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(colorScheme.surface)
+                        .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Box(
@@ -977,18 +1037,18 @@ fun CalicoLayoutMockup(colorScheme: ColorScheme) {
                 )
                 repeat(3) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                                RoundedCornerShape(2.dp),
-                            )
-                            .padding(horizontal = 3.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(12.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                    RoundedCornerShape(2.dp),
+                                ).padding(horizontal = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -1028,11 +1088,12 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top menu bar - iTunes style
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp)
-                .background(colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(20.dp)
+                    .background(colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1051,11 +1112,12 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
 
         // Toolbar with search and controls
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-                .background(colorScheme.surfaceContainerLow)
-                .padding(horizontal = 6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .background(colorScheme.surfaceContainerLow)
+                    .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1078,7 +1140,9 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
                 )
             }
             Box(
-                Modifier.width(32.dp).height(8.dp)
+                Modifier
+                    .width(32.dp)
+                    .height(8.dp)
                     .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(4.dp)),
             )
         }
@@ -1087,27 +1151,28 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
         Row(modifier = Modifier.weight(1f)) {
             // Library sidebar
             Column(
-                modifier = Modifier
-                    .width(32.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceVariant)
-                    .padding(2.dp),
+                modifier =
+                    Modifier
+                        .width(32.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceVariant)
+                        .padding(2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 repeat(6) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(
-                                if (index == 1) {
-                                    colorScheme.secondaryContainer
-                                } else {
-                                    colorScheme.surfaceVariant
-                                },
-                                RoundedCornerShape(1.dp),
-                            )
-                            .padding(horizontal = 1.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(
+                                    if (index == 1) {
+                                        colorScheme.secondaryContainer
+                                    } else {
+                                        colorScheme.surfaceVariant
+                                    },
+                                    RoundedCornerShape(1.dp),
+                                ).padding(horizontal = 1.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
@@ -1122,42 +1187,46 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
 
             // Track listing
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(colorScheme.surface)
-                    .padding(4.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(colorScheme.surface)
+                        .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 // Header row
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .background(colorScheme.surfaceContainerLow)
-                        .padding(horizontal = 2.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .background(colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        Modifier.width(20.dp).height(1.5.dp)
+                        Modifier
+                            .width(20.dp)
+                            .height(1.5.dp)
                             .background(colorScheme.onSurfaceVariant, RoundedCornerShape(1.dp)),
                     )
                 }
 
                 repeat(4) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                                RoundedCornerShape(1.dp),
-                            )
-                            .padding(horizontal = 2.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                    RoundedCornerShape(1.dp),
+                                ).padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
@@ -1188,11 +1257,12 @@ fun MavericksLayoutMockup(colorScheme: ColorScheme) {
 
         // Bottom status bar
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(12.dp)
-                .background(colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .background(colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 6.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Box(
@@ -1210,17 +1280,19 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Compact header with integrated controls
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .background(colorScheme.surfaceContainerHigh),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(colorScheme.surfaceContainerHigh),
         ) {
             // Title and controls row
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp)
-                    .padding(horizontal = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -1277,11 +1349,15 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(2.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
                         .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(1.dp)),
                 ) {
                     Box(
-                        Modifier.fillMaxHeight().fillMaxWidth(0.4f)
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.4f)
                             .background(colorScheme.primary, RoundedCornerShape(1.dp)),
                     )
                 }
@@ -1290,11 +1366,12 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
 
         // Compact content grid
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(colorScheme.surface)
-                .padding(4.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(colorScheme.surface)
+                    .padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
@@ -1308,18 +1385,18 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
                 ) {
                     repeat(3) { index ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .background(
-                                    if (index == 0) {
-                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                    } else {
-                                        colorScheme.surface
-                                    },
-                                    RoundedCornerShape(1.dp),
-                                )
-                                .padding(horizontal = 2.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .background(
+                                        if (index == 0) {
+                                            colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                        } else {
+                                            colorScheme.surface
+                                        },
+                                        RoundedCornerShape(1.dp),
+                                    ).padding(horizontal = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
@@ -1353,19 +1430,21 @@ fun CompactLayoutMockup(colorScheme: ColorScheme) {
 
                 // Right sidebar (minimal)
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(24.dp)
-                        .background(
-                            colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            RoundedCornerShape(2.dp),
-                        )
-                        .padding(2.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(24.dp)
+                            .background(
+                                colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                RoundedCornerShape(2.dp),
+                            ).padding(2.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     repeat(3) {
                         Box(
-                            Modifier.fillMaxWidth().height(2.dp)
+                            Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
                                 .background(
                                     colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                                     RoundedCornerShape(1.dp),
@@ -1383,16 +1462,19 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Minimal header - just essential info
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(28.dp)
-                .background(colorScheme.surface)
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .background(colorScheme.surface)
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Box(
-                Modifier.width(20.dp).height(2.dp)
+                Modifier
+                    .width(20.dp)
+                    .height(2.dp)
                     .background(colorScheme.onSurface.copy(alpha = 0.6f), RoundedCornerShape(1.dp)),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -1404,28 +1486,30 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
 
         // Full content area - no sidebar
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(colorScheme.surface)
-                .padding(6.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(colorScheme.surface)
+                    .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             // Large current track display
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(16.dp)
-                    .background(
-                        colorScheme.primaryContainer.copy(alpha = 0.2f),
-                        RoundedCornerShape(3.dp),
-                    )
-                    .padding(horizontal = 3.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(
+                            colorScheme.primaryContainer.copy(alpha = 0.2f),
+                            RoundedCornerShape(3.dp),
+                        ).padding(horizontal = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Box(
-                    Modifier.size(10.dp)
+                    Modifier
+                        .size(10.dp)
                         .background(
                             colorScheme.primary.copy(alpha = 0.6f),
                             RoundedCornerShape(2.dp),
@@ -1467,10 +1551,11 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
             Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
                 repeat(4) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .padding(horizontal = 2.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(10.dp)
+                                .padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
@@ -1509,21 +1594,26 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
 
         // Bottom minimal player
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-                .background(colorScheme.surfaceContainerLow)
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .background(colorScheme.surfaceContainerLow)
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             // Simple progress indicator
             Box(
-                Modifier.width(60.dp).height(2.dp)
+                Modifier
+                    .width(60.dp)
+                    .height(2.dp)
                     .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(1.dp)),
             ) {
                 Box(
-                    Modifier.fillMaxHeight().fillMaxWidth(0.35f)
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(0.35f)
                         .background(colorScheme.primary, RoundedCornerShape(1.dp)),
                 )
             }
@@ -1532,7 +1622,11 @@ fun MinimalLayoutMockup(colorScheme: ColorScheme) {
 }
 
 @Composable
-fun AppLayoutDialog(colorScheme: ColorScheme, onDismiss: () -> Unit, onLayoutSelected: (AppLayout) -> Unit) {
+fun AppLayoutDialog(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    onLayoutSelected: (AppLayout) -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -1614,9 +1708,10 @@ fun AppLayoutOption(
         modifier = modifier,
     ) {
         Card(
-            modifier = Modifier
-                .size(width = 120.dp, height = 90.dp)
-                .clickable { onClick() },
+            modifier =
+                Modifier
+                    .size(width = 120.dp, height = 90.dp)
+                    .clickable { onClick() },
             shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
             border = BorderStroke(borderWidth, borderColor),
@@ -1631,12 +1726,13 @@ fun AppLayoutOption(
         }
 
         Text(
-            text = when (layout) {
-                AppLayout.EXPRESS -> "Canvas"
-                AppLayout.COMFORTABLE -> "Studio"
-                AppLayout.FOCUSED -> "Stage"
-                AppLayout.DYNAMIC -> "Flow"
-            },
+            text =
+                when (layout) {
+                    AppLayout.EXPRESS -> "Canvas"
+                    AppLayout.COMFORTABLE -> "Studio"
+                    AppLayout.FOCUSED -> "Stage"
+                    AppLayout.DYNAMIC -> "Flow"
+                },
             style = MaterialTheme.typography.labelMedium,
             color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -1652,73 +1748,83 @@ fun CanvasLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(16.dp)
-                .background(colorScheme.surfaceContainerHigh),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(16.dp)
+                    .background(colorScheme.surfaceContainerHigh),
         )
 
         Row(modifier = Modifier.weight(1f)) {
             // Standard sidebar
             Column(
-                modifier = Modifier
-                    .width(24.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceContainerLowest),
+                modifier =
+                    Modifier
+                        .width(24.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceContainerLowest),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(2.dp))
                 repeat(5) { index ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .height(6.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primary.copy(alpha = 0.8f)
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                                RoundedCornerShape(2.dp),
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(0.7f)
+                                .height(6.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primary.copy(alpha = 0.8f)
+                                    } else {
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                    RoundedCornerShape(2.dp),
+                                ),
                     )
                 }
             }
 
             // Main content
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(colorScheme.surface)
-                    .padding(3.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .background(colorScheme.surface)
+                        .padding(3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(5.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
                         .background(colorScheme.surfaceContainerLow, RoundedCornerShape(1.dp)),
                 )
                 repeat(3) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(4.dp)
+                            Modifier
+                                .size(4.dp)
                                 .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)),
                         )
                         Spacer(Modifier.width(2.dp))
                         Box(
-                            Modifier.width(12.dp).height(1.dp)
+                            Modifier
+                                .width(12.dp)
+                                .height(1.dp)
                                 .background(colorScheme.onSurface.copy(alpha = 0.6f)),
                         )
                     }
@@ -1728,10 +1834,11 @@ fun CanvasLayoutMockup(colorScheme: ColorScheme) {
 
         // Bottom player bar with controls
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(14.dp)
-                .background(colorScheme.surfaceContainerHigh),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .background(colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1759,11 +1866,12 @@ fun StudioLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar with floating controls (no "Metrolist" text)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(16.dp)
-                .background(colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 4.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(16.dp)
+                    .background(colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.End,
         ) {
@@ -1777,66 +1885,75 @@ fun StudioLayoutMockup(colorScheme: ColorScheme) {
         Row(modifier = Modifier.weight(1f)) {
             // Expanded sidebar with search
             Column(
-                modifier = Modifier
-                    .width(36.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceContainerLowest)
-                    .padding(2.dp),
+                modifier =
+                    Modifier
+                        .width(36.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceContainerLowest)
+                        .padding(2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 // Search bar at top
                 Box(
-                    Modifier.fillMaxWidth().height(6.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
                         .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(3.dp)),
                 )
                 Spacer(Modifier.height(1.dp))
                 // Library items
                 repeat(4) { index ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .background(
-                                if (index == 1) {
-                                    colorScheme.primary.copy(alpha = 0.8f)
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                                RoundedCornerShape(2.dp),
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .background(
+                                    if (index == 1) {
+                                        colorScheme.primary.copy(alpha = 0.8f)
+                                    } else {
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                    RoundedCornerShape(2.dp),
+                                ),
                     )
                 }
             }
 
             // Main content
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(colorScheme.surface)
-                    .padding(3.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .background(colorScheme.surface)
+                        .padding(3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 repeat(4) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(4.dp)
+                            Modifier
+                                .size(4.dp)
                                 .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)),
                         )
                         Spacer(Modifier.width(2.dp))
                         Box(
-                            Modifier.width(12.dp).height(1.dp)
+                            Modifier
+                                .width(12.dp)
+                                .height(1.dp)
                                 .background(colorScheme.onSurface.copy(alpha = 0.6f)),
                         )
                     }
@@ -1846,10 +1963,11 @@ fun StudioLayoutMockup(colorScheme: ColorScheme) {
 
         // Bottom player bar with controls
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(14.dp)
-                .background(colorScheme.surfaceContainerHigh),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .background(colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1877,11 +1995,12 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar with integrated player controls (where Metrolist text was)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp)
-                .background(colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 3.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(20.dp)
+                    .background(colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1894,7 +2013,9 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
                     ),
                 )
                 Box(
-                    Modifier.width(8.dp).height(1.dp)
+                    Modifier
+                        .width(8.dp)
+                        .height(1.dp)
                         .background(colorScheme.onSurface.copy(alpha = 0.7f)),
                 )
             }
@@ -1919,16 +2040,19 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
         Row(modifier = Modifier.weight(1f)) {
             // Sidebar with search below controls
             Column(
-                modifier = Modifier
-                    .width(32.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceContainerLowest)
-                    .padding(2.dp),
+                modifier =
+                    Modifier
+                        .width(32.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceContainerLowest)
+                        .padding(2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 // Player controls section in sidebar
                 Box(
-                    Modifier.fillMaxWidth().height(8.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
                         .background(
                             colorScheme.primary.copy(alpha = 0.2f),
                             RoundedCornerShape(2.dp),
@@ -1936,57 +2060,65 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
                 )
                 // Search bar below controls
                 Box(
-                    Modifier.fillMaxWidth().height(5.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
                         .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(2.dp)),
                 )
                 Spacer(Modifier.height(1.dp))
                 // Library items
                 repeat(3) { index ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primary.copy(alpha = 0.8f)
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                                RoundedCornerShape(1.dp),
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primary.copy(alpha = 0.8f)
+                                    } else {
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                    RoundedCornerShape(1.dp),
+                                ),
                     )
                 }
             }
 
             // Main content (more space due to player in top bar)
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(colorScheme.surface)
-                    .padding(3.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .background(colorScheme.surface)
+                        .padding(3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 repeat(5) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(4.dp)
+                            Modifier
+                                .size(4.dp)
                                 .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)),
                         )
                         Spacer(Modifier.width(2.dp))
                         Box(
-                            Modifier.width(12.dp).height(1.dp)
+                            Modifier
+                                .width(12.dp)
+                                .height(1.dp)
                                 .background(colorScheme.onSurface.copy(alpha = 0.6f)),
                         )
                     }
@@ -1996,10 +2128,11 @@ fun StageLayoutMockup(colorScheme: ColorScheme) {
 
         // Minimal bottom bar (since player is in top bar)
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .background(colorScheme.surfaceContainerLow),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(colorScheme.surfaceContainerLow),
         )
     }
 }
@@ -2010,11 +2143,12 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
     Column(modifier = Modifier.fillMaxSize()) {
         // Top bar with integrated player (external to sidebar)
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(20.dp)
-                .background(colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 3.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(20.dp)
+                    .background(colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -2027,7 +2161,9 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
                     ),
                 )
                 Box(
-                    Modifier.width(10.dp).height(1.dp)
+                    Modifier
+                        .width(10.dp)
+                        .height(1.dp)
                         .background(colorScheme.onSurface.copy(alpha = 0.7f)),
                 )
             }
@@ -2052,66 +2188,75 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
         Row(modifier = Modifier.weight(1f)) {
             // Clean sidebar (no player controls, just search and library)
             Column(
-                modifier = Modifier
-                    .width(30.dp)
-                    .fillMaxHeight()
-                    .background(colorScheme.surfaceContainerLowest)
-                    .padding(2.dp),
+                modifier =
+                    Modifier
+                        .width(30.dp)
+                        .fillMaxHeight()
+                        .background(colorScheme.surfaceContainerLowest)
+                        .padding(2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 // Search bar at top
                 Box(
-                    Modifier.fillMaxWidth().height(6.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
                         .background(colorScheme.surfaceContainerHighest, RoundedCornerShape(3.dp)),
                 )
                 Spacer(Modifier.height(2.dp))
                 // Library items (clean, no player controls)
                 repeat(4) { index ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primary.copy(alpha = 0.8f)
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                                },
-                                RoundedCornerShape(1.dp),
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primary.copy(alpha = 0.8f)
+                                    } else {
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                                    },
+                                    RoundedCornerShape(1.dp),
+                                ),
                     )
                 }
             }
 
             // Streamlined content area
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(colorScheme.surface)
-                    .padding(3.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .background(colorScheme.surface)
+                        .padding(3.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 repeat(5) { index ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .background(
-                                if (index == 0) {
-                                    colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                } else {
-                                    colorScheme.surface
-                                },
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .background(
+                                    if (index == 0) {
+                                        colorScheme.primaryContainer.copy(alpha = 0.3f)
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(4.dp)
+                            Modifier
+                                .size(4.dp)
                                 .background(colorScheme.surfaceVariant, RoundedCornerShape(1.dp)),
                         )
                         Spacer(Modifier.width(2.dp))
                         Box(
-                            Modifier.width(14.dp).height(1.dp)
+                            Modifier
+                                .width(14.dp)
+                                .height(1.dp)
                                 .background(colorScheme.onSurface.copy(alpha = 0.6f)),
                         )
                     }
@@ -2121,10 +2266,11 @@ fun FlowLayoutMockup(colorScheme: ColorScheme) {
 
         // Minimal bottom bar (no player since it's all in top bar)
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .background(colorScheme.surface),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .background(colorScheme.surface),
         )
     }
 }

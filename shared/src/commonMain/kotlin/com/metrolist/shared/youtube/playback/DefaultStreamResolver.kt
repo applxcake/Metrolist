@@ -23,7 +23,11 @@ class DefaultStreamResolver(
         val expiresAtMs: Long,
     )
 
-    override suspend fun resolve(videoId: String, hints: ContentHints, audioQuality: AudioQuality): PlaybackResource =
+    override suspend fun resolve(
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+    ): PlaybackResource =
         resolveInternal(
             videoId = videoId,
             hints = hints,
@@ -31,12 +35,20 @@ class DefaultStreamResolver(
             bypassCache = false,
         )
 
-    override suspend fun refresh(videoId: String, hints: ContentHints, audioQuality: AudioQuality): PlaybackResource {
+    override suspend fun refresh(
+        videoId: String,
+        hints: ContentHints,
+        audioQuality: AudioQuality,
+    ): PlaybackResource {
         YtLogger.d(TAG, "refresh requested videoId=$videoId hints=$hints")
         return resolveInternal(videoId = videoId, hints = hints, audioQuality = audioQuality, bypassCache = true)
     }
 
-    override fun reportPlaybackFailure(videoId: String, clientName: String?, responseCode: Int?) {
+    override fun reportPlaybackFailure(
+        videoId: String,
+        clientName: String?,
+        responseCode: Int?,
+    ) {
         resourceCacheByVideo.remove(videoId)
         if (clientName.isNullOrBlank()) return
         val nowMs = Clock.System.now().toEpochMilliseconds()
@@ -91,20 +103,21 @@ class DefaultStreamResolver(
                     "resolve retryWithoutExclusions videoId=$videoId excluded=${excludedClients.joinToString()}",
                 )
                 clearVideoFailures(videoId)
-                stream = extractor.extract(
-                    videoId = videoId,
-                    hints = hints,
-                    audioQuality = audioQuality,
-                )
+                stream =
+                    extractor.extract(
+                        videoId = videoId,
+                        hints = hints,
+                        audioQuality = audioQuality,
+                    )
             }
             stream
                 ?: throw StreamResolveException(
                     reason =
-                    if (hints.isExplicit == true) {
-                        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
-                    } else {
-                        StreamResolveException.Reason.NO_PLAYABLE_STREAM
-                    },
+                        if (hints.isExplicit == true) {
+                            StreamResolveException.Reason.EXPLICIT_UNSUPPORTED
+                        } else {
+                            StreamResolveException.Reason.NO_PLAYABLE_STREAM
+                        },
                     message = "No playable stream found for this track.",
                 )
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
@@ -141,12 +154,19 @@ class DefaultStreamResolver(
             playbackTrackingUrl = playbackTrackingUrl,
         )
 
-    private fun cachePlaybackResource(videoId: String, resource: PlaybackResource, nowMs: Long) {
+    private fun cachePlaybackResource(
+        videoId: String,
+        resource: PlaybackResource,
+        nowMs: Long,
+    ) {
         val expiryMs = resource.expiresAt?.toEpochMilliseconds() ?: (nowMs + FALLBACK_RESOURCE_TTL_MS)
         resourceCacheByVideo[videoId] = CachedPlaybackResource(resource = resource, expiresAtMs = expiryMs)
     }
 
-    private fun collectActiveFailedClients(videoId: String, nowMs: Long): Set<String> {
+    private fun collectActiveFailedClients(
+        videoId: String,
+        nowMs: Long,
+    ): Set<String> {
         val failures = failedProfilesByVideo[videoId] ?: return emptySet()
         val active = failures.filterValues { it > nowMs }
         failedProfilesByVideo[videoId] = active.toMutableMap()

@@ -145,12 +145,13 @@ private fun DiscordSection(colorScheme: ColorScheme) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text("Activity Type", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                 Spacer(Modifier.height(8.dp))
-                val activityTypes = listOf(
-                    "LISTENING" to "Listening",
-                    "PLAYING" to "Playing",
-                    "WATCHING" to "Watching",
-                    "COMPETING" to "Competing",
-                )
+                val activityTypes =
+                    listOf(
+                        "LISTENING" to "Listening",
+                        "PLAYING" to "Playing",
+                        "WATCHING" to "Watching",
+                        "COMPETING" to "Competing",
+                    )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     activityTypes.forEach { (key, label) ->
                         FilterChip(
@@ -492,7 +493,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         isLoggingIn = true
                         errorMsg = null
                         scope.launch(Dispatchers.IO) {
-                            LastFM.getMobileSession(AppState.client, username, password)
+                            LastFM
+                                .getMobileSession(AppState.client, username, password)
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {
@@ -512,8 +514,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                             isLoggingIn = false
                                         }
                                     }
-                                }
-                                .onFailure { e ->
+                                }.onFailure { e ->
                                     scope.launch(Dispatchers.Main) {
                                         errorMsg = e.message ?: "Login failed"
                                         isLoggingIn = false

@@ -94,7 +94,6 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
-
     val authManager = AuthManager(LocalContext.current)
     val accountName by authManager.accountName.collectAsState(initial = "")
     val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
@@ -123,7 +122,9 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+            listState.layoutInfo.visibleItemsInfo
+                .lastOrNull()
+                ?.index
         }.collect { lastVisibleIndex ->
             val len = listState.layoutInfo.totalItemsCount
             if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
@@ -299,7 +300,10 @@ private fun LazyListScope.renderHomeContent(
     scope: CoroutineScope,
     isLoggedIn: Boolean,
 ) {
-    fun playAll(items: List<com.metrolist.shared.model.YTItem>, title: String) {
+    fun playAll(
+        items: List<com.metrolist.shared.model.YTItem>,
+        title: String,
+    ) {
         val songs = items.filterIsInstance<com.metrolist.shared.model.SongItem>()
         if (songs.isNotEmpty()) {
             playQueue(songs, 0, playerConnection, queueTitle = title)
@@ -332,7 +336,7 @@ private fun LazyListScope.renderHomeContent(
                             uiState.quickPicks.shuffled(),
                             0,
                             playerConnection,
-                            queueTitle = "Quick picks"
+                            queueTitle = "Quick picks",
                         )
                     },
                 )
@@ -380,28 +384,29 @@ private fun LazyListScope.renderHomeContent(
                 SectionTitle(title = "Your YouTube library")
 
                 SquareImageCarousel(
-                    items = uiState.userPlaylists.distinctBy { it.id }.map { item ->
-                        val subtitle =
-                            when {
-                                item.isAutoPlaylist -> "Auto playlist${item.songCount?.let { " · $it tracks" } ?: ""}"
-                                item.author != null -> "${item.author}${item.songCount?.let { " · $it tracks" } ?: ""}"
-                                else -> item.songCount?.let { "$it tracks" } ?: ""
-                            }
+                    items =
+                        uiState.userPlaylists.distinctBy { it.id }.map { item ->
+                            val subtitle =
+                                when {
+                                    item.isAutoPlaylist -> "Auto playlist${item.songCount?.let { " · $it tracks" } ?: ""}"
+                                    item.author != null -> "${item.author}${item.songCount?.let { " · $it tracks" } ?: ""}"
+                                    else -> item.songCount?.let { "$it tracks" } ?: ""
+                                }
 
-                        val thumbnail =
-                            item.thumbnailUrl ?: when (item.name) {
-                                "Liked Music" -> "https://music.youtube.com/placeholder/liked_music"
-                                else -> null
-                            }
+                            val thumbnail =
+                                item.thumbnailUrl ?: when (item.name) {
+                                    "Liked Music" -> "https://music.youtube.com/placeholder/liked_music"
+                                    else -> null
+                                }
 
-                        PlaylistItem(
-                            title = item.name,
-                            thumbnail = thumbnail,
-                            id = item.id,
-                            author = subtitle,
-                            songCount = item.songCount?.toString(),
-                        )
-                    },
+                            PlaylistItem(
+                                title = item.name,
+                                thumbnail = thumbnail,
+                                id = item.id,
+                                author = subtitle,
+                                songCount = item.songCount?.toString(),
+                            )
+                        },
                     onItemClick = { item -> onNavigateToPlaylist(item.id) },
                 )
             }
@@ -440,7 +445,7 @@ private fun LazyListScope.renderHomeContent(
                             shuffled,
                             0,
                             playerConnection,
-                            queueTitle = "Forgotten favorites"
+                            queueTitle = "Forgotten favorites",
                         )
                     },
                 )
@@ -617,9 +622,10 @@ private fun LazyListScope.renderHomeContent(
     if (uiState.isLoadingMore) {
         item(key = "loading_more") {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 ContainedLoadingIndicator()

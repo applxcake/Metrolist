@@ -176,7 +176,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showIconSourceDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Artist icon source",
-                subtitle = AppState.artistIconSource.name.lowercase().replaceFirstChar { it.uppercase() },
+                subtitle =
+                    AppState.artistIconSource.name
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() },
                 colorScheme = colorScheme,
                 onClick = { showIconSourceDialog = true },
             )
@@ -198,7 +201,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showBannerSourceDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Artist banner source",
-                subtitle = AppState.artistBannerSource.name.lowercase().replaceFirstChar { it.uppercase() },
+                subtitle =
+                    AppState.artistBannerSource.name
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() },
                 colorScheme = colorScheme,
                 onClick = { showBannerSourceDialog = true },
             )
@@ -250,11 +256,12 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                 valueRange = 2f..15f,
                                 steps = 12,
                                 modifier = Modifier.weight(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = colorScheme.primary,
-                                    activeTrackColor = colorScheme.primary,
-                                    inactiveTrackColor = colorScheme.outline,
-                                ),
+                                colors =
+                                    SliderDefaults.colors(
+                                        thumbColor = colorScheme.primary,
+                                        activeTrackColor = colorScheme.primary,
+                                        inactiveTrackColor = colorScheme.outline,
+                                    ),
                             )
                             Text(
                                 "15s",
@@ -327,7 +334,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     checked = AppState.homeSectionOrder.isNotEmpty(),
                     onCheckedChange = { enabled ->
                         if (enabled) {
-                            AppState.updateHomeSectionOrder(AppState.homePageData.sections.indices.toList())
+                            AppState.updateHomeSectionOrder(
+                                AppState.homePageData.sections.indices
+                                    .toList(),
+                            )
                         } else {
                             AppState.updateHomeSectionOrder(emptyList())
                         }
@@ -384,7 +394,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showQuickPicksDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Quick picks",
-                subtitle = AppState.quickPicksMode.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
+                subtitle =
+                    AppState.quickPicksMode
+                        .replace("_", " ")
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() },
                 colorScheme = colorScheme,
                 onClick = { showQuickPicksDialog = true },
             )
@@ -413,18 +427,20 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
     if (sections.isEmpty() || currentOrder.isEmpty()) return
 
     val listState = rememberLazyListState()
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        AppState.updateHomeSectionOrder(
-            currentOrder.toMutableList().apply { add(to.index, removeAt(from.index)) },
-        )
-    }
+    val reorderableState =
+        rememberReorderableLazyListState(listState) { from, to ->
+            AppState.updateHomeSectionOrder(
+                currentOrder.toMutableList().apply { add(to.index, removeAt(from.index)) },
+            )
+        }
 
     LazyColumn(
         state = listState,
         userScrollEnabled = false,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height((currentOrder.size * 56).dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height((currentOrder.size * 56).dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(currentOrder, key = { it }) { sectionIndex ->
@@ -481,7 +497,10 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
 }
 
 @Composable
-fun SectionVisibilityDialog(onDismiss: () -> Unit, colorScheme: ColorScheme) {
+fun SectionVisibilityDialog(
+    onDismiss: () -> Unit,
+    colorScheme: ColorScheme,
+) {
     val sections = AppState.homePageData.sections
 
     if (sections.isEmpty()) {
@@ -531,11 +550,12 @@ fun SectionVisibilityDialog(onDismiss: () -> Unit, colorScheme: ColorScheme) {
 
                     SettingsToggle(
                         title = section.title,
-                        subtitle = when {
-                            section.subtitle != null -> section.subtitle
-                            section.items.isNotEmpty() -> "${section.items.size} items"
-                            else -> "Dynamic section from home page"
-                        },
+                        subtitle =
+                            when {
+                                section.subtitle != null -> section.subtitle
+                                section.items.isNotEmpty() -> "${section.items.size} items"
+                                else -> "Dynamic section from home page"
+                            },
                         checked = isVisible,
                         onCheckedChange = { visible ->
                             AppState.toggleHomeSectionVisibility(section.title, visible)

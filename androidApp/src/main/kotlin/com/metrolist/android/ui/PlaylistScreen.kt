@@ -55,10 +55,11 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun PlaylistScreen(
     playlistId: String,
-    viewModel: PlaylistViewModel = koinViewModel(
-        key = playlistId,
-        parameters = { parametersOf(playlistId) }
-    ),
+    viewModel: PlaylistViewModel =
+        koinViewModel(
+            key = playlistId,
+            parameters = { parametersOf(playlistId) },
+        ),
     onBackClick: () -> Unit = {},
 ) {
     val playlistInfo by viewModel.playlistInfo
@@ -241,7 +242,7 @@ private fun PlaylistHeader(
             ) {
                 Icon(
                     Icons.Outlined.PlayArrow,
-                    contentDescription = null
+                    contentDescription = null,
                 )
             }
 
@@ -251,7 +252,7 @@ private fun PlaylistHeader(
             ) {
                 Icon(
                     Icons.Outlined.Shuffle,
-                    contentDescription = null
+                    contentDescription = null,
                 )
             }
         }

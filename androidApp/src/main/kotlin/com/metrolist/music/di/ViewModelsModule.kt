@@ -16,59 +16,60 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
-val viewModelsModule = module {
-    // List of viewmodels
-    // There's two HomeViewModels for some reason :|
-    viewModel { params ->
-        AlbumViewModel(
-            params.getOrNull()
-        )
+val viewModelsModule =
+    module {
+        // List of viewmodels
+        // There's two HomeViewModels for some reason :|
+        viewModel { params ->
+            AlbumViewModel(
+                params.getOrNull(),
+            )
+        }
+
+        viewModel { params ->
+            ArtistViewModel(
+                params.getOrNull(),
+            )
+        }
+
+        viewModel {
+            PlaybackViewModel(
+                androidContext(),
+                get(),
+            )
+        }
+
+        viewModelOf(::AccountViewModel)
+        viewModelOf(::HistoryViewModel)
+
+        viewModel {
+            HomeViewModel(
+                get(),
+            )
+        }
+
+        viewModelOf(::SearchViewModel)
+        viewModelOf(::SettingsViewModel)
+
+        viewModel { params ->
+            PlaylistViewModel(
+                params.getOrNull(),
+            )
+        }
+
+        viewModel {
+            PlayerViewModel(
+                get(),
+                get(),
+                androidContext(),
+                get(),
+            )
+        }
+
+        viewModel {
+            PrivacyViewModel(
+                get(),
+                get(),
+            )
+        }
     }
-
-    viewModel { params ->
-        ArtistViewModel(
-            params.getOrNull()
-        )
-    }
-
-    viewModel {
-        PlaybackViewModel(
-            androidContext(),
-            get()
-        )
-    }
-
-    viewModelOf(::AccountViewModel)
-    viewModelOf(::HistoryViewModel)
-
-    viewModel {
-        HomeViewModel(
-            get()
-        )
-    }
-
-    viewModelOf(::SearchViewModel)
-    viewModelOf(::SettingsViewModel)
-
-    viewModel { params ->
-        PlaylistViewModel(
-            params.getOrNull()
-        )
-    }
-
-    viewModel {
-        PlayerViewModel(
-            get(),
-            get(),
-            androidContext(),
-            get()
-        )
-    }
-
-    viewModel {
-        PrivacyViewModel(
-            get(),
-            get()
-        )
-    }
-}

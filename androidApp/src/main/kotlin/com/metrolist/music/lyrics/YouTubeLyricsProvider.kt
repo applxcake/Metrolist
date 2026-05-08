@@ -18,9 +18,10 @@ object YouTubeLyricsProvider : LyricsProvider {
         artist: String,
         duration: Int,
         album: String?,
-    ): Result<String> = runCatching {
-        // TODO: Implement YouTube lyrics using shared module's YouTube API
-        // For now, return a placeholder to allow compilation
-        throw IllegalStateException("YouTube lyrics provider not yet implemented")
-    }
+    ): Result<String> =
+        runCatching {
+            // TODO: Implement YouTube lyrics using shared module's YouTube API
+            // For now, return a placeholder to allow compilation
+            throw IllegalStateException("YouTube lyrics provider not yet implemented")
+        }
 }

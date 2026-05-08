@@ -10,7 +10,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class AlbumViewModel(
-    val albumId: String? = null
+    val albumId: String? = null,
 ) : ViewModel() {
     private val _albumInfo = mutableStateOf<AlbumItem?>(null)
     val albumInfo: State<AlbumItem?> = _albumInfo
@@ -44,5 +44,7 @@ class AlbumViewModel(
         }
     }
 
-    fun refresh() { loadAlbum() }
+    fun refresh() {
+        loadAlbum()
+    }
 }

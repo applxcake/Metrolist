@@ -107,9 +107,10 @@ class ExoMusicPlayer {
                                     res.videoId,
                                     res.clientName,
                                     res.profileId,
-                                    kotlin.runCatching {
-                                        (httpDataSource.uri ?: dataSpec.uri).host
-                                    }.getOrNull() ?: "unknown",
+                                    kotlin
+                                        .runCatching {
+                                            (httpDataSource.uri ?: dataSpec.uri).host
+                                        }.getOrNull() ?: "unknown",
                                     (httpDataSource as? HttpDataSource)?.responseCode ?: -1,
                                     dataSpec.httpRequestHeaders["Range"] ?: "none",
                                 )

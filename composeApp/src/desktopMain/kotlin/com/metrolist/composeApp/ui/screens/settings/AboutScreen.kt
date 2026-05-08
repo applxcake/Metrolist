@@ -41,7 +41,7 @@ fun AboutScreen(onBack: () -> Unit = {}) {
     val telegramUrl = "https://t.me/metrolistapp"
     val licenseUrl = "https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE"
 
-    /* TODO: make this better, change about screen info to include team */
+    // TODO: make this better, change about screen info to include team
     val scrollState = androidx.compose.foundation.rememberScrollState()
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(scrollState),
@@ -118,40 +118,44 @@ fun AboutScreen(onBack: () -> Unit = {}) {
         ) {
             Text(
                 text = "GitHub",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { uriHandler.openUri(githubUrl) }
-                    .padding(vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(githubUrl) }
+                        .padding(vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = "Discord",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { uriHandler.openUri(discordUrl) }
-                    .padding(vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(discordUrl) }
+                        .padding(vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = "Telegram",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { uriHandler.openUri(telegramUrl) }
-                    .padding(vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(telegramUrl) }
+                        .padding(vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = "License",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { uriHandler.openUri(licenseUrl) }
-                    .padding(vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(licenseUrl) }
+                        .padding(vertical = 6.dp),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,

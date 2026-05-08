@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/* TODO: dont actually store the cookies after logging in */
+// TODO: dont actually store the cookies after logging in
 
 @Composable
 fun LoginScreen(onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit) {
@@ -61,34 +61,38 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                 val rootYoutubeCookies =
                     webViewState.cookieManager.getCookies("https://youtube.com")
 
-                var cookieString = buildCookieString(
-                    primaryCookies = musicCookies,
-                    fallbackCookies = youtubeCookies + rootYoutubeCookies,
-                )
+                var cookieString =
+                    buildCookieString(
+                        primaryCookies = musicCookies,
+                        fallbackCookies = youtubeCookies + rootYoutubeCookies,
+                    )
 
                 if (cookieString.isBlank() || !cookieString.contains("SAPISID")) {
-                    val jsCookie = normalizeJsValue(
-                        evaluateJs(navigator, "document.cookie"),
-                    )
+                    val jsCookie =
+                        normalizeJsValue(
+                            evaluateJs(navigator, "document.cookie"),
+                        )
 
                     if (jsCookie.isNotBlank()) {
                         cookieString = jsCookie
                     }
                 }
 
-                val visitorData = normalizeJsValue(
-                    evaluateJs(
-                        navigator,
-                        "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
-                    ),
-                )
+                val visitorData =
+                    normalizeJsValue(
+                        evaluateJs(
+                            navigator,
+                            "(window.yt && window.yt.config_ && window.yt.config_.VISITOR_DATA) || ''",
+                        ),
+                    )
 
-                val dataSyncId = normalizeJsValue(
-                    evaluateJs(
-                        navigator,
-                        "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
-                    ),
-                ).substringBefore("||")
+                val dataSyncId =
+                    normalizeJsValue(
+                        evaluateJs(
+                            navigator,
+                            "(window.yt && window.yt.config_ && window.yt.config_.DATASYNC_ID) || ''",
+                        ),
+                    ).substringBefore("||")
 
                 val hasAuth =
                     cookieString.contains("SAPISID=") &&
@@ -128,7 +132,10 @@ private fun normalizeJsValue(value: String?): String {
     return if (raw == "null" || raw == "undefined") "" else raw
 }
 
-private suspend fun evaluateJs(navigator: io.github.kdroidfilter.webview.web.WebViewNavigator, script: String): String =
+private suspend fun evaluateJs(
+    navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
+    script: String,
+): String =
     suspendCancellableCoroutine { continuation ->
         navigator.evaluateJavaScript(script) { result ->
             if (continuation.isActive) {
@@ -139,11 +146,12 @@ private suspend fun evaluateJs(navigator: io.github.kdroidfilter.webview.web.Web
 
 private fun buildBrowserUserAgent(): String {
     val osName = System.getProperty("os.name")?.lowercase().orEmpty()
-    val platformToken = when {
-        osName.contains("win") -> "Windows NT 10.0; Win64; x64"
-        osName.contains("mac") -> "Macintosh; Intel Mac OS X 10_15_7"
-        else -> "X11; Linux x86_64"
-    }
+    val platformToken =
+        when {
+            osName.contains("win") -> "Windows NT 10.0; Win64; x64"
+            osName.contains("mac") -> "Macintosh; Intel Mac OS X 10_15_7"
+            else -> "X11; Linux x86_64"
+        }
     // this works for mac, probably could be fixed for better in the future but im lazy
     if (osName.contains(
             "mac",
@@ -154,7 +162,10 @@ private fun buildBrowserUserAgent(): String {
     return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
 
-private fun buildCookieString(primaryCookies: List<Cookie>, fallbackCookies: List<Cookie>): String {
+private fun buildCookieString(
+    primaryCookies: List<Cookie>,
+    fallbackCookies: List<Cookie>,
+): String {
     val cookieByName = LinkedHashMap<String, String>()
     for (cookie in primaryCookies) {
         if (cookie.name.isNotBlank()) {

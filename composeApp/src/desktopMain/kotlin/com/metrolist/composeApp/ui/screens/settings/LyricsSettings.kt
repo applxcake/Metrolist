@@ -54,9 +54,11 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
         ) {
             var showPriorityDialog by remember { mutableStateOf(false) }
 
-            val allProviders = remember {
-                com.metrolist.shared.model.LyricsProvider.entries.filter { it != com.metrolist.shared.model.LyricsProvider.AUTO }
-            }
+            val allProviders =
+                remember {
+                    com.metrolist.shared.model.LyricsProvider.entries
+                        .filter { it != com.metrolist.shared.model.LyricsProvider.AUTO }
+                }
 
             allProviders.forEach { provider ->
                 SettingsToggle(

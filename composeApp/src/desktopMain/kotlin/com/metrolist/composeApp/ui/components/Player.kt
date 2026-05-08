@@ -170,15 +170,18 @@ fun AnimatedGradientBackground(color: Color) {
 
     // Smooth gradient using extracted colors - much more performant
     val hsv = remember(color) { color.toHsv() }
-    val baseColor = remember(color) {
-        Color.hsv(hsv[0], (hsv[1] * 0.8f).coerceIn(0.4f, 1f), 0.6f)
-    }
-    val highlightColor = remember(color) {
-        Color.hsv((hsv[0] + 15f) % 360f, (hsv[1] * 0.9f).coerceIn(0.5f, 1f), 0.75f)
-    }
-    val darkColor = remember(color) {
-        Color.hsv((hsv[0] - 20f + 360f) % 360f, (hsv[1] * 1.0f).coerceIn(0.6f, 1f), 0.35f)
-    }
+    val baseColor =
+        remember(color) {
+            Color.hsv(hsv[0], (hsv[1] * 0.8f).coerceIn(0.4f, 1f), 0.6f)
+        }
+    val highlightColor =
+        remember(color) {
+            Color.hsv((hsv[0] + 15f) % 360f, (hsv[1] * 0.9f).coerceIn(0.5f, 1f), 0.75f)
+        }
+    val darkColor =
+        remember(color) {
+            Color.hsv((hsv[0] - 20f + 360f) % 360f, (hsv[1] * 1.0f).coerceIn(0.6f, 1f), 0.35f)
+        }
 
     // Single smooth animation
     val transition = rememberInfiniteTransition(label = "gradient")
@@ -200,17 +203,19 @@ fun AnimatedGradientBackground(color: Color) {
 
             // Main gradient - uses phase to move the gradient center smoothly
             drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        darkColor,
-                        baseColor.copy(alpha = 0.8f),
-                        highlightColor.copy(alpha = 0.6f),
-                        baseColor.copy(alpha = 0.4f),
-                        darkColor,
+                brush =
+                    Brush.linearGradient(
+                        colors =
+                            listOf(
+                                darkColor,
+                                baseColor.copy(alpha = 0.8f),
+                                highlightColor.copy(alpha = 0.6f),
+                                baseColor.copy(alpha = 0.4f),
+                                darkColor,
+                            ),
+                        start = Offset(w * (0.2f + 0.1f * phase), h * (0.1f + 0.05f * phase)),
+                        end = Offset(w * (0.8f - 0.1f * phase), h * (0.9f - 0.05f * phase)),
                     ),
-                    start = Offset(w * (0.2f + 0.1f * phase), h * (0.1f + 0.05f * phase)),
-                    end = Offset(w * (0.8f - 0.1f * phase), h * (0.9f - 0.05f * phase)),
-                ),
             )
         }
 
@@ -218,11 +223,12 @@ fun AnimatedGradientBackground(color: Color) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(
                 Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color.Transparent,
-                        0.5f to Color.Transparent,
-                        1f to Color.Black.copy(0.5f),
-                    ),
+                    colorStops =
+                        arrayOf(
+                            0.0f to Color.Transparent,
+                            0.5f to Color.Transparent,
+                            1f to Color.Black.copy(0.5f),
+                        ),
                     center = center,
                     radius = size.maxDimension * 0.7f,
                 ),
@@ -250,13 +256,14 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
         val playerBgColor =
             if (frosted) Color.White.copy(alpha = 0.10f) else colorScheme.surfaceContainer.copy(alpha = 0.98f)
         Surface(
-            modifier = Modifier
-                .width(playerWidth)
-                .height(80.dp)
-                .scale(scale)
-                .hoverable(interactionSource)
-                .clickable { AppState.isExpanded = !AppState.isExpanded }
-                .then(if (frosted) Modifier.blur(32.dp) else Modifier),
+            modifier =
+                Modifier
+                    .width(playerWidth)
+                    .height(80.dp)
+                    .scale(scale)
+                    .hoverable(interactionSource)
+                    .clickable { AppState.isExpanded = !AppState.isExpanded }
+                    .then(if (frosted) Modifier.blur(32.dp) else Modifier),
             color = playerBgColor,
             shape = CircleShape,
             shadowElevation = if (frosted) 0.dp else 16.dp,
@@ -290,8 +297,12 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
                         extractColor = true,
                     )
                     Box(
-                        modifier = Modifier.size(52.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.2f))
-                            .clickable { AppState.togglePlay() },
+                        modifier =
+                            Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.2f))
+                                .clickable { AppState.togglePlay() },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -321,14 +332,15 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
                                 color = colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clickable(
-                                        enabled = artist.id != null,
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                    ) {
-                                        artist.id?.let { AppState.fetchArtistData(it) }
-                                    },
+                                modifier =
+                                    Modifier
+                                        .clickable(
+                                            enabled = artist.id != null,
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) {
+                                            artist.id?.let { AppState.fetchArtistData(it) }
+                                        },
                             )
                             if (idx < artists.lastIndex) {
                                 Text(
@@ -350,14 +362,15 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
                                 color = colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clickable(
-                                        enabled = album.id != null,
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                    ) {
-                                        album.id?.let { AppState.fetchAlbumData(it) }
-                                    },
+                                modifier =
+                                    Modifier
+                                        .clickable(
+                                            enabled = album.id != null,
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) {
+                                            album.id?.let { AppState.fetchAlbumData(it) }
+                                        },
                             )
                         }
                     }
@@ -447,11 +460,12 @@ fun FloatingBottomPlayerContent(colorScheme: ColorScheme) {
 @Composable
 fun ExpandedTabsContent() {
     var selectedTab by remember { mutableIntStateOf(1) } // Default to Lyrics tab
-    val tabs = listOf(
-        Pair("Up Next", Icons.AutoMirrored.Outlined.QueueMusic),
-        Pair("Lyrics", Icons.Outlined.Lyrics),
-        Pair("Related", Icons.Outlined.Explore),
-    )
+    val tabs =
+        listOf(
+            Pair("Up Next", Icons.AutoMirrored.Outlined.QueueMusic),
+            Pair("Lyrics", Icons.Outlined.Lyrics),
+            Pair("Related", Icons.Outlined.Explore),
+        )
     var showSleepDialog by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
@@ -463,9 +477,10 @@ fun ExpandedTabsContent() {
             tonalElevation = 0.dp,
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEachIndexed { index, (title, icon) ->
@@ -485,15 +500,16 @@ fun ExpandedTabsContent() {
                         label = "navContent$index",
                     )
                     Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(indicatorColor)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { selectedTab = index }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(indicatorColor)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) { selectedTab = index }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
@@ -522,9 +538,10 @@ fun ExpandedTabsContent() {
                 targetState = selectedTab,
                 transitionSpec = {
                     val direction = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally { width -> direction * width } + fadeIn()).togetherWith(
-                        slideOutHorizontally { width -> direction * -width } + fadeOut(),
-                    ).using(SizeTransform(clip = false))
+                    (slideInHorizontally { width -> direction * width } + fadeIn())
+                        .togetherWith(
+                            slideOutHorizontally { width -> direction * -width } + fadeOut(),
+                        ).using(SizeTransform(clip = false))
                 },
                 label = "TabContentTransition",
             ) { targetIndex ->
@@ -545,21 +562,26 @@ fun ExpandedTabsContent() {
 }
 
 @Composable
-fun PersistentPlayerDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun PersistentPlayerDrawer(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val drawerWidth = 380.dp
     val drawerOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
         modifier = modifier.width(drawerWidth).fillMaxHeight(),
-        enter = slideInHorizontally(
-            initialOffsetX = { it },
-            animationSpec = tween(350),
-        ) + fadeIn(animationSpec = tween(350)),
-        exit = slideOutHorizontally(
-            targetOffsetX = { it },
-            animationSpec = tween(350),
-        ) + fadeOut(animationSpec = tween(350)),
+        enter =
+            slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = tween(350),
+            ) + fadeIn(animationSpec = tween(350)),
+        exit =
+            slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(350),
+            ) + fadeOut(animationSpec = tween(350)),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -569,9 +591,10 @@ fun PersistentPlayerDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifi
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -602,21 +625,26 @@ fun PersistentPlayerDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifi
 }
 
 @Composable
-fun LyricsDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun LyricsDrawer(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val drawerWidth = 420.dp
     val drawerOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
         modifier = modifier.width(drawerWidth).fillMaxHeight(),
-        enter = slideInHorizontally(
-            initialOffsetX = { it },
-            animationSpec = tween(350),
-        ) + fadeIn(animationSpec = tween(350)),
-        exit = slideOutHorizontally(
-            targetOffsetX = { it },
-            animationSpec = tween(350),
-        ) + fadeOut(animationSpec = tween(350)),
+        enter =
+            slideInHorizontally(
+                initialOffsetX = { it },
+                animationSpec = tween(350),
+            ) + fadeIn(animationSpec = tween(350)),
+        exit =
+            slideOutHorizontally(
+                targetOffsetX = { it },
+                animationSpec = tween(350),
+            ) + fadeOut(animationSpec = tween(350)),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -626,9 +654,10 @@ fun LyricsDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -682,7 +711,10 @@ fun LyricsDrawer(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LyricsDrawerToggle(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun LyricsDrawerToggle(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val isOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
 
     IconButton(
@@ -706,7 +738,10 @@ fun LyricsDrawerToggle(colorScheme: ColorScheme, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun PersistentPlayerToggle(colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+fun PersistentPlayerToggle(
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+) {
     val isOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
 
     IconButton(
@@ -754,9 +789,10 @@ private fun QueueContent(colorScheme: ColorScheme) {
         if (uniqueUpNext.isNotEmpty()) {
             item {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -859,25 +895,28 @@ private fun QueueListItem(
 ) {
     var showContextMenu by remember { mutableStateOf(false) }
 
-    val backgroundColor = if (isActive) {
-        colorScheme.primaryContainer.copy(alpha = 0.5f)
-    } else {
-        Color.Transparent
-    }
+    val backgroundColor =
+        if (isActive) {
+            colorScheme.primaryContainer.copy(alpha = 0.5f)
+        } else {
+            Color.Transparent
+        }
 
     Box {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onClick),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onClick),
             color = backgroundColor,
             shape = RoundedCornerShape(12.dp),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Index number or drag handle
@@ -907,9 +946,10 @@ private fun QueueListItem(
                 // Thumbnail
                 AsyncImage(
                     url = song.thumbnail ?: "",
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp)),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                 )
 
                 Spacer(Modifier.width(12.dp))
@@ -1016,11 +1056,12 @@ private fun PersistentRelatedContent(colorScheme: ColorScheme) {
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(AppState.relatedSongs) { song ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { AppState.playTrack(song, AppState.relatedSongs) }
-                            .padding(vertical = 6.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { AppState.playTrack(song, AppState.relatedSongs) }
+                                .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
@@ -1072,11 +1113,12 @@ private fun UpNextContent() {
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items(upNext) { song ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { AppState.playTrack(song, queueItems) }
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { AppState.playTrack(song, queueItems) }
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AsyncImage(url = song.thumbnail ?: "", modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)))
@@ -1129,11 +1171,12 @@ private fun RelatedContent() {
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(AppState.relatedSongs) { song ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { AppState.playTrack(song, AppState.relatedSongs) }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { AppState.playTrack(song, AppState.relatedSongs) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
@@ -1302,11 +1345,12 @@ fun MetrolistPlayPauseButton(
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.92f
-            isHovered -> 1.08f
-            else -> 1f
-        },
+        targetValue =
+            when {
+                isPressed -> 0.92f
+                isHovered -> 1.08f
+                else -> 1f
+            },
         animationSpec = spring(dampingRatio = 0.75f),
     )
 
@@ -1315,10 +1359,11 @@ fun MetrolistPlayPauseButton(
     val shapeRadius = 24.dp
 
     Surface(
-        modifier = modifier
-            .size(width = width, height = height)
-            .scale(scale)
-            .hoverable(interactionSource),
+        modifier =
+            modifier
+                .size(width = width, height = height)
+                .scale(scale)
+                .hoverable(interactionSource),
         shape = RoundedCornerShape(shapeRadius),
         color = if (isHovered) colorScheme.primaryContainer.copy(alpha = 0.9f) else colorScheme.primaryContainer,
         onClick = onClick,
@@ -1378,11 +1423,12 @@ fun AnimatedControlIconButton(
     val isHovered by interactionSource.collectIsHoveredAsState()
 
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.85f
-            isHovered -> 1.15f
-            else -> 1f
-        },
+        targetValue =
+            when {
+                isPressed -> 0.85f
+                isHovered -> 1.15f
+                else -> 1f
+            },
     )
 
     IconButton(
@@ -1413,11 +1459,12 @@ fun PlayerSlider(
     // Matching Android's inactive track color
     val inactiveTrackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
 
-    val sliderColors = SliderDefaults.colors(
-        activeTrackColor = color,
-        thumbColor = color,
-        inactiveTrackColor = inactiveTrackColor,
-    )
+    val sliderColors =
+        SliderDefaults.colors(
+            activeTrackColor = color,
+            thumbColor = color,
+            inactiveTrackColor = inactiveTrackColor,
+        )
 
     when (style) {
         SliderStyle.WAVY -> {
@@ -1466,27 +1513,27 @@ fun PlayerSlider(
         else -> {
             // DEFAULT: vertical pill thumb with equal track thickness (matching Android BigSeekBar style)
             Box(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
+                modifier =
+                    modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    onValueChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    onValueChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                                },
+                                onDragEnd = { onValueChangeFinished() },
+                                onDragCancel = { onValueChangeFinished() },
+                            )
+                        }.pointerInput(Unit) {
+                            detectTapGestures { offset ->
                                 onValueChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                            },
-                            onHorizontalDrag = { change, _ ->
-                                onValueChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
-                            },
-                            onDragEnd = { onValueChangeFinished() },
-                            onDragCancel = { onValueChangeFinished() },
-                        )
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            onValueChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
-                            onValueChangeFinished()
-                        }
-                    },
+                                onValueChangeFinished()
+                            }
+                        },
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
@@ -1581,9 +1628,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     val displayProgress = if (isDragging) dragValue else extrapolatedProgress
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colorScheme.surfaceContainer),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(colorScheme.surfaceContainer),
     ) {
         val width = maxWidth
         val isWide = width > 900.dp
@@ -1592,9 +1640,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Progress bar at top with time displays on either side
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1608,9 +1657,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                 // Slider in the middle
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(4.dp),
                 ) {
                     PlayerSlider(
                         value = displayProgress,
@@ -1666,13 +1716,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     color = colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable(
-                                        enabled = artist.id != null,
-                                        indication = null,
-                                        interactionSource = remember { MutableInteractionSource() },
-                                    ) {
-                                        artist.id?.let { AppState.fetchArtistData(it) }
-                                    },
+                                    modifier =
+                                        Modifier.clickable(
+                                            enabled = artist.id != null,
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) {
+                                            artist.id?.let { AppState.fetchArtistData(it) }
+                                        },
                                 )
                                 if (idx < artists.lastIndex) {
                                     Text(
@@ -1737,22 +1788,44 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
                 val playPauseWeight by animateFloatAsState(
-                    targetValue = if (isPlayPausePressed) 2.2f else if (isBackPressed || isNextPressed) 1.2f else 1.8f,
+                    targetValue =
+                        if (isPlayPausePressed) {
+                            2.2f
+                        } else if (isBackPressed || isNextPressed) {
+                            1.2f
+                        } else {
+                            1.8f
+                        },
                     animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                 )
                 val backButtonWeight by animateFloatAsState(
-                    targetValue = if (isBackPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+                    targetValue =
+                        if (isBackPressed) {
+                            0.65f
+                        } else if (isPlayPausePressed) {
+                            0.35f
+                        } else {
+                            0.45f
+                        },
                     animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                 )
                 val nextButtonWeight by animateFloatAsState(
-                    targetValue = if (isNextPressed) 0.65f else if (isPlayPausePressed) 0.35f else 0.45f,
+                    targetValue =
+                        if (isNextPressed) {
+                            0.65f
+                        } else if (isPlayPausePressed) {
+                            0.35f
+                        } else {
+                            0.45f
+                        },
                     animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
                 )
 
                 Row(
-                    modifier = Modifier
-                        .width(280.dp)
-                        .wrapContentWidth(Alignment.CenterHorizontally),
+                    modifier =
+                        Modifier
+                            .width(280.dp)
+                            .wrapContentWidth(Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -1761,14 +1834,16 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         onClick = { AppState.skipPrevious() },
                         shape = RoundedCornerShape(28.dp),
                         interactionSource = backInteractionSource,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = colorScheme.surfaceContainerHighest,
-                            contentColor = colorScheme.onSurface,
-                        ),
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.surfaceContainerHighest,
+                                contentColor = colorScheme.onSurface,
+                            ),
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .height(52.dp)
-                            .weight(backButtonWeight),
+                        modifier =
+                            Modifier
+                                .height(52.dp)
+                                .weight(backButtonWeight),
                     ) {
                         Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
                     }
@@ -1776,25 +1851,28 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                     Spacer(Modifier.width(8.dp))
 
                     // Play/Pause - pill button with weight animation
-                    val playButtonShape = if (AppState.useRoundedRectPlayButton) {
-                        RoundedCornerShape(16.dp)
-                    } else {
-                        RoundedCornerShape(28.dp)
-                    }
+                    val playButtonShape =
+                        if (AppState.useRoundedRectPlayButton) {
+                            RoundedCornerShape(16.dp)
+                        } else {
+                            RoundedCornerShape(28.dp)
+                        }
 
                     FilledTonalButton(
                         onClick = { AppState.togglePlay() },
                         shape = playButtonShape,
                         interactionSource = playPauseInteractionSource,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = colorScheme.primary,
-                            contentColor = colorScheme.onPrimary,
-                        ),
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.primary,
+                                contentColor = colorScheme.onPrimary,
+                            ),
                         contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .height(56.dp)
-                            .widthIn(min = 160.dp)
-                            .weight(playPauseWeight),
+                        modifier =
+                            Modifier
+                                .height(56.dp)
+                                .widthIn(min = 160.dp)
+                                .weight(playPauseWeight),
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.Center,
@@ -1821,14 +1899,16 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         onClick = { AppState.skipNext() },
                         shape = RoundedCornerShape(28.dp),
                         interactionSource = nextInteractionSource,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = colorScheme.surfaceContainerHighest,
-                            contentColor = colorScheme.onSurface,
-                        ),
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colorScheme.surfaceContainerHighest,
+                                contentColor = colorScheme.onSurface,
+                            ),
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .height(52.dp)
-                            .weight(nextButtonWeight),
+                        modifier =
+                            Modifier
+                                .height(52.dp)
+                                .weight(nextButtonWeight),
                     ) {
                         Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
                     }
@@ -1863,9 +1943,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         if (isWide) {
                             var isVolumeHovered by remember { mutableStateOf(false) }
                             Box(
-                                modifier = Modifier
-                                    .onPointerEvent(PointerEventType.Enter) { isVolumeHovered = true }
-                                    .onPointerEvent(PointerEventType.Exit) { isVolumeHovered = false },
+                                modifier =
+                                    Modifier
+                                        .onPointerEvent(PointerEventType.Enter) { isVolumeHovered = true }
+                                        .onPointerEvent(PointerEventType.Exit) { isVolumeHovered = false },
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AnimatedVisibility(
@@ -1887,7 +1968,21 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         modifier = Modifier.size(32.dp),
                                     ) {
                                         Icon(
-                                            if (AppState.volume > 0.66f) MetrolistVolumeUpIcon else if (AppState.volume > 0.33f) MetrolistVolumeDownIcon else if (AppState.volume > 0f) MetrolistVolumeMuteIcon else MetrolistVolumeOffIcon,
+                                            if (AppState.volume >
+                                                0.66f
+                                            ) {
+                                                MetrolistVolumeUpIcon
+                                            } else if (AppState.volume >
+                                                0.33f
+                                            ) {
+                                                MetrolistVolumeDownIcon
+                                            } else if (AppState.volume >
+                                                0f
+                                            ) {
+                                                MetrolistVolumeMuteIcon
+                                            } else {
+                                                MetrolistVolumeOffIcon
+                                            },
                                             contentDescription = "Volume",
                                             tint = if (isVolumeHovered) colorScheme.primary else colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(20.dp),
@@ -1973,7 +2068,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                             RepeatMode.ONE -> Icons.Outlined.RepeatOne
                                         },
                                         contentDescription = "Repeat",
-                                        tint = if (AppState.repeatMode != RepeatMode.OFF) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        tint =
+                                            if (AppState.repeatMode !=
+                                                RepeatMode.OFF
+                                            ) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -2062,7 +2164,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun MediaDetailsDialog(song: SongItem?, onDismiss: () -> Unit) {
+private fun MediaDetailsDialog(
+    song: SongItem?,
+    onDismiss: () -> Unit,
+) {
     var playerResponse by remember { mutableStateOf<PlayerResponse?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
@@ -2091,10 +2196,11 @@ private fun MediaDetailsDialog(song: SongItem?, onDismiss: () -> Unit) {
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (isLoading) {
@@ -2166,7 +2272,10 @@ private fun MediaDetailsDialog(song: SongItem?, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DetailSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun DetailSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column {
         Text(
             title,
@@ -2176,9 +2285,10 @@ private fun DetailSection(title: String, content: @Composable ColumnScope.() -> 
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-            ),
+            colors =
+                CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                ),
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
@@ -2191,7 +2301,10 @@ private fun DetailSection(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
+private fun DetailRow(
+    label: String,
+    value: String,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

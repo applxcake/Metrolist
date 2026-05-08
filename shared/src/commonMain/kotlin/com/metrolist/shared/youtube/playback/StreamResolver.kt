@@ -15,5 +15,9 @@ interface StreamResolver {
         audioQuality: AudioQuality = AudioQuality.AUTO,
     ): PlaybackResource
 
-    fun reportPlaybackFailure(videoId: String, clientName: String?, responseCode: Int?) {}
+    fun reportPlaybackFailure(
+        videoId: String,
+        clientName: String?,
+        responseCode: Int?,
+    ) {}
 }

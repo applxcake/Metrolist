@@ -31,18 +31,41 @@ import java.util.concurrent.atomic.AtomicBoolean
 private val logger = LoggerFactory.getLogger("mpv explosion")
 
 interface LibC : Library {
-    fun setlocale(category: Int, locale: String): String
+    fun setlocale(
+        category: Int,
+        locale: String,
+    ): String
 }
 
 interface MpvLib : Library {
     fun mpv_create(): Pointer?
+
     fun mpv_initialize(handle: Pointer): Int
-    fun mpv_command(handle: Pointer, args: Array<String?>): Int
+
+    fun mpv_command(
+        handle: Pointer,
+        args: Array<String?>,
+    ): Int
+
     fun mpv_terminate_destroy(handle: Pointer)
-    fun mpv_set_property_string(handle: Pointer, name: String, value: String): Int
-    fun mpv_get_property_string(handle: Pointer, name: String): Pointer?
+
+    fun mpv_set_property_string(
+        handle: Pointer,
+        name: String,
+        value: String,
+    ): Int
+
+    fun mpv_get_property_string(
+        handle: Pointer,
+        name: String,
+    ): Pointer?
+
     fun mpv_free(data: Pointer)
-    fun mpv_wait_event(handle: Pointer, timeout: Double): Pointer
+
+    fun mpv_wait_event(
+        handle: Pointer,
+        timeout: Double,
+    ): Pointer
 
     companion object {
         private var loadedLib: MpvLib? = null
@@ -95,20 +118,31 @@ interface MpvLib : Library {
             val combinedPath = searchPaths.joinToString(File.pathSeparator)
             System.setProperty("jna.library.path", combinedPath)
 
-            val names = when {
-                osName.contains("win") -> listOf("libmpv-2", "mpv-2", "mpv")
-                osName.contains("mac") -> listOf("mpv")
-                osName.contains("linux") -> listOf(
-                    "libmpv.so",
-                    "libmpv.so.2",
-                    "libmpv.so.2.5.0",
-                    "mpv",
-                    "mpv.so.2",
-                    "mpv.so.1",
-                )
+            val names =
+                when {
+                    osName.contains("win") -> {
+                        listOf("libmpv-2", "mpv-2", "mpv")
+                    }
 
-                else -> listOf("mpv")
-            }
+                    osName.contains("mac") -> {
+                        listOf("mpv")
+                    }
+
+                    osName.contains("linux") -> {
+                        listOf(
+                            "libmpv.so",
+                            "libmpv.so.2",
+                            "libmpv.so.2.5.0",
+                            "mpv",
+                            "mpv.so.2",
+                            "mpv.so.1",
+                        )
+                    }
+
+                    else -> {
+                        listOf("mpv")
+                    }
+                }
 
             logger.info("loading the mpv lib!!11")
 
@@ -150,11 +184,12 @@ class MpvPlayer {
                     handle = lib.mpv_create()
                     handle?.let {
                         lib.mpv_set_property_string(it, "vo", "null")
-                        val aoList = when {
-                            System.getProperty("os.name").lowercase().contains("win") -> "wasapi,directsound,sdl2"
-                            System.getProperty("os.name").lowercase().contains("mac") -> "coreaudio,sdl2"
-                            else -> "pulse,pipewire,alsa,sdl2,jack"
-                        }
+                        val aoList =
+                            when {
+                                System.getProperty("os.name").lowercase().contains("win") -> "wasapi,directsound,sdl2"
+                                System.getProperty("os.name").lowercase().contains("mac") -> "coreaudio,sdl2"
+                                else -> "pulse,pipewire,alsa,sdl2,jack"
+                            }
                         val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
                         println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
 
@@ -281,7 +316,11 @@ class MpvPlayer {
         }
     }
 
-    private fun scheduleHeaderlessRetry(url: String, lib: MpvLib, h: Pointer) {
+    private fun scheduleHeaderlessRetry(
+        url: String,
+        lib: MpvLib,
+        h: Pointer,
+    ) {
         scope.launch {
             delay(1000)
             if (released.get()) return@launch

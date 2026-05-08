@@ -212,6 +212,7 @@ internal class EjsChallengeSolver(
                         "n" -> nMap.putAll(m)
                     }
                 }
+
                 else -> {
                     val err = resp["error"]?.jsonPrimitive?.contentOrNull ?: resp.toString()
                     YtLogger.w(TAG, "EJS request kind=$kind error: $err")

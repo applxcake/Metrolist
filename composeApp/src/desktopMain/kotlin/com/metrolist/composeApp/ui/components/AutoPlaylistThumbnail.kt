@@ -32,49 +32,63 @@ fun AutoPlaylistThumbnail(
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 160.dp,
 ) {
-    val (icon, iconTint, iconBackground) = when (iconIdentifier) {
-        "auto_playlist_icon_liked" -> Triple(
-            Icons.Filled.Favorite,
-            Color.White,
-            colorScheme.error,
-        )
+    val (icon, iconTint, iconBackground) =
+        when (iconIdentifier) {
+            "auto_playlist_icon_liked" -> {
+                Triple(
+                    Icons.Filled.Favorite,
+                    Color.White,
+                    colorScheme.error,
+                )
+            }
 
-        "auto_playlist_icon_downloaded" -> Triple(
-            Icons.Outlined.Download,
-            colorScheme.onSecondaryContainer,
-            colorScheme.secondaryContainer,
-        )
+            "auto_playlist_icon_downloaded" -> {
+                Triple(
+                    Icons.Outlined.Download,
+                    colorScheme.onSecondaryContainer,
+                    colorScheme.secondaryContainer,
+                )
+            }
 
-        "auto_playlist_icon_top50" -> Triple(
-            Icons.AutoMirrored.Outlined.TrendingUp,
-            colorScheme.onPrimaryContainer,
-            colorScheme.primaryContainer,
-        )
+            "auto_playlist_icon_top50" -> {
+                Triple(
+                    Icons.AutoMirrored.Outlined.TrendingUp,
+                    colorScheme.onPrimaryContainer,
+                    colorScheme.primaryContainer,
+                )
+            }
 
-        "auto_playlist_icon_uploaded" -> Triple(
-            Icons.Outlined.Backup,
-            colorScheme.onTertiaryContainer,
-            colorScheme.tertiaryContainer,
-        )
+            "auto_playlist_icon_uploaded" -> {
+                Triple(
+                    Icons.Outlined.Backup,
+                    colorScheme.onTertiaryContainer,
+                    colorScheme.tertiaryContainer,
+                )
+            }
 
-        "auto_playlist_icon_cached" -> Triple(
-            Icons.Outlined.Storage,
-            colorScheme.onSurfaceVariant,
-            colorScheme.surfaceVariant,
-        )
+            "auto_playlist_icon_cached" -> {
+                Triple(
+                    Icons.Outlined.Storage,
+                    colorScheme.onSurfaceVariant,
+                    colorScheme.surfaceVariant,
+                )
+            }
 
-        else -> Triple(
-            Icons.AutoMirrored.Outlined.QueueMusic,
-            colorScheme.onSurfaceVariant,
-            colorScheme.surfaceVariant,
-        )
-    }
+            else -> {
+                Triple(
+                    Icons.AutoMirrored.Outlined.QueueMusic,
+                    colorScheme.onSurfaceVariant,
+                    colorScheme.surfaceVariant,
+                )
+            }
+        }
 
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(12.dp))
-            .background(iconBackground),
+        modifier =
+            modifier
+                .size(size)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBackground),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

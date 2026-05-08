@@ -31,12 +31,13 @@ object LayoutConstants {
     }
 
     // Playlist display names - centralized mapping
-    val PLAYLIST_DISPLAY_NAMES = mapOf(
-        PlaylistTypes.TOP50 to "My Top 50",
-        PlaylistTypes.DOWNLOADED to "Downloaded",
-        PlaylistTypes.CACHED to "Cached",
-        PlaylistTypes.UPLOADED to "Uploaded",
-    )
+    val PLAYLIST_DISPLAY_NAMES =
+        mapOf(
+            PlaylistTypes.TOP50 to "My Top 50",
+            PlaylistTypes.DOWNLOADED to "Downloaded",
+            PlaylistTypes.CACHED to "Cached",
+            PlaylistTypes.UPLOADED to "Uploaded",
+        )
 
     // Navigation IDs
     object NavIds {

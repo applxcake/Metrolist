@@ -235,9 +235,7 @@ class PlayerViewModel(
         playerConnection.playNext(index)
     }
 
-    fun getQueueSongAt(index: Int): SongItem? {
-        return playerConnection.queueSongs.value.getOrNull(index)
-    }
+    fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
 
     fun loadLyrics(
         songId: String,
@@ -246,40 +244,49 @@ class PlayerViewModel(
         duration: Long,
         album: String? = null,
         providerOrder: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
-        enabledProviders: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder())
+        enabledProviders: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
             val orderStr = providerOrder
             val enabledStr = enabledProviders
-            
-            val order = com.metrolist.shared.api.lyrics.LyricsProviderRegistry.deserializeProviderOrder(orderStr)
-            val enabled = enabledStr.split(",").toSet()
-            
-            val providers = order.filter { it in enabled }.mapNotNull { name ->
-                com.metrolist.shared.model.LyricsProvider.entries.find { it.name.equals(name, ignoreCase = true) }
-            }
 
-            val result = lyricsRepository.getLyrics(
-                videoId = songId,
-                title = title,
-                artist = artist,
-                duration = duration,
-                album = album,
-                preferredProviders = providers.ifEmpty { listOf(com.metrolist.shared.model.LyricsProvider.YOUTUBE) }
-            )
+            val order =
+                com.metrolist.shared.api.lyrics.LyricsProviderRegistry
+                    .deserializeProviderOrder(orderStr)
+            val enabled = enabledStr.split(",").toSet()
+
+            val providers =
+                order.filter { it in enabled }.mapNotNull { name ->
+                    com.metrolist.shared.model.LyricsProvider.entries
+                        .find { it.name.equals(name, ignoreCase = true) }
+                }
+
+            val result =
+                lyricsRepository.getLyrics(
+                    videoId = songId,
+                    title = title,
+                    artist = artist,
+                    duration = duration,
+                    album = album,
+                    preferredProviders = providers.ifEmpty { listOf(com.metrolist.shared.model.LyricsProvider.YOUTUBE) },
+                )
 
             if (_uiState.value.currentSong?.id != songId) return@launch
 
-            val parsedLyrics = result?.lyrics?.let { com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(it) } ?: emptyList()
+            val parsedLyrics =
+                result?.lyrics?.let {
+                    com.metrolist.shared.api.lyrics.LyricsUtils
+                        .parseLyrics(it)
+                } ?: emptyList()
 
             _uiState.value =
                 _uiState.value.copy(
                     lyrics = parsedLyrics,
                     isLyricsLoading = false,
                     currentLyricLine = 0,
-                    lyricsProvider = result?.provider
+                    lyricsProvider = result?.provider,
                 )
         }
     }
@@ -288,7 +295,9 @@ class PlayerViewModel(
         val lyrics = _uiState.value.lyrics
         if (lyrics.isEmpty()) return
 
-        val lineIndex = com.metrolist.shared.api.lyrics.LyricsUtils.findCurrentLineIndex(lyrics, positionMs)
+        val lineIndex =
+            com.metrolist.shared.api.lyrics.LyricsUtils
+                .findCurrentLineIndex(lyrics, positionMs)
 
         if (lineIndex != _uiState.value.currentLyricLine) {
             _uiState.value = _uiState.value.copy(currentLyricLine = lineIndex)

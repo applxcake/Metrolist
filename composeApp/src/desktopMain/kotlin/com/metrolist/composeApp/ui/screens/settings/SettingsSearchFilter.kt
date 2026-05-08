@@ -21,7 +21,10 @@ val LocalSettingsSearchQuery = compositionLocalOf { "" }
  * If search query is empty, content is always shown.
  */
 @Composable
-fun SettingsSearchFilter(vararg keywords: String, content: @Composable () -> Unit) {
+fun SettingsSearchFilter(
+    vararg keywords: String,
+    content: @Composable () -> Unit,
+) {
     val searchQuery = LocalSettingsSearchQuery.current.lowercase()
 
     if (searchQuery.isEmpty()) {
@@ -29,9 +32,10 @@ fun SettingsSearchFilter(vararg keywords: String, content: @Composable () -> Uni
         return
     }
 
-    val matches = keywords.any { keyword ->
-        keyword.lowercase().contains(searchQuery) || searchQuery.contains(keyword.lowercase())
-    }
+    val matches =
+        keywords.any { keyword ->
+            keyword.lowercase().contains(searchQuery) || searchQuery.contains(keyword.lowercase())
+        }
 
     AnimatedVisibility(
         visible = matches,

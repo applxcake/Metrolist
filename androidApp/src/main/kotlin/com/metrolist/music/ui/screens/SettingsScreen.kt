@@ -291,11 +291,12 @@ private fun File.calculateDirectorySize(): Long {
     if (!exists()) return 0L
     var size = 0L
     listFiles()?.forEach { file ->
-        size += if (file.isDirectory) {
-            file.calculateDirectorySize()
-        } else {
-            file.length()
-        }
+        size +=
+            if (file.isDirectory) {
+                file.calculateDirectorySize()
+            } else {
+                file.length()
+            }
     }
     return size
 }

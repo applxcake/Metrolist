@@ -35,24 +35,22 @@ import java.awt.Cursor
 import kotlin.math.abs
 
 object LayoutUtils {
-
     @Composable
-    fun rememberExpansionProgress(sidebarWidth: Float): State<Float> {
-        return remember(sidebarWidth) {
+    fun rememberExpansionProgress(sidebarWidth: Float): State<Float> =
+        remember(sidebarWidth) {
             derivedStateOf {
                 (
                     (sidebarWidth - SideRailCollapsedWidth.value) /
                         (SideRailWidth.value - SideRailCollapsedWidth.value)
-                    ).coerceIn(0f, 1f)
+                ).coerceIn(0f, 1f)
             }
         }
-    }
 
     fun isSidebarExpanded(sidebarWidth: Float): Boolean = sidebarWidth > SideRailExpandThreshold.value
 
     @Composable
-    fun rememberVisibleNavItems(): State<List<com.metrolist.composeApp.state.NavItem>> {
-        return remember {
+    fun rememberVisibleNavItems(): State<List<com.metrolist.composeApp.state.NavItem>> =
+        remember {
             derivedStateOf {
                 if (AppState.isEditingSidebar) {
                     AppState.sidebarNavItems
@@ -61,29 +59,40 @@ object LayoutUtils {
                 }
             }
         }
-    }
 
     @Composable
     fun rememberPageKey(
         searchText: String,
         visibleItems: List<com.metrolist.composeApp.state.NavItem>,
         selectedNavIndex: Int,
-    ): State<String> {
-        return remember(
-            searchText, AppState.showSignIn, AppState.showIntegrations,
-            AppState.selectedLocalPlaylist, AppState.selectedArtistId,
-            AppState.selectedPlaylistId, AppState.selectedAlbumId,
-            AppState.searchSummaryPage, AppState.searchResultPage,
-            visibleItems, selectedNavIndex,
+    ): State<String> =
+        remember(
+            searchText,
+            AppState.showSignIn,
+            AppState.showIntegrations,
+            AppState.selectedLocalPlaylist,
+            AppState.selectedArtistId,
+            AppState.selectedPlaylistId,
+            AppState.selectedAlbumId,
+            AppState.searchSummaryPage,
+            AppState.searchResultPage,
+            visibleItems,
+            selectedNavIndex,
         ) {
             derivedStateOf {
                 when {
                     AppState.showSignIn -> LayoutConstants.PageKeys.SIGN_IN
+
                     AppState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
+
                     AppState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
+
                     AppState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
+
                     AppState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
+
                     AppState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
+
                     searchText.isNotEmpty() || AppState.searchSummaryPage != null ||
                         AppState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
 
@@ -91,31 +100,47 @@ object LayoutUtils {
                 }
             }
         }
-    }
 
     @Composable
     fun rememberCurrentTitle(
         visibleItems: List<com.metrolist.composeApp.state.NavItem>,
         selectedNavIndex: Int,
-    ): State<String> {
-        return remember(AppState.selectedLocalPlaylist, AppState.showIntegrations) {
+    ): State<String> =
+        remember(AppState.selectedLocalPlaylist, AppState.showIntegrations) {
             derivedStateOf {
                 when (AppState.selectedLocalPlaylist) {
-                    LayoutConstants.PlaylistTypes.TOP50 -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50]!!
-                    LayoutConstants.PlaylistTypes.DOWNLOADED -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED]!!
-                    LayoutConstants.PlaylistTypes.CACHED -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED]!!
-                    LayoutConstants.PlaylistTypes.UPLOADED -> LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED]!!
-                    else -> if (AppState.showIntegrations) {
-                        "Integrations"
-                    } else {
-                        visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
+                    LayoutConstants.PlaylistTypes.TOP50 -> {
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50]!!
+                    }
+
+                    LayoutConstants.PlaylistTypes.DOWNLOADED -> {
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED]!!
+                    }
+
+                    LayoutConstants.PlaylistTypes.CACHED -> {
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED]!!
+                    }
+
+                    LayoutConstants.PlaylistTypes.UPLOADED -> {
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED]!!
+                    }
+
+                    else -> {
+                        if (AppState.showIntegrations) {
+                            "Integrations"
+                        } else {
+                            visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
+                        }
                     }
                 }
             }
         }
-    }
 
-    fun clearNavigationAndReturn(mainTabIndex: Int? = null, clearSearch: () -> Unit = {}, clearFocus: () -> Unit = {}) {
+    fun clearNavigationAndReturn(
+        mainTabIndex: Int? = null,
+        clearSearch: () -> Unit = {},
+        clearFocus: () -> Unit = {},
+    ) {
         AppState.isExpanded = false
         AppState.showSignIn = false
         AppState.showSettings = false
@@ -143,66 +168,75 @@ fun SidebarDragHandle(
     var dragStartWidth by remember { mutableFloatStateOf(sidebarWidth) }
 
     Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(12.dp)
-            .offset(x = (-6).dp)
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        when (event.type) {
-                            PointerEventType.Enter -> isHovering = true
-                            PointerEventType.Exit -> isHovering = false
-                            else -> {}
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .width(12.dp)
+                .offset(x = (-6).dp)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Enter -> {
+                                    isHovering = true
+                                }
+
+                                PointerEventType.Exit -> {
+                                    isHovering = false
+                                }
+
+                                else -> {}
+                            }
                         }
                     }
-                }
-            }
-            .pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
-            .drawBehind {
-                if (isHovering) {
-                    val lineX = size.width / 2
-                    drawLine(
-                        color = colorScheme.primary,
-                        start = Offset(lineX, size.height * 0.3f),
-                        end = Offset(lineX, size.height * 0.7f),
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = {
-                        dragStartWidth = sidebarWidth
-                    },
-                    onDrag = { _, dragAmount ->
-                        dragStartWidth += dragAmount.x
-                        onWidthChange(
-                            dragStartWidth.coerceIn(
-                                SideRailCollapsedWidth.value,
-                                SideRailWidth.value,
-                            ),
+                }.pointerHoverIcon(PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR)))
+                .drawBehind {
+                    if (isHovering) {
+                        val lineX = size.width / 2
+                        drawLine(
+                            color = colorScheme.primary,
+                            start = Offset(lineX, size.height * 0.3f),
+                            end = Offset(lineX, size.height * 0.7f),
+                            strokeWidth = 2.dp.toPx(),
                         )
-                    },
-                    onDragEnd = {
-                        val snapThreshold = 15.dp.value
-                        onWidthChange(
-                            when {
-                                abs(dragStartWidth - SideRailCollapsedWidth.value) <= snapThreshold ->
-                                    SideRailCollapsedWidth.value
-
-                                abs(dragStartWidth - SideRailWidth.value) <= snapThreshold ->
-                                    SideRailWidth.value
-
-                                else -> dragStartWidth.coerceIn(
+                    }
+                }.pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = {
+                            dragStartWidth = sidebarWidth
+                        },
+                        onDrag = { _, dragAmount ->
+                            dragStartWidth += dragAmount.x
+                            onWidthChange(
+                                dragStartWidth.coerceIn(
                                     SideRailCollapsedWidth.value,
                                     SideRailWidth.value,
-                                )
-                            },
-                        )
-                    },
-                )
-            },
+                                ),
+                            )
+                        },
+                        onDragEnd = {
+                            val snapThreshold = 15.dp.value
+                            onWidthChange(
+                                when {
+                                    abs(dragStartWidth - SideRailCollapsedWidth.value) <= snapThreshold -> {
+                                        SideRailCollapsedWidth.value
+                                    }
+
+                                    abs(dragStartWidth - SideRailWidth.value) <= snapThreshold -> {
+                                        SideRailWidth.value
+                                    }
+
+                                    else -> {
+                                        dragStartWidth.coerceIn(
+                                            SideRailCollapsedWidth.value,
+                                            SideRailWidth.value,
+                                        )
+                                    }
+                                },
+                            )
+                        },
+                    )
+                },
     )
 }

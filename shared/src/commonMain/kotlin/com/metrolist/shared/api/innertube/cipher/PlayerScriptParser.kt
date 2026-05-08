@@ -32,7 +32,10 @@ object PlayerScriptParser {
     /**
      * Signature decipher: next split/join function after the n-transform that has distinct body.
      */
-    fun extractSigFunction(playerCode: String, nCode: String?): Pair<String?, String?> {
+    fun extractSigFunction(
+        playerCode: String,
+        nCode: String?,
+    ): Pair<String?, String?> {
         val matches = splitJoinFuncPattern.findAll(playerCode).toList()
         for (i in 1 until matches.size) {
             val functionName = matches[i].groupValues[1]
@@ -58,7 +61,10 @@ object PlayerScriptParser {
         return null to null
     }
 
-    private fun extractSplitJoinByIndex(playerCode: String, index: Int): Pair<String?, String?> {
+    private fun extractSplitJoinByIndex(
+        playerCode: String,
+        index: Int,
+    ): Pair<String?, String?> {
         val matches = splitJoinFuncPattern.findAll(playerCode).toList()
         if (matches.size <= index) return null to null
         val functionName = matches[index].groupValues[1]
@@ -106,7 +112,10 @@ object PlayerScriptParser {
         )
     }
 
-    private fun extractFunctionByName(playerCode: String, functionName: String): String? {
+    private fun extractFunctionByName(
+        playerCode: String,
+        functionName: String,
+    ): String? {
         val patterns =
             listOf(
                 Regex(
@@ -129,7 +138,10 @@ object PlayerScriptParser {
         return null
     }
 
-    private fun findFunctionEnd(code: String, startIdx: Int): Int {
+    private fun findFunctionEnd(
+        code: String,
+        startIdx: Int,
+    ): Int {
         var braceCount = 0
         var inString = false
         var stringChar: Char? = null
@@ -140,11 +152,16 @@ object PlayerScriptParser {
                     inString = true
                     stringChar = char
                 }
+
                 inString && char == stringChar && code.getOrNull(i - 1) != '\\' -> {
                     inString = false
                     stringChar = null
                 }
-                !inString && char == '{' -> braceCount++
+
+                !inString && char == '{' -> {
+                    braceCount++
+                }
+
                 !inString && char == '}' -> {
                     braceCount--
                     if (braceCount == 0) {

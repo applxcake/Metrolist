@@ -38,24 +38,25 @@ data class CachedSongEntry(
     val fileSize: Long,
     val cachedAt: Long,
 ) {
-    fun toSongItem(): SongItem = SongItem(
-        id = songId,
-        title = title,
-        artists =
-        listOf(
-            com.metrolist.shared.model
-                .ArtistTiny(id = null, name = artist),
-        ),
-        thumbnail =
-        thumbnailPath?.let {
-            java.io
-                .File(it)
-                .toURI()
-                .toString()
-        },
-        duration = null,
-        album = null,
-    )
+    fun toSongItem(): SongItem =
+        SongItem(
+            id = songId,
+            title = title,
+            artists =
+                listOf(
+                    com.metrolist.shared.model
+                        .ArtistTiny(id = null, name = artist),
+                ),
+            thumbnail =
+                thumbnailPath?.let {
+                    java.io
+                        .File(it)
+                        .toURI()
+                        .toString()
+                },
+            duration = null,
+            album = null,
+        )
 }
 
 enum class CacheStatus { IDLE, FETCHING_URL, DOWNLOADING, DONE, ERROR }
@@ -117,17 +118,19 @@ object SongCacheManager {
 
     fun getCachedSongIds(): Set<String> = getCacheIndex().filter { isSongCached(it.songId) }.map { it.songId }.toSet()
 
-    fun getCacheSizeBytes(): Long = getCacheIndex().sumOf { entry ->
-        val audioSize = File(entry.filePath).let { if (it.exists()) it.length() else 0L }
-        val thumbSize = entry.thumbnailPath?.let { File(it) }?.let { if (it.exists()) it.length() else 0L } ?: 0L
-        audioSize + thumbSize
-    }
+    fun getCacheSizeBytes(): Long =
+        getCacheIndex().sumOf { entry ->
+            val audioSize = File(entry.filePath).let { if (it.exists()) it.length() else 0L }
+            val thumbSize = entry.thumbnailPath?.let { File(it) }?.let { if (it.exists()) it.length() else 0L } ?: 0L
+            audioSize + thumbSize
+        }
 
     fun getCacheSizeMB(): Long = getCacheSizeBytes() / (1024 * 1024)
 
-    fun getCachedSongs(): List<CachedSongEntry> = getCacheIndex()
-        .filter { isSongCached(it.songId) }
-        .sortedByDescending { it.cachedAt }
+    fun getCachedSongs(): List<CachedSongEntry> =
+        getCacheIndex()
+            .filter { isSongCached(it.songId) }
+            .sortedByDescending { it.cachedAt }
 
     fun cacheSong(song: SongItem) {
         scope.launch {
@@ -316,9 +319,10 @@ object SongCacheManager {
         _cachedSongIds.value = getCachedSongIds()
     }
 
-    fun formatFileSize(bytes: Long): String = when {
-        bytes >= 1_048_576 -> "${"%.1f".format(bytes / 1_048_576.0)} MB"
-        bytes >= 1024 -> "${"%.0f".format(bytes / 1024.0)} KB"
-        else -> "$bytes B"
-    }
+    fun formatFileSize(bytes: Long): String =
+        when {
+            bytes >= 1_048_576 -> "${"%.1f".format(bytes / 1_048_576.0)} MB"
+            bytes >= 1024 -> "${"%.0f".format(bytes / 1024.0)} KB"
+            else -> "$bytes B"
+        }
 }

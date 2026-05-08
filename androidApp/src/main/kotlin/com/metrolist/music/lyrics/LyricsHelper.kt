@@ -11,7 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 object LyricsHelper {
-
     suspend fun getLyrics(
         context: Context,
         videoId: String,
@@ -19,11 +18,13 @@ object LyricsHelper {
         artist: String,
         duration: Int,
         album: String? = null,
-        preferredProviders: List<String> = LyricsProviderRegistry.getDefaultProviderOrder()
+        preferredProviders: List<String> = LyricsProviderRegistry.getDefaultProviderOrder(),
     ): List<LyricsEntry> {
-        val providers = LyricsProviderRegistry.getOrderedProviders(
-            LyricsProviderRegistry.serializeProviderOrder(preferredProviders)
-        ).filter { it.isEnabled(context) }
+        val providers =
+            LyricsProviderRegistry
+                .getOrderedProviders(
+                    LyricsProviderRegistry.serializeProviderOrder(preferredProviders),
+                ).filter { it.isEnabled(context) }
 
         for (provider in providers) {
             try {
@@ -47,39 +48,45 @@ object LyricsHelper {
         artist: String,
         duration: Int,
         album: String? = null,
-        preferredProviders: List<String> = LyricsProviderRegistry.getDefaultProviderOrder()
-    ): List<List<LyricsEntry>> = coroutineScope {
-        val providers = LyricsProviderRegistry.getOrderedProviders(
-            LyricsProviderRegistry.serializeProviderOrder(preferredProviders)
-        ).filter { it.isEnabled(context) }
+        preferredProviders: List<String> = LyricsProviderRegistry.getDefaultProviderOrder(),
+    ): List<List<LyricsEntry>> =
+        coroutineScope {
+            val providers =
+                LyricsProviderRegistry
+                    .getOrderedProviders(
+                        LyricsProviderRegistry.serializeProviderOrder(preferredProviders),
+                    ).filter { it.isEnabled(context) }
 
-        val results = mutableListOf<List<LyricsEntry>>()
+            val results = mutableListOf<List<LyricsEntry>>()
 
-        // Get lyrics from all providers concurrently
-        val jobs = providers.map { provider ->
-            async {
-                try {
-                    val lyricsText = provider.getLyrics(videoId, title, artist, duration, album).getOrNull()
-                    if (!lyricsText.isNullOrBlank()) {
-                        parseLyrics(lyricsText)
-                    } else null
-                } catch (e: Exception) {
-                    null
+            // Get lyrics from all providers concurrently
+            val jobs =
+                providers.map { provider ->
+                    async {
+                        try {
+                            val lyricsText = provider.getLyrics(videoId, title, artist, duration, album).getOrNull()
+                            if (!lyricsText.isNullOrBlank()) {
+                                parseLyrics(lyricsText)
+                            } else {
+                                null
+                            }
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                }
+
+            jobs.forEach { job ->
+                val lyrics = job.await()
+                if (lyrics != null && lyrics.isNotEmpty()) {
+                    results.add(lyrics)
                 }
             }
+
+            return@coroutineScope results
         }
 
-        jobs.forEach { job ->
-            val lyrics = job.await()
-            if (lyrics != null && lyrics.isNotEmpty()) {
-                results.add(lyrics)
-            }
-        }
-
-        return@coroutineScope results
-    }
-
-    fun parseLyrics(lyricsText: String): List<LyricsEntry> {
-        return com.metrolist.shared.api.lyrics.LyricsUtils.parseLyrics(lyricsText)
-    }
+    fun parseLyrics(lyricsText: String): List<LyricsEntry> =
+        com.metrolist.shared.api.lyrics.LyricsUtils
+            .parseLyrics(lyricsText)
 }

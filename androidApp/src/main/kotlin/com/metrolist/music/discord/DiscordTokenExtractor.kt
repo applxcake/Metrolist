@@ -49,7 +49,7 @@ private const val TAG = "DiscordTokenExtractor"
 @Composable
 fun DiscordLoginDialog(
     onDismiss: () -> Unit,
-    onTokenCaptured: (String) -> Unit
+    onTokenCaptured: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val tokenManager = remember { DiscordTokenManager(context) }
@@ -57,27 +57,29 @@ fun DiscordLoginDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false
-        )
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+            ),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface
+            color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = "Login to Discord",
-                        style = MaterialTheme.typography.headlineSmall
+                        style = MaterialTheme.typography.headlineSmall,
                     )
                 }
 
@@ -85,17 +87,19 @@ fun DiscordLoginDialog(
 
                 AndroidView(
                     factory = { ctx ->
-                        val webView = createDiscordWebView(
-                            ctx,
-                            onTokenCaptured,
-                            { _ -> }
-                        )
+                        val webView =
+                            createDiscordWebView(
+                                ctx,
+                                onTokenCaptured,
+                                { _ -> },
+                            )
                         webViewRef = webView
                         webView
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                 )
 
                 DisposableEffect(Unit) {
@@ -125,14 +129,14 @@ fun DiscordLoginDialog(
                     Text(
                         text = "If the page stays blank, cancel and use the token input option in settings instead.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(Modifier.height(16.dp))
 
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.align(Alignment.End)
+                        modifier = Modifier.align(Alignment.End),
                     ) {
                         Text("Cancel")
                     }
@@ -146,7 +150,7 @@ fun DiscordLoginDialog(
 private fun createDiscordWebView(
     context: Context,
     onTokenCaptured: (String) -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
 ): WebView {
     CookieManager.getInstance().removeAllCookies(null)
     CookieManager.getInstance().flush()
@@ -155,108 +159,128 @@ private fun createDiscordWebView(
     } catch (_: Exception) {
     }
 
-    val webView = WebView(context).apply {
-        layoutParams = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
+    val webView =
+        WebView(context).apply {
+            layoutParams =
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
 
-        clearCache(true)
-        clearHistory()
-        clearFormData()
+            clearCache(true)
+            clearHistory()
+            clearFormData()
 
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.cacheMode = WebSettings.LOAD_NO_CACHE
-        settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
-        settings.setSupportZoom(false)
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.setSupportZoom(false)
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.userAgentString =
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-        addJavascriptInterface(
-            object {
-                @android.webkit.JavascriptInterface
-                fun onTokenCaptured(token: String) {
-                    val cleaned = token.trim().removeSurrounding("\"")
-                    if (DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
-                        post { onTokenCaptured(cleaned) }
-                    } else {
-                        post { onError("Invalid token format") }
+            addJavascriptInterface(
+                object {
+                    @android.webkit.JavascriptInterface
+                    fun onTokenCaptured(token: String) {
+                        val cleaned = token.trim().removeSurrounding("\"")
+                        if (DiscordTokenManager.hasBasicTokenStructure(cleaned)) {
+                            post { onTokenCaptured(cleaned) }
+                        } else {
+                            post { onError("Invalid token format") }
+                        }
+                    }
+                },
+                "Android",
+            )
+
+            webChromeClient =
+                object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(cm: android.webkit.ConsoleMessage?): Boolean {
+                        cm?.let { Timber.tag(TAG).d("WebView Console: ${it.message()}") }
+                        return true
                     }
                 }
-            },
-            "Android"
-        )
 
-        webChromeClient = object : android.webkit.WebChromeClient() {
-            override fun onConsoleMessage(cm: android.webkit.ConsoleMessage?): Boolean {
-                cm?.let { Timber.tag(TAG).d("WebView Console: ${it.message()}") }
-                return true
-            }
+            webViewClient =
+                object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest,
+                    ): Boolean {
+                        val url = request.url.toString()
+                        Timber.tag(TAG).d("Navigating to: $url")
+                        if (url.contains("/app") || url.contains("/channels")) {
+                            injectTokenScript(view)
+                        }
+                        return false
+                    }
+
+                    override fun onPageFinished(
+                        view: WebView,
+                        url: String?,
+                    ) {
+                        Timber.tag(TAG).d("Page finished: $url")
+                        if (url?.contains("/app") == true || url?.contains("/channels") == true) {
+                            injectTokenScript(view)
+                        }
+                    }
+
+                    override fun onReceivedSslError(
+                        view: WebView,
+                        handler: SslErrorHandler,
+                        error: SslError,
+                    ) {
+                        Timber.tag(TAG).w("SSL error: ${error.primaryError} for ${error.url}")
+                        handler.cancel()
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView,
+                        request: WebResourceRequest,
+                        error: WebResourceError,
+                    ) {
+                        if (request.isForMainFrame) {
+                            Timber.tag(TAG).e("WebView error ${error.errorCode}: ${error.description} at ${request.url}")
+                        }
+                    }
+
+                    private fun injectTokenScript(view: WebView) {
+                        val script =
+                            """
+                            (function() {
+                                try {
+                                    var token = localStorage.getItem('token');
+                                    if (token) {
+                                        token = token.replace(/^"|"$/g, '');
+                                        Android.onTokenCaptured(token);
+                                        return;
+                                    }
+                                } catch(e) { console.log('Token check failed: ' + e); }
+
+                                var origOpen = XMLHttpRequest.prototype.open;
+                                var origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+
+                                XMLHttpRequest.prototype.open = function() {
+                                    this._method = arguments[0];
+                                    origOpen.apply(this, arguments);
+                                };
+
+                                XMLHttpRequest.prototype.setRequestHeader = function(header, value) {
+                                    if (header.toLowerCase() === 'authorization') {
+                                        Android.onTokenCaptured(value);
+                                    }
+                                    origSetHeader.apply(this, arguments);
+                                };
+                            })();
+                            """.trimIndent()
+                        view.evaluateJavascript(script, null)
+                    }
+                }
+
+            loadUrl("https://discord.com/login")
         }
-
-        webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val url = request.url.toString()
-                Timber.tag(TAG).d("Navigating to: $url")
-                if (url.contains("/app") || url.contains("/channels")) {
-                    injectTokenScript(view)
-                }
-                return false
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                Timber.tag(TAG).d("Page finished: $url")
-                if (url?.contains("/app") == true || url?.contains("/channels") == true) {
-                    injectTokenScript(view)
-                }
-            }
-
-            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-                Timber.tag(TAG).w("SSL error: ${error.primaryError} for ${error.url}")
-                handler.cancel()
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) {
-                    Timber.tag(TAG).e("WebView error ${error.errorCode}: ${error.description} at ${request.url}")
-                }
-            }
-
-            private fun injectTokenScript(view: WebView) {
-                val script = """
-                    (function() {
-                        try {
-                            var token = localStorage.getItem('token');
-                            if (token) {
-                                token = token.replace(/^"|"$/g, '');
-                                Android.onTokenCaptured(token);
-                                return;
-                            }
-                        } catch(e) { console.log('Token check failed: ' + e); }
-
-                        var origOpen = XMLHttpRequest.prototype.open;
-                        var origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
-
-                        XMLHttpRequest.prototype.open = function() {
-                            this._method = arguments[0];
-                            origOpen.apply(this, arguments);
-                        };
-
-                        XMLHttpRequest.prototype.setRequestHeader = function(header, value) {
-                            if (header.toLowerCase() === 'authorization') {
-                                Android.onTokenCaptured(value);
-                            }
-                            origSetHeader.apply(this, arguments);
-                        };
-                    })();
-                """.trimIndent()
-                view.evaluateJavascript(script, null)
-            }
-        }
-
-        loadUrl("https://discord.com/login")
-    }
     return webView
 }

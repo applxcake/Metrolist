@@ -32,7 +32,6 @@ import androidx.compose.ui.window.PopupProperties
 import com.metrolist.music.R
 import com.metrolist.shared.db.entities.SongWithStats
 
-
 @Composable
 fun SongSelectDropdown(
     titleT: String,
@@ -44,10 +43,10 @@ fun SongSelectDropdown(
     var textFieldWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
-
-    val filteredSongs = songs.filter { song ->
-        song.title.contains(searchText, ignoreCase = true)
-    }
+    val filteredSongs =
+        songs.filter { song ->
+            song.title.contains(searchText, ignoreCase = true)
+        }
 
     val maxItemsShown = 75
     val visibleSongs = filteredSongs.take(maxItemsShown)
@@ -63,11 +62,12 @@ fun SongSelectDropdown(
                     selectedSong.value = null
                 },
                 label = { Text(titleT) },
-                modifier = Modifier
-                    .weight(1f)
-                    .onGloballyPositioned { coordinates ->
-                        textFieldWidthPx = coordinates.size.width
-                    }
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .onGloballyPositioned { coordinates ->
+                            textFieldWidthPx = coordinates.size.width
+                        },
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -77,12 +77,13 @@ fun SongSelectDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.width(with(density) { textFieldWidthPx.toDp() }),
-            properties = PopupProperties(focusable = false)
+            properties = PopupProperties(focusable = false),
         ) {
             Column(
-                modifier = Modifier
-                    .heightIn(max = 160.dp) // the scroll "box"
-                    .verticalScroll(rememberScrollState())
+                modifier =
+                    Modifier
+                        .heightIn(max = 160.dp) // the scroll "box"
+                        .verticalScroll(rememberScrollState()),
             ) {
                 visibleSongs.forEach { song ->
                     val scrollState = rememberScrollState()
@@ -93,7 +94,7 @@ fun SongSelectDropdown(
                             expanded = false
                         },
                         text = {
-                            Row (modifier = Modifier.horizontalScroll(scrollState)) {
+                            Row(modifier = Modifier.horizontalScroll(scrollState)) {
                                 Text(
                                     text = song.title,
                                     maxLines = 1,
@@ -105,12 +106,12 @@ fun SongSelectDropdown(
                                         text = it,
                                         maxLines = 1,
                                         color = androidx.compose.ui.graphics.Color.Gray,
-                                        overflow = TextOverflow.Ellipsis // Highly recommended for multi-artist names
+                                        overflow = TextOverflow.Ellipsis, // Highly recommended for multi-artist names
                                     )
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
@@ -120,13 +121,14 @@ fun SongSelectDropdown(
                         enabled = false,
                         text = {
                             Text(
-                                text = stringResource(
-                                    R.string.song_dropdown_more_results,
-                                    remainingCount,
-                                ),
+                                text =
+                                    stringResource(
+                                        R.string.song_dropdown_more_results,
+                                        remainingCount,
+                                    ),
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }

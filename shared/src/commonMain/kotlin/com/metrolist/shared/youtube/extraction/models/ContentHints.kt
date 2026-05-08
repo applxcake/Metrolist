@@ -13,17 +13,19 @@ private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
 fun SongItem.toContentHints(): ContentHints {
     val normalizedType = musicVideoType?.uppercase()
 
-    val kidsHint = when {
-        normalizedType?.contains("KIDS") == true -> true
-        normalizedType?.contains("YTKIDS") == true -> true
-        else -> null
-    }
+    val kidsHint =
+        when {
+            normalizedType?.contains("KIDS") == true -> true
+            normalizedType?.contains("YTKIDS") == true -> true
+            else -> null
+        }
 
-    val liveHint = when {
-        normalizedType?.contains("LIVE") == true -> true
-        LIVE_WORD_REGEX.containsMatchIn(title) -> true
-        else -> null
-    }
+    val liveHint =
+        when {
+            normalizedType?.contains("LIVE") == true -> true
+            LIVE_WORD_REGEX.containsMatchIn(title) -> true
+            else -> null
+        }
 
     return ContentHints(
         isExplicit = isExplicit,

@@ -65,11 +65,12 @@ class ScrobbleManager(
             return
         }
         scrobbleTimerStartedAt = System.currentTimeMillis()
-        scrobbleJob = scope.launch {
-            delay(scrobbleRemainingMillis)
-            scrobbleSong(song)
-            scrobbleJob = null
-        }
+        scrobbleJob =
+            scope.launch {
+                delay(scrobbleRemainingMillis)
+                scrobbleSong(song)
+                scrobbleJob = null
+            }
     }
 
     private fun pauseScrobbleTimer() {
@@ -86,11 +87,12 @@ class ScrobbleManager(
         if (scrobbleRemainingMillis <= 0) return
         scrobbleJob?.cancel()
         scrobbleTimerStartedAt = System.currentTimeMillis()
-        scrobbleJob = scope.launch {
-            delay(scrobbleRemainingMillis)
-            scrobbleSong(song)
-            scrobbleJob = null
-        }
+        scrobbleJob =
+            scope.launch {
+                delay(scrobbleRemainingMillis)
+                scrobbleSong(song)
+                scrobbleJob = null
+            }
     }
 
     private fun stopScrobbleTimer() {
@@ -126,7 +128,10 @@ class ScrobbleManager(
         }
     }
 
-    fun onPlayerStateChanged(isPlaying: Boolean, song: SongItem?) {
+    fun onPlayerStateChanged(
+        isPlaying: Boolean,
+        song: SongItem?,
+    ) {
         if (song == null) {
             onSongStop()
             return

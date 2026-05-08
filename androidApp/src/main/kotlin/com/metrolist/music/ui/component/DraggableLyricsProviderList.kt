@@ -48,13 +48,14 @@ fun DraggableLyricsProviderList(
 ) {
     val lazyListState = rememberLazyListState()
     var hasDragged by remember { mutableStateOf(false) }
-    val reorderableState = rememberReorderableLazyListState(
-        lazyListState = lazyListState,
-    ) { from, to ->
-        val movedItem = items.removeAt(from.index)
-        items.add(to.index, movedItem)
-        hasDragged = true
-    }
+    val reorderableState =
+        rememberReorderableLazyListState(
+            lazyListState = lazyListState,
+        ) { from, to ->
+            val movedItem = items.removeAt(from.index)
+            items.add(to.index, movedItem)
+            hasDragged = true
+        }
 
     LaunchedEffect(reorderableState.isAnyItemDragging) {
         if (!reorderableState.isAnyItemDragging && hasDragged) {
@@ -69,23 +70,25 @@ fun DraggableLyricsProviderList(
     ) {
         itemsIndexed(
             items,
-            key = { _, item -> item.id }
+            key = { _, item -> item.id },
         ) { _, item ->
             ReorderableItem(
                 state = reorderableState,
                 key = item.id,
             ) {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

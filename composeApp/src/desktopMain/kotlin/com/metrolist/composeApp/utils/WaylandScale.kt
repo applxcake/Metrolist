@@ -48,40 +48,45 @@ object WaylandScale {
         return 1.0f
     }
 
-    private fun readKWinConfigScale(): Float? {
-        return try {
+    private fun readKWinConfigScale(): Float? =
+        try {
             val kwinrc = File(System.getProperty("user.home"), ".config/kwinrc")
             if (kwinrc.exists()) {
                 val content = kwinrc.readText()
                 val scaleRegex = """^\s*Scale\s*=\s*(\d+)""".toRegex(RegexOption.MULTILINE)
-                scaleRegex.find(content)?.groupValues?.get(1)?.toFloatOrNull()
+                scaleRegex
+                    .find(content)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toFloatOrNull()
             } else {
                 null
             }
         } catch (_: Exception) {
             null
         }
-    }
 
-    private fun runCommand(vararg cmd: String): String? {
-        return try {
-            val process = ProcessBuilder(*cmd)
-                .redirectErrorStream(true)
-                .start()
+    private fun runCommand(vararg cmd: String): String? =
+        try {
+            val process =
+                ProcessBuilder(*cmd)
+                    .redirectErrorStream(true)
+                    .start()
             val output = process.inputStream.bufferedReader().use { it.readText() }
             process.waitFor()
             output
         } catch (_: Exception) {
             null
         }
-    }
 
     private fun detectScaleFromKScreen(): Float? {
-        val output = runCommand("/usr/bin/kscreen-doctor")
-            ?: runCommand("kscreen-doctor")
+        val output =
+            runCommand("/usr/bin/kscreen-doctor")
+                ?: runCommand("kscreen-doctor")
         return output?.let {
             val scaleRegex = """Scale:\s*(\d+)""".toRegex()
-            scaleRegex.findAll(it)
+            scaleRegex
+                .findAll(it)
                 .map { match -> match.groupValues[1].toFloatOrNull() }
                 .filterNotNull()
                 .maxOrNull()
@@ -89,11 +94,13 @@ object WaylandScale {
     }
 
     private fun detectScaleFromWlrRandr(): Float? {
-        val output = runCommand("/usr/bin/wlr-randr")
-            ?: runCommand("wlr-randr")
+        val output =
+            runCommand("/usr/bin/wlr-randr")
+                ?: runCommand("wlr-randr")
         return output?.let {
             val scaleRegex = """scale:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex.findAll(it)
+            scaleRegex
+                .findAll(it)
                 .map { match -> match.groupValues[1].toFloatOrNull() }
                 .filterNotNull()
                 .maxOrNull()
@@ -101,11 +108,13 @@ object WaylandScale {
     }
 
     private fun detectScaleFromSway(): Float? {
-        val output = runCommand("/usr/bin/swaymsg", "-t", "get_outputs")
-            ?: runCommand("swaymsg", "-t", "get_outputs")
+        val output =
+            runCommand("/usr/bin/swaymsg", "-t", "get_outputs")
+                ?: runCommand("swaymsg", "-t", "get_outputs")
         return output?.let {
             val scaleRegex = """"scale"\s*:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex.findAll(it)
+            scaleRegex
+                .findAll(it)
                 .map { match -> match.groupValues[1].toFloatOrNull() }
                 .filterNotNull()
                 .maxOrNull()
@@ -113,11 +122,13 @@ object WaylandScale {
     }
 
     private fun detectScaleFromHyprctl(): Float? {
-        val output = runCommand("/usr/bin/hyprctl", "monitors")
-            ?: runCommand("hyprctl", "monitors")
+        val output =
+            runCommand("/usr/bin/hyprctl", "monitors")
+                ?: runCommand("hyprctl", "monitors")
         return output?.let {
             val scaleRegex = """scale:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex.findAll(it)
+            scaleRegex
+                .findAll(it)
                 .map { match -> match.groupValues[1].toFloatOrNull() }
                 .filterNotNull()
                 .maxOrNull()
@@ -125,24 +136,30 @@ object WaylandScale {
     }
 
     private fun detectScaleFromGnome(): Float? {
-        val output = runCommand(
-            "/usr/bin/gdbus", "call",
-            "--session",
-            "--dest", "org.gnome.Mutter.DisplayConfig",
-            "--object-path", "/org/gnome/Mutter/DisplayConfig",
-            "--method", "org.gnome.Mutter.DisplayConfig.GetCurrentState",
-        )
+        val output =
+            runCommand(
+                "/usr/bin/gdbus",
+                "call",
+                "--session",
+                "--dest",
+                "org.gnome.Mutter.DisplayConfig",
+                "--object-path",
+                "/org/gnome/Mutter/DisplayConfig",
+                "--method",
+                "org.gnome.Mutter.DisplayConfig.GetCurrentState",
+            )
         return output?.let {
             val scaleRegex = """'scale',\s*<(\d+)>""".toRegex()
-            scaleRegex.findAll(it)
+            scaleRegex
+                .findAll(it)
                 .map { match -> match.groupValues[1].toFloatOrNull() }
                 .filterNotNull()
                 .maxOrNull()
         }
     }
 
-    private fun getScaleFromAWT(): Float? {
-        return try {
+    private fun getScaleFromAWT(): Float? =
+        try {
             val toolkit = java.awt.Toolkit.getDefaultToolkit()
             val ge = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
             val gd = ge.defaultScreenDevice
@@ -152,7 +169,6 @@ object WaylandScale {
         } catch (_: Exception) {
             null
         }
-    }
 
     private fun getScaleFromEnv(): Float? {
         val envVars = listOf("GDK_SCALE", "XDG_SCALE", "QT_SCALE_FACTOR")

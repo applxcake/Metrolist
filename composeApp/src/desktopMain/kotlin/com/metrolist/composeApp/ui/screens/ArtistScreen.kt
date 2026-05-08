@@ -122,28 +122,32 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                     Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
                         // Check cached banner first to prevent flashing and ensure priority
                         val cachedBanner = artistInfo?.id?.let { AppState.artistBannerCache[it] }
-                        val bannerUrl = if (cachedBanner != null) {
-                            // Always prioritize cached banner from non-YouTube sources
-                            cachedBanner
-                        } else {
-                            when (AppState.artistBannerSource) {
-                                ArtistSource.YOUTUBE -> artistInfo?.banner ?: artistInfo?.thumbnail
-                                ArtistSource.ITUNES -> {
-                                    val itunesUrl = AppState.artistPhotos.find { it.source == "iTunes" }?.url
-                                    itunesUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
-                                }
+                        val bannerUrl =
+                            if (cachedBanner != null) {
+                                // Always prioritize cached banner from non-YouTube sources
+                                cachedBanner
+                            } else {
+                                when (AppState.artistBannerSource) {
+                                    ArtistSource.YOUTUBE -> {
+                                        artistInfo?.banner ?: artistInfo?.thumbnail
+                                    }
 
-                                ArtistSource.LASTFM -> {
-                                    val lastfmUrl = AppState.selectedLastFmPhotoUrl
-                                    lastfmUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
-                                }
+                                    ArtistSource.ITUNES -> {
+                                        val itunesUrl = AppState.artistPhotos.find { it.source == "iTunes" }?.url
+                                        itunesUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
+                                    }
 
-                                ArtistSource.CUSTOM -> {
-                                    // Custom source fallback to YouTube
-                                    artistInfo?.banner ?: artistInfo?.thumbnail
+                                    ArtistSource.LASTFM -> {
+                                        val lastfmUrl = AppState.selectedLastFmPhotoUrl
+                                        lastfmUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
+                                    }
+
+                                    ArtistSource.CUSTOM -> {
+                                        // Custom source fallback to YouTube
+                                        artistInfo?.banner ?: artistInfo?.thumbnail
+                                    }
                                 }
                             }
-                        }
 
                         Crossfade(
                             targetState = bannerUrl,
@@ -164,37 +168,42 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                         // Gradient overlay
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            colorScheme.background.copy(alpha = 0.7f),
-                                            colorScheme.background,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors =
+                                                listOf(
+                                                    Color.Transparent,
+                                                    colorScheme.background.copy(alpha = 0.7f),
+                                                    colorScheme.background,
+                                                ),
+                                            startY = 200f,
                                         ),
-                                        startY = 200f,
                                     ),
-                                ),
                         )
 
                         IconButton(
                             onClick = { AppState.selectedArtistId = null },
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = colorScheme.surface.copy(alpha = 0.5f),
-                                contentColor = colorScheme.onSurface,
-                            ),
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 12.dp, top = 60.dp),
+                            colors =
+                                IconButtonDefaults.iconButtonColors(
+                                    containerColor = colorScheme.surface.copy(alpha = 0.5f),
+                                    contentColor = colorScheme.onSurface,
+                                ),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 12.dp, top = 60.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                         }
 
                         Column(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(horizontal = 32.dp, vertical = 24.dp),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 32.dp, vertical = 24.dp),
                         ) {
                             Text(
                                 text = artistInfo?.title ?: "Unknown Artist",
@@ -222,13 +231,15 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 if (AppState.isSignedIn) {
                                     OutlinedButton(
                                         onClick = { AppState.toggleArtistSubscription() },
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (isSubscribed) {
-                                                colorScheme.primaryContainer.copy(alpha = 0.85f)
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                        ),
+                                        colors =
+                                            ButtonDefaults.outlinedButtonColors(
+                                                containerColor =
+                                                    if (isSubscribed) {
+                                                        colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                                    } else {
+                                                        Color.Transparent
+                                                    },
+                                            ),
                                         shape = RoundedCornerShape(50),
                                         modifier = Modifier.height(40.dp),
                                     ) {
@@ -259,25 +270,27 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 IconButton(
                                     onClick = { AppState.shuffleArtistSongs() },
                                     enabled = hasSongs,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (hasSongs) {
-                                                colorScheme.secondaryContainer
-                                            } else {
-                                                colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                            },
-                                        ),
+                                    modifier =
+                                        Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (hasSongs) {
+                                                    colorScheme.secondaryContainer
+                                                } else {
+                                                    colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                                },
+                                            ),
                                 ) {
                                     Icon(
                                         Icons.Default.Shuffle,
                                         null,
-                                        tint = if (hasSongs) {
-                                            colorScheme.onSecondaryContainer
-                                        } else {
-                                            colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                        },
+                                        tint =
+                                            if (hasSongs) {
+                                                colorScheme.onSecondaryContainer
+                                            } else {
+                                                colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                            },
                                     )
                                 }
                             }
@@ -305,9 +318,10 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     if (AppState.artistPhotos.size > 3) {
                                         TextButton(
                                             onClick = { showAllPhotosFullScreen = true },
-                                            colors = ButtonDefaults.textButtonColors(
-                                                contentColor = colorScheme.primary,
-                                            ),
+                                            colors =
+                                                ButtonDefaults.textButtonColors(
+                                                    contentColor = colorScheme.primary,
+                                                ),
                                         ) {
                                             Text("Show All", style = MaterialTheme.typography.labelMedium)
                                         }
@@ -319,30 +333,39 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 items(AppState.artistPhotos) { photo ->
-                                    val isBanner = when (photo.source) {
-                                        "Last.fm" -> photo.url == AppState.selectedLastFmPhotoUrl
-                                        "iTunes" ->
-                                            AppState.artistBannerSource == ArtistSource.ITUNES &&
-                                                AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
+                                    val isBanner =
+                                        when (photo.source) {
+                                            "Last.fm" -> {
+                                                photo.url == AppState.selectedLastFmPhotoUrl
+                                            }
 
-                                        else -> false
-                                    }
+                                            "iTunes" -> {
+                                                AppState.artistBannerSource == ArtistSource.ITUNES &&
+                                                    AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
+                                            }
+
+                                            else -> {
+                                                false
+                                            }
+                                        }
 
                                     // Show checkmark only when recently manually selected (not during auto-cycle)
-                                    val showCheckmark = !AppState.lastFmPhotoAutoCycle &&
-                                        photo.url == AppState.recentlySelectedPhotoUrl
+                                    val showCheckmark =
+                                        !AppState.lastFmPhotoAutoCycle &&
+                                            photo.url == AppState.recentlySelectedPhotoUrl
 
                                     Box(
-                                        modifier = Modifier
-                                            .size(120.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colorScheme.surfaceVariant)
-                                            .clickable {
-                                                when (photo.source) {
-                                                    "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
-                                                    "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
-                                                }
-                                            },
+                                        modifier =
+                                            Modifier
+                                                .size(120.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(colorScheme.surfaceVariant)
+                                                .clickable {
+                                                    when (photo.source) {
+                                                        "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
+                                                        "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
+                                                    }
+                                                },
                                     ) {
                                         AsyncImage(
                                             url = photo.url,
@@ -359,11 +382,14 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         if (photo.source != "Last.fm") {
                                             Text(
                                                 photo.source,
-                                                modifier = Modifier.align(Alignment.BottomStart).padding(4.dp)
-                                                    .background(
-                                                        Color.Black.copy(alpha = 0.6f),
-                                                        RoundedCornerShape(4.dp),
-                                                    ).padding(horizontal = 4.dp, vertical = 2.dp),
+                                                modifier =
+                                                    Modifier
+                                                        .align(Alignment.BottomStart)
+                                                        .padding(4.dp)
+                                                        .background(
+                                                            Color.Black.copy(alpha = 0.6f),
+                                                            RoundedCornerShape(4.dp),
+                                                        ).padding(horizontal = 4.dp, vertical = 2.dp),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color.White,
                                             )
@@ -380,9 +406,10 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         val desc = artistInfo.description!!
                         val isLong = desc.length > 180
                         Column(
-                            modifier = Modifier
-                                .padding(horizontal = 32.dp)
-                                .padding(top = 4.dp, bottom = 16.dp),
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = 32.dp)
+                                    .padding(top = 4.dp, bottom = 16.dp),
                         ) {
                             Text(
                                 text = "About",
@@ -439,13 +466,14 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         "See all",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colorScheme.primary,
-                                        modifier = Modifier.clickable {
-                                            AppState.fetchArtistSection(
-                                                sectionTitle,
-                                                browseLink.first!!,
-                                                browseLink.second,
-                                            )
-                                        },
+                                        modifier =
+                                            Modifier.clickable {
+                                                AppState.fetchArtistSection(
+                                                    sectionTitle,
+                                                    browseLink.first!!,
+                                                    browseLink.second,
+                                                )
+                                            },
                                     )
                                 } else if (sectionTitle != "Songs" && sectionItems.size > 6) {
                                     // Fallback "Show all" for sections without browse links but with many items
@@ -453,11 +481,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         "See all",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colorScheme.primary,
-                                        modifier = Modifier.clickable {
-                                            AppState.artistSectionTitle = sectionTitle
-                                            AppState.artistSectionItems = sectionItems
-                                            AppState.isArtistSectionLoading = false
-                                        },
+                                        modifier =
+                                            Modifier.clickable {
+                                                AppState.artistSectionTitle = sectionTitle
+                                                AppState.artistSectionItems = sectionItems
+                                                AppState.isArtistSectionLoading = false
+                                            },
                                     )
                                 }
                             }
@@ -476,10 +505,22 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     items(sectionItems) { item ->
                                         YTGridItem(item, colorScheme) {
                                             when (item) {
-                                                is SongItem -> AppState.playTrack(item)
-                                                is ArtistItem -> AppState.fetchArtistData(item.id)
-                                                is AlbumItem -> AppState.fetchAlbumData(item.id)
-                                                is PlaylistItem -> AppState.fetchPlaylistData(item.id)
+                                                is SongItem -> {
+                                                    AppState.playTrack(item)
+                                                }
+
+                                                is ArtistItem -> {
+                                                    AppState.fetchArtistData(item.id)
+                                                }
+
+                                                is AlbumItem -> {
+                                                    AppState.fetchAlbumData(item.id)
+                                                }
+
+                                                is PlaylistItem -> {
+                                                    AppState.fetchPlaylistData(item.id)
+                                                }
+
                                                 else -> {}
                                             }
                                         }
@@ -497,17 +538,21 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-fun ArtistPhotosFullScreen(onBack: () -> Unit, colorScheme: ColorScheme) {
+fun ArtistPhotosFullScreen(
+    onBack: () -> Unit,
+    colorScheme: ColorScheme,
+) {
     val artistId = (AppState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: AppState.selectedArtistId ?: "unknown"
     val gridState = AppState.getLazyGridState("artist_photos_$artistId")
 
     Column(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
         // Header with back button
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-                .padding(top = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -536,33 +581,43 @@ fun ArtistPhotosFullScreen(onBack: () -> Unit, colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxSize(),
         ) {
             items(AppState.artistPhotos) { photo ->
-                val isBanner = when (photo.source) {
-                    "Last.fm" -> photo.url == AppState.selectedLastFmPhotoUrl
-                    "iTunes" ->
-                        AppState.artistBannerSource == ArtistSource.ITUNES &&
-                            AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
+                val isBanner =
+                    when (photo.source) {
+                        "Last.fm" -> {
+                            photo.url == AppState.selectedLastFmPhotoUrl
+                        }
 
-                    else -> false
-                }
+                        "iTunes" -> {
+                            AppState.artistBannerSource == ArtistSource.ITUNES &&
+                                AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
+                        }
+
+                        else -> {
+                            false
+                        }
+                    }
 
                 // Show checkmark only when recently manually selected (not during auto-cycle)
-                val showCheckmark = !AppState.lastFmPhotoAutoCycle &&
-                    photo.url == AppState.recentlySelectedPhotoUrl
+                val showCheckmark =
+                    !AppState.lastFmPhotoAutoCycle &&
+                        photo.url == AppState.recentlySelectedPhotoUrl
 
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clickable {
-                            when (photo.source) {
-                                "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
-                                "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
-                            }
-                            onBack()
-                        },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (showCheckmark) colorScheme.primaryContainer else colorScheme.surface,
-                    ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clickable {
+                                when (photo.source) {
+                                    "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
+                                    "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
+                                }
+                                onBack()
+                            },
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = if (showCheckmark) colorScheme.primaryContainer else colorScheme.surface,
+                        ),
                     border = if (showCheckmark) BorderStroke(2.dp, colorScheme.primary) else null,
                     shape = RoundedCornerShape(12.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -576,9 +631,10 @@ fun ArtistPhotosFullScreen(onBack: () -> Unit, colorScheme: ColorScheme) {
 
                         // Source and checkmark overlay
                         Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(12.dp),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -586,9 +642,10 @@ fun ArtistPhotosFullScreen(onBack: () -> Unit, colorScheme: ColorScheme) {
                             if (photo.source != "Last.fm") {
                                 Text(
                                     photo.source,
-                                    modifier = Modifier
-                                        .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier =
+                                        Modifier
+                                            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White,
                                     fontWeight = FontWeight.Medium,
@@ -599,10 +656,11 @@ fun ArtistPhotosFullScreen(onBack: () -> Unit, colorScheme: ColorScheme) {
                                     Icons.Default.Check,
                                     "Recently selected",
                                     tint = Color.White,
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .background(colorScheme.primary, CircleShape)
-                                        .padding(4.dp),
+                                    modifier =
+                                        Modifier
+                                            .size(24.dp)
+                                            .background(colorScheme.primary, CircleShape)
+                                            .padding(4.dp),
                                 )
                             }
                         }
@@ -652,14 +710,23 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
                 items(items) { item ->
                     YTListItem(item, colorScheme) {
                         when (item) {
-                            is SongItem -> AppState.playTrack(item)
+                            is SongItem -> {
+                                AppState.playTrack(item)
+                            }
+
                             is ArtistItem -> {
                                 AppState.clearArtistSection()
                                 AppState.fetchArtistData(item.id)
                             }
 
-                            is AlbumItem -> AppState.fetchAlbumData(item.id)
-                            is PlaylistItem -> AppState.fetchPlaylistData(item.id)
+                            is AlbumItem -> {
+                                AppState.fetchAlbumData(item.id)
+                            }
+
+                            is PlaylistItem -> {
+                                AppState.fetchPlaylistData(item.id)
+                            }
+
                             else -> {}
                         }
                     }

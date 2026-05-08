@@ -27,8 +27,16 @@ fun Song.toSongItem(): SongItem =
         id = song.id,
         title = song.title,
         thumbnail = song.thumbnailUrl,
-        artists = orderedArtists.map { com.metrolist.shared.model.ArtistTiny(it.id, it.name, it.thumbnailUrl) },
-        album = song.albumId?.let { com.metrolist.shared.model.AlbumTiny(it, song.albumName ?: "") },
+        artists =
+            orderedArtists.map {
+                com.metrolist.shared.model
+                    .ArtistTiny(it.id, it.name, it.thumbnailUrl)
+            },
+        album =
+            song.albumId?.let {
+                com.metrolist.shared.model
+                    .AlbumTiny(it, song.albumName ?: "")
+            },
         duration = song.duration.takeIf { it > 0 }?.toLong(),
         isExplicit = song.explicit,
         libraryAddToken = song.libraryAddToken,
@@ -44,7 +52,9 @@ data class UserPlaylist(
     val isAutoPlaylist: Boolean = false,
 )
 
-class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
+class HomeViewModel(
+    private val database: MusicDatabase,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
@@ -70,12 +80,15 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                 // Fetch local data for personalized sections
                 val quickPicksDeferred = async { database.dao().quickPicks().first() }
                 val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
-                val keepListeningDeferred = async {
-                    database.dao().mostPlayedSongs(
-                        fromTimeStamp = System.currentTimeMillis() - 86400000 * 30,
-                        limit = 20
-                    ).first()
-                }
+                val keepListeningDeferred =
+                    async {
+                        database
+                            .dao()
+                            .mostPlayedSongs(
+                                fromTimeStamp = System.currentTimeMillis() - 86400000 * 30,
+                                limit = 20,
+                            ).first()
+                    }
                 val speedDialDeferred = async { database.speedDialDao().getAll().first() }
 
                 val homePageData = homePageDataDeferred.await()
@@ -96,21 +109,23 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
                 val quickPicks = localQuickPicks.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiQuickPicks
                 val keepListening = localKeepListening.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiKeepListening
-                val forgottenFavorites = localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
+                val forgottenFavorites =
+                    localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
                 // Also collect all other item types for broader fallback
                 val allApiItems = sections.flatMap { it.items }
 
-                val speedDialItems = buildSpeedDialItems(
-                    pinned = localSpeedDial,
-                    keepListening = localKeepListening.map { it.toSongItem() },
-                    quickPicks = localQuickPicks.map { it.toSongItem() },
-                    apiQuickPicks = apiQuickPicks,
-                    allApiSongs = allApiSongs,
-                    allApiItems = allApiItems,
-                )
+                val speedDialItems =
+                    buildSpeedDialItems(
+                        pinned = localSpeedDial,
+                        keepListening = localKeepListening.map { it.toSongItem() },
+                        quickPicks = localQuickPicks.map { it.toSongItem() },
+                        apiQuickPicks = apiQuickPicks,
+                        allApiSongs = allApiSongs,
+                        allApiItems = allApiItems,
+                    )
 
                 _uiState.update { state ->
                     state.copy(
@@ -119,22 +134,27 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                         chips = homePageData.chips,
                         continuation = homePageData.continuation,
                         // Use browseId matching for locale-independent section identification
-                        trending = findSectionsByBrowseId(sections, "FEmusic_charts")
-                            .flatMap { it.items.filterIsInstance<SongItem>() },
+                        trending =
+                            findSectionsByBrowseId(sections, "FEmusic_charts")
+                                .flatMap { it.items.filterIsInstance<SongItem>() },
                         quickPicks = quickPicks,
-                        newReleases = findSectionsByBrowseId(sections, "FEmusic_new_releases")
-                            .flatMap { it.items.filterIsInstance<AlbumItem>() },
+                        newReleases =
+                            findSectionsByBrowseId(sections, "FEmusic_new_releases")
+                                .flatMap { it.items.filterIsInstance<AlbumItem>() },
                         keepListening = keepListening,
                         forgottenFavorites = forgottenFavorites,
                         speedDialItems = speedDialItems,
-                        communityPlaylist = findSectionsByBrowseId(sections, "FEmusic_community")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                        communityPlaylist =
+                            findSectionsByBrowseId(sections, "FEmusic_community")
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
                         moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
-                        podcasts = findSectionsByBrowseId(sections, "FEmusic_immersive")
-                            .flatMap { it.items.filterIsInstance<PodcastItem>() },
+                        podcasts =
+                            findSectionsByBrowseId(sections, "FEmusic_immersive")
+                                .flatMap { it.items.filterIsInstance<PodcastItem>() },
                         similarRecommendations = findSimilarRecommendations(sections),
-                        recapPlaylists = findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                        recapPlaylists =
+                            findSectionsByBrowseId(sections, "FEmusic_listening_review")
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
                         // User library
                         userPlaylists = userPlaylists,
                         // Generic sections for anything we couldn't categorize by browseId
@@ -145,13 +165,14 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                     )
                 }
                 // Cache the "All" state for instant fallback when unselecting chips
-                cachedAllContent = _uiState.value.copy(
-                    isLoading = false,
-                    isContentLoading = false,
-                    isLoadingMore = false,
-                    error = null,
-                    selectedChip = null
-                )
+                cachedAllContent =
+                    _uiState.value.copy(
+                        isLoading = false,
+                        isContentLoading = false,
+                        isLoadingMore = false,
+                        error = null,
+                        selectedChip = null,
+                    )
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = e.message) }
             }
@@ -177,10 +198,14 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                         sections = allSections.filter { !isSectionCategorizedByBrowseId(it) },
                         // Also check if any new sections match our sticky categories
                         similarRecommendations = state.similarRecommendations + findSimilarRecommendations(newSections),
-                        communityPlaylist = state.communityPlaylist + findSectionsByBrowseId(newSections, "FEmusic_community")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() },
-                        trending = state.trending + findSectionsByBrowseId(newSections, "FEmusic_charts")
-                            .flatMap { it.items.filterIsInstance<SongItem>() },
+                        communityPlaylist =
+                            state.communityPlaylist +
+                                findSectionsByBrowseId(newSections, "FEmusic_community")
+                                    .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                        trending =
+                            state.trending +
+                                findSectionsByBrowseId(newSections, "FEmusic_charts")
+                                    .flatMap { it.items.filterIsInstance<SongItem>() },
                     )
                 }
             } catch (e: Exception) {
@@ -224,7 +249,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                     },
             )
         } catch (e: Exception) {
-            Timber.e(e,"Failed to fetch local playlists!")
+            Timber.e(e, "Failed to fetch local playlists!")
         }
 
         // Fetch YouTube Music playlists
@@ -249,7 +274,7 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                 }
             }
         } catch (e: Exception) {
-            Timber.e(e,"Failed to YouTube music playlists!")
+            Timber.e(e, "Failed to YouTube music playlists!")
         }
 
         return playlists
@@ -283,8 +308,8 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
         val shouldRestoreAll =
             chip == null ||
-                    chip == currentChip ||
-                    params == null
+                chip == currentChip ||
+                params == null
 
         if (shouldRestoreAll) {
             restoreAllContent()
@@ -293,13 +318,14 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
         // Selecting a chip - cache current "All" state before switching
         if (currentChip == null) {
-            cachedAllContent = currentState.copy(
-                isLoading = false,
-                isContentLoading = false,
-                isLoadingMore = false,
-                error = null,
-                selectedChip = null,
-            )
+            cachedAllContent =
+                currentState.copy(
+                    isLoading = false,
+                    isContentLoading = false,
+                    isLoadingMore = false,
+                    error = null,
+                    selectedChip = null,
+                )
         }
 
         _uiState.update { it.copy(selectedChip = chip, isContentLoading = true, error = null) }
@@ -320,10 +346,13 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                 // Fetch local data for personalized sections
                 val localQuickPicks = database.dao().quickPicks().first()
                 val localForgottenFavorites = database.dao().forgottenFavorites().first()
-                val localKeepListening = database.dao().mostPlayedSongs(
-                    fromTimeStamp = System.currentTimeMillis() - 86400000 * 30,
-                    limit = 20
-                ).first()
+                val localKeepListening =
+                    database
+                        .dao()
+                        .mostPlayedSongs(
+                            fromTimeStamp = System.currentTimeMillis() - 86400000 * 30,
+                            limit = 20,
+                        ).first()
                 val localSpeedDial = database.speedDialDao().getAll().first()
 
                 // Fallback to API sections when local DB is empty
@@ -333,21 +362,23 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
                 val quickPicks = localQuickPicks.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiQuickPicks
                 val keepListening = localKeepListening.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiKeepListening
-                val forgottenFavorites = localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
+                val forgottenFavorites =
+                    localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
                 // Also collect all other item types for broader fallback
                 val allApiItems = sections.flatMap { it.items }
 
-                val speedDialItems = buildSpeedDialItems(
-                    pinned = localSpeedDial,
-                    keepListening = localKeepListening.map { it.toSongItem() },
-                    quickPicks = localQuickPicks.map { it.toSongItem() },
-                    apiQuickPicks = apiQuickPicks,
-                    allApiSongs = allApiSongs,
-                    allApiItems = allApiItems,
-                )
+                val speedDialItems =
+                    buildSpeedDialItems(
+                        pinned = localSpeedDial,
+                        keepListening = localKeepListening.map { it.toSongItem() },
+                        quickPicks = localQuickPicks.map { it.toSongItem() },
+                        apiQuickPicks = apiQuickPicks,
+                        allApiSongs = allApiSongs,
+                        allApiItems = allApiItems,
+                    )
 
                 _uiState.update { state ->
                     state.copy(
@@ -355,22 +386,27 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
                         chips = homePageData.chips,
                         continuation = homePageData.continuation,
                         // Use browseId matching for locale-independent section identification
-                        trending = findSectionsByBrowseId(sections, "FEmusic_charts")
-                            .flatMap { it.items.filterIsInstance<SongItem>() },
+                        trending =
+                            findSectionsByBrowseId(sections, "FEmusic_charts")
+                                .flatMap { it.items.filterIsInstance<SongItem>() },
                         quickPicks = quickPicks,
-                        newReleases = findSectionsByBrowseId(sections, "FEmusic_new_releases")
-                            .flatMap { it.items.filterIsInstance<AlbumItem>() },
+                        newReleases =
+                            findSectionsByBrowseId(sections, "FEmusic_new_releases")
+                                .flatMap { it.items.filterIsInstance<AlbumItem>() },
                         keepListening = keepListening,
                         forgottenFavorites = forgottenFavorites,
                         speedDialItems = speedDialItems,
-                        communityPlaylist = findSectionsByBrowseId(sections, "FEmusic_community")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                        communityPlaylist =
+                            findSectionsByBrowseId(sections, "FEmusic_community")
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
                         moodsAndGenres = findMoodsAndGenresByBrowseId(sections),
-                        podcasts = findSectionsByBrowseId(sections, "FEmusic_immersive")
-                            .flatMap { it.items.filterIsInstance<PodcastItem>() },
+                        podcasts =
+                            findSectionsByBrowseId(sections, "FEmusic_immersive")
+                                .flatMap { it.items.filterIsInstance<PodcastItem>() },
                         similarRecommendations = findSimilarRecommendations(sections),
-                        recapPlaylists = findSectionsByBrowseId(sections, "FEmusic_listening_review")
-                            .flatMap { it.items.filterIsInstance<PlaylistItem>() },
+                        recapPlaylists =
+                            findSectionsByBrowseId(sections, "FEmusic_listening_review")
+                                .flatMap { it.items.filterIsInstance<PlaylistItem>() },
                         sections = sections.filter { !isSectionCategorizedByBrowseId(it) },
                         recentlyPlayed = emptyList(),
                         // Keep existing user playlists
@@ -396,44 +432,49 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
-            val available = keepListening
-                .filter { song -> filled.none { it.id == song.id } }
-                .shuffled()
+            val available =
+                keepListening
+                    .filter { song -> filled.none { it.id == song.id } }
+                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
-            val available = quickPicks
-                .filter { song -> filled.none { it.id == song.id } }
-                .shuffled()
+            val available =
+                quickPicks
+                    .filter { song -> filled.none { it.id == song.id } }
+                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
         // Fallback to API quick picks when local DB is empty
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
-            val available = apiQuickPicks
-                .filter { song -> filled.none { it.id == song.id } }
-                .shuffled()
+            val available =
+                apiQuickPicks
+                    .filter { song -> filled.none { it.id == song.id } }
+                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
         // Fallback: use ALL songs from ALL API sections
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
-            val available = allApiSongs
-                .filter { song -> filled.none { it.id == song.id } }
-                .shuffled()
+            val available =
+                allApiSongs
+                    .filter { song -> filled.none { it.id == song.id } }
+                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
         // Final fallback: use ALL items from ALL API sections (albums, playlists, etc.)
         if (filled.size < targetSize) {
             val needed = targetSize - filled.size
-            val available = allApiItems
-                .filter { item -> filled.none { it.id == item.id } }
-                .shuffled()
+            val available =
+                allApiItems
+                    .filter { item -> filled.none { it.id == item.id } }
+                    .shuffled()
             filled.addAll(available.take(needed))
         }
 
@@ -476,8 +517,8 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
             .filter { section ->
                 // Match "Similar to X", "More like X", "Because you listened to X"
                 section.title.contains("similar", ignoreCase = true) ||
-                        section.title.contains("because you listened", ignoreCase = true) ||
-                        section.title.contains("more like", ignoreCase = true)
+                    section.title.contains("because you listened", ignoreCase = true) ||
+                    section.title.contains("more like", ignoreCase = true)
             }.mapNotNull { section ->
                 val items = section.items
                 if (items.isEmpty()) return@mapNotNull null
@@ -502,17 +543,19 @@ class HomeViewModel(private val database: MusicDatabase) : ViewModel() {
 
     private fun isSectionCategorizedByBrowseId(section: HomeSection): Boolean {
         val browseId = section.browseId
-        val hasKnownBrowseId = browseId != null && (
+        val hasKnownBrowseId =
+            browseId != null && (
                 browseId.startsWith("FEmusic_charts") ||
-                        browseId.startsWith("FEmusic_new_releases") ||
-                        browseId.startsWith("FEmusic_moods_and_genres") ||
-                        browseId.startsWith("FEmusic_listening_review") ||
-                        browseId.startsWith("FEmusic_immersive") ||
-                        browseId.startsWith("FEmusic_community") ||
-                        browseId.startsWith("FEmusic_artist")
-                )
+                    browseId.startsWith("FEmusic_new_releases") ||
+                    browseId.startsWith("FEmusic_moods_and_genres") ||
+                    browseId.startsWith("FEmusic_listening_review") ||
+                    browseId.startsWith("FEmusic_immersive") ||
+                    browseId.startsWith("FEmusic_community") ||
+                    browseId.startsWith("FEmusic_artist")
+            )
         // Also filter out sections that are explicitly rendered elsewhere
-        val isExplicitlyRendered = section.title.contains("forgotten favorites", ignoreCase = true) ||
+        val isExplicitlyRendered =
+            section.title.contains("forgotten favorites", ignoreCase = true) ||
                 section.title.contains("quick picks", ignoreCase = true) ||
                 section.title.contains("quickpick", ignoreCase = true) ||
                 section.title.contains("listen again", ignoreCase = true) ||

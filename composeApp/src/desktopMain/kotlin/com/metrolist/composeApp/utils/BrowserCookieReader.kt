@@ -19,9 +19,10 @@ object BrowserCookieReader {
     fun getYouTubeMusicCookies(): Map<String, String> {
         val cookieDb = getChromeCookiePath() ?: return emptyMap()
         val conn = DriverManager.getConnection("jdbc:sqlite:${cookieDb.absolutePath}")
-        val stmt = conn.prepareStatement(
-            "SELECT name, encrypted_value FROM cookies WHERE host_key LIKE '%music.youtube.com%'",
-        )
+        val stmt =
+            conn.prepareStatement(
+                "SELECT name, encrypted_value FROM cookies WHERE host_key LIKE '%music.youtube.com%'",
+            )
         val rs = stmt.executeQuery()
         val cookies = mutableMapOf<String, String>()
         while (rs.next()) {
@@ -36,8 +37,8 @@ object BrowserCookieReader {
         return cookies
     }
 
-    private fun decryptChromeCookie(encrypted: ByteArray): String {
-        return try {
+    private fun decryptChromeCookie(encrypted: ByteArray): String =
+        try {
             if (encrypted.size > 0 && (encrypted[0] == 'v'.code.toByte())) {
                 val enc = encrypted.copyOfRange(3, encrypted.size)
                 String(Crypt32Util.cryptUnprotectData(enc))
@@ -47,5 +48,4 @@ object BrowserCookieReader {
         } catch (e: Exception) {
             ""
         }
-    }
 }

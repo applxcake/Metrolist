@@ -27,14 +27,12 @@ class CoilBitmapLoader(
     private val context: Context,
     private val scope: CoroutineScope,
 ) : BitmapLoader {
-    
     override fun supportsMimeType(mimeType: String): Boolean = mimeType.startsWith("image/")
 
-    private fun createFallbackBitmap(): Bitmap =
-        createBitmap(64, 64)
+    private fun createFallbackBitmap(): Bitmap = createBitmap(64, 64)
 
-    private fun Bitmap.copyIfNeeded(): Bitmap {
-        return if (isRecycled) {
+    private fun Bitmap.copyIfNeeded(): Bitmap =
+        if (isRecycled) {
             createFallbackBitmap()
         } else {
             try {
@@ -43,7 +41,6 @@ class CoilBitmapLoader(
                 createFallbackBitmap()
             }
         }
-    }
 
     override fun decodeBitmap(data: ByteArray): ListenableFuture<Bitmap> =
         scope.future(Dispatchers.IO) {
@@ -58,10 +55,12 @@ class CoilBitmapLoader(
 
     override fun loadBitmap(uri: Uri): ListenableFuture<Bitmap> =
         scope.future(Dispatchers.IO) {
-            val request = ImageRequest.Builder(context)
-                .data(uri)
-                .allowHardware(false)
-                .build()
+            val request =
+                ImageRequest
+                    .Builder(context)
+                    .data(uri)
+                    .allowHardware(false)
+                    .build()
 
             val result = context.imageLoader.execute(request)
 
@@ -69,6 +68,7 @@ class CoilBitmapLoader(
                 is ErrorResult -> {
                     createFallbackBitmap()
                 }
+
                 is SuccessResult -> {
                     try {
                         val bitmap = result.image.toBitmap()

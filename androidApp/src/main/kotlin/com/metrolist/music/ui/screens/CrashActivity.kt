@@ -52,25 +52,24 @@ import java.util.Date
 import java.util.Locale
 
 class CrashActivity : ComponentActivity() {
-    
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
+
         val crashLog = intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)
-        
+
         setContent {
             val darkTheme = isSystemInDarkTheme()
             MetrolistTheme(darkTheme = darkTheme) {
                 CrashScreen(
                     crashLog = crashLog,
                     onClose = { finishAffinity() },
-                    onShare = { shareCrashLog(crashLog) }
+                    onShare = { shareCrashLog(crashLog) },
                 )
             }
         }
     }
-    
+
     private fun shareCrashLog(crashLog: String) {
         try {
             // Create crash log file
@@ -78,30 +77,33 @@ class CrashActivity : ComponentActivity() {
             val fileName = "metrolist_crash_$timestamp.txt"
             val crashFile = File(cacheDir, fileName)
             crashFile.writeText(crashLog)
-            
+
             // Get URI using FileProvider
-            val uri = FileProvider.getUriForFile(
-                this,
-                "${packageName}.FileProvider",
-                crashFile
-            )
-            
+            val uri =
+                FileProvider.getUriForFile(
+                    this,
+                    "$packageName.FileProvider",
+                    crashFile,
+                )
+
             // Create share intent
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            
+            val shareIntent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+
             startActivity(Intent.createChooser(shareIntent, getString(R.string.crash_share_title)))
         } catch (_: Exception) {
             // Fallback to simple text share if file sharing fails
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, crashLog)
-                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
-            }
+            val shareIntent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, crashLog)
+                    putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_subject))
+                }
             startActivity(Intent.createChooser(shareIntent, getString(R.string.crash_share_title)))
         }
     }
@@ -112,28 +114,29 @@ class CrashActivity : ComponentActivity() {
 fun CrashScreen(
     crashLog: String,
     onClose: () -> Unit,
-    onShare: () -> Unit
+    onShare: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { 
+                title = {
                     Text(
                         text = stringResource(R.string.crash_title),
-                        style = MaterialTheme.typography.headlineSmall
-                    ) 
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
                 },
                 actions = {
                     IconButton(onClick = onClose) {
                         Icon(
                             Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.crash_close)
+                            contentDescription = stringResource(R.string.crash_close),
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ),
             )
         },
         floatingActionButton = {
@@ -142,51 +145,54 @@ fun CrashScreen(
                 icon = {
                     Icon(
                         Icons.Outlined.Share,
-                        contentDescription = null
+                        contentDescription = null,
                     )
                 },
                 text = { Text(stringResource(R.string.crash_share_logs)) },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Text(
                 text = stringResource(R.string.crash_description),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            
+
             Spacer(modifier = Modifier.height(16.dp))
-            
+
             // Crash log container
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .padding(16.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .padding(16.dp),
             ) {
                 Text(
                     text = crashLog,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp
-                    ),
+                    style =
+                        MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                        ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 )
             }
-            
+
             // Bottom spacing for FAB
             Spacer(modifier = Modifier.height(88.dp))
         }

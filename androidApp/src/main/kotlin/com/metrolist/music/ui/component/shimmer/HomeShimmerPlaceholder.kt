@@ -30,9 +30,10 @@ import com.valentinilk.shimmer.shimmer
 @Composable
 fun HomeShimmerPlaceholder() {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Fake Speed dial section
@@ -64,17 +65,19 @@ fun HomeShimmerPlaceholder() {
 @Composable
 private fun ShimmerSectionTitle() {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
-                .shimmer()
-                .size(120.dp, 24.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .shimmerBackground(),
+            modifier =
+                Modifier
+                    .shimmer()
+                    .size(120.dp, 24.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .shimmerBackground(),
         )
     }
 }
@@ -82,9 +85,10 @@ private fun ShimmerSectionTitle() {
 @Composable
 private fun ShimmerSpeedDialGrid() {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         repeat(3) {
@@ -94,12 +98,13 @@ private fun ShimmerSpeedDialGrid() {
             ) {
                 repeat(3) {
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(100.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .shimmer()
-                            .shimmerBackground(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .height(100.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .shimmer()
+                                .shimmerBackground(),
                     )
                 }
             }
@@ -110,24 +115,27 @@ private fun ShimmerSpeedDialGrid() {
 @Composable
 private fun ShimmerQuickPicksGrid() {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         repeat(4) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(
@@ -135,20 +143,22 @@ private fun ShimmerQuickPicksGrid() {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.6f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .shimmer()
-                            .shimmerBackground(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(0.6f)
+                                .height(14.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .shimmer()
+                                .shimmerBackground(),
                     )
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.4f)
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .shimmer()
-                            .shimmerBackground(),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth(0.4f)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .shimmer()
+                                .shimmerBackground(),
                     )
                 }
             }
@@ -165,29 +175,32 @@ private fun ShimmerImageCarousel() {
         items(5) {
             Column {
                 Box(
-                    modifier = Modifier
-                        .size(140.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .size(140.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
-                    modifier = Modifier
-                        .width(100.dp)
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .width(100.dp)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Box(
-                    modifier = Modifier
-                        .width(60.dp)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .width(60.dp)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
             }
         }
@@ -197,17 +210,19 @@ private fun ShimmerImageCarousel() {
 @Composable
 private fun ShimmerNewRelease() {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .shimmer()
-                .shimmerBackground(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .shimmer()
+                    .shimmerBackground(),
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -216,21 +231,23 @@ private fun ShimmerNewRelease() {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.5f)
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(0.5f)
+                            .height(18.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.3f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .shimmer()
-                        .shimmerBackground(),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(0.3f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .shimmer()
+                            .shimmerBackground(),
                 )
             }
         }
@@ -238,6 +255,4 @@ private fun ShimmerNewRelease() {
 }
 
 @Composable
-private fun Modifier.shimmerBackground(): Modifier {
-    return this.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-}
+private fun Modifier.shimmerBackground(): Modifier = this.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))

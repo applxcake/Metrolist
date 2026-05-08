@@ -105,25 +105,28 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Card(
-            modifier = Modifier
-                .width(900.dp)
-                .height(640.dp),
+            modifier =
+                Modifier
+                    .width(900.dp)
+                    .height(640.dp),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Column(
-                    modifier = Modifier
-                        .width(240.dp)
-                        .fillMaxHeight()
-                        .background(colorScheme.surfaceContainerLowest)
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .width(240.dp)
+                            .fillMaxHeight()
+                            .background(colorScheme.surfaceContainerLowest)
+                            .padding(16.dp),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -154,11 +157,12 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                             )
 
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { selectedSection = section }
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { selectedSection = section }
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -171,9 +175,10 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                         section.icon,
                                         contentDescription = section.title,
                                         tint = animatedIconTint,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(8.dp),
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(8.dp),
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
@@ -195,16 +200,18 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                 }
 
                 Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(1.dp)
-                        .background(colorScheme.outlineVariant),
+                    modifier =
+                        Modifier
+                            .fillMaxHeight()
+                            .width(1.dp)
+                            .background(colorScheme.outlineVariant),
                 )
 
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                 ) {
                     AnimatedContent(
                         targetState = selectedSection,
@@ -214,17 +221,19 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                 slideInVertically(
                                     animationSpec = tween(300, easing = FastOutSlowInEasing),
                                     initialOffsetY = { if (isForward) it else -it },
-                                ) + fadeIn(
-                                    animationSpec = tween(300),
-                                )
-                                ) togetherWith (
+                                ) +
+                                    fadeIn(
+                                        animationSpec = tween(300),
+                                    )
+                            ) togetherWith (
                                 slideOutVertically(
                                     animationSpec = tween(300, easing = FastOutSlowInEasing),
                                     targetOffsetY = { if (isForward) -it else it },
-                                ) + fadeOut(
-                                    animationSpec = tween(200),
-                                )
-                                )
+                                ) +
+                                    fadeOut(
+                                        animationSpec = tween(200),
+                                    )
+                            )
                         },
                         label = "integrationsContent",
                     ) { section ->
@@ -233,10 +242,11 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
 
                     IconButton(
                         onClick = { AppState.showIntegrationsSettings = false },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(36.dp),
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .size(36.dp),
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -317,12 +327,13 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("Activity Type", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                     Spacer(Modifier.height(8.dp))
-                    val activityTypes = listOf(
-                        "LISTENING" to "Listening",
-                        "PLAYING" to "Playing",
-                        "WATCHING" to "Watching",
-                        "COMPETING" to "Competing",
-                    )
+                    val activityTypes =
+                        listOf(
+                            "LISTENING" to "Listening",
+                            "PLAYING" to "Playing",
+                            "WATCHING" to "Watching",
+                            "COMPETING" to "Competing",
+                        )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         activityTypes.forEach { (key, label) ->
                             FilterChip(
@@ -692,7 +703,8 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         isLoggingIn = true
                         errorMsg = null
                         scope.launch(Dispatchers.IO) {
-                            LastFM.getMobileSession(AppState.client, username, password)
+                            LastFM
+                                .getMobileSession(AppState.client, username, password)
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {
@@ -712,8 +724,7 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                                             isLoggingIn = false
                                         }
                                     }
-                                }
-                                .onFailure { e ->
+                                }.onFailure { e ->
                                     scope.launch(Dispatchers.Main) {
                                         errorMsg = e.message ?: "Login failed"
                                         isLoggingIn = false

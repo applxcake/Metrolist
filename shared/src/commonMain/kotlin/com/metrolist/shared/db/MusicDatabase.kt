@@ -69,6 +69,7 @@ const val DATABASE_VERSION = 37
 @ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun dao(): DatabaseDao
+
     abstract fun speedDialDao(): SpeedDialDao
 }
 

@@ -74,7 +74,12 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 
 @Composable
-fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () -> Unit, isLinux: Boolean = false) {
+fun WindowScope.App(
+    onClose: () -> Unit,
+    onMinimize: () -> Unit,
+    onMaximize: () -> Unit,
+    isLinux: Boolean = false,
+) {
     val animatedPrimary by animateColorAsState(targetValue = AppState.seedColor, animationSpec = tween(1000))
 
     MetrolistTheme(seedColor = animatedPrimary) {
@@ -108,94 +113,94 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
             }
         Box(
             modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(if (AppState.isMaximized || isLinux) 0.dp else 1.dp)
-                .clip(RoundedCornerShape(windowCornerRadius)),
+                Modifier
+                    .fillMaxSize()
+                    .padding(if (AppState.isMaximized || isLinux) 0.dp else 1.dp)
+                    .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             if (AppState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
             Surface(
                 modifier =
-                Modifier
-                    .fillMaxSize()
-                    .onKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown) {
-                            if (AppState.isSearchFocused) {
-                                false
-                            } else {
-                                when (event.key) {
-                                    Key.Spacebar -> {
-                                        AppState.togglePlay()
-                                        true
-                                    }
-
-                                    Key.DirectionRight, Key.MediaNext -> {
-                                        AppState.skipNext()
-                                        true
-                                    }
-
-                                    Key.DirectionLeft, Key.MediaPrevious -> {
-                                        AppState.skipPrevious()
-                                        true
-                                    }
-
-                                    Key.M -> {
-                                        if (AppState.volume > 0) {
-                                            AppState.player.setVolume(0)
-                                        } else {
-                                            AppState.player.setVolume(50)
+                    Modifier
+                        .fillMaxSize()
+                        .onKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                if (AppState.isSearchFocused) {
+                                    false
+                                } else {
+                                    when (event.key) {
+                                        Key.Spacebar -> {
+                                            AppState.togglePlay()
+                                            true
                                         }
-                                        true
-                                    }
 
-                                    Key.S -> {
-                                        AppState.shuffleEnabled = !AppState.shuffleEnabled
-                                        true
-                                    }
+                                        Key.DirectionRight, Key.MediaNext -> {
+                                            AppState.skipNext()
+                                            true
+                                        }
 
-                                    Key.R -> {
-                                        AppState.cycleRepeatMode()
-                                        true
-                                    }
+                                        Key.DirectionLeft, Key.MediaPrevious -> {
+                                            AppState.skipPrevious()
+                                            true
+                                        }
 
-                                    Key.F -> {
-                                        AppState.isExpanded = !AppState.isExpanded
-                                        true
-                                    }
+                                        Key.M -> {
+                                            if (AppState.volume > 0) {
+                                                AppState.player.setVolume(0)
+                                            } else {
+                                                AppState.player.setVolume(50)
+                                            }
+                                            true
+                                        }
 
-                                    Key.L -> {
-                                        AppState.showLyricsDrawer = !AppState.showLyricsDrawer
-                                        true
-                                    }
+                                        Key.S -> {
+                                            AppState.shuffleEnabled = !AppState.shuffleEnabled
+                                            true
+                                        }
 
-                                    Key.Q -> {
-                                        AppState.showPersistentPlayerDrawer = !AppState.showPersistentPlayerDrawer
-                                        true
-                                    }
+                                        Key.R -> {
+                                            AppState.cycleRepeatMode()
+                                            true
+                                        }
 
-                                    Key.Equals, Key.Plus -> {
-                                        AppState.volume = (AppState.volume + 0.1f).coerceIn(0f, 1f)
-                                        AppState.player.setVolume((AppState.volume * 100).toInt())
-                                        true
-                                    }
+                                        Key.F -> {
+                                            AppState.isExpanded = !AppState.isExpanded
+                                            true
+                                        }
 
-                                    Key.Minus -> {
-                                        AppState.volume = (AppState.volume - 0.1f).coerceIn(0f, 1f)
-                                        AppState.player.setVolume((AppState.volume * 100).toInt())
-                                        true
-                                    }
+                                        Key.L -> {
+                                            AppState.showLyricsDrawer = !AppState.showLyricsDrawer
+                                            true
+                                        }
 
-                                    else -> {
-                                        false
+                                        Key.Q -> {
+                                            AppState.showPersistentPlayerDrawer = !AppState.showPersistentPlayerDrawer
+                                            true
+                                        }
+
+                                        Key.Equals, Key.Plus -> {
+                                            AppState.volume = (AppState.volume + 0.1f).coerceIn(0f, 1f)
+                                            AppState.player.setVolume((AppState.volume * 100).toInt())
+                                            true
+                                        }
+
+                                        Key.Minus -> {
+                                            AppState.volume = (AppState.volume - 0.1f).coerceIn(0f, 1f)
+                                            AppState.player.setVolume((AppState.volume * 100).toInt())
+                                            true
+                                        }
+
+                                        else -> {
+                                            false
+                                        }
                                     }
                                 }
+                            } else {
+                                false
                             }
-                        } else {
-                            false
-                        }
-                    },
+                        },
                 color = colorScheme.background,
             ) {
                 Box(
@@ -203,13 +208,13 @@ fun WindowScope.App(onClose: () -> Unit, onMinimize: () -> Unit, onMaximize: () 
                 ) {
                     Box(
                         modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .border(
-                                if (AppState.isMaximized) 0.dp else 1.dp,
-                                outlineColor,
-                                RoundedCornerShape(windowCornerRadius),
-                            ),
+                            Modifier
+                                .fillMaxSize()
+                                .border(
+                                    if (AppState.isMaximized) 0.dp else 1.dp,
+                                    outlineColor,
+                                    RoundedCornerShape(windowCornerRadius),
+                                ),
                     ) {
                         when (AppState.appLayout) {
                             AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
@@ -344,16 +349,16 @@ fun main() {
                     override fun DrawScope.onDraw() {
                         drawCircle(
                             brush =
-                            Brush.linearGradient(
-                                colors =
-                                listOf(
-                                    animatedPrimary.copy(alpha = 0.8f),
-                                    animatedPrimary,
-                                    animatedPrimary.copy(alpha = 0.6f),
+                                Brush.linearGradient(
+                                    colors =
+                                        listOf(
+                                            animatedPrimary.copy(alpha = 0.8f),
+                                            animatedPrimary,
+                                            animatedPrimary.copy(alpha = 0.6f),
+                                        ),
+                                    start = Offset(0f, 0f),
+                                    end = Offset(size.width, size.height),
                                 ),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, size.height),
-                            ),
                             radius = size.minDimension / 2,
                             center = center,
                         )

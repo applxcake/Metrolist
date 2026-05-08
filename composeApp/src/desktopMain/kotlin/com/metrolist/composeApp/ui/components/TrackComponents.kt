@@ -89,7 +89,11 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 
 @Composable
-fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifier) {
+fun NowPlayingBars(
+    isPlaying: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     if (!isPlaying) {
         Icon(Icons.Default.Pause, contentDescription = null, tint = color, modifier = modifier.size(20.dp))
         return
@@ -117,10 +121,11 @@ fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifi
     Row(modifier.size(20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf(bar1, bar2, bar3).forEach { h ->
             Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight(h)
-                    .background(color, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                modifier =
+                    Modifier
+                        .width(4.dp)
+                        .fillMaxHeight(h)
+                        .background(color, RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
             )
         }
     }
@@ -129,17 +134,17 @@ fun NowPlayingBars(isPlaying: Boolean, color: Color, modifier: Modifier = Modifi
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier
-            .size(18.dp)
-            .background(
-                color = Color.White,
-                shape = RoundedCornerShape(2.dp),
-            )
-            .border(
-                width = 1.dp,
-                color = Color.Gray,
-                shape = RoundedCornerShape(2.dp),
-            ),
+        modifier =
+            modifier
+                .size(18.dp)
+                .background(
+                    color = Color.White,
+                    shape = RoundedCornerShape(2.dp),
+                ).border(
+                    width = 1.dp,
+                    color = Color.Gray,
+                    shape = RoundedCornerShape(2.dp),
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -153,7 +158,11 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
+fun YTGridItem(
+    item: YTItem,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
     var showContextMenu by remember { mutableStateOf(false) }
     val hoverIS = remember { MutableInteractionSource() }
@@ -171,13 +180,14 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
 
-    val thumbnail = if (item is ArtistItem) {
-        val cacheKey = item.id
-        val cached = AppState.artistIconCache[cacheKey]
-        cached ?: item.thumbnail
-    } else {
-        item.thumbnail
-    }
+    val thumbnail =
+        if (item is ArtistItem) {
+            val cacheKey = item.id
+            val cached = AppState.artistIconCache[cacheKey]
+            cached ?: item.thumbnail
+        } else {
+            item.thumbnail
+        }
 
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
@@ -189,24 +199,24 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     Box {
         Column(
-            modifier = Modifier
-                .width(160.dp)
-                .hoverable(hoverIS)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                showContextMenu = true
+            modifier =
+                Modifier
+                    .width(160.dp)
+                    .hoverable(hoverIS)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    showContextMenu = true
+                                }
                             }
                         }
-                    }
-                }
-                .clickable(
-                    onClick = finalOnClick,
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                ),
+                    }.clickable(
+                        onClick = finalOnClick,
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                    ),
             horizontalAlignment = if (item is ArtistItem) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Box {
@@ -226,11 +236,12 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
                 if (!isCurrentTrack && item !is ArtistItem) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .alpha(hoverAlpha)
-                            .clip(shape)
-                            .background(Color.Black.copy(alpha = 0.6f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .alpha(hoverAlpha)
+                                .clip(shape)
+                                .background(Color.Black.copy(alpha = 0.6f)),
                     ) {
                         Box(
                             modifier = Modifier.align(Alignment.Center),
@@ -239,10 +250,20 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                             Surface(
                                 onClick = {
                                     when (item) {
-                                        is SongItem -> AppState.playTrack(item)
-                                        is AlbumItem -> AppState.playAlbum(item.id)
-                                        is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
+                                        is SongItem -> {
+                                            AppState.playTrack(item)
+                                        }
+
+                                        is AlbumItem -> {
+                                            AppState.playAlbum(item.id)
+                                        }
+
+                                        is PlaylistItem -> {
+                                            AppState.fetchPlaylistData(item.id, item.thumbnail)
+                                        }
+
                                         is PodcastItem -> {}
+
                                         is EpisodeItem -> {}
                                     }
                                 },
@@ -264,9 +285,10 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
                         if (item is SongItem) {
                             Row(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(4.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp),
                             ) {
                                 IconButton(
                                     onClick = { AppState.toggleLike(item) },
@@ -300,10 +322,11 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                         } else {
                             IconButton(
                                 onClick = { showContextMenu = true },
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(32.dp),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(32.dp),
                             ) {
                                 Icon(Icons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             }
@@ -323,76 +346,93 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            val subtitle = buildAnnotatedString {
-                when (item) {
-                    is SongItem -> {
-                        item.artists.forEachIndexed { index, artist ->
-                            artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                            withStyle(
-                                SpanStyle(
-                                    color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                ),
-                            ) {
-                                append(artist.name)
+            val subtitle =
+                buildAnnotatedString {
+                    when (item) {
+                        is SongItem -> {
+                            item.artists.forEachIndexed { index, artist ->
+                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
+                                withStyle(
+                                    SpanStyle(
+                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    ),
+                                ) {
+                                    append(artist.name)
+                                }
+                                if (artist.id != null) pop()
+                                if (index < item.artists.lastIndex || item.album != null) {
+                                    append(if (index < item.artists.lastIndex) ", " else " • ")
+                                }
                             }
-                            if (artist.id != null) pop()
-                            if (index < item.artists.lastIndex || item.album != null) {
-                                append(if (index < item.artists.lastIndex) ", " else " • ")
+                            item.album?.let { album ->
+                                album.id?.let { pushStringAnnotation("ALBUM", it) }
+                                withStyle(
+                                    SpanStyle(
+                                        color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    ),
+                                ) {
+                                    append(
+                                        album.name,
+                                    )
+                                }
+                                if (album.id != null) pop()
                             }
                         }
-                        item.album?.let { album ->
-                            album.id?.let { pushStringAnnotation("ALBUM", it) }
-                            withStyle(
-                                SpanStyle(
-                                    color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                ),
-                            ) {
-                                append(
-                                    album.name,
-                                )
+
+                        is AlbumItem -> {
+                            item.artists.forEachIndexed { index, artist ->
+                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
+                                withStyle(
+                                    SpanStyle(
+                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    ),
+                                ) {
+                                    append(
+                                        artist.name,
+                                    )
+                                }
+                                if (artist.id != null) pop()
+                                if (index < item.artists.lastIndex) append(", ")
                             }
-                            if (album.id != null) pop()
+                        }
+
+                        is ArtistItem -> {
+                            append("Artist")
+                        }
+
+                        is PlaylistItem -> {
+                            append(item.author ?: "Playlist")
+                        }
+
+                        is PodcastItem -> {
+                            append(item.author ?: "Podcast")
+                        }
+
+                        is EpisodeItem -> {
+                            append(item.author?.name ?: "Episode")
                         }
                     }
-
-                    is AlbumItem -> {
-                        item.artists.forEachIndexed { index, artist ->
-                            artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                            withStyle(
-                                SpanStyle(
-                                    color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                ),
-                            ) {
-                                append(
-                                    artist.name,
-                                )
-                            }
-                            if (artist.id != null) pop()
-                            if (index < item.artists.lastIndex) append(", ")
-                        }
-                    }
-
-                    is ArtistItem -> append("Artist")
-                    is PlaylistItem -> append(item.author ?: "Playlist")
-                    is PodcastItem -> append(item.author ?: "Podcast")
-                    is EpisodeItem -> append(item.author?.name ?: "Episode")
                 }
-            }
 
-            /* TODO: do not use this deprecated component */
+            // TODO: do not use this deprecated component
             ClickableText(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = colorScheme.onSurfaceVariant,
-                    textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
-                ),
+                style =
+                    MaterialTheme.typography.bodyMedium.copy(
+                        color = colorScheme.onSurfaceVariant,
+                        textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
+                    ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { offset ->
-                    subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()
+                    subtitle
+                        .getStringAnnotations("ARTIST", offset, offset)
+                        .firstOrNull()
                         ?.let { AppState.fetchArtistData(it.item) }
-                    subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()
+                    subtitle
+                        .getStringAnnotations("ALBUM", offset, offset)
+                        .firstOrNull()
                         ?.let { AppState.fetchAlbumData(it.item) }
                 },
             )
@@ -438,17 +478,33 @@ fun YTGridItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
         }
 
         when (item) {
-            is SongItem -> SongContextMenu(item, showContextMenu) { showContextMenu = false }
-            is AlbumItem -> AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
-            is ArtistItem -> ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
-            is PlaylistItem -> PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            is SongItem -> {
+                SongContextMenu(item, showContextMenu) { showContextMenu = false }
+            }
+
+            is AlbumItem -> {
+                AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            }
+
+            is ArtistItem -> {
+                ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
+            }
+
+            is PlaylistItem -> {
+                PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            }
+
             else -> {}
         }
     }
 }
 
 @Composable
-fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
+fun YTListItem(
+    item: YTItem,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
     var showContextMenu by remember { mutableStateOf(false) }
     val hoverIS = remember { MutableInteractionSource() }
@@ -466,13 +522,14 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
 
-    val thumbnail = if (item is ArtistItem) {
-        val cacheKey = item.id
-        val cached = AppState.artistIconCache[cacheKey]
-        cached ?: item.thumbnail
-    } else {
-        item.thumbnail
-    }
+    val thumbnail =
+        if (item is ArtistItem) {
+            val cacheKey = item.id
+            val cached = AppState.artistIconCache[cacheKey]
+            cached ?: item.thumbnail
+        } else {
+            item.thumbnail
+        }
 
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
@@ -484,23 +541,23 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
     Box {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(ListItemHeight)
-                .clip(RoundedCornerShape(8.dp))
-                .hoverable(hoverIS)
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                showContextMenu = true
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(ListItemHeight)
+                    .clip(RoundedCornerShape(8.dp))
+                    .hoverable(hoverIS)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    showContextMenu = true
+                                }
                             }
                         }
-                    }
-                }
-                .clickable(onClick = finalOnClick)
-                .padding(horizontal = 8.dp),
+                    }.clickable(onClick = finalOnClick)
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
@@ -516,11 +573,12 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
 
                 if (!isCurrentTrack && (item is SongItem || item is AlbumItem)) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .alpha(iconAlpha)
-                            .clip(shape)
-                            .background(Color.Black.copy(alpha = 0.6f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .alpha(iconAlpha)
+                                .clip(shape)
+                                .background(Color.Black.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Surface(
@@ -558,74 +616,90 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                 )
 
-                val subtitle = buildAnnotatedString {
-                    when (item) {
-                        is SongItem -> {
-                            item.artists.forEachIndexed { index, artist ->
-                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    append(
-                                        artist.name,
-                                    )
+                val subtitle =
+                    buildAnnotatedString {
+                        when (item) {
+                            is SongItem -> {
+                                item.artists.forEachIndexed { index, artist ->
+                                    artist.id?.let { pushStringAnnotation("ARTIST", it) }
+                                    withStyle(
+                                        SpanStyle(
+                                            color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        ),
+                                    ) {
+                                        append(
+                                            artist.name,
+                                        )
+                                    }
+                                    if (artist.id != null) pop()
+                                    if (index < item.artists.lastIndex || item.album != null) {
+                                        append(if (index < item.artists.lastIndex) ", " else " • ")
+                                    }
                                 }
-                                if (artist.id != null) pop()
-                                if (index < item.artists.lastIndex || item.album != null) {
-                                    append(if (index < item.artists.lastIndex) ", " else " • ")
+                                item.album?.let { album ->
+                                    album.id?.let { pushStringAnnotation("ALBUM", it) }
+                                    withStyle(
+                                        SpanStyle(
+                                            color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        ),
+                                    ) {
+                                        append(
+                                            album.name,
+                                        )
+                                    }
+                                    if (album.id != null) pop()
                                 }
                             }
-                            item.album?.let { album ->
-                                album.id?.let { pushStringAnnotation("ALBUM", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    append(
-                                        album.name,
-                                    )
+
+                            is AlbumItem -> {
+                                item.artists.forEachIndexed { index, artist ->
+                                    artist.id?.let { pushStringAnnotation("ARTIST", it) }
+                                    withStyle(
+                                        SpanStyle(
+                                            color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        ),
+                                    ) {
+                                        append(
+                                            artist.name,
+                                        )
+                                    }
+                                    if (artist.id != null) pop()
+                                    if (index < item.artists.lastIndex) append(", ")
                                 }
-                                if (album.id != null) pop()
+                            }
+
+                            is ArtistItem -> {
+                                append("Artist")
+                            }
+
+                            is PlaylistItem -> {
+                                append(item.author ?: "Playlist")
+                            }
+
+                            is PodcastItem -> {
+                                append(item.author ?: "Podcast")
+                            }
+
+                            is EpisodeItem -> {
+                                append(item.author?.name ?: "Episode")
                             }
                         }
-
-                        is AlbumItem -> {
-                            item.artists.forEachIndexed { index, artist ->
-                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    append(
-                                        artist.name,
-                                    )
-                                }
-                                if (artist.id != null) pop()
-                                if (index < item.artists.lastIndex) append(", ")
-                            }
-                        }
-
-                        is ArtistItem -> append("Artist")
-                        is PlaylistItem -> append(item.author ?: "Playlist")
-                        is PodcastItem -> append(item.author ?: "Podcast")
-                        is EpisodeItem -> append(item.author?.name ?: "Episode")
                     }
-                }
 
-                /* TODO: dont use deprecated text */
+                // TODO: dont use deprecated text
                 ClickableText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     onClick = { offset ->
-                        subtitle.getStringAnnotations("ARTIST", offset, offset).firstOrNull()
+                        subtitle
+                            .getStringAnnotations("ARTIST", offset, offset)
+                            .firstOrNull()
                             ?.let { AppState.fetchArtistData(it.item) }
-                        subtitle.getStringAnnotations("ALBUM", offset, offset).firstOrNull()
+                        subtitle
+                            .getStringAnnotations("ALBUM", offset, offset)
+                            .firstOrNull()
                             ?.let { AppState.fetchAlbumData(it.item) }
                     },
                 )
@@ -688,17 +762,32 @@ fun YTListItem(item: YTItem, colorScheme: ColorScheme, onClick: () -> Unit) {
         }
 
         when (item) {
-            is SongItem -> SongContextMenu(item, showContextMenu) { showContextMenu = false }
-            is AlbumItem -> AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
-            is ArtistItem -> ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
-            is PlaylistItem -> PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            is SongItem -> {
+                SongContextMenu(item, showContextMenu) { showContextMenu = false }
+            }
+
+            is AlbumItem -> {
+                AlbumContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            }
+
+            is ArtistItem -> {
+                ArtistContextMenu(item, showContextMenu) { showContextMenu = false }
+            }
+
+            is PlaylistItem -> {
+                PlaylistContextMenu(item, expanded = showContextMenu) { showContextMenu = false }
+            }
+
             else -> {}
         }
     }
 }
 
 @Composable
-fun SpeedDialGridItem(item: YTItem, onClick: () -> Unit) {
+fun SpeedDialGridItem(
+    item: YTItem,
+    onClick: () -> Unit,
+) {
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
 
     val finalOnClick = {
@@ -711,10 +800,11 @@ fun SpeedDialGridItem(item: YTItem, onClick: () -> Unit) {
     }
 
     Box(
-        modifier = Modifier
-            .aspectRatio(1f)
-            .clip(shape)
-            .clickable(onClick = finalOnClick),
+        modifier =
+            Modifier
+                .aspectRatio(1f)
+                .clip(shape)
+                .clickable(onClick = finalOnClick),
     ) {
         AsyncImage(
             url = item.thumbnail ?: "",
@@ -723,24 +813,27 @@ fun SpeedDialGridItem(item: YTItem, onClick: () -> Unit) {
         )
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.2f),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.7f),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors =
+                                listOf(
+                                    Color.Black.copy(alpha = 0.2f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.7f),
+                                ),
                         ),
                     ),
-                ),
         )
 
         Text(
             text = item.title,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(8.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp),
             style = MaterialTheme.typography.labelMedium,
             color = Color.White,
             maxLines = 2,

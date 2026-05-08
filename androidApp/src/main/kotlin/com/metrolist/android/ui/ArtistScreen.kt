@@ -63,10 +63,11 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun ArtistScreen(
     artistId: String,
-    viewModel: ArtistViewModel = koinViewModel(
-        key = artistId,
-        parameters = { parametersOf(artistId) }
-    ),
+    viewModel: ArtistViewModel =
+        koinViewModel(
+            key = artistId,
+            parameters = { parametersOf(artistId) },
+        ),
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
@@ -88,11 +89,12 @@ fun ArtistScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent
-                )
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                    ),
             )
-        }
+        },
     ) { paddingValues ->
         PullToRefreshBox(
             isRefreshing = isRefreshing,
@@ -100,34 +102,37 @@ fun ArtistScreen(
                 isRefreshing = true
                 viewModel.refresh { isRefreshing = false }
             },
-            modifier = Modifier
-                .fillMaxSize()
+            modifier =
+                Modifier
+                    .fillMaxSize(),
         ) {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = paddingValues.calculateBottomPadding())
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(bottom = paddingValues.calculateBottomPadding())
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 when {
                     viewModel.isLoading.value -> {
                         item {
                             Column(
-                                modifier = Modifier
-                                    .fillParentMaxSize()
-                                    .padding(
-                                        top = paddingValues.calculateTopPadding(),
-                                        start =
-                                            paddingValues.calculateStartPadding(
-                                                LocalLayoutDirection.current,
-                                            ),
-                                        end =
-                                            paddingValues.calculateEndPadding(
-                                                LocalLayoutDirection.current,
-                                            )
-                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillParentMaxSize()
+                                        .padding(
+                                            top = paddingValues.calculateTopPadding(),
+                                            start =
+                                                paddingValues.calculateStartPadding(
+                                                    LocalLayoutDirection.current,
+                                                ),
+                                            end =
+                                                paddingValues.calculateEndPadding(
+                                                    LocalLayoutDirection.current,
+                                                ),
+                                        ),
                                 verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 ContainedLoadingIndicator()
                             }
@@ -144,7 +149,7 @@ fun ArtistScreen(
                                 onNavigateToArtist,
                                 onNavigateToPodcast,
                                 playerConnection,
-                                scope
+                                scope,
                             )
                         }
                     }
@@ -152,17 +157,18 @@ fun ArtistScreen(
                     !viewModel.errorMessage.value.isNullOrBlank() -> {
                         item {
                             Column(
-                                modifier = Modifier.padding(
-                                    top = paddingValues.calculateTopPadding(),
-                                    start =
-                                        paddingValues.calculateStartPadding(
-                                            LocalLayoutDirection.current,
-                                        ),
-                                    end =
-                                        paddingValues.calculateEndPadding(
-                                            LocalLayoutDirection.current,
-                                        )
-                                )
+                                modifier =
+                                    Modifier.padding(
+                                        top = paddingValues.calculateTopPadding(),
+                                        start =
+                                            paddingValues.calculateStartPadding(
+                                                LocalLayoutDirection.current,
+                                            ),
+                                        end =
+                                            paddingValues.calculateEndPadding(
+                                                LocalLayoutDirection.current,
+                                            ),
+                                    ),
                             ) {
                                 Text("An error occurred :(")
                                 ErrorBox(viewModel.errorMessage.value!!)
@@ -194,12 +200,13 @@ fun ArtistScreenSections(
     var subscribeButtonText by remember { mutableStateOf(if (artistInfo!!.isSubscribed) "Subscribed" else "Subscribe") }
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height((400.dp / (maxWidth / 300.dp)) + paddingValues.calculateTopPadding())
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height((400.dp / (maxWidth / 300.dp)) + paddingValues.calculateTopPadding()),
         ) {
             AsyncImage(
                 model = artistInfo?.thumbnail!!.resize(),
@@ -208,15 +215,16 @@ fun ArtistScreenSections(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .align(Alignment.TopCenter)
+                        .align(Alignment.TopCenter),
             )
         }
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp),
     ) {
         Text(
             text = artistInfo?.title ?: "Unknown",
@@ -238,7 +246,7 @@ fun ArtistScreenSections(
                     viewModel.subscribe(artistInfo!!.id, true)
                     subscribeButtonText = "Subscribed"
                 }
-            }
+            },
         ) {
             Text(subscribeButtonText)
         }
@@ -260,7 +268,7 @@ fun ArtistScreenSections(
                                 onNavigateToPlaylist,
                                 onNavigateToPodcast,
                                 playerConnection,
-                                scope
+                                scope,
                             )
                         },
                     )
@@ -285,7 +293,7 @@ fun ArtistScreenSections(
                                 onNavigateToPlaylist,
                                 onNavigateToPodcast,
                                 playerConnection,
-                                scope
+                                scope,
                             )
                         },
                     )

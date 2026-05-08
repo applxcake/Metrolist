@@ -66,19 +66,22 @@ object WindowsMediaTransportControls {
                 val currentTrack = AppState.currentTrack
                 val isPlaying = AppState.isPlaying
 
-                val title = when {
-                    currentTrack != null && isPlaying -> {
-                        val artist = currentTrack.artists.joinToString { it.name }
-                        "${currentTrack.title} - $artist - Metrolist"
-                    }
+                val title =
+                    when {
+                        currentTrack != null && isPlaying -> {
+                            val artist = currentTrack.artists.joinToString { it.name }
+                            "${currentTrack.title} - $artist - Metrolist"
+                        }
 
-                    currentTrack != null -> {
-                        val artist = currentTrack.artists.joinToString { it.name }
-                        "⏸ ${currentTrack.title} - $artist - Metrolist"
-                    }
+                        currentTrack != null -> {
+                            val artist = currentTrack.artists.joinToString { it.name }
+                            "⏸ ${currentTrack.title} - $artist - Metrolist"
+                        }
 
-                    else -> "Metrolist"
-                }
+                        else -> {
+                            "Metrolist"
+                        }
+                    }
 
                 win.title = title
 

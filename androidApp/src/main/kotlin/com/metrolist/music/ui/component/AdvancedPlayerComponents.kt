@@ -64,53 +64,54 @@ fun AnimatedPlayerButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     size: Dp = 48.dp,
     pressScale: Float = 0.85f,
-    enableHaptic: Boolean = true
+    enableHaptic: Boolean = true,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = "button_scale"
+        animationSpec =
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessHigh,
+            ),
+        label = "button_scale",
     )
 
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.5f,
         animationSpec = tween(200),
-        label = "button_alpha"
+        label = "button_alpha",
     )
 
     Box(
-        modifier = modifier
-            .size(size)
-            .scale(scale)
-            .clip(CircleShape)
-            .clickable(enabled = enabled) {
-                if (enableHaptic) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
-                onClick()
-            }
-            .pointerInput(enabled) {
-                if (enabled) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { isPressed = true },
-                        onDragEnd = { isPressed = false },
-                        onDragCancel = { isPressed = false }
-                    ) { _, _ -> }
-                }
-            },
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .size(size)
+                .scale(scale)
+                .clip(CircleShape)
+                .clickable(enabled = enabled) {
+                    if (enableHaptic) {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    onClick()
+                }.pointerInput(enabled) {
+                    if (enabled) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { isPressed = true },
+                            onDragEnd = { isPressed = false },
+                            onDragCancel = { isPressed = false },
+                        ) { _, _ -> }
+                    }
+                },
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = iconRes),
             contentDescription = contentDescription,
             tint = tint.copy(alpha = alpha),
-            modifier = Modifier.size(size * 0.6f)
+            modifier = Modifier.size(size * 0.6f),
         )
     }
 }
@@ -126,63 +127,70 @@ fun AnimatedPlayPauseButton(
     enabled: Boolean = true,
     backgroundColor: Color = MaterialTheme.colorScheme.primary,
     iconColor: Color = MaterialTheme.colorScheme.onPrimary,
-    size: Dp = 72.dp
+    size: Dp = 72.dp,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.9f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = "play_button_scale"
+        animationSpec =
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessHigh,
+            ),
+        label = "play_button_scale",
     )
 
     val iconRotation by animateFloatAsState(
         targetValue = if (isPlaying) 0f else 360f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "icon_rotation"
+        animationSpec =
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+        label = "icon_rotation",
     )
 
     Box(
-        modifier = modifier
-            .size(size)
-            .scale(scale)
-            .clip(CircleShape)
-            .background(backgroundColor)
-            .clickable(enabled = enabled) {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                onClick()
-            }
-            .pointerInput(enabled) {
-                if (enabled) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { isPressed = true },
-                        onDragEnd = { isPressed = false },
-                        onDragCancel = { isPressed = false }
-                    ) { _, _ -> }
-                }
-            },
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .size(size)
+                .scale(scale)
+                .clip(CircleShape)
+                .background(backgroundColor)
+                .clickable(enabled = enabled) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                }.pointerInput(enabled) {
+                    if (enabled) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { isPressed = true },
+                            onDragEnd = { isPressed = false },
+                            onDragCancel = { isPressed = false },
+                        ) { _, _ -> }
+                    }
+                },
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(
-                id = if (isPlaying)
-                    android.R.drawable.ic_media_pause else
-                    android.R.drawable.ic_media_play
-            ),
+            painter =
+                painterResource(
+                    id =
+                        if (isPlaying) {
+                            android.R.drawable.ic_media_pause
+                        } else {
+                            android.R.drawable.ic_media_play
+                        },
+                ),
             contentDescription = if (isPlaying) "Pause" else "Play",
             tint = iconColor,
-            modifier = Modifier
-                .size(size * 0.45f)
-                .graphicsLayer {
-                    rotationZ = iconRotation
-                }
+            modifier =
+                Modifier
+                    .size(size * 0.45f)
+                    .graphicsLayer {
+                        rotationZ = iconRotation
+                    },
         )
     }
 }
@@ -216,15 +224,14 @@ class ProgressState(
 @Composable
 fun rememberProgressState(
     initialPosition: Long = 0L,
-    initialDuration: Long = 0L
-): ProgressState {
-    return remember {
+    initialDuration: Long = 0L,
+): ProgressState =
+    remember {
         ProgressState(
             mutableLongStateOf(initialPosition),
-            mutableLongStateOf(initialDuration)
+            mutableLongStateOf(initialDuration),
         )
     }
-}
 
 /**
  * Advanced gesture handler for swipe-to-skip functionality
@@ -236,60 +243,63 @@ fun SwipeGestureHandler(
     modifier: Modifier = Modifier,
     sensitivity: Float = 0.5f,
     enabled: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     var dragAmount by remember { mutableFloatStateOf(0f) }
 
     // Calculate auto-swipe threshold using stuff/app algorithm
-    val autoSwipeThreshold = remember(sensitivity) {
-        (600 / (1f + exp(-(-11.44748 * sensitivity + 9.04945)))).roundToInt()
-    }
+    val autoSwipeThreshold =
+        remember(sensitivity) {
+            (600 / (1f + exp(-(-11.44748 * sensitivity + 9.04945)))).roundToInt()
+        }
 
     val animatedDragAmount by animateFloatAsState(
         targetValue = dragAmount,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "swipe_drag"
+        animationSpec =
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow,
+            ),
+        label = "swipe_drag",
     )
 
     Box(
-        modifier = modifier
-            .pointerInput(enabled, sensitivity) {
-                if (enabled) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { _ ->
-                            dragAmount = 0f
-                        },
-                        onDragEnd = {
-                            val threshold = autoSwipeThreshold
-                            when {
-                                dragAmount > threshold -> {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
+        modifier =
+            modifier
+                .pointerInput(enabled, sensitivity) {
+                    if (enabled) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { _ ->
+                                dragAmount = 0f
+                            },
+                            onDragEnd = {
+                                val threshold = autoSwipeThreshold
+                                when {
+                                    dragAmount > threshold -> {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
+                                    }
+
+                                    dragAmount < -threshold -> {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()
+                                    }
                                 }
-                                dragAmount < -threshold -> {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()
-                                }
-                            }
-                            dragAmount = 0f
-                        },
-                        onDragCancel = {
-                            dragAmount = 0f
+                                dragAmount = 0f
+                            },
+                            onDragCancel = {
+                                dragAmount = 0f
+                            },
+                        ) { _, delta ->
+                            dragAmount += delta
+                            dragAmount = dragAmount.coerceIn(-size.width.toFloat(), size.width.toFloat())
                         }
-                    ) { _, delta ->
-                        dragAmount += delta
-                        dragAmount = dragAmount.coerceIn(-size.width.toFloat(), size.width.toFloat())
                     }
-                }
-            }
-            .graphicsLayer {
-                translationX = animatedDragAmount * 0.1f // Subtle visual feedback
-            }
+                }.graphicsLayer {
+                    translationX = animatedDragAmount * 0.1f // Subtle visual feedback
+                },
     ) {
         content()
     }
@@ -304,18 +314,19 @@ fun OptimizedProgressIndicator(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     backgroundColor: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-    strokeWidth: Dp = 4.dp
+    strokeWidth: Dp = 4.dp,
 ) {
     Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(strokeWidth)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(strokeWidth),
     ) {
         drawProgressIndicator(
             progress = progressState.progress,
             color = color,
             backgroundColor = backgroundColor,
-            strokeWidth = strokeWidth.toPx()
+            strokeWidth = strokeWidth.toPx(),
         )
     }
 }
@@ -324,7 +335,7 @@ private fun DrawScope.drawProgressIndicator(
     progress: Float,
     color: Color,
     backgroundColor: Color,
-    strokeWidth: Float
+    strokeWidth: Float,
 ) {
     val width = size.width
     val height = size.height
@@ -336,7 +347,7 @@ private fun DrawScope.drawProgressIndicator(
         start = Offset(0f, centerY),
         end = Offset(width, centerY),
         strokeWidth = strokeWidth,
-        cap = androidx.compose.ui.graphics.StrokeCap.Round
+        cap = androidx.compose.ui.graphics.StrokeCap.Round,
     )
 
     // Progress track
@@ -347,7 +358,7 @@ private fun DrawScope.drawProgressIndicator(
             start = Offset(0f, centerY),
             end = Offset(progressWidth, centerY),
             strokeWidth = strokeWidth,
-            cap = androidx.compose.ui.graphics.StrokeCap.Round
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
     }
 }

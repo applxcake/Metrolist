@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class AccountViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
 
@@ -25,11 +24,12 @@ class AccountViewModel : ViewModel() {
     private fun loadAccountStats() {
         viewModelScope.launch {
             // In a real implementation, these would come from database queries
-            _uiState.value = AccountUiState(
-                totalSongs = generateMockStat(50, 500),
-                totalPlaylists = generateMockStat(5, 25),
-                totalHours = generateMockStat(20, 200)
-            )
+            _uiState.value =
+                AccountUiState(
+                    totalSongs = generateMockStat(50, 500),
+                    totalPlaylists = generateMockStat(5, 25),
+                    totalHours = generateMockStat(20, 200),
+                )
         }
     }
 
@@ -49,7 +49,6 @@ class AccountViewModel : ViewModel() {
 
                 // Reset stats
                 _uiState.value = AccountUiState()
-
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -74,7 +73,6 @@ class AccountViewModel : ViewModel() {
 
                 // For now, just show a success message
                 // In production, would trigger file creation and sharing
-
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -83,9 +81,10 @@ class AccountViewModel : ViewModel() {
         }
     }
 
-    private fun generateMockStat(min: Int, max: Int): Int {
-        return (min..max).random()
-    }
+    private fun generateMockStat(
+        min: Int,
+        max: Int,
+    ): Int = (min..max).random()
 
     fun refreshStats() {
         loadAccountStats()

@@ -15,7 +15,10 @@ class MusicQueue {
     var isShuffled = false
         private set
 
-    fun setQueue(songs: List<SongItem>, startIndex: Int = 0) {
+    fun setQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+    ) {
         originalItems = songs
         _items.value = songs
         _currentIndex.value = startIndex

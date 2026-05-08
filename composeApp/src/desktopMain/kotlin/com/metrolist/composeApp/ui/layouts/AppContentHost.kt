@@ -45,41 +45,76 @@ fun AppContentHost(
     ) {
         com.metrolist.composeApp.ui.components.PageTransition(pageKey = pageKey) { key ->
             when (key) {
-                "signIn" -> LoginScreen(
-                    onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
-                        AppState.updateAuth(cookie, visitorData, dataSyncId)
-                    },
-                )
-                "artist" -> if (AppState.selectedArtistId != null) {
-                    ArtistScreen(
-                        colorScheme,
+                "signIn" -> {
+                    LoginScreen(
+                        onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
+                            AppState.updateAuth(cookie, visitorData, dataSyncId)
+                        },
                     )
-                } else {
-                    Box(Modifier.fillMaxSize())
                 }
-                "playlist" -> if (AppState.selectedPlaylistId != null) {
-                    PlaylistScreen(
-                        colorScheme,
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize())
+
+                "artist" -> {
+                    if (AppState.selectedArtistId != null) {
+                        ArtistScreen(
+                            colorScheme,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize())
+                    }
                 }
-                "album" -> if (AppState.selectedAlbumId != null) {
-                    AlbumScreen(
-                        AppState.selectedAlbumId!!,
-                        colorScheme,
-                    )
-                } else {
-                    Box(Modifier.fillMaxSize())
+
+                "playlist" -> {
+                    if (AppState.selectedPlaylistId != null) {
+                        PlaylistScreen(
+                            colorScheme,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize())
+                    }
                 }
-                "search" -> SearchResultsList(colorScheme)
-                "localPlaylist" -> LocalPlaylistScreen(AppState.selectedLocalPlaylist ?: "top50", colorScheme)
-                "home" -> HomeScreen(colorScheme)
-                "library" -> LibraryScreen(AppState.librarySections, colorScheme)
-                "history" -> HistoryScreen(colorScheme)
-                "stats" -> StatsScreen(colorScheme)
-                "together" -> ListenTogetherScreen(AppState.listenTogetherManager)
-                else -> HomeScreen(colorScheme)
+
+                "album" -> {
+                    if (AppState.selectedAlbumId != null) {
+                        AlbumScreen(
+                            AppState.selectedAlbumId!!,
+                            colorScheme,
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+
+                "search" -> {
+                    SearchResultsList(colorScheme)
+                }
+
+                "localPlaylist" -> {
+                    LocalPlaylistScreen(AppState.selectedLocalPlaylist ?: "top50", colorScheme)
+                }
+
+                "home" -> {
+                    HomeScreen(colorScheme)
+                }
+
+                "library" -> {
+                    LibraryScreen(AppState.librarySections, colorScheme)
+                }
+
+                "history" -> {
+                    HistoryScreen(colorScheme)
+                }
+
+                "stats" -> {
+                    StatsScreen(colorScheme)
+                }
+
+                "together" -> {
+                    ListenTogetherScreen(AppState.listenTogetherManager)
+                }
+
+                else -> {
+                    HomeScreen(colorScheme)
+                }
             }
         }
     }

@@ -35,13 +35,17 @@ object LastFM {
     private var secret: String = ""
     var sessionKey: String? = null
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-        isLenient = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+            isLenient = true
+        }
 
-    fun initialize(apiKey: String, secret: String) {
+    fun initialize(
+        apiKey: String,
+        secret: String,
+    ) {
         this.apiKey = apiKey
         this.secret = secret
     }
@@ -55,69 +59,76 @@ object LastFM {
         httpClient: HttpClient,
         username: String,
         password: String,
-    ): Result<LastFmAuthResponse> = runCatching {
-        val params = mutableMapOf(
-            "method" to "auth.getMobileSession",
-            "username" to username,
-            "password" to password,
-            "api_key" to apiKey,
-        )
-        val apiSig = generateSignature(params)
+    ): Result<LastFmAuthResponse> =
+        runCatching {
+            val params =
+                mutableMapOf(
+                    "method" to "auth.getMobileSession",
+                    "username" to username,
+                    "password" to password,
+                    "api_key" to apiKey,
+                )
+            val apiSig = generateSignature(params)
 
-        val response = httpClient.submitForm(
-            url = "https://ws.audioscrobbler.com/2.0/",
-            formParameters = Parameters.build {
-                params.forEach { (k, v) -> append(k, v) }
-                append("api_sig", apiSig)
-                append("format", "json")
-            },
-        )
+            val response =
+                httpClient.submitForm(
+                    url = "https://ws.audioscrobbler.com/2.0/",
+                    formParameters =
+                        Parameters.build {
+                            params.forEach { (k, v) -> append(k, v) }
+                            append("api_sig", apiSig)
+                            append("format", "json")
+                        },
+                )
 
-        val bodyText = response.bodyAsText()
-        println("Last.fm Raw Response: $bodyText")
+            val bodyText = response.bodyAsText()
+            println("Last.fm Raw Response: $bodyText")
 
-        val jsonElement = json.parseToJsonElement(bodyText)
+            val jsonElement = json.parseToJsonElement(bodyText)
 
-        // Explicitly check for error object first
-        if (jsonElement is JsonObject && jsonElement.containsKey("error")) {
-            val message = jsonElement["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown Last.fm error"
-            val code = jsonElement["error"]?.jsonPrimitive?.intOrNull ?: 0
-            throw Exception("Last.fm Error ($code): $message")
+            // Explicitly check for error object first
+            if (jsonElement is JsonObject && jsonElement.containsKey("error")) {
+                val message = jsonElement["message"]?.jsonPrimitive?.contentOrNull ?: "Unknown Last.fm error"
+                val code = jsonElement["error"]?.jsonPrimitive?.intOrNull ?: 0
+                throw Exception("Last.fm Error ($code): $message")
+            }
+
+            try {
+                json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement)
+            } catch (e: Exception) {
+                throw Exception("Failed to parse Last.fm success response: ${e.message}")
+            }
         }
-
-        try {
-            json.decodeFromJsonElement<LastFmAuthResponse>(jsonElement)
-        } catch (e: Exception) {
-            throw Exception("Failed to parse Last.fm success response: ${e.message}")
-        }
-    }
 
     suspend fun updateNowPlaying(
         httpClient: HttpClient,
         artist: String,
         track: String,
         album: String? = null,
-    ): Result<Unit> = runCatching {
-        val sk = sessionKey ?: return Result.failure(Exception("No session key"))
-        val params = mutableMapOf(
-            "method" to "track.updateNowPlaying",
-            "artist" to artist,
-            "track" to track,
-            "api_key" to apiKey,
-            "sk" to sk,
-        )
-        album?.let { params["album"] = it }
-        val apiSig = generateSignature(params)
+    ): Result<Unit> =
+        runCatching {
+            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+            val params =
+                mutableMapOf(
+                    "method" to "track.updateNowPlaying",
+                    "artist" to artist,
+                    "track" to track,
+                    "api_key" to apiKey,
+                    "sk" to sk,
+                )
+            album?.let { params["album"] = it }
+            val apiSig = generateSignature(params)
 
-        httpClient.submitForm(
-            url = "https://ws.audioscrobbler.com/2.0/",
-            formParameters = Parameters.build {
-                params.forEach { (k, v) -> append(k, v) }
-                append("api_sig", apiSig)
-                append("format", "json")
-            },
-        )
-    }
+            httpClient.submitForm(
+                url = "https://ws.audioscrobbler.com/2.0/",
+                formParameters =
+                    Parameters.build {
+                        params.forEach { (k, v) -> append(k, v) }
+                        append("api_sig", apiSig)
+                        append("format", "json")
+                    },
+            )
+        }
 
     suspend fun scrobble(
         httpClient: HttpClient,
@@ -125,45 +136,54 @@ object LastFM {
         track: String,
         timestamp: Long,
         album: String? = null,
-    ): Result<Unit> = runCatching {
-        val sk = sessionKey ?: return Result.failure(Exception("No session key"))
-        val params = mutableMapOf(
-            "method" to "track.scrobble",
-            "artist" to artist,
-            "track" to track,
-            "timestamp" to (timestamp / 1000).toString(),
-            "api_key" to apiKey,
-            "sk" to sk,
-        )
-        album?.let { params["album"] = it }
-        val apiSig = generateSignature(params)
+    ): Result<Unit> =
+        runCatching {
+            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+            val params =
+                mutableMapOf(
+                    "method" to "track.scrobble",
+                    "artist" to artist,
+                    "track" to track,
+                    "timestamp" to (timestamp / 1000).toString(),
+                    "api_key" to apiKey,
+                    "sk" to sk,
+                )
+            album?.let { params["album"] = it }
+            val apiSig = generateSignature(params)
 
-        httpClient.submitForm(
-            url = "https://ws.audioscrobbler.com/2.0/",
-            formParameters = Parameters.build {
-                params.forEach { (k, v) -> append(k, v) }
-                append("api_sig", apiSig)
-                append("format", "json")
-            },
-        )
-    }
+            httpClient.submitForm(
+                url = "https://ws.audioscrobbler.com/2.0/",
+                formParameters =
+                    Parameters.build {
+                        params.forEach { (k, v) -> append(k, v) }
+                        append("api_sig", apiSig)
+                        append("format", "json")
+                    },
+            )
+        }
 
-    suspend fun getArtistInfo(httpClient: HttpClient, artist: String): JsonObject? {
-        return try {
-            val response = httpClient.get("https://ws.audioscrobbler.com/2.0/") {
-                parameter("method", "artist.getInfo")
-                parameter("artist", artist)
-                parameter("api_key", apiKey)
-                parameter("format", "json")
-            }
+    suspend fun getArtistInfo(
+        httpClient: HttpClient,
+        artist: String,
+    ): JsonObject? =
+        try {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "artist.getInfo")
+                    parameter("artist", artist)
+                    parameter("api_key", apiKey)
+                    parameter("format", "json")
+                }
             json.parseToJsonElement(response.bodyAsText()).jsonObject["artist"]?.jsonObject
         } catch (_: Exception) {
             null
         }
-    }
 
-    suspend fun getArtistPhotos(httpClient: HttpClient, artist: String): List<String> {
-        return try {
+    suspend fun getArtistPhotos(
+        httpClient: HttpClient,
+        artist: String,
+    ): List<String> =
+        try {
             val response = httpClient.get("https://www.last.fm/music/${artist.replace(" ", "+")}/+images")
             val html = response.bodyAsText()
 
@@ -171,27 +191,31 @@ object LastFM {
 
             // Target specific sections that contain artist photos (not related artists)
             // Look for the main artist photos gallery section
-            val galleryPattern = Regex(
-                """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
-                RegexOption.DOT_MATCHES_ALL,
-            )
+            val galleryPattern =
+                Regex(
+                    """<li[^>]*class="[^"]*image-list-item[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
+                    RegexOption.DOT_MATCHES_ALL,
+                )
 
             galleryPattern.findAll(html).forEach { match ->
-                val imageUrl = match.groupValues[1]
-                    .replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+                val imageUrl =
+                    match.groupValues[1]
+                        .replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
                 photoUrls.add(imageUrl)
             }
 
             // If no gallery images found, try the artist header/avatar area
             if (photoUrls.isEmpty()) {
-                val headerPattern = Regex(
-                    """<div[^>]*class="[^"]*header-metadata[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
-                    RegexOption.DOT_MATCHES_ALL,
-                )
+                val headerPattern =
+                    Regex(
+                        """<div[^>]*class="[^"]*header-metadata[^"]*"[^>]*>.*?<img[^>]*src="([^"]*lastfm\.freetls\.fastly\.net/i/u/[^"]+)"[^>]*>""",
+                        RegexOption.DOT_MATCHES_ALL,
+                    )
 
                 headerPattern.findAll(html).forEach { match ->
-                    val imageUrl = match.groupValues[1]
-                        .replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
+                    val imageUrl =
+                        match.groupValues[1]
+                            .replace(Regex("i/u/[a-zA-Z0-9]+/"), "i/u/ar0/")
                     photoUrls.add(imageUrl)
                 }
             }
@@ -210,5 +234,4 @@ object LastFM {
         } catch (_: Exception) {
             emptyList()
         }
-    }
 }

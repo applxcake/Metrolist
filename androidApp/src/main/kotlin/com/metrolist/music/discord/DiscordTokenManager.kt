@@ -33,32 +33,34 @@ private val X_SUPER_PROPERTIES: String by lazy {
     Base64.encodeToString(props.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
 }
 
-class DiscordTokenManager(context: Context) {
-
+class DiscordTokenManager(
+    context: Context,
+) {
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    private val verifyClient = HttpClient(Android) {
-        install(HttpTimeout) {
-            connectTimeoutMillis = 10_000
-            socketTimeoutMillis = 10_000
-            requestTimeoutMillis = 10_000
+    private val verifyClient =
+        HttpClient(Android) {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 10_000
+                requestTimeoutMillis = 10_000
+            }
+            expectSuccess = false
         }
-        expectSuccess = false
-    }
 
     init {
         if (!keyStore.containsAlias(KEY_ALIAS)) {
             val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
             keyGenerator.init(
-                KeyGenParameterSpec.Builder(
-                    KEY_ALIAS,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-                )
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                KeyGenParameterSpec
+                    .Builder(
+                        KEY_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                    ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
-                    .build()
+                    .build(),
             )
             keyGenerator.generateKey()
         }
@@ -70,7 +72,8 @@ class DiscordTokenManager(context: Context) {
             val encrypted = Base64.decode(encryptedBase64, Base64.DEFAULT)
             decrypt(encrypted)
         } catch (e: Exception) {
-            Timber.tag("DiscordTokenManager")
+            Timber
+                .tag("DiscordTokenManager")
                 .e(e, "Failed to decrypt token: ${e::class.simpleName}")
             null
         }
@@ -96,19 +99,17 @@ class DiscordTokenManager(context: Context) {
         }
     }
 
-    fun hasToken(): Boolean {
-        return getToken() != null
-    }
+    fun hasToken(): Boolean = getToken() != null
 
     fun getCachedUser(): DiscordUser? {
         val json = prefs.getString(KEY_CACHED_USER, null) ?: return null
         val timestamp = prefs.getLong(KEY_CACHED_TIMESTAMP, 0)
-        
+
         // Check if cache is expired
         if (System.currentTimeMillis() - timestamp > CACHE_EXPIRY_MS) {
             return null
         }
-        
+
         return try {
             Json.decodeFromString<DiscordUser>(json)
         } catch (e: Exception) {
@@ -134,21 +135,23 @@ class DiscordTokenManager(context: Context) {
             val masked = maskToken(token)
             Timber.tag(TAG).d("Verifying token: $masked")
             Timber.tag("DiscordTokenManager").d("Executing verify request...")
-            val response = verifyClient.get("https://discord.com/api/v9/users/@me") {
-                header("Authorization", token)
-                header("User-Agent", USER_AGENT)
-                header("Accept", "*/*")
-                header("Accept-Language", "en-US,en;q=0.9")
-                header("Content-Type", "application/json")
-                header("X-Discord-Locale", "en-US")
-                header("X-Super-Properties", X_SUPER_PROPERTIES)
-                header("Origin", "https://discord.com")
-                header("Sec-Fetch-Dest", "empty")
-                header("Sec-Fetch-Mode", "cors")
-                header("Sec-Fetch-Site", "same-origin")
-            }
+            val response =
+                verifyClient.get("https://discord.com/api/v9/users/@me") {
+                    header("Authorization", token)
+                    header("User-Agent", USER_AGENT)
+                    header("Accept", "*/*")
+                    header("Accept-Language", "en-US,en;q=0.9")
+                    header("Content-Type", "application/json")
+                    header("X-Discord-Locale", "en-US")
+                    header("X-Super-Properties", X_SUPER_PROPERTIES)
+                    header("Origin", "https://discord.com")
+                    header("Sec-Fetch-Dest", "empty")
+                    header("Sec-Fetch-Mode", "cors")
+                    header("Sec-Fetch-Site", "same-origin")
+                }
             val body = response.bodyAsText()
-            Timber.tag("DiscordTokenManager")
+            Timber
+                .tag("DiscordTokenManager")
                 .d("Verify response: ${response.status.value} body=${body.take(200)}")
             when (response.status.value) {
                 200 -> TokenValidationResult.Valid
@@ -170,15 +173,14 @@ class DiscordTokenManager(context: Context) {
             Timber.tag("DiscordTokenManager").e(e, "Network error during token verification")
             TokenValidationResult.NoInternet
         } catch (e: Exception) {
-            Timber.tag("DiscordTokenManager")
+            Timber
+                .tag("DiscordTokenManager")
                 .e(e, "Unexpected error during token verification: ${e::class.simpleName}")
             TokenValidationResult.UnknownError(0, e.message)
         }
     }
 
-    private fun getSecretKey(): SecretKey {
-        return keyStore.getKey(KEY_ALIAS, null) as SecretKey
-    }
+    private fun getSecretKey(): SecretKey = keyStore.getKey(KEY_ALIAS, null) as SecretKey
 
     private fun encrypt(plaintext: String): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -199,16 +201,21 @@ class DiscordTokenManager(context: Context) {
     suspend fun getUserInfo(): DiscordUser? {
         val token = getToken() ?: return null
         return try {
-            val response = verifyClient.get("https://discord.com/api/v9/users/@me") {
-                header("Authorization", token)
-                header("User-Agent", USER_AGENT)
-                header("Accept", "*/*")
-                header("Content-Type", "application/json")
-            }
+            val response =
+                verifyClient.get("https://discord.com/api/v9/users/@me") {
+                    header("Authorization", token)
+                    header("User-Agent", USER_AGENT)
+                    header("Accept", "*/*")
+                    header("Content-Type", "application/json")
+                }
 
             if (response.status.value == 200) {
                 val body = response.bodyAsText()
-                val json = Json { ignoreUnknownKeys = true; isLenient = true }
+                val json =
+                    Json {
+                        ignoreUnknownKeys = true
+                        isLenient = true
+                    }
                 val parsed = json.parseToJsonElement(body).jsonObject
 
                 val id = parsed["id"]?.jsonPrimitive?.content
@@ -223,7 +230,7 @@ class DiscordTokenManager(context: Context) {
                     username = username,
                     globalName = parsed["global_name"]?.jsonPrimitive?.content,
                     avatar = parsed["avatar"]?.jsonPrimitive?.content,
-                    discriminator = parsed["discriminator"]?.jsonPrimitive?.content
+                    discriminator = parsed["discriminator"]?.jsonPrimitive?.content,
                 )
             } else {
                 null
@@ -247,31 +254,37 @@ class DiscordTokenManager(context: Context) {
         private const val IV_SIZE = 12
         private const val TAG_SIZE = 128
 
-        private val TOKEN_PATTERN = Pattern.compile(
-            "^[a-zA-Z0-9_-]{20,}\\.[a-zA-Z0-9_-]{6,}\\.[a-zA-Z0-9_-]{20,}$|^mfa\\.[a-zA-Z0-9_-]{20,}$"
-        )
+        private val TOKEN_PATTERN =
+            Pattern.compile(
+                "^[a-zA-Z0-9_-]{20,}\\.[a-zA-Z0-9_-]{6,}\\.[a-zA-Z0-9_-]{20,}$|^mfa\\.[a-zA-Z0-9_-]{20,}$",
+            )
 
-        fun hasBasicTokenStructure(token: String): Boolean {
-            return TOKEN_PATTERN.matcher(token).matches()
-        }
+        fun hasBasicTokenStructure(token: String): Boolean = TOKEN_PATTERN.matcher(token).matches()
 
-        fun maskToken(token: String): String {
-            return if (token.length > 12) {
+        fun maskToken(token: String): String =
+            if (token.length > 12) {
                 "${token.take(4)}...${token.takeLast(4)}"
             } else {
                 "****"
             }
-        }
     }
 }
 
 sealed class TokenValidationResult {
     object Valid : TokenValidationResult()
+
     object Invalid : TokenValidationResult()
+
     object InvalidFormat : TokenValidationResult()
+
     object RateLimited : TokenValidationResult()
+
     object NoInternet : TokenValidationResult()
-    data class UnknownError(val code: Int, val message: String? = null) : TokenValidationResult()
+
+    data class UnknownError(
+        val code: Int,
+        val message: String? = null,
+    ) : TokenValidationResult()
 }
 
 @kotlinx.serialization.Serializable
@@ -280,7 +293,7 @@ data class DiscordUser(
     val username: String,
     val globalName: String?,
     val avatar: String?,
-    val discriminator: String?
+    val discriminator: String?,
 ) {
     fun getDisplayName(): String = globalName ?: username
 

@@ -82,16 +82,18 @@ private fun DrawScope.drawTrack(
         trackStrokeWidth,
         StrokeCap.Round,
     )
-    val sliderValueEnd = Offset(
-        sliderStart.x +
-            (sliderEnd.x - sliderStart.x) * activeRangeEnd,
-        center.y,
-    )
-    val sliderValueStart = Offset(
-        sliderStart.x +
-            (sliderEnd.x - sliderStart.x) * activeRangeStart,
-        center.y,
-    )
+    val sliderValueEnd =
+        Offset(
+            sliderStart.x +
+                (sliderEnd.x - sliderStart.x) * activeRangeEnd,
+            center.y,
+        )
+    val sliderValueStart =
+        Offset(
+            sliderStart.x +
+                (sliderEnd.x - sliderStart.x) * activeRangeStart,
+            center.y,
+        )
     drawLine(
         activeTrackColor,
         sliderValueStart,
@@ -109,9 +111,17 @@ private fun DrawScope.drawTrack(
     }
 }
 
-private fun stepsToTickFractions(steps: Int): FloatArray {
-    return if (steps == 0) floatArrayOf() else FloatArray(steps + 2) { it.toFloat() / (steps + 1) }
-}
+private fun stepsToTickFractions(steps: Int): FloatArray =
+    if (steps == 0) {
+        floatArrayOf()
+    } else {
+        FloatArray(steps + 2) {
+            it.toFloat() / (steps + 1)
+        }
+    }
 
-private fun calcFraction(a: Float, b: Float, pos: Float) =
-    (if (b - a == 0f) 0f else (pos - a) / (b - a)).coerceIn(0f, 1f)
+private fun calcFraction(
+    a: Float,
+    b: Float,
+    pos: Float,
+) = (if (b - a == 0f) 0f else (pos - a) / (b - a)).coerceIn(0f, 1f)

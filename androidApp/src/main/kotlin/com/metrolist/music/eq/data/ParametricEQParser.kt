@@ -20,7 +20,6 @@ import java.io.File
  *   - HPQ = High Pass
  */
 object ParametricEQParser {
-
     /**
      * Parse a ParametricEQ file
      */
@@ -35,9 +34,7 @@ object ParametricEQParser {
     /**
      * Parse a ParametricEQ file from a path string
      */
-    fun parseFile(filePath: String): ParametricEQ {
-        return parseFile(File(filePath))
-    }
+    fun parseFile(filePath: String): ParametricEQ = parseFile(File(filePath))
 
     /**
      * Parse ParametricEQ text content
@@ -79,7 +76,7 @@ object ParametricEQParser {
         return ParametricEQ(
             preamp = preamp,
             bands = bands,
-            metadata = metadata
+            metadata = metadata,
         )
     }
 
@@ -120,7 +117,7 @@ object ParametricEQParser {
                 filterType = filterType,
                 frequency = frequency,
                 gain = gain,
-                q = q
+                q = q,
             )
         } catch (e: Exception) {
             println("Warning: Failed to parse filter line: $line")
@@ -132,8 +129,8 @@ object ParametricEQParser {
     /**
      * Parse filter type from line
      */
-    private fun parseFilterType(line: String): FilterType? {
-        return when {
+    private fun parseFilterType(line: String): FilterType? =
+        when {
             line.contains("LSC", ignoreCase = true) -> FilterType.LSC
             line.contains("HSC", ignoreCase = true) -> FilterType.HSC
             line.contains("PK", ignoreCase = true) -> FilterType.PK
@@ -141,13 +138,16 @@ object ParametricEQParser {
             line.contains("HPQ", ignoreCase = true) -> FilterType.HPQ
             else -> null
         }
-    }
 
     /**
      * Parse a numeric value from the line
      * Example: parseValue("... Fc 105 Hz ...", "Fc", "Hz") -> 105.0
      */
-    private fun parseValue(line: String, keyword: String, unit: String?): Double? {
+    private fun parseValue(
+        line: String,
+        keyword: String,
+        unit: String?,
+    ): Double? {
         val unitPattern = if (unit != null) "\\s*$unit" else ""
         val regex = Regex("""$keyword\s+([-+]?\d+\.?\d*)$unitPattern""", RegexOption.IGNORE_CASE)
         val match = regex.find(line)
@@ -163,7 +163,7 @@ object ParametricEQParser {
         eq.bands.forEachIndexed { index, band ->
             sb.appendLine(
                 "Filter ${index + 1}: ${band.filterType} Fc ${band.frequency} Hz " +
-                        "Gain ${band.gain} dB Q ${band.q}"
+                    "Gain ${band.gain} dB Q ${band.q}",
             )
         }
         return sb.toString()
@@ -178,9 +178,9 @@ object ParametricEQParser {
         eq.bands.forEachIndexed { index, band ->
             sb.appendLine(
                 "Filter ${index + 1}: ON ${band.filterType} " +
-                        "Fc ${band.frequency.toInt()} Hz " +
-                        "Gain ${band.gain} dB " +
-                        "Q ${String.format("%.2f", band.q)}"
+                    "Fc ${band.frequency.toInt()} Hz " +
+                    "Gain ${band.gain} dB " +
+                    "Q ${String.format("%.2f", band.q)}",
             )
         }
         return sb.toString()

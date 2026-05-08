@@ -10,7 +10,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(
-    val playlistId: String? = null
+    val playlistId: String? = null,
 ) : ViewModel() {
     private val _playlistInfo = mutableStateOf<PlaylistItem?>(null)
     val playlistInfo: State<PlaylistItem?> = _playlistInfo
@@ -34,12 +34,13 @@ class PlaylistViewModel(
             _errorMessage.value = null
             try {
                 val data = GlobalYouTubeRepository.instance.getPlaylist(playlistId!!)
-                
+
                 // Extract playlist info from header
-                _playlistInfo.value = data["header"]
-                    ?.filterIsInstance<PlaylistItem>()
-                    ?.firstOrNull()
-                
+                _playlistInfo.value =
+                    data["header"]
+                        ?.filterIsInstance<PlaylistItem>()
+                        ?.firstOrNull()
+
                 // Extract songs from Tracks section or any section containing songs
                 val allItems = data.values.flatten()
                 _songs.value = allItems.filterIsInstance<SongItem>()

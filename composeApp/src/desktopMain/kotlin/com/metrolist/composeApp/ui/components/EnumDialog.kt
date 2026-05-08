@@ -47,9 +47,10 @@ fun <T> EnumDialog(
             ) {
                 items(values) { value ->
                     Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(value) },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(value) },
                         shape = RoundedCornerShape(12.dp),
                         color = if (value == current) colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
                     ) {
@@ -74,13 +75,14 @@ fun <T> EnumDialog(
                                     Text(
                                         text = valueDescription(value),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = if (value == current) {
-                                            colorScheme.onSecondaryContainer.copy(
-                                                alpha = 0.7f,
-                                            )
-                                        } else {
-                                            colorScheme.onSurfaceVariant
-                                        },
+                                        color =
+                                            if (value == current) {
+                                                colorScheme.onSecondaryContainer.copy(
+                                                    alpha = 0.7f,
+                                                )
+                                            } else {
+                                                colorScheme.onSurfaceVariant
+                                            },
                                     )
                                 }
                             }

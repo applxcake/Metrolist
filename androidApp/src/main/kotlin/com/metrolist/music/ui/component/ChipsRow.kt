@@ -26,22 +26,23 @@ fun ChipsRow(
     selectedIndex: Int,
     onChipSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
 ) {
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
     ) {
         itemsIndexed(chips) { index, chip ->
             FilterChip(
                 onClick = { onChipSelected(index) },
                 label = { Text(chip) },
                 selected = selectedIndex == index,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
             )
         }
     }
@@ -57,22 +58,23 @@ inline fun <reified T : Enum<T>> EnumChipsRow(
     crossinline onValueSelected: (T) -> Unit,
     crossinline displayName: (T) -> String,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp)
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
 ) {
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = contentPadding
+        contentPadding = contentPadding,
     ) {
         itemsIndexed(values) { _, value ->
             FilterChip(
                 onClick = { onValueSelected(value) },
                 label = { Text(displayName(value)) },
                 selected = selectedValue == value,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
             )
         }
     }

@@ -1,6 +1,5 @@
 package com.metrolist.music.eq
 
-
 import android.annotation.SuppressLint
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
@@ -14,7 +13,6 @@ import timber.log.Timber
  * Supports 10+ band Parametric EQ format (APO)
  */
 class EqualizerService {
-
     @SuppressLint("UnsafeOptInUsageError")
     private val audioProcessors = mutableListOf<CustomEqualizerAudioProcessor>()
     private var pendingProfile: SavedEQProfile? = null
@@ -58,7 +56,8 @@ class EqualizerService {
     @OptIn(UnstableApi::class)
     fun applyProfile(profile: SavedEQProfile): Result<Unit> {
         if (audioProcessors.isEmpty()) {
-            Timber.tag(TAG)
+            Timber
+                .tag(TAG)
                 .w("No audio processors set yet. Storing profile as pending: ${profile.name}")
             pendingProfile = profile
             shouldDisable = false
@@ -67,7 +66,7 @@ class EqualizerService {
 
         pendingProfile = profile // Keep it for future processors
         shouldDisable = false
-        
+
         var success = true
         var lastError: Exception? = null
 
@@ -83,11 +82,15 @@ class EqualizerService {
         return if (success) Result.success(Unit) else Result.failure(lastError ?: Exception("Unknown error"))
     }
 
-    private fun applyProfileToProcessor(processor: CustomEqualizerAudioProcessor, profile: SavedEQProfile) {
-        val parametricEQ = ParametricEQ(
-            preamp = profile.preamp,
-            bands = profile.bands
-        )
+    private fun applyProfileToProcessor(
+        processor: CustomEqualizerAudioProcessor,
+        profile: SavedEQProfile,
+    ) {
+        val parametricEQ =
+            ParametricEQ(
+                preamp = profile.preamp,
+                bands = profile.bands,
+            )
         processor.applyProfile(parametricEQ)
     }
 
@@ -120,28 +123,23 @@ class EqualizerService {
     /**
      * Check if audio processor is set
      */
-    fun isInitialized(): Boolean {
-        return audioProcessors.isNotEmpty()
-    }
+    fun isInitialized(): Boolean = audioProcessors.isNotEmpty()
 
     /**
      * Check if equalizer is enabled
      */
     @OptIn(UnstableApi::class)
-    fun isEnabled(): Boolean {
-        return audioProcessors.any { it.isEnabled() }
-    }
+    fun isEnabled(): Boolean = audioProcessors.any { it.isEnabled() }
 
     /**
      * Get information about the current EQ capabilities
      */
-    fun getEqualizerInfo(): EqualizerInfo {
-        return EqualizerInfo(
+    fun getEqualizerInfo(): EqualizerInfo =
+        EqualizerInfo(
             supportsUnlimitedBands = true,
             maxBands = Int.MAX_VALUE,
-            description = "Custom ExoPlayer AudioProcessor with biquad filters"
+            description = "Custom ExoPlayer AudioProcessor with biquad filters",
         )
-    }
 
     /**
      * Release resources (not needed for AudioProcessor, but kept for API compatibility)
@@ -159,5 +157,5 @@ class EqualizerService {
 data class EqualizerInfo(
     val supportsUnlimitedBands: Boolean,
     val maxBands: Int,
-    val description: String
+    val description: String,
 )

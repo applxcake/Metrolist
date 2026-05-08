@@ -85,10 +85,11 @@ fun SquigglySlider(
             val animator = Animatable(heightFraction)
             animator.animateTo(
                 targetValue = targetHeight,
-                animationSpec = tween(
-                    durationMillis = animDuration,
-                    easing = LinearEasing,
-                ),
+                animationSpec =
+                    tween(
+                        durationMillis = animDuration,
+                        easing = LinearEasing,
+                    ),
             ) {
                 heightFraction = this.value
             }
@@ -110,53 +111,54 @@ fun SquigglySlider(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .then(
-                if (enabled) {
-                    Modifier
-                        .pointerInput(valueRange) {
-                            detectTapGestures { offset ->
-                                val newPosition = (offset.x / size.width) * duration
-                                val mappedValue = valueRange.start + newPosition.coerceIn(0f, duration)
-                                onValueChange(mappedValue)
-                                onValueChangeFinished?.invoke()
-                            }
-                        }
-                        .pointerInput(valueRange) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    isDragging = true
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .then(
+                    if (enabled) {
+                        Modifier
+                            .pointerInput(valueRange) {
+                                detectTapGestures { offset ->
                                     val newPosition = (offset.x / size.width) * duration
-                                    dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
-                                    onValueChange(dragPosition)
-                                },
-                                onDragEnd = {
-                                    isDragging = false
+                                    val mappedValue = valueRange.start + newPosition.coerceIn(0f, duration)
+                                    onValueChange(mappedValue)
                                     onValueChangeFinished?.invoke()
-                                },
-                                onDragCancel = {
-                                    isDragging = false
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    val newPosition = (change.position.x / size.width) * duration
-                                    dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
-                                    onValueChange(dragPosition)
-                                },
-                            )
-                        }
-                } else {
-                    Modifier
-                },
-            ),
+                                }
+                            }.pointerInput(valueRange) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        isDragging = true
+                                        val newPosition = (offset.x / size.width) * duration
+                                        dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
+                                        onValueChange(dragPosition)
+                                    },
+                                    onDragEnd = {
+                                        isDragging = false
+                                        onValueChangeFinished?.invoke()
+                                    },
+                                    onDragCancel = {
+                                        isDragging = false
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val newPosition = (change.position.x / size.width) * duration
+                                        dragPosition = valueRange.start + newPosition.coerceIn(0f, duration)
+                                        onValueChange(dragPosition)
+                                    },
+                                )
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
         ) {
             val strokeWidth = 4.dp.toPx()
             val progress = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
@@ -164,22 +166,25 @@ fun SquigglySlider(
             val totalProgressPx = totalWidth * progress
             val centerY = size.height / 2f
 
-            val waveProgressPx = if (!transitionEnabled || progress > matchedWaveEndpoint) {
-                totalWidth * progress
-            } else {
-                val t = (progress / matchedWaveEndpoint).coerceIn(0f, 1f)
-                totalWidth * (minWaveEndpoint + (matchedWaveEndpoint - minWaveEndpoint) * t)
-            }
+            val waveProgressPx =
+                if (!transitionEnabled || progress > matchedWaveEndpoint) {
+                    totalWidth * progress
+                } else {
+                    val t = (progress / matchedWaveEndpoint).coerceIn(0f, 1f)
+                    totalWidth * (minWaveEndpoint + (matchedWaveEndpoint - minWaveEndpoint) * t)
+                }
 
-            fun computeAmplitude(x: Float, sign: Float): Float {
-                return if (transitionEnabled) {
+            fun computeAmplitude(
+                x: Float,
+                sign: Float,
+            ): Float =
+                if (transitionEnabled) {
                     val length = transitionPeriods * waveLength
                     val coeff = ((waveProgressPx + length / 2f - x) / length).coerceIn(0f, 1f)
                     sign * heightFraction * lineAmplitude * coeff
                 } else {
                     sign * heightFraction * lineAmplitude
                 }
-            }
 
             val path = Path()
             val waveStart = -phaseOffset - waveLength / 2f
@@ -215,7 +220,11 @@ fun SquigglySlider(
             val inactiveTrackColor = inactiveColor
             val capRadius = strokeWidth / 2f
 
-            fun drawPathSegment(startX: Float, endX: Float, color: Color) {
+            fun drawPathSegment(
+                startX: Float,
+                endX: Float,
+                color: Color,
+            ) {
                 if (endX <= startX) return
                 clipRect(
                     left = startX,
@@ -240,12 +249,13 @@ fun SquigglySlider(
                 val waveCycle = phase - kotlin.math.floor(phase)
                 val waveValue = kotlin.math.cos(waveCycle * 2f * kotlin.math.PI.toFloat())
 
-                val ampCoeff = if (transitionEnabled) {
-                    val length = transitionPeriods * waveLength
-                    ((waveProgressPx + length / 2f - x) / length).coerceIn(0f, 1f)
-                } else {
-                    1f
-                }
+                val ampCoeff =
+                    if (transitionEnabled) {
+                        val length = transitionPeriods * waveLength
+                        ((waveProgressPx + length / 2f - x) / length).coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
 
                 return centerY + waveValue * lineAmplitude * heightFraction * ampCoeff
             }

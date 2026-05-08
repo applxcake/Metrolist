@@ -316,9 +316,10 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                             },
                             label = { Text(stringResource(R.string.token_login_token_label)) },
                             placeholder = { Text(stringResource(R.string.token_login_token_placeholder)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
                             minLines = 8,
                             maxLines = 12,
                             shape = RoundedCornerShape(5.dp),

@@ -95,7 +95,7 @@ import org.koin.androidx.compose.koinViewModel
 fun SearchScreen(
     navigator: Navigator,
     searchViewModel: SearchViewModel = koinViewModel(),
-    playerViewModel: PlayerViewModel = koinViewModel()
+    playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
     val query by searchViewModel.query.collectAsState()
     val searchMode by searchViewModel.searchMode.collectAsState()
@@ -124,17 +124,20 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Search") }
+                title = { Text("Search") },
             )
-        }
+        },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(PaddingValues(
-                    top = paddingValues.calculateTopPadding(),
-                    bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight
-                )),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(
+                        PaddingValues(
+                            top = paddingValues.calculateTopPadding(),
+                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight,
+                        ),
+                    ),
         ) {
             OutlinedTextField(
                 value = query,
@@ -142,11 +145,12 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 placeholder = {
                     Text(
-                        if (searchMode == SearchMode.ONLINE)
+                        if (searchMode == SearchMode.ONLINE) {
                             "Search YouTube Music…"
-                        else
-                            "Search library…",
-                        style = MaterialTheme.typography.bodyLarge
+                        } else {
+                            "Search library…"
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                 },
                 leadingIcon = {
@@ -162,30 +166,34 @@ fun SearchScreen(
 
                         IconButton(onClick = searchViewModel::toggleSearchMode) {
                             Icon(
-                                imageVector = if (searchMode == SearchMode.ONLINE)
-                                    Icons.Default.Language else
-                                    Icons.Default.LibraryMusic,
+                                imageVector =
+                                    if (searchMode == SearchMode.ONLINE) {
+                                        Icons.Default.Language
+                                    } else {
+                                        Icons.Default.LibraryMusic
+                                    },
                                 contentDescription = "Toggle search mode",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                ),
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { (searchViewModel::searchQuery)(query) })
+                keyboardActions = KeyboardActions(onSearch = { (searchViewModel::searchQuery)(query) }),
             )
 
             when {
                 isSearching -> {
                     // Loading state
                     SearchLoadingState(
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -195,7 +203,7 @@ fun SearchScreen(
                         searchHistory = searchHistory,
                         onHistoryItemClick = searchViewModel::searchFromHistory,
                         onClearHistory = searchViewModel::clearSearchHistory,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
@@ -205,7 +213,7 @@ fun SearchScreen(
                         SearchFilterChips(
                             selectedFilter = selectedFilter,
                             onFilterSelected = { selectedFilter = it },
-                            modifier = Modifier.padding(vertical = 8.dp)
+                            modifier = Modifier.padding(vertical = 8.dp),
                         )
 
                         SearchResultsList(
@@ -234,7 +242,7 @@ fun SearchScreen(
                                 navigator.navigate(Screen.Playlist(playlist.id))
                             },
                             onPlaylistMenuClick = { showPlaylistMenu = it },
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                 }
@@ -258,7 +266,7 @@ fun SearchScreen(
             onAddToPlaylist = {
                 // TODO: Show playlist selector
                 showSongMenu = null
-            }
+            },
         )
     }
 
@@ -273,7 +281,7 @@ fun SearchScreen(
             onAddToQueue = {
                 // TODO: Add album to queue
                 showAlbumMenu = null
-            }
+            },
         )
     }
 
@@ -288,7 +296,7 @@ fun SearchScreen(
             onShuffleArtist = {
                 // TODO: Shuffle artist songs
                 showArtistMenu = null
-            }
+            },
         )
     }
 
@@ -303,7 +311,7 @@ fun SearchScreen(
             onShufflePlaylist = {
                 // TODO: Shuffle playlist
                 showPlaylistMenu = null
-            }
+            },
         )
     }
 }
@@ -311,41 +319,56 @@ fun SearchScreen(
 @Composable
 private fun SearchModeIndicator(
     searchMode: SearchMode,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.Center
+        horizontalArrangement = Arrangement.Center,
     ) {
         Surface(
             modifier = Modifier.clip(RoundedCornerShape(16.dp)),
-            color = if (searchMode == SearchMode.ONLINE)
-                MaterialTheme.colorScheme.primaryContainer else
-                MaterialTheme.colorScheme.secondaryContainer
+            color =
+                if (searchMode == SearchMode.ONLINE) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = if (searchMode == SearchMode.ONLINE)
-                        Icons.Default.Language else
-                        Icons.Default.LibraryMusic,
+                    imageVector =
+                        if (searchMode == SearchMode.ONLINE) {
+                            Icons.Default.Language
+                        } else {
+                            Icons.Default.LibraryMusic
+                        },
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = if (searchMode == SearchMode.ONLINE)
-                        MaterialTheme.colorScheme.onPrimaryContainer else
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                    tint =
+                        if (searchMode == SearchMode.ONLINE) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
                 )
                 Text(
-                    text = if (searchMode == SearchMode.ONLINE)
-                        "YouTube Music" else
-                        "Local Library",
+                    text =
+                        if (searchMode == SearchMode.ONLINE) {
+                            "YouTube Music"
+                        } else {
+                            "Local Library"
+                        },
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (searchMode == SearchMode.ONLINE)
-                        MaterialTheme.colorScheme.onPrimaryContainer else
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                    color =
+                        if (searchMode == SearchMode.ONLINE) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
                 )
             }
         }
@@ -354,12 +377,10 @@ private fun SearchModeIndicator(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SearchLoadingState(
-    modifier: Modifier = Modifier
-) {
+private fun SearchLoadingState(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier,
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         ContainedLoadingIndicator()
     }
@@ -370,23 +391,23 @@ private fun SearchEmptyState(
     searchHistory: List<String>,
     onHistoryItemClick: (String) -> Unit,
     onClearHistory: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (searchHistory.isNotEmpty()) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "Recent Searches",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
                     )
                     TextButton(onClick = onClearHistory) {
                         Text("Clear All")
@@ -396,33 +417,34 @@ private fun SearchEmptyState(
 
             items(searchHistory.take(8)) { historyItem ->
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .animateContentSize(),
-                    onClick = { onHistoryItemClick(historyItem) }
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                    onClick = { onHistoryItemClick(historyItem) },
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
                             Icons.Default.History,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = historyItem,
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         Icon(
                             Icons.Default.Search,
                             contentDescription = "Search",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -431,34 +453,36 @@ private fun SearchEmptyState(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(48.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Icon(
                             Icons.Default.MusicNote,
                             contentDescription = null,
                             modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                         Text(
                             text = "Find songs, albums, artists",
                             style = MaterialTheme.typography.headlineSmall,
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = "Start typing to search your music",
                             style = MaterialTheme.typography.bodyMedium,
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -486,14 +510,14 @@ private fun SearchResultsList(
     onArtistMenuClick: (ArtistItem) -> Unit,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val allResultsEmpty = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty()
 
     LazyColumn(
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        contentPadding = PaddingValues(vertical = 8.dp)
+        contentPadding = PaddingValues(vertical = 8.dp),
     ) {
         if (hasSearched && allResultsEmpty) {
             item {
@@ -507,7 +531,7 @@ private fun SearchResultsList(
                 SectionHeader(
                     title = "Songs",
                     count = songs.size,
-                    showViewAll = selectedFilter == "ALL" && songs.size > 5
+                    showViewAll = selectedFilter == "ALL" && songs.size > 5,
                 )
             }
 
@@ -518,7 +542,7 @@ private fun SearchResultsList(
                     isPlaying = isPlaying && song.id == currentSong?.id,
                     isCurrentSong = song.id == currentSong?.id,
                     onPlayClick = onSongClick,
-                    onMenuClick = onSongMenuClick
+                    onMenuClick = onSongMenuClick,
                 )
             }
         }
@@ -529,7 +553,7 @@ private fun SearchResultsList(
                 SectionHeader(
                     title = "Albums",
                     count = albums.size,
-                    showViewAll = selectedFilter == "ALL" && albums.size > 3
+                    showViewAll = selectedFilter == "ALL" && albums.size > 3,
                 )
             }
 
@@ -538,7 +562,7 @@ private fun SearchResultsList(
                 InteractiveAlbumItem(
                     album = album,
                     onAlbumClick = onAlbumClick,
-                    onMenuClick = onAlbumMenuClick
+                    onMenuClick = onAlbumMenuClick,
                 )
             }
         }
@@ -549,7 +573,7 @@ private fun SearchResultsList(
                 SectionHeader(
                     title = "Artists",
                     count = artists.size,
-                    showViewAll = selectedFilter == "ALL" && artists.size > 3
+                    showViewAll = selectedFilter == "ALL" && artists.size > 3,
                 )
             }
 
@@ -558,7 +582,7 @@ private fun SearchResultsList(
                 InteractiveArtistItem(
                     artist = artist,
                     onArtistClick = onArtistClick,
-                    onMenuClick = onArtistMenuClick
+                    onMenuClick = onArtistMenuClick,
                 )
             }
         }
@@ -569,7 +593,7 @@ private fun SearchResultsList(
                 SectionHeader(
                     title = "Playlists",
                     count = playlists.size,
-                    showViewAll = selectedFilter == "ALL" && playlists.size > 3
+                    showViewAll = selectedFilter == "ALL" && playlists.size > 3,
                 )
             }
 
@@ -578,7 +602,7 @@ private fun SearchResultsList(
                 InteractivePlaylistItem(
                     playlist = playlist,
                     onPlaylistClick = onPlaylistClick,
-                    onMenuClick = onPlaylistMenuClick
+                    onMenuClick = onPlaylistMenuClick,
                 )
             }
         }
@@ -590,17 +614,17 @@ private fun SectionHeader(
     title: String,
     count: Int,
     showViewAll: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "$title ($count)",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
         )
 
         if (showViewAll) {
@@ -614,37 +638,39 @@ private fun SectionHeader(
 @Composable
 private fun NoResultsFound(
     query: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.1f)
-        )
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.1f),
+            ),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(
                 Icons.Default.SearchOff,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onErrorContainer
+                tint = MaterialTheme.colorScheme.onErrorContainer,
             )
             Text(
                 text = "No results found",
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer
+                color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Text(
                 text = "Try searching for \"$query\" with different keywords",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onErrorContainer
+                color = MaterialTheme.colorScheme.onErrorContainer,
             )
         }
     }
@@ -659,7 +685,7 @@ private fun SongContextMenu(
     onDismiss: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onAddToPlaylist: () -> Unit
+    onAddToPlaylist: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -668,7 +694,7 @@ private fun SongContextMenu(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -687,7 +713,7 @@ private fun AlbumContextMenu(
     album: AlbumItem,
     onDismiss: () -> Unit,
     onPlayAlbum: () -> Unit,
-    onAddToQueue: () -> Unit
+    onAddToQueue: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -696,7 +722,7 @@ private fun AlbumContextMenu(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -714,7 +740,7 @@ private fun ArtistContextMenu(
     artist: ArtistItem,
     onDismiss: () -> Unit,
     onPlayArtistRadio: () -> Unit,
-    onShuffleArtist: () -> Unit
+    onShuffleArtist: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -723,7 +749,7 @@ private fun ArtistContextMenu(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -741,7 +767,7 @@ private fun PlaylistContextMenu(
     playlist: PlaylistItem,
     onDismiss: () -> Unit,
     onPlayPlaylist: () -> Unit,
-    onShufflePlaylist: () -> Unit
+    onShufflePlaylist: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -750,7 +776,7 @@ private fun PlaylistContextMenu(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -766,11 +792,11 @@ private fun PlaylistContextMenu(
 private fun MenuAction(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     ListItem(
         modifier = Modifier.clickable { onClick() },
         headlineContent = { Text(title) },
-        leadingContent = { Icon(icon, contentDescription = null) }
+        leadingContent = { Icon(icon, contentDescription = null) },
     )
 }

@@ -91,7 +91,12 @@ fun HomeScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun CarouselSection(section: HomeSection, sectionSongs: List<SongItem>, colorScheme: ColorScheme, index: Int) {
+private fun CarouselSection(
+    section: HomeSection,
+    sectionSongs: List<SongItem>,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
     val stateKey = "carousel_${section.title}_$index"
     val listState = AppState.getLazyListState(stateKey)
     val scope = rememberCoroutineScope()
@@ -99,16 +104,18 @@ private fun CarouselSection(section: HomeSection, sectionSongs: List<SongItem>, 
     NavigationTitle(
         title = section.title,
         label = section.subtitle,
-        onPlayAllClick = if (sectionSongs.isNotEmpty()) {
-            { AppState.playTrack(sectionSongs.first(), sectionSongs) }
-        } else {
-            null
-        },
-        onClick = if (section.browseId != null) {
-            {}
-        } else {
-            null
-        },
+        onPlayAllClick =
+            if (sectionSongs.isNotEmpty()) {
+                { AppState.playTrack(sectionSongs.first(), sectionSongs) }
+            } else {
+                null
+            },
+        onClick =
+            if (section.browseId != null) {
+                {}
+            } else {
+                null
+            },
         canScrollBack = listState.canScrollBackward,
         canScrollForward = listState.canScrollForward,
         onScrollBack = { scope.launch { listState.animateScrollBy(-480f) } },
@@ -132,7 +139,12 @@ private fun CarouselSection(section: HomeSection, sectionSongs: List<SongItem>, 
 }
 
 @Composable
-private fun SongsGridSection(section: HomeSection, songs: List<SongItem>, colorScheme: ColorScheme, index: Int) {
+private fun SongsGridSection(
+    section: HomeSection,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+    index: Int,
+) {
     val stateKey = "grid_${section.title}_$index"
     val gridState = AppState.getLazyGridState(stateKey)
     val scope = rememberCoroutineScope()
@@ -140,16 +152,18 @@ private fun SongsGridSection(section: HomeSection, songs: List<SongItem>, colorS
     NavigationTitle(
         title = section.title,
         label = section.subtitle,
-        onPlayAllClick = if (songs.isNotEmpty()) {
-            { AppState.playTrack(songs.first(), songs) }
-        } else {
-            null
-        },
-        onClick = if (section.browseId != null) {
-            {}
-        } else {
-            null
-        },
+        onPlayAllClick =
+            if (songs.isNotEmpty()) {
+                { AppState.playTrack(songs.first(), songs) }
+            } else {
+                null
+            },
+        onClick =
+            if (section.browseId != null) {
+                {}
+            } else {
+                null
+            },
         canScrollBack = gridState.canScrollBackward,
         canScrollForward = gridState.canScrollForward,
         onScrollBack = { scope.launch { gridState.animateScrollBy(-560f) } },
@@ -157,25 +171,27 @@ private fun SongsGridSection(section: HomeSection, songs: List<SongItem>, colorS
     )
 
     LazyHorizontalGrid(
-        rows = GridCells.Fixed(
-            when {
-                songs.size <= 4 -> 1
-                songs.size <= 8 -> 2
-                songs.size <= 16 -> 4
-                else -> 5
-            },
-        ),
-        state = gridState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(
+        rows =
+            GridCells.Fixed(
                 when {
-                    songs.size <= 4 -> 68.dp
-                    songs.size <= 8 -> 140.dp
-                    songs.size <= 16 -> 276.dp
-                    else -> 344.dp
+                    songs.size <= 4 -> 1
+                    songs.size <= 8 -> 2
+                    songs.size <= 16 -> 4
+                    else -> 5
                 },
             ),
+        state = gridState,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(
+                    when {
+                        songs.size <= 4 -> 68.dp
+                        songs.size <= 8 -> 140.dp
+                        songs.size <= 16 -> 276.dp
+                        else -> 344.dp
+                    },
+                ),
         contentPadding = PaddingValues(horizontal = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

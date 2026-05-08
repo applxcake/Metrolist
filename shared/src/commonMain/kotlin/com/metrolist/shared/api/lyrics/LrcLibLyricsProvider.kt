@@ -18,22 +18,30 @@ data class LrcLibResponse(
     val syncedLyrics: String? = null,
 )
 
-class LrcLibLyricsProvider(private val httpClient: HttpClient) {
+class LrcLibLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     private val baseUrl = "https://lrclib.net/api"
 
-    suspend fun getLyrics(title: String, artist: String, duration: Long?, album: String? = null): String? {
-        return try {
-            val response: List<LrcLibResponse> = httpClient.get("$baseUrl/search") {
-                parameter("track_name", title)
-                parameter("artist_name", artist)
-                if (album != null) parameter("album_name", album)
-                if (duration != null) parameter("duration", duration / 1000)
-            }.body()
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+    ): String? =
+        try {
+            val response: List<LrcLibResponse> =
+                httpClient
+                    .get("$baseUrl/search") {
+                        parameter("track_name", title)
+                        parameter("artist_name", artist)
+                        if (album != null) parameter("album_name", album)
+                        if (duration != null) parameter("duration", duration / 1000)
+                    }.body()
 
             val bestMatch = response.firstOrNull()
             bestMatch?.syncedLyrics ?: bestMatch?.plainLyrics
         } catch (e: Exception) {
             null
         }
-    }
 }

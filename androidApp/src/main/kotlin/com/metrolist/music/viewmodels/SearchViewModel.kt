@@ -17,7 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 enum class SearchMode {
-    ONLINE, LOCAL
+    ONLINE,
+    LOCAL,
 }
 
 class SearchViewModel : ViewModel() {
@@ -65,11 +66,12 @@ class SearchViewModel : ViewModel() {
     }
 
     fun toggleSearchMode() {
-        _searchMode.value = if (_searchMode.value == SearchMode.ONLINE) {
-            SearchMode.LOCAL
-        } else {
-            SearchMode.ONLINE
-        }
+        _searchMode.value =
+            if (_searchMode.value == SearchMode.ONLINE) {
+                SearchMode.LOCAL
+            } else {
+                SearchMode.ONLINE
+            }
         if (_query.value.isNotEmpty()) {
             search()
         }
@@ -94,6 +96,7 @@ class SearchViewModel : ViewModel() {
                         _artists.value = searchResult.filterIsInstance<ArtistItem>()
                         _playlists.value = searchResult.filterIsInstance<PlaylistItem>()
                     }
+
                     SearchMode.LOCAL -> {
                         // TODO: Implement local search when database is available
                         // For now, clear results for local search
@@ -103,7 +106,6 @@ class SearchViewModel : ViewModel() {
 
                 // Add to search history
                 addToSearchHistory(currentQuery)
-
             } catch (e: Exception) {
                 e.printStackTrace()
                 clearResults()

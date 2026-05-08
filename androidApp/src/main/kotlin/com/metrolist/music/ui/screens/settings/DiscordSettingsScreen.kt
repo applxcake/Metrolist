@@ -76,7 +76,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun DiscordSettingsScreen(
     onNavigateBack: () -> Unit,
-    playerViewModel: PlayerViewModel = koinViewModel()
+    playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -115,10 +115,10 @@ fun DiscordSettingsScreen(
             } else {
                 false
             }
-        
+
         // Load cached user immediately for fast display
         discordUser = tokenManager.getCachedUser()
-        
+
         // Then fetch fresh user info in background
         if (tokenConfigured) {
             withContext(Dispatchers.IO) {
@@ -155,69 +155,72 @@ fun DiscordSettingsScreen(
                 onDismiss = { prefs.warnedAboutDiscordIntegration.value = true },
             )
         }
-        
+
         if (prefs.enableDiscordIntegration.value) {
             Spacer(modifier = Modifier.height(8.dp))
             // Account section - profile when logged in, login options when not
             Material3SettingsGroup(
                 title = stringResource(R.string.discord_account),
-                items = if (tokenConfigured) {
-                    listOf(
-                        Material3SettingsItem(
-                            title = { Text(discordUser?.getDisplayName() ?: stringResource(R.string.discord_guest)) },
-                            description = { Text("@${discordUser?.username ?: "guest"}") },
-                            leadingContent = {
-                                if (discordUser?.getAvatarUrl() != null) {
-                                    coil3.compose.AsyncImage(
-                                        model = discordUser?.getAvatarUrl(),
-                                        contentDescription = "Avatar",
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape),
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = (discordUser?.getDisplayName()?.firstOrNull()?.uppercaseChar() ?: 'G').toString(),
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            fontWeight = FontWeight.Bold,
+                items =
+                    if (tokenConfigured) {
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(discordUser?.getDisplayName() ?: stringResource(R.string.discord_guest)) },
+                                description = { Text("@${discordUser?.username ?: "guest"}") },
+                                leadingContent = {
+                                    if (discordUser?.getAvatarUrl() != null) {
+                                        coil3.compose.AsyncImage(
+                                            model = discordUser?.getAvatarUrl(),
+                                            contentDescription = "Avatar",
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape),
                                         )
+                                    } else {
+                                        Box(
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = (discordUser?.getDisplayName()?.firstOrNull()?.uppercaseChar() ?: 'G').toString(),
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                        ),
-                        Material3SettingsItem(
-                            title = { Text(stringResource(R.string.discord_logout)) },
-                            onClick = {
-                                scope.launch {
-                                    tokenManager.clearToken()
-                                    tokenConfigured = false
-                                    discordUser = null
-                                }
-                            },
-                        ),
-                    )
-                } else {
-                    listOf(
-                        Material3SettingsItem(
-                            title = { Text(stringResource(R.string.discord_login)) },
-                            description = { Text(stringResource(R.string.discord_login_description)) },
-                            icon = Icons.AutoMirrored.Filled.Login,
-                            onClick = { showLoginDialog = true },
-                        ),
-                        Material3SettingsItem(
-                            title = { Text(stringResource(R.string.discord_login_with_token)) },
-                            description = { Text(stringResource(R.string.discord_login_with_token_description)) },
-                            onClick = { showTokenInputDialog = true },
-                        ),
-                    )
-                },
+                                },
+                            ),
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_logout)) },
+                                onClick = {
+                                    scope.launch {
+                                        tokenManager.clearToken()
+                                        tokenConfigured = false
+                                        discordUser = null
+                                    }
+                                },
+                            ),
+                        )
+                    } else {
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_login)) },
+                                description = { Text(stringResource(R.string.discord_login_description)) },
+                                icon = Icons.AutoMirrored.Filled.Login,
+                                onClick = { showLoginDialog = true },
+                            ),
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_login_with_token)) },
+                                description = { Text(stringResource(R.string.discord_login_with_token_description)) },
+                                onClick = { showTokenInputDialog = true },
+                            ),
+                        )
+                    },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -227,7 +230,6 @@ fun DiscordSettingsScreen(
                 context = context,
                 playerUiState = playerUiState,
             )
-
         }
     }
 
@@ -504,10 +506,11 @@ private fun WarningBanner(
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.End),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
             ) {
                 Text(stringResource(R.string.dismiss))
             }
@@ -564,9 +567,10 @@ private fun RichPresencePreview(
                     AsyncImage(
                         model = currentSong.thumbnail,
                         contentDescription = "Album art",
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                        modifier =
+                            Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(8.dp)),
                     )
                 } else {
                     Box(
@@ -655,7 +659,7 @@ private fun RichPresencePreview(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, youtubeMusicUrl.toUri())
                             context.startActivity(intent)
-                        }
+                        },
                     )
                 }
                 if (button2Visible) {
@@ -664,7 +668,7 @@ private fun RichPresencePreview(
                         onClick = {
                             val intent = Intent(Intent.ACTION_VIEW, githubUrl.toUri())
                             context.startActivity(intent)
-                        }
+                        },
                     )
                 }
             }
@@ -675,7 +679,7 @@ private fun RichPresencePreview(
 @Composable
 private fun ButtonPreview(
     text: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Box(
         modifier =

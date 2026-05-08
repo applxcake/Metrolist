@@ -93,10 +93,10 @@ fun ListenTogetherSettingsScreen() {
 
     Column(
         modifier =
-        Modifier
-            .fillMaxSize()
-            .padding(32.dp)
-            .verticalScroll(rememberScrollState()),
+            Modifier
+                .fillMaxSize()
+                .padding(32.dp)
+                .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(
@@ -209,9 +209,9 @@ fun ListenTogetherSettingsScreen() {
             ) {
                 Row(
                     modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -221,10 +221,10 @@ fun ListenTogetherSettingsScreen() {
                     ) {
                         Box(
                             modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.errorContainer),
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.errorContainer),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -262,9 +262,9 @@ fun ListenTogetherSettingsScreen() {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -312,9 +312,9 @@ fun ListenTogetherSettingsScreen() {
         ) {
             Row(
                 modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -324,10 +324,10 @@ fun ListenTogetherSettingsScreen() {
                 ) {
                     Box(
                         modifier =
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -389,7 +389,10 @@ fun ListenTogetherSettingsScreen() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () -> Unit = {}) {
+fun ListenTogetherSettings(
+    manager: ListenTogetherManager,
+    onNavigateBack: () -> Unit = {},
+) {
     val autoApproveJoins by manager.autoApproveJoins.collectAsState()
     val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
     val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
@@ -410,9 +413,9 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
                     }
                 },
                 colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                 actions = {
                     IconButton(onClick = { showLogsDialog = true }) {
                         Icon(Icons.AutoMirrored.Filled.List, contentDescription = "View Logs")
@@ -423,11 +426,11 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
     ) { paddingValues ->
         Column(
             modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SettingsSection(title = "Server") {
@@ -500,9 +503,9 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
                 ) {
                     Row(
                         modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -512,10 +515,10 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
                         ) {
                             Box(
                                 modifier =
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.errorContainer),
+                                    Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.errorContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -553,9 +556,9 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -627,7 +630,10 @@ fun ListenTogetherSettings(manager: ListenTogetherManager, onNavigateBack: () ->
 }
 
 @Composable
-private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+private fun SettingsSection(
+    title: String,
+    content: @Composable () -> Unit,
+) {
     Column {
         Text(
             title,
@@ -640,28 +646,36 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+private fun SettingsCard(
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Card(
         modifier =
-        Modifier
-            .fillMaxWidth()
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it },
+            Modifier
+                .fillMaxWidth()
+                .let { if (onClick != null) it.clickable(onClick = onClick) else it },
         colors =
-        CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
     ) {
         content()
     }
 }
 
 @Composable
-private fun SettingsSwitchItem(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SettingsSwitchItem(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier =
-        Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -687,7 +701,10 @@ private fun SettingsSwitchItem(title: String, subtitle: String, checked: Boolean
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun LogsDialog(manager: ListenTogetherManager, onDismiss: () -> Unit) {
+private fun LogsDialog(
+    manager: ListenTogetherManager,
+    onDismiss: () -> Unit,
+) {
     val logs by manager.logs.collectAsState()
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -698,17 +715,17 @@ private fun LogsDialog(manager: ListenTogetherManager, onDismiss: () -> Unit) {
     ) {
         Card(
             modifier =
-            Modifier
-                .fillMaxWidth(0.9f)
-                .heightIn(max = 600.dp),
+                Modifier
+                    .fillMaxWidth(0.9f)
+                    .heightIn(max = 600.dp),
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -748,9 +765,9 @@ private fun LogsDialog(manager: ListenTogetherManager, onDismiss: () -> Unit) {
                 if (logs.isEmpty()) {
                     Box(
                         modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(200.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .height(200.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -762,9 +779,9 @@ private fun LogsDialog(manager: ListenTogetherManager, onDismiss: () -> Unit) {
                 } else {
                     LazyColumn(
                         modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 400.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 400.dp),
                     ) {
                         items(logs.reversed()) { entry ->
                             LogEntryItem(entry = entry)
@@ -795,10 +812,10 @@ private fun LogEntryItem(entry: LogEntry) {
 
     Column(
         modifier =
-        Modifier
-            .fillMaxWidth()
-            .background(backgroundColor)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(backgroundColor)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -815,12 +832,12 @@ private fun LogEntryItem(entry: LogEntry) {
                 entry.level.name,
                 style = MaterialTheme.typography.bodySmall,
                 color =
-                when (entry.level) {
-                    LogLevel.ERROR -> MaterialTheme.colorScheme.error
-                    LogLevel.WARNING -> MaterialTheme.colorScheme.secondary
-                    LogLevel.INFO -> MaterialTheme.colorScheme.primary
-                    LogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                    when (entry.level) {
+                        LogLevel.ERROR -> MaterialTheme.colorScheme.error
+                        LogLevel.WARNING -> MaterialTheme.colorScheme.secondary
+                        LogLevel.INFO -> MaterialTheme.colorScheme.primary
+                        LogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -842,7 +859,10 @@ private fun LogEntryItem(entry: LogEntry) {
 }
 
 @Composable
-private fun BlockedUsersDialog(manager: ListenTogetherManager, onDismiss: () -> Unit) {
+private fun BlockedUsersDialog(
+    manager: ListenTogetherManager,
+    onDismiss: () -> Unit,
+) {
     val blockedUsers by manager.blockedUsernames.collectAsState()
     var newUsername by remember { mutableStateOf("") }
 
@@ -889,15 +909,15 @@ private fun BlockedUsersDialog(manager: ListenTogetherManager, onDismiss: () -> 
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors =
-                                CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                                ),
+                                    CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
+                                    ),
                             ) {
                                 Row(
                                     modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(12.dp),
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
@@ -941,7 +961,11 @@ private fun BlockedUsersDialog(manager: ListenTogetherManager, onDismiss: () -> 
 }
 
 @Composable
-private fun ServerUrlDialog(currentUrl: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun ServerUrlDialog(
+    currentUrl: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
     var url by remember { mutableStateOf(currentUrl) }
 
     AlertDialog(

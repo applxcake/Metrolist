@@ -131,10 +131,11 @@ fun ChipsRow(
     onValueUpdate: (Chip?) -> Unit,
 ) {
     LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .background(MaterialTheme.colorScheme.surface),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(MaterialTheme.colorScheme.surface),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -142,7 +143,7 @@ fun ChipsRow(
             AnimatedChip(
                 text = chip.title,
                 selected = currentValue == chip,
-                onClick = { onValueUpdate(if (currentValue == chip) null else chip) }
+                onClick = { onValueUpdate(if (currentValue == chip) null else chip) },
             )
         }
     }
@@ -155,36 +156,43 @@ private fun AnimatedChip(
     onClick: () -> Unit,
 ) {
     val backgroundColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(
-            alpha = 0.5f
-        ),
+        targetValue =
+            if (selected) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(
+                    alpha = 0.5f,
+                )
+            },
         animationSpec = tween(durationMillis = 200),
-        label = "backgroundColor"
+        label = "backgroundColor",
     )
 
     val contentColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         animationSpec = tween(durationMillis = 200),
-        label = "contentColor"
+        label = "contentColor",
     )
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(36.dp)
+        modifier = Modifier.height(36.dp),
     ) {
         Box(
-            modifier = Modifier.padding(
-                horizontal = 16.dp,
-                vertical = 0.dp
-            ), // Adjust vertical padding for fixed height
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 0.dp,
+                ),
+            // Adjust vertical padding for fixed height
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                color = contentColor
+                color = contentColor,
             )
         }
     }
@@ -198,7 +206,7 @@ fun SectionTitle(
     isArtistEndpoint: Boolean = false,
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
-    /* TODO: make the codebase not need 16.dp on section title so we dont need this horror */
+    // TODO: make the codebase not need 16.dp on section title so we dont need this horror
     onShuffleClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -301,7 +309,7 @@ fun SpeedDialGrid(
 
     HorizontalPager(
         state = pagerState,
-        pageSpacing = 16.dp
+        pageSpacing = 16.dp,
     ) { page ->
         val pageStartIndex = page * 9
         val pageItems = items.drop(pageStartIndex).take(9)
@@ -311,7 +319,7 @@ fun SpeedDialGrid(
             modifier = Modifier.height(366.dp),
             rows = GridCells.Fixed(3),
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(pageItems.size) { count ->
                 if (count == 8 && page == 0) {
@@ -373,7 +381,6 @@ fun SpeedDialGrid(
         }
     }
 }
-
 
 @Composable
 fun SpeedDialGridItem(
@@ -488,19 +495,21 @@ fun Dice(
     }
 
     // Generate a die face (1-6) based on the current song ID, or random if no song
-    val diceFace = remember(currentSong?.id) {
-        val seed = currentSong?.id?.hashCode() ?: System.currentTimeMillis().toInt()
-        kotlin.math.abs(seed % 6) + 1
-    }
+    val diceFace =
+        remember(currentSong?.id) {
+            val seed = currentSong?.id?.hashCode() ?: System.currentTimeMillis().toInt()
+            kotlin.math.abs(seed % 6) + 1
+        }
 
     // Animation state for dot appearance
     val animationProgress by animateFloatAsState(
         targetValue = 1f,
-        animationSpec = tween(
-            durationMillis = 400,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "diceAnimation"
+        animationSpec =
+            tween(
+                durationMillis = 400,
+                easing = androidx.compose.animation.core.FastOutSlowInEasing,
+            ),
+        label = "diceAnimation",
     )
 
     Box(
@@ -529,19 +538,22 @@ fun Dice(
         AnimatedContent(
             targetState = isLoading,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(250)) + scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = tween(250)
-                ))
-                    .togetherWith(
-                        fadeOut(animationSpec = tween(250)) + scaleOut(
-                            targetScale = 0.92f,
-                            animationSpec = tween(250)
+                (
+                    fadeIn(animationSpec = tween(250)) +
+                        scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = tween(250),
                         )
-                    )
+                ).togetherWith(
+                    fadeOut(animationSpec = tween(250)) +
+                        scaleOut(
+                            targetScale = 0.92f,
+                            animationSpec = tween(250),
+                        ),
+                )
             },
             contentAlignment = Alignment.Center,
-            label = "diceLoadingTransition"
+            label = "diceLoadingTransition",
         ) { loading ->
             if (loading) {
                 LoadingIndicator(
@@ -567,17 +579,18 @@ private fun AnimatedDiceFace(
     dotColor: Color,
     animationProgress: Float,
 ) {
-    val dotPositions = remember(face) {
-        when (face) {
-            1 -> listOf(4)
-            2 -> listOf(0, 8)
-            3 -> listOf(0, 4, 8)
-            4 -> listOf(0, 2, 6, 8)
-            5 -> listOf(0, 2, 4, 6, 8)
-            6 -> listOf(0, 2, 3, 5, 6, 8)
-            else -> listOf(4)
+    val dotPositions =
+        remember(face) {
+            when (face) {
+                1 -> listOf(4)
+                2 -> listOf(0, 8)
+                3 -> listOf(0, 4, 8)
+                4 -> listOf(0, 2, 6, 8)
+                5 -> listOf(0, 2, 4, 6, 8)
+                6 -> listOf(0, 2, 3, 5, 6, 8)
+                else -> listOf(4)
+            }
         }
-    }
 
     BoxWithConstraints(
         modifier = modifier,
@@ -697,15 +710,16 @@ fun QuickPickSongItem(
             )
 
             Text(
-                text = buildString {
-                    append(song.artists.joinToString { it.name })
-                    song.duration?.let { duration ->
-                        append(" · ")
-                        val minutes = duration / 60
-                        val secs = duration % 60
-                        append("$minutes:${secs.toString().padStart(2, '0')}")
-                    }
-                },
+                text =
+                    buildString {
+                        append(song.artists.joinToString { it.name })
+                        song.duration?.let { duration ->
+                            append(" · ")
+                            val minutes = duration / 60
+                            val secs = duration % 60
+                            append("$minutes:${secs.toString().padStart(2, '0')}")
+                        }
+                    },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -846,9 +860,10 @@ fun SquareImageCarousel(
 
         LazyRow(
             state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(itemHeight),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(itemHeight),
             contentPadding = PaddingValues(horizontal = contentPadding),
             horizontalArrangement = Arrangement.spacedBy(itemSpacing),
             flingBehavior = snapBehavior,
@@ -857,9 +872,10 @@ fun SquareImageCarousel(
                 YtGridItem(
                     item = item,
                     onClick = { onItemClick(item) },
-                    modifier = Modifier
-                        .width(itemWidth)
-                        .height(itemHeight),
+                    modifier =
+                        Modifier
+                            .width(itemWidth)
+                            .height(itemHeight),
                     imageSize = itemWidth,
                 )
             }
@@ -944,15 +960,17 @@ fun TrackItemCard(
     val thumbnailRadius = 12.dp
 
     Column(
-        modifier = modifier
-            .width(thumbnailSize)
-            .height(180.dp) // Forced fixed height
-            .clickable(onClick = onClick),
+        modifier =
+            modifier
+                .width(thumbnailSize)
+                .height(180.dp) // Forced fixed height
+                .clickable(onClick = onClick),
     ) {
-        val shape = when (item) {
-            is PodcastItem -> CircleShape
-            else -> RoundedCornerShape(thumbnailRadius)
-        }
+        val shape =
+            when (item) {
+                is PodcastItem -> CircleShape
+                else -> RoundedCornerShape(thumbnailRadius)
+            }
 
         Box(
             modifier = Modifier.size(thumbnailSize),
@@ -962,26 +980,29 @@ fun TrackItemCard(
                 AsyncImage(
                     model = item.thumbnail,
                     contentDescription = item.title,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(shape),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(shape),
                     contentScale = ContentScale.Crop,
                 )
             } else {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(shape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .clip(shape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
             }
             if (item is ArtistItem) {
                 Box(
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.5f)),
+                    modifier =
+                        Modifier
+                            .padding(4.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1015,12 +1036,13 @@ fun TrackItemCard(
                 is SongItem -> {
                     if (item.isExplicit) {
                         Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
+                            modifier =
+                                Modifier
+                                    .size(10.dp)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        shape = RoundedCornerShape(2.dp),
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1036,12 +1058,13 @@ fun TrackItemCard(
                 is AlbumItem -> {
                     if (item.isExplicit) {
                         Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
+                            modifier =
+                                Modifier
+                                    .size(10.dp)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        shape = RoundedCornerShape(2.dp),
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1058,14 +1081,15 @@ fun TrackItemCard(
             }
         }
 
-        val subtitle = when (item) {
-            is SongItem -> item.artists.joinToString { it.name }
-            is AlbumItem -> item.artists.joinToString { it.name }
-            is ArtistItem -> "Artist"
-            is PlaylistItem -> item.author ?: "Playlist"
-            is PodcastItem -> item.author ?: "Podcast"
-            is EpisodeItem -> item.author?.name ?: "Episode"
-        }
+        val subtitle =
+            when (item) {
+                is SongItem -> item.artists.joinToString { it.name }
+                is AlbumItem -> item.artists.joinToString { it.name }
+                is ArtistItem -> "Artist"
+                is PlaylistItem -> item.author ?: "Playlist"
+                is PodcastItem -> item.author ?: "Podcast"
+                is EpisodeItem -> item.author?.name ?: "Episode"
+            }
 
         if (subtitle.isNotEmpty()) {
             Text(
@@ -1093,9 +1117,10 @@ fun TrackItemCarousel(
 
     LazyRow(
         state = listState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(180.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         flingBehavior = snapBehavior,
     ) {
@@ -1119,11 +1144,12 @@ fun SimilarToSection(
     onNavigateToArtist: (String) -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(72.dp) // Forced fixed height
-            .clickable { onNavigateToArtist(artist.id) }
-            .padding(vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(72.dp) // Forced fixed height
+                .clickable { onNavigateToArtist(artist.id) }
+                .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Circular artist thumbnail
@@ -1131,17 +1157,19 @@ fun SimilarToSection(
             AsyncImage(
                 model = artist.thumbnail,
                 contentDescription = artist.title,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape),
                 contentScale = ContentScale.Crop,
             )
         } else {
             Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1209,9 +1237,10 @@ fun MoodAndGenresCarousel(
 
     LazyRow(
         state = listState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(120.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(120.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(rows) { rowIndex, rowGenres ->
@@ -1224,9 +1253,10 @@ fun MoodAndGenresCarousel(
 
                     Surface(
                         onClick = { onGenreClick(genre) },
-                        modifier = Modifier
-                            .width(160.dp)
-                            .height(56.dp),
+                        modifier =
+                            Modifier
+                                .width(160.dp)
+                                .height(56.dp),
                         shape = RoundedCornerShape(cornerRadius),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
@@ -1247,7 +1277,6 @@ fun MoodAndGenresCarousel(
         }
     }
 }
-
 
 @Composable
 fun NewReleaseItem(

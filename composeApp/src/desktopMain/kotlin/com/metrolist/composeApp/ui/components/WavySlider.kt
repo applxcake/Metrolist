@@ -45,8 +45,9 @@ fun WavySlider(
     val activeColor = colors.activeTrackColor
     val inactiveColor = colors.inactiveTrackColor
 
-    val normalizedValue = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
-        .coerceIn(0f, 1f)
+    val normalizedValue =
+        ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
+            .coerceIn(0f, 1f)
 
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(normalizedValue) }
@@ -60,43 +61,43 @@ fun WavySlider(
 
     val containerHeight = 48.dp
 
-    val interactiveModifier = if (enabled) {
-        modifier
-            .fillMaxWidth()
-            .height(containerHeight)
-            .pointerInput(valueRange) {
-                detectTapGestures { offset ->
-                    val newValue = (offset.x / size.width).coerceIn(0f, 1f)
-                    val mappedValue = valueRange.start + newValue * (valueRange.endInclusive - valueRange.start)
-                    onValueChange(mappedValue)
-                    onValueChangeFinished?.invoke()
-                }
-            }
-            .pointerInput(valueRange) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        isDragging = true
-                        dragValue = (offset.x / size.width).coerceIn(0f, 1f)
-                        val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+    val interactiveModifier =
+        if (enabled) {
+            modifier
+                .fillMaxWidth()
+                .height(containerHeight)
+                .pointerInput(valueRange) {
+                    detectTapGestures { offset ->
+                        val newValue = (offset.x / size.width).coerceIn(0f, 1f)
+                        val mappedValue = valueRange.start + newValue * (valueRange.endInclusive - valueRange.start)
                         onValueChange(mappedValue)
-                    },
-                    onDragEnd = {
-                        isDragging = false
                         onValueChangeFinished?.invoke()
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        dragValue = (dragValue + dragAmount / size.width).coerceIn(0f, 1f)
-                        val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
-                        onValueChange(mappedValue)
-                    },
-                )
-            }
-    } else {
-        modifier.fillMaxWidth().height(containerHeight)
-    }
+                    }
+                }.pointerInput(valueRange) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            isDragging = true
+                            dragValue = (offset.x / size.width).coerceIn(0f, 1f)
+                            val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+                            onValueChange(mappedValue)
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            onValueChangeFinished?.invoke()
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            dragValue = (dragValue + dragAmount / size.width).coerceIn(0f, 1f)
+                            val mappedValue = valueRange.start + dragValue * (valueRange.endInclusive - valueRange.start)
+                            onValueChange(mappedValue)
+                        },
+                    )
+                }
+        } else {
+            modifier.fillMaxWidth().height(containerHeight)
+        }
 
     Box(
         modifier = interactiveModifier,

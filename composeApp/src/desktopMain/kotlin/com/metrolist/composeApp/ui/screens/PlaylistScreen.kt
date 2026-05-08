@@ -57,7 +57,10 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
     }
 
     val playlistInfo = AppState.playlistData["header"]?.firstOrNull() as? PlaylistItem
-    val songs = AppState.playlistData.values.flatten().filterIsInstance<SongItem>()
+    val songs =
+        AppState.playlistData.values
+            .flatten()
+            .filterIsInstance<SongItem>()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
@@ -69,7 +72,11 @@ fun PlaylistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun PlaylistWideLayout(playlistInfo: PlaylistItem?, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun PlaylistWideLayout(
+    playlistInfo: PlaylistItem?,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     Row(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalArrangement = Arrangement.spacedBy(48.dp),
@@ -90,26 +97,28 @@ private fun PlaylistWideLayout(playlistInfo: PlaylistItem?, songs: List<SongItem
                 AutoPlaylistThumbnail(
                     iconIdentifier = thumbnailUrl,
                     colorScheme = colorScheme,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            spotColor = colorScheme.primary.copy(alpha = 0.3f),
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(
+                                elevation = 24.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                spotColor = colorScheme.primary.copy(alpha = 0.3f),
+                            ),
                 )
             } else {
                 AsyncImage(
                     url = thumbnailUrl,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            spotColor = colorScheme.primary.copy(alpha = 0.3f),
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(
+                                elevation = 24.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                spotColor = colorScheme.primary.copy(alpha = 0.3f),
+                            ),
                     shape = RoundedCornerShape(12.dp),
                 )
             }
@@ -120,7 +129,9 @@ private fun PlaylistWideLayout(playlistInfo: PlaylistItem?, songs: List<SongItem
                 text = "PLAYLIST",
                 style = MaterialTheme.typography.labelSmall,
                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                letterSpacing =
+                    androidx.compose.ui.unit
+                        .TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -216,7 +227,11 @@ private fun PlaylistWideLayout(playlistInfo: PlaylistItem?, songs: List<SongItem
 }
 
 @Composable
-private fun PlaylistNarrowLayout(playlistInfo: PlaylistItem?, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun PlaylistNarrowLayout(
+    playlistInfo: PlaylistItem?,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item(key = "compact_header") {
             IconButton(onClick = { AppState.selectedPlaylistId = null }) {

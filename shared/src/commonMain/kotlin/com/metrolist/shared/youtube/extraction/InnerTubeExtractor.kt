@@ -146,7 +146,10 @@ class InnerTubeExtractor(
         )
     }
 
-    private fun getCachedPlayerConfig(useLoginCookies: Boolean, nowMs: Long): CachedPlayerConfig? {
+    private fun getCachedPlayerConfig(
+        useLoginCookies: Boolean,
+        nowMs: Long,
+    ): CachedPlayerConfig? {
         val cached = if (useLoginCookies) authPlayerConfigCache else anonymousPlayerConfigCache
         if (cached == null) return null
 
@@ -161,7 +164,10 @@ class InnerTubeExtractor(
         return null
     }
 
-    private fun cachePlayerConfig(useLoginCookies: Boolean, config: PlayerConfig) {
+    private fun cachePlayerConfig(
+        useLoginCookies: Boolean,
+        config: PlayerConfig,
+    ) {
         val cached = CachedPlayerConfig(config = config, cachedAtMs = Clock.System.now().toEpochMilliseconds())
         if (useLoginCookies) {
             authPlayerConfigCache = cached
@@ -178,12 +184,13 @@ class InnerTubeExtractor(
         }
     }
 
-    private fun buildOptimisticPlayerConfig(): PlayerConfig = PlayerConfig(
-        playerUrl = DEFAULT_PLAYER_URL,
-        signatureTimestamp = null,
-        visitorData = innerTube.visitorData,
-        clientVersion = null,
-    )
+    private fun buildOptimisticPlayerConfig(): PlayerConfig =
+        PlayerConfig(
+            playerUrl = DEFAULT_PLAYER_URL,
+            signatureTimestamp = null,
+            visitorData = innerTube.visitorData,
+            clientVersion = null,
+        )
 
     private suspend fun extractWithConfig(
         videoId: String,
@@ -229,8 +236,11 @@ class InnerTubeExtractor(
                 )
                 continue
             }
-            val playbackTrackingUrl = response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
-                ?.replace("s.youtube.com", "music.youtube.com")
+            val playbackTrackingUrl =
+                response.playbackTracking
+                    ?.videostatsPlaybackUrl
+                    ?.baseUrl
+                    ?.replace("s.youtube.com", "music.youtube.com")
 
             val allFormats =
                 (streamingData.formats ?: emptyList()) +
@@ -274,10 +284,10 @@ class InnerTubeExtractor(
                         videoId = videoId,
                         audioUrl = directUrl,
                         headers =
-                        buildHeaders(
-                            clientName = result.clientName,
-                            userAgent = result.userAgent,
-                        ),
+                            buildHeaders(
+                                clientName = result.clientName,
+                                userAgent = result.userAgent,
+                            ),
                         loudnessDb = null,
                         expiresAt = expiresAt,
                         contentLengthBytes = directFastPathCandidate.contentLength,
@@ -360,10 +370,10 @@ class InnerTubeExtractor(
                 videoId = videoId,
                 audioUrl = url,
                 headers =
-                buildHeaders(
-                    clientName = result.clientName,
-                    userAgent = result.userAgent,
-                ),
+                    buildHeaders(
+                        clientName = result.clientName,
+                        userAgent = result.userAgent,
+                    ),
                 loudnessDb = null,
                 expiresAt = expiresAt,
                 contentLengthBytes = audioFormat.contentLength,
@@ -385,7 +395,10 @@ class InnerTubeExtractor(
         return match?.groupValues?.get(1)?.toLongOrNull()
     }
 
-    private fun buildHeaders(clientName: String, userAgent: String): Map<String, String> {
+    private fun buildHeaders(
+        clientName: String,
+        userAgent: String,
+    ): Map<String, String> {
         val headers = linkedMapOf<String, String>()
         headers["User-Agent"] = userAgent
         headers["Accept"] = "*/*"
@@ -415,8 +428,10 @@ class InnerTubeExtractor(
         return headers
     }
 
-    private fun buildProfileId(clientName: String, usedPoToken: Boolean): String =
-        "${clientName}_${if (usedPoToken) "po" else "nopo"}"
+    private fun buildProfileId(
+        clientName: String,
+        usedPoToken: Boolean,
+    ): String = "${clientName}_${if (usedPoToken) "po" else "nopo"}"
 
     private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
 
@@ -428,16 +443,21 @@ class InnerTubeExtractor(
         if (validFormats.isEmpty()) return null
 
         return when (audioQuality) {
-            AudioQuality.VERY_HIGH ->
+            AudioQuality.VERY_HIGH -> {
                 validFormats.maxByOrNull { it.bitrate }
-            AudioQuality.HIGH, AudioQuality.AUTO ->
+            }
+
+            AudioQuality.HIGH, AudioQuality.AUTO -> {
                 validFormats
                     .asSequence()
                     .sortedByDescending { it.bitrate }
                     .firstOrNull { it.mimeType.contains("audio/webm") }
                     ?: validFormats.maxByOrNull { it.bitrate }
-            AudioQuality.LOW ->
+            }
+
+            AudioQuality.LOW -> {
                 validFormats.minByOrNull { it.bitrate }
+            }
         }
     }
 }

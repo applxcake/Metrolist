@@ -51,10 +51,11 @@ sealed class Action {
     ) : Action() {
         @Serializable
         data class AddedCustomThumbnail(
-            val imageKey: ImageKey = ImageKey(
-                name = "studio_square_thumbnail",
-                type = "PLAYLIST_IMAGE_TYPE_CUSTOM_THUMBNAIL",
-            ),
+            val imageKey: ImageKey =
+                ImageKey(
+                    name = "studio_square_thumbnail",
+                    type = "PLAYLIST_IMAGE_TYPE_CUSTOM_THUMBNAIL",
+                ),
             val playlistScottyEncryptedBlobId: String,
         ) {
             @Serializable

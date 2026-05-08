@@ -18,7 +18,7 @@ import java.io.InputStream
  */
 class EQViewModel(
     private val eqProfileRepository: EQProfileRepository,
-    private val equalizerService: EqualizerService
+    private val equalizerService: EqualizerService,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EQState())
     val state: StateFlow<EQState> = _state.asStateFlow()
@@ -66,11 +66,12 @@ class EQViewModel(
                 val profile = _state.value.profiles.find { it.id == profileId }
                 if (profile != null) {
                     val result = equalizerService.applyProfile(profile)
-                    result.onSuccess {
-                        eqProfileRepository.setActiveProfile(profileId)
-                    }.onFailure { e ->
-                        _state.update { it.copy(error = e.message ?: "Unknown error") }
-                    }
+                    result
+                        .onSuccess {
+                            eqProfileRepository.setActiveProfile(profileId)
+                        }.onFailure { e ->
+                            _state.update { it.copy(error = e.message ?: "Unknown error") }
+                        }
                 }
             }
         }
@@ -99,7 +100,7 @@ class EQViewModel(
         fileName: String,
         inputStream: InputStream,
         onSuccess: () -> Unit,
-        onError: (Exception) -> Unit
+        onError: (Exception) -> Unit,
     ) {
         viewModelScope.launch {
             try {

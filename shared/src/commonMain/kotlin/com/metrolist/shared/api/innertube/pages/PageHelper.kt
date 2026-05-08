@@ -19,19 +19,19 @@ object PageHelper {
         return iconType in ALL_LIBRARY_ICONS || iconType.startsWith("LIBRARY_")
     }
 
-    fun isAddLibraryIcon(iconType: String?): Boolean {
-        return iconType in LIBRARY_ADD_ICONS
-    }
+    fun isAddLibraryIcon(iconType: String?): Boolean = iconType in LIBRARY_ADD_ICONS
 
-    fun isSavedLibraryIcon(iconType: String?): Boolean {
-        return iconType in LIBRARY_SAVED_ICONS
-    }
+    fun isSavedLibraryIcon(iconType: String?): Boolean = iconType in LIBRARY_SAVED_ICONS
 
-    fun extractRuns(columns: List<MusicResponsiveListItemRenderer.FlexColumn>, typeLike: String): List<Run> {
+    fun extractRuns(
+        columns: List<MusicResponsiveListItemRenderer.FlexColumn>,
+        typeLike: String,
+    ): List<Run> {
         val filteredRuns = mutableListOf<Run>()
         for (column in columns) {
-            val runs = column.musicResponsiveListItemFlexColumnRenderer.text?.runs
-                ?: continue
+            val runs =
+                column.musicResponsiveListItemFlexColumnRenderer.text?.runs
+                    ?: continue
 
             for (run in runs) {
                 // For KMP migration, we access endpoints directly.

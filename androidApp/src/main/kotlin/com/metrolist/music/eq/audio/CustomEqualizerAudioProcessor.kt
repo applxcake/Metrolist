@@ -17,7 +17,6 @@ import kotlin.math.pow
 @UnstableApi
 @SuppressWarnings("Deprecated")
 class CustomEqualizerAudioProcessor : AudioProcessor {
-
     private var sampleRate = 0
     private var channelCount = 0
     private var encoding = C.ENCODING_INVALID
@@ -29,7 +28,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     private var inputEnded = false
 
     private var filters: List<BiquadFilter> = emptyList()
-    private var preampGain: Double = 1.0  // Linear preamp gain multiplier
+    private var preampGain: Double = 1.0 // Linear preamp gain multiplier
     private var pendingProfile: ParametricEQ? = null
 
     companion object {
@@ -44,7 +43,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     fun applyProfile(parametricEQ: ParametricEQ) {
         if (sampleRate == 0) {
             // Audio processor not configured yet, store as pending
-            Timber.tag(TAG)
+            Timber
+                .tag(TAG)
                 .d("Audio processor not configured yet. Storing profile as pending with ${parametricEQ.bands.size} bands")
             pendingProfile = parametricEQ
             return
@@ -59,7 +59,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         // Reset filter states to ensure clean transition
         filters.forEach { it.reset() }
 
-        Timber.tag(TAG)
+        Timber
+            .tag(TAG)
             .d("Applied EQ profile with ${filters.size} bands and ${parametricEQ.preamp} dB preamp")
     }
 
@@ -92,19 +93,21 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         }
 
         // Filter out disabled bands and frequencies above Nyquist limit
-        filters = bands
-            .filter { it.enabled && it.frequency < sampleRate / 2.0 }
-            .map { band ->
-                BiquadFilter(
-                    sampleRate = sampleRate,
-                    frequency = band.frequency,
-                    gain = band.gain,
-                    q = band.q,
-                    filterType = band.filterType
-                )
-            }
+        filters =
+            bands
+                .filter { it.enabled && it.frequency < sampleRate / 2.0 }
+                .map { band ->
+                    BiquadFilter(
+                        sampleRate = sampleRate,
+                        frequency = band.frequency,
+                        gain = band.gain,
+                        q = band.q,
+                        filterType = band.filterType,
+                    )
+                }
 
-        Timber.tag(TAG)
+        Timber
+            .tag(TAG)
             .d("Created ${filters.size} biquad filters from ${bands.size} bands (PK/LSC/HSC)")
     }
 
@@ -113,7 +116,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         channelCount = inputAudioFormat.channelCount
         encoding = inputAudioFormat.encoding
 
-        Timber.tag(TAG)
+        Timber
+            .tag(TAG)
             .d("Configured: sampleRate=$sampleRate, channels=$channelCount, encoding=$encoding")
 
         // Apply pending profile if one exists
@@ -122,7 +126,8 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
             createFilters(profile.bands)
             equalizerEnabled = true
             pendingProfile = null
-            Timber.tag(TAG)
+            Timber
+                .tag(TAG)
                 .d("Applied pending profile with ${filters.size} bands and ${profile.preamp} dB preamp")
         }
 
@@ -180,6 +185,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
                 // We don't set limit() here because putShort will advance position
                 processAudioBuffer16Bit(inputBuffer, outputBuffer)
             }
+
             else -> {
                 // Unsupported format, passthrough
                 outputBuffer.put(inputBuffer)
@@ -193,7 +199,10 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
     /**
      * Process 16-bit PCM audio through all biquad filters
      */
-    private fun processAudioBuffer16Bit(input: ByteBuffer, output: ByteBuffer) {
+    private fun processAudioBuffer16Bit(
+        input: ByteBuffer,
+        output: ByteBuffer,
+    ) {
         // Ensure we are reading from the current position
         // Input is ready to be read from position() to limit()
         // Output is ready to be written to from position()
@@ -219,6 +228,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
                     val outputSample = (processed * 32768.0).coerceIn(-32768.0, 32767.0).toInt().toShort()
                     output.putShort(outputSample)
                 }
+
                 2 -> {
                     // Stereo
                     val leftSample = input.getShort().toDouble() / 32768.0
@@ -245,6 +255,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
                     output.putShort(outputLeft)
                     output.putShort(outputRight)
                 }
+
                 else -> {
                     // Should not happen as configure rejects > 2 channels
                     repeat(channelCount) {
@@ -262,9 +273,7 @@ class CustomEqualizerAudioProcessor : AudioProcessor {
         return buffer
     }
 
-    override fun isEnded(): Boolean {
-        return inputEnded && outputBuffer.remaining() == 0
-    }
+    override fun isEnded(): Boolean = inputEnded && outputBuffer.remaining() == 0
 
     @Deprecated("Deprecated in Java")
     override fun flush() {

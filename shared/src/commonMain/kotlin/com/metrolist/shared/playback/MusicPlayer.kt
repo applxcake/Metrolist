@@ -6,14 +6,31 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 expect class MusicPlayer() {
-    fun play(song: SongItem, url: String)
-    fun play(song: SongItem, resource: PlaybackResource)
+    fun play(
+        song: SongItem,
+        url: String,
+    )
+
+    fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+    )
+
     fun pause()
+
     fun resume()
+
     fun stop()
+
     fun seekTo(position: Long)
+
     fun setVolume(level: Int)
-    fun setQueue(songs: List<SongItem>, startPlaying: Boolean = false)
+
+    fun setQueue(
+        songs: List<SongItem>,
+        startPlaying: Boolean = false,
+    )
+
     fun release()
 
     val currentSong: StateFlow<SongItem?>

@@ -66,7 +66,10 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.LoadingScreen
 
 @Composable
-fun AlbumScreen(albumId: String, colorScheme: ColorScheme) {
+fun AlbumScreen(
+    albumId: String,
+    colorScheme: ColorScheme,
+) {
     LaunchedEffect(albumId) { AppState.fetchAlbumData(albumId) }
 
     if (AppState.isAlbumLoading || AppState.albumPageData == null) {
@@ -115,14 +118,15 @@ private fun AlbumDesktopLayout(
 
                 // Album Artwork
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(
-                            elevation = 24.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            spotColor = colorScheme.primary.copy(alpha = 0.3f),
-                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(
+                                elevation = 24.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                spotColor = colorScheme.primary.copy(alpha = 0.3f),
+                            ),
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     AsyncImage(
@@ -139,7 +143,9 @@ private fun AlbumDesktopLayout(
                     text = "ALBUM",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing =
+                        androidx.compose.ui.unit
+                            .TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -171,13 +177,14 @@ private fun AlbumDesktopLayout(
 
                 // Album Details
                 Text(
-                    text = buildString {
-                        if (album.year != null) {
-                            append(album.year!!)
-                            append("  •  ")
-                        }
-                        append("${songs.size} song${if (songs.size != 1) "s" else ""}")
-                    },
+                    text =
+                        buildString {
+                            if (album.year != null) {
+                                append(album.year!!)
+                                append("  •  ")
+                            }
+                            append("${songs.size} song${if (songs.size != 1) "s" else ""}")
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
@@ -459,22 +466,22 @@ private fun AlbumTrackRow(
 
     Box {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (isCompact) 64.dp else 56.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                                showContextMenu = true
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(if (isCompact) 64.dp else 56.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                                    showContextMenu = true
+                                }
                             }
                         }
-                    }
-                }
-                .clickable { AppState.playTrack(song, songs) }
-                .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
+                    }.clickable { AppState.playTrack(song, songs) }
+                    .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Track number or playing indicator

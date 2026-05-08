@@ -18,11 +18,12 @@ sealed class CipherChallengeType {
     data object Sig : CipherChallengeType()
 
     companion object {
-        fun fromString(type: String): CipherChallengeType = when (type) {
-            "n" -> N
-            "sig" -> Sig
-            else -> throw IllegalArgumentException("Unknown cipher challenge type: $type")
-        }
+        fun fromString(type: String): CipherChallengeType =
+            when (type) {
+                "n" -> N
+                "sig" -> Sig
+                else -> throw IllegalArgumentException("Unknown cipher challenge type: $type")
+            }
     }
 }
 

@@ -79,9 +79,14 @@ fun MetrolistTheme(
 }
 
 fun Bitmap.extractThemeColor(): Color {
-    val swatches = Palette.from(this).maximumColorCount(8).generate().swatches
+    val swatches =
+        Palette
+            .from(this)
+            .maximumColorCount(8)
+            .generate()
+            .swatches
     if (swatches.isEmpty()) return DefaultThemeColor
-    
+
     val colorsToPopulation = swatches.associate { it.rgb to it.population }
     val rankedColors = Score.score(colorsToPopulation)
     return if (rankedColors.isNotEmpty()) Color(rankedColors.first()) else DefaultThemeColor

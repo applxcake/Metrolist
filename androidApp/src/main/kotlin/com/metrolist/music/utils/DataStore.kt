@@ -62,7 +62,7 @@ inline fun <reified T : Enum<T>> enumPreference(
     context: Context,
     key: Preferences.Key<String>,
     defaultValue: T,
-) = ReadOnlyProperty<Any?, T> { _, _ -> 
+) = ReadOnlyProperty<Any?, T> { _, _ ->
     val value = context.dataStore[key]
     if (value != null) {
         try {
@@ -117,27 +117,27 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val initialValue = context.dataStore[key]?.let { 
-        try {
-            enumValueOf<T>(it)
-        } catch (e: Exception) {
-            defaultValue
-        }
-    } ?: defaultValue
-    
+    val initialValue =
+        context.dataStore[key]?.let {
+            try {
+                enumValueOf<T>(it)
+            } catch (e: Exception) {
+                defaultValue
+            }
+        } ?: defaultValue
+
     val state =
         remember {
             context.dataStore.data
                 .map { prefs ->
-                    prefs[key]?.let { 
+                    prefs[key]?.let {
                         try {
                             enumValueOf<T>(it)
                         } catch (e: Exception) {
                             defaultValue
                         }
                     } ?: defaultValue
-                }
-                .distinctUntilChanged()
+                }.distinctUntilChanged()
         }.collectAsState(initialValue)
 
     return remember {

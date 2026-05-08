@@ -28,7 +28,7 @@ fun IntervalIndicator(
     currentPositionMs: Long,
     visible: Boolean,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val animAlpha = remember { Animatable(0f) }
     val rowHeightPx = remember { Animatable(0f) }
@@ -45,31 +45,36 @@ fun IntervalIndicator(
 
     val targetHeightDp = 72.dp
 
-    val progress = if (gapEndMs > gapStartMs) {
-        ((currentPositionMs - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
-    } else 0f
+    val progress =
+        if (gapEndMs > gapStartMs) {
+            ((currentPositionMs - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
         animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "intervalProgress"
+        label = "intervalProgress",
     )
 
     Box(
-        modifier = modifier
-            .height(targetHeightDp * rowHeightPx.value)
-            .padding(top = 16.dp * rowHeightPx.value)
-            .graphicsLayer {
-                this.alpha = animAlpha.value
-                this.clip = true
-            },
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .height(targetHeightDp * rowHeightPx.value)
+                .padding(top = 16.dp * rowHeightPx.value)
+                .graphicsLayer {
+                    this.alpha = animAlpha.value
+                    this.clip = true
+                },
+        contentAlignment = Alignment.Center,
     ) {
         CircularWavyProgressIndicator(
             progress = { animatedProgress },
-            modifier = Modifier
-                .size(36.dp)
-                .graphicsLayer { this.alpha = animAlpha.value },
+            modifier =
+                Modifier
+                    .size(36.dp)
+                    .graphicsLayer { this.alpha = animAlpha.value },
             color = color,
             trackColor = color.copy(alpha = 0.2f),
         )

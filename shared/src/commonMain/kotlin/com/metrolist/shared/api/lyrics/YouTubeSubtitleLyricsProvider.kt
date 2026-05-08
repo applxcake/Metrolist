@@ -5,7 +5,9 @@ import io.ktor.client.HttpClient
 /**
  * Provider for fetching lyrics from YouTube subtitles/captions.
  */
-class YouTubeSubtitleLyricsProvider(private val httpClient: HttpClient) {
+class YouTubeSubtitleLyricsProvider(
+    private val httpClient: HttpClient,
+) {
     val name: String = "YouTube Subtitle"
 
     /**

@@ -43,24 +43,26 @@ fun AppearanceSettingsScreen(
                         checked = prefs.dynamicTheme.value,
                         onCheckedChange = { prefs.dynamicTheme.value = it },
                         enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-                        description = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                            "Dynamic theme is only available on Android 12 or higher :("
-                        } else {
-                            null
-                        }
+                        description =
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                                "Dynamic theme is only available on Android 12 or higher :("
+                            } else {
+                                null
+                            },
                     ),
                 ),
         )
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.fonts),
-            items = listOf(
-                SwitchSettingsItem(
-                    title = stringResource(R.string.use_google_sans),
-                    checked = prefs.useGoogleSans.value,
-                    onCheckedChange = { prefs.useGoogleSans.value = it },
-                )
-            )
+            items =
+                listOf(
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.use_google_sans),
+                        checked = prefs.useGoogleSans.value,
+                        onCheckedChange = { prefs.useGoogleSans.value = it },
+                    ),
+                ),
         )
 
         SettingsSubScreenGroup(

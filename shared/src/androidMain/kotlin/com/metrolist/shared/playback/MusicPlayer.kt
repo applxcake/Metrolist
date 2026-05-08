@@ -25,12 +25,18 @@ actual class MusicPlayer actual constructor() {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
-    actual fun play(song: SongItem, url: String) {
+    actual fun play(
+        song: SongItem,
+        url: String,
+    ) {
         _currentSong.value = song
         _isPlaying.value = true
     }
 
-    actual fun play(song: SongItem, resource: PlaybackResource) {
+    actual fun play(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
         _currentSong.value = song
         _isPlaying.value = true
     }
@@ -55,7 +61,10 @@ actual class MusicPlayer actual constructor() {
     actual fun setVolume(level: Int) {
     }
 
-    actual fun setQueue(songs: List<SongItem>, startPlaying: Boolean) {
+    actual fun setQueue(
+        songs: List<SongItem>,
+        startPlaying: Boolean,
+    ) {
     }
 
     actual fun release() {

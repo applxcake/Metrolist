@@ -15,25 +15,42 @@ import kotlinx.coroutines.withContext
 class QuickJsEngine {
     companion object {
         /** Valid JavaScript double-quoted string literal for passing into evaluated calls. */
-        internal fun jsStringLiteral(s: String): String = buildString(s.length + 2) {
-            append('"')
-            for (c in s) {
-                when (c) {
-                    '\\' -> append("\\\\")
-                    '"' -> append("\\\"")
-                    '\n' -> append("\\n")
-                    '\r' -> append("\\r")
-                    '\t' -> append("\\t")
-                    else ->
-                        if (c.code < 0x20) {
-                            append("\\u%04x".format(c.code))
-                        } else {
-                            append(c)
+        internal fun jsStringLiteral(s: String): String =
+            buildString(s.length + 2) {
+                append('"')
+                for (c in s) {
+                    when (c) {
+                        '\\' -> {
+                            append("\\\\")
                         }
+
+                        '"' -> {
+                            append("\\\"")
+                        }
+
+                        '\n' -> {
+                            append("\\n")
+                        }
+
+                        '\r' -> {
+                            append("\\r")
+                        }
+
+                        '\t' -> {
+                            append("\\t")
+                        }
+
+                        else -> {
+                            if (c.code < 0x20) {
+                                append("\\u%04x".format(c.code))
+                            } else {
+                                append(c)
+                            }
+                        }
+                    }
                 }
+                append('"')
             }
-            append('"')
-        }
     }
 
     private val mutex = Mutex()
@@ -42,13 +59,14 @@ class QuickJsEngine {
     /**
      * Initialize the QuickJS runtime.
      */
-    suspend fun initialize() = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            if (quickJs == null) {
-                quickJs = QuickJs.create(Dispatchers.Default)
+    suspend fun initialize() =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                if (quickJs == null) {
+                    quickJs = QuickJs.create(Dispatchers.Default)
+                }
             }
         }
-    }
 
     /**
      * Execute JavaScript code and return the result.
@@ -56,13 +74,14 @@ class QuickJsEngine {
      * @param code The JavaScript code to execute
      * @return The result of the execution as a string
      */
-    suspend fun evaluate(code: String): String = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
-            val result: Any? = runtime.evaluate<Any?>(code)
-            result?.toString() ?: ""
+    suspend fun evaluate(code: String): String =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
+                val result: Any? = runtime.evaluate<Any?>(code)
+                result?.toString() ?: ""
+            }
         }
-    }
 
     /**
      * Execute a JavaScript function with parameters.
@@ -71,29 +90,34 @@ class QuickJsEngine {
      * @param params The parameters to pass to the function
      * @return The result of the function call
      */
-    suspend fun callFunction(functionName: String, vararg params: Any?): Any? = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
-            val paramsStr =
-                params.joinToString(", ") { param ->
-                    when (param) {
-                        is String -> jsStringLiteral(param)
-                        is Number -> param.toString()
-                        null -> "null"
-                        else -> param.toString()
+    suspend fun callFunction(
+        functionName: String,
+        vararg params: Any?,
+    ): Any? =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
+                val paramsStr =
+                    params.joinToString(", ") { param ->
+                        when (param) {
+                            is String -> jsStringLiteral(param)
+                            is Number -> param.toString()
+                            null -> "null"
+                            else -> param.toString()
+                        }
                     }
-                }
-            runtime.evaluate("$functionName($paramsStr)")
+                runtime.evaluate("$functionName($paramsStr)")
+            }
         }
-    }
 
     /**
      * Set up the global environment for YouTube player execution.
      * This creates necessary globals like XMLHttpRequest, URL, location, etc.
      */
-    suspend fun setupYoutubeGlobals() = withContext(Dispatchers.Default) {
-        val setupCode =
-            """
+    suspend fun setupYoutubeGlobals() =
+        withContext(Dispatchers.Default) {
+            val setupCode =
+                """
                 if (typeof globalThis.XMLHttpRequest === "undefined") {
                     globalThis.XMLHttpRequest = { prototype: {} };
                 }
@@ -126,31 +150,33 @@ class QuickJsEngine {
                 if (typeof globalThis.window === "undefined") {
                     globalThis.window = globalThis;
                 }
-            """.trimIndent()
+                """.trimIndent()
 
-        evaluate(setupCode)
-    }
+            evaluate(setupCode)
+        }
 
     /**
      * Load the YouTube player JavaScript code into the engine.
      *
      * @param playerCode The YouTube player JavaScript code
      */
-    suspend fun loadPlayerScript(playerCode: String) = withContext(Dispatchers.Default) {
-        // First setup globals
-        setupYoutubeGlobals()
+    suspend fun loadPlayerScript(playerCode: String) =
+        withContext(Dispatchers.Default) {
+            // First setup globals
+            setupYoutubeGlobals()
 
-        // Then load the player code
-        evaluate(playerCode)
-    }
+            // Then load the player code
+            evaluate(playerCode)
+        }
 
     /**
      * Clean up and release resources.
      */
-    suspend fun dispose() = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            quickJs?.close()
-            quickJs = null
+    suspend fun dispose() =
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                quickJs?.close()
+                quickJs = null
+            }
         }
-    }
 }

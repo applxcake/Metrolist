@@ -60,11 +60,21 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun ThemeColorGrid(colorScheme: ColorScheme) {
-    val themeColors = listOf(
-        0xFF6750A4, 0xFFFF5722, 0xFF2196F3, 0xFF4CAF50,
-        0xFFFFC107, 0xFF9C27B0, 0xFF00BCD4, 0xFFE91E63,
-        0xFF795548, 0xFF607D8B, 0xFF8BC34A, 0xFFFF9800,
-    )
+    val themeColors =
+        listOf(
+            0xFF6750A4,
+            0xFFFF5722,
+            0xFF2196F3,
+            0xFF4CAF50,
+            0xFFFFC107,
+            0xFF9C27B0,
+            0xFF00BCD4,
+            0xFFE91E63,
+            0xFF795548,
+            0xFF607D8B,
+            0xFF8BC34A,
+            0xFFFF9800,
+        )
 
     Column(modifier = Modifier.padding(16.dp)) {
         LazyRow(
@@ -78,21 +88,22 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                 )
 
                 Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .graphicsLayer(scaleX = scale, scaleY = scale)
-                        .background(
-                            androidx.compose.ui.graphics.Color(color),
-                            CircleShape,
-                        )
-                        .clickable { AppState.updateThemeColor(color) }
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(3.dp, colorScheme.primary, CircleShape)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .graphicsLayer(scaleX = scale, scaleY = scale)
+                            .background(
+                                androidx.compose.ui.graphics
+                                    .Color(color),
+                                CircleShape,
+                            ).clickable { AppState.updateThemeColor(color) }
+                            .then(
+                                if (isSelected) {
+                                    Modifier.border(3.dp, colorScheme.primary, CircleShape)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isSelected) {
@@ -135,10 +146,11 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                 label = { Text("HEX Color") },
                 placeholder = { Text("#6750A4") },
                 modifier = Modifier.weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colorScheme.primary,
-                    unfocusedBorderColor = colorScheme.outline,
-                ),
+                colors =
+                    OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colorScheme.primary,
+                        unfocusedBorderColor = colorScheme.outline,
+                    ),
             )
         }
     }
@@ -147,12 +159,13 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
 @Composable
 fun LyricsProviderList(colorScheme: ColorScheme) {
     val lazyListState = rememberLazyListState()
-    val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        val newOrder = AppState.lyricsProviderOrder.toMutableList()
-        val item = newOrder.removeAt(from.index)
-        newOrder.add(to.index, item)
-        AppState.updateLyricsProviderOrder(newOrder)
-    }
+    val reorderableLazyListState =
+        rememberReorderableLazyListState(lazyListState) { from, to ->
+            val newOrder = AppState.lyricsProviderOrder.toMutableList()
+            val item = newOrder.removeAt(from.index)
+            newOrder.add(to.index, item)
+            AppState.updateLyricsProviderOrder(newOrder)
+        }
 
     LazyColumn(
         state = lazyListState,
@@ -164,15 +177,17 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isDragging) colorScheme.surfaceVariant else colorScheme.surface,
-                    ),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = if (isDragging) colorScheme.surfaceVariant else colorScheme.surface,
+                        ),
                     elevation = CardDefaults.cardElevation(defaultElevation = elevation),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -211,12 +226,13 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                             onCheckedChange = { enabled ->
                                 AppState.toggleLyricsProvider(provider, enabled)
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = colorScheme.primary,
-                                checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f),
-                                uncheckedThumbColor = colorScheme.outline,
-                                uncheckedTrackColor = colorScheme.surfaceVariant,
-                            ),
+                            colors =
+                                SwitchDefaults.colors(
+                                    checkedThumbColor = colorScheme.primary,
+                                    checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f),
+                                    uncheckedThumbColor = colorScheme.outline,
+                                    uncheckedTrackColor = colorScheme.surfaceVariant,
+                                ),
                         )
                     }
                 }

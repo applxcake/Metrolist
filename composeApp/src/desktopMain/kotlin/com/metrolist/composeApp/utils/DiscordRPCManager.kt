@@ -28,12 +28,13 @@ object DiscordRPCManager {
     private var lastInitAttempt = 0L
     private const val INIT_RETRY_INTERVAL_MS = 30_000L
 
-    private val handler = object : RPCEventHandler() {
-        override fun ready(user: User) {
-            println("Discord RPC ready: ${user.username}")
-            initialized = true
+    private val handler =
+        object : RPCEventHandler() {
+            override fun ready(user: User) {
+                println("Discord RPC ready: ${user.username}")
+                initialized = true
+            }
         }
-    }
 
     fun init() {
         val clientId = AppState.discordRpcAppId.ifBlank { DEFAULT_CLIENT_ID }
@@ -66,7 +67,12 @@ object DiscordRPCManager {
         init()
     }
 
-    fun update(song: SongItem?, isPlaying: Boolean, currentPositionMs: Long, artistIconOverride: String? = null) {
+    fun update(
+        song: SongItem?,
+        isPlaying: Boolean,
+        currentPositionMs: Long,
+        artistIconOverride: String? = null,
+    ) {
         if (!initialized) {
             val now = System.currentTimeMillis()
             if (now - lastInitAttempt >= INIT_RETRY_INTERVAL_MS) {
@@ -85,11 +91,12 @@ object DiscordRPCManager {
         val currentPositionSeconds = currentPositionMs / 1000
 
         val songDuration = song.duration
-        val durationSeconds: Long = if (songDuration != null && songDuration > 0) {
-            songDuration
-        } else {
-            AppState.player.duration.value / 1000
-        }
+        val durationSeconds: Long =
+            if (songDuration != null && songDuration > 0) {
+                songDuration
+            } else {
+                AppState.player.duration.value / 1000
+            }
 
         val songChanged = song.id != lastSongId
         val playingChanged = isPlaying != lastIsPlaying
@@ -111,19 +118,22 @@ object DiscordRPCManager {
             val artistName = song.artists.joinToString { it.name }
             val firstArtist = song.artists.firstOrNull()
 
-            val actType = when (AppState.discordRpcActivityType) {
-                "PLAYING" -> ActivityType.PLAYING
-                "WATCHING" -> ActivityType.WATCHING
-                "COMPETING" -> ActivityType.COMPETING
-                else -> ActivityType.LISTENING
-            }
+            val actType =
+                when (AppState.discordRpcActivityType) {
+                    "PLAYING" -> ActivityType.PLAYING
+                    "WATCHING" -> ActivityType.WATCHING
+                    "COMPETING" -> ActivityType.COMPETING
+                    else -> ActivityType.LISTENING
+                }
 
-            val builder = DiscordRichPresence.builder()
-                .details(song.title)
-                .state(artistName)
-                .largeImageKey(song.thumbnail ?: "icon")
-                .largeImageText(albumName ?: song.title)
-                .activityType(actType)
+            val builder =
+                DiscordRichPresence
+                    .builder()
+                    .details(song.title)
+                    .state(artistName)
+                    .largeImageKey(song.thumbnail ?: "icon")
+                    .largeImageText(albumName ?: song.title)
+                    .activityType(actType)
 
             if (firstArtist != null) {
                 val artistIconUrl = artistIconOverride ?: firstArtist.thumbnail
@@ -153,30 +163,34 @@ object DiscordRPCManager {
                 val buttons = mutableListOf<DiscordRichPresence.RPCButton>()
 
                 if (AppState.discordRpcButton1Visible) {
-                    val label = AppState.discordRpcButton1Text
-                        .replace("{song_name}", song.title)
-                        .replace("{artist_name}", artistName)
-                        .replace("{album_name}", albumName ?: "")
-                    val url = AppState.discordRpcButton1Url
-                        .replace("{video_id}", song.id)
-                        .replace("{song_name}", song.title)
-                        .replace("{artist_name}", artistName)
-                        .replace("{album_name}", albumName ?: "")
+                    val label =
+                        AppState.discordRpcButton1Text
+                            .replace("{song_name}", song.title)
+                            .replace("{artist_name}", artistName)
+                            .replace("{album_name}", albumName ?: "")
+                    val url =
+                        AppState.discordRpcButton1Url
+                            .replace("{video_id}", song.id)
+                            .replace("{song_name}", song.title)
+                            .replace("{artist_name}", artistName)
+                            .replace("{album_name}", albumName ?: "")
                     if (url.isNotBlank()) {
                         buttons.add(DiscordRichPresence.RPCButton.of(label, url))
                     }
                 }
 
                 if (AppState.discordRpcButton2Visible) {
-                    val label = AppState.discordRpcButton2Text
-                        .replace("{song_name}", song.title)
-                        .replace("{artist_name}", artistName)
-                        .replace("{album_name}", albumName ?: "")
-                    val url = AppState.discordRpcButton2Url
-                        .replace("{video_id}", song.id)
-                        .replace("{song_name}", song.title)
-                        .replace("{artist_name}", artistName)
-                        .replace("{album_name}", albumName ?: "")
+                    val label =
+                        AppState.discordRpcButton2Text
+                            .replace("{song_name}", song.title)
+                            .replace("{artist_name}", artistName)
+                            .replace("{album_name}", albumName ?: "")
+                    val url =
+                        AppState.discordRpcButton2Url
+                            .replace("{video_id}", song.id)
+                            .replace("{song_name}", song.title)
+                            .replace("{artist_name}", artistName)
+                            .replace("{album_name}", albumName ?: "")
                     if (url.isNotBlank()) {
                         buttons.add(DiscordRichPresence.RPCButton.of(label, url))
                     }

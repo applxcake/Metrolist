@@ -40,33 +40,37 @@ fun initCookieManager() {
     }
 }
 
-private suspend fun extractAuthFromCookies(): Triple<String, String, String>? = withContext(Dispatchers.IO) {
-    try {
-        delay(1000)
+private suspend fun extractAuthFromCookies(): Triple<String, String, String>? =
+    withContext(Dispatchers.IO) {
+        try {
+            delay(1000)
 
-        val uri = URI.create("https://music.youtube.com/")
-        val cookiesMap = cookieManager.get(uri, emptyMap())
-        val cookieStr = cookiesMap["Cookie"]?.joinToString("; ")
+            val uri = URI.create("https://music.youtube.com/")
+            val cookiesMap = cookieManager.get(uri, emptyMap())
+            val cookieStr = cookiesMap["Cookie"]?.joinToString("; ")
 
-        val visitorData = extractCookieValue(cookieStr ?: "", "VISITOR_INFO1_LIVE")
-        val dataSyncId = extractCookieValue(cookieStr ?: "", "DATASYNC_ID")
+            val visitorData = extractCookieValue(cookieStr ?: "", "VISITOR_INFO1_LIVE")
+            val dataSyncId = extractCookieValue(cookieStr ?: "", "DATASYNC_ID")
 
-        if (!cookieStr.isNullOrBlank() && !visitorData.isNullOrBlank() && !dataSyncId.isNullOrBlank()) {
-            Triple(cookieStr, visitorData, dataSyncId.substringBefore("||"))
-        } else {
+            if (!cookieStr.isNullOrBlank() && !visitorData.isNullOrBlank() && !dataSyncId.isNullOrBlank()) {
+                Triple(cookieStr, visitorData, dataSyncId.substringBefore("||"))
+            } else {
+                null
+            }
+        } catch (e: Exception) {
             null
         }
-    } catch (e: Exception) {
-        null
     }
-}
 
-private fun extractCookieValue(cookieString: String, name: String): String? {
-    return cookieString.split(";")
+private fun extractCookieValue(
+    cookieString: String,
+    name: String,
+): String? =
+    cookieString
+        .split(";")
         .map { it.trim() }
         .find { it.startsWith("$name=") }
         ?.substringAfter("=")
-}
 
 @Composable
 fun EmbeddedSignInView(
@@ -96,13 +100,15 @@ fun EmbeddedSignInView(
                 server.accept().use { client ->
                     val request = client.getInputStream().bufferedReader().readText()
 
-                    val redirectUrl = if (request.contains("code=")) {
-                        "Location: /success"
-                    } else {
-                        "Location: /pending"
-                    }
+                    val redirectUrl =
+                        if (request.contains("code=")) {
+                            "Location: /success"
+                        } else {
+                            "Location: /pending"
+                        }
 
-                    val response = """
+                    val response =
+                        """
                         HTTP/1.1 302 Found
                         $redirectUrl
                         Content-Type: text/html
@@ -111,7 +117,7 @@ fun EmbeddedSignInView(
                         <script>window.close();</script>
                         <p>Sign-in complete! You can close this window.</p>
                         </body></html>
-                    """.trimIndent()
+                        """.trimIndent()
 
                     client.getOutputStream().write(response.toByteArray())
                 }
@@ -152,12 +158,11 @@ fun EmbeddedSignInView(
     }
 }
 
-private fun findAvailablePort(): Int {
-    return try {
+private fun findAvailablePort(): Int =
+    try {
         ServerSocket(0).use { socket ->
             socket.localPort
         }
     } catch (e: Exception) {
         8080
     }
-}

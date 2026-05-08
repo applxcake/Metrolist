@@ -77,7 +77,10 @@ import com.metrolist.shared.ui.components.LoadingScreen
 // ───────────────────────────────────────────────────────────────── Router ──
 
 @Composable
-fun LocalPlaylistScreen(type: String, colorScheme: ColorScheme) {
+fun LocalPlaylistScreen(
+    type: String,
+    colorScheme: ColorScheme,
+) {
     when (type) {
         "liked" -> LikedPlaylistScreen(colorScheme)
         "top50" -> TopPlaylistScreen(colorScheme)
@@ -97,9 +100,10 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
 
     // Fetch YTM liked playlist on first load
     LaunchedEffect(Unit) {
-        val ytmPlaylist = AppState.librarySections["Library"]
-            ?.filterIsInstance<PlaylistItem>()
-            ?.find { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
+        val ytmPlaylist =
+            AppState.librarySections["Library"]
+                ?.filterIsInstance<PlaylistItem>()
+                ?.find { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
 
         if (ytmPlaylist != null) {
             isLoading = true
@@ -136,7 +140,10 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun LikedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun LikedPlaylistWideLayout(
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     Row(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         horizontalArrangement = Arrangement.spacedBy(48.dp),
@@ -155,16 +162,16 @@ private fun LikedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorSch
 
             // Playlist Artwork
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .shadow(
-                        elevation = 24.dp,
-                        shape = RoundedCornerShape(12.dp),
-                        spotColor = colorScheme.error.copy(alpha = 0.3f),
-                    )
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colorScheme.error),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .shadow(
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            spotColor = colorScheme.error.copy(alpha = 0.3f),
+                        ).clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.error),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -182,7 +189,9 @@ private fun LikedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorSch
                 text = "PLAYLIST",
                 style = MaterialTheme.typography.labelSmall,
                 color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                letterSpacing =
+                    androidx.compose.ui.unit
+                        .TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -293,7 +302,10 @@ private fun LikedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorSch
 }
 
 @Composable
-private fun LikedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun LikedPlaylistNarrowLayout(
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item(key = "compact_header") {
             IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
@@ -304,11 +316,12 @@ private fun LikedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: ColorS
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .size(160.dp)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colorScheme.error),
+                    modifier =
+                        Modifier
+                            .size(160.dp)
+                            .shadow(16.dp, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorScheme.error),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -391,43 +404,48 @@ private fun PlaylistTrackRowDesktop(
     val isSingle = totalCount == 1
 
     // Determine card shape based on position
-    val cardShape = when {
-        isSingle -> RoundedCornerShape(8.dp)
-        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
-    }
+    val cardShape =
+        when {
+            isSingle -> RoundedCornerShape(8.dp)
+            isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+            else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable { AppState.playTrack(song, songs) },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
+                .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Album art with indicator
             Box {
                 AsyncImage(
                     url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                 )
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.4f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
@@ -493,43 +511,48 @@ private fun PlaylistTrackRowCompact(
     val isSingle = totalCount == 1
 
     // Determine card shape based on position
-    val cardShape = when {
-        isSingle -> RoundedCornerShape(8.dp)
-        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
-    }
+    val cardShape =
+        when {
+            isSingle -> RoundedCornerShape(8.dp)
+            isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+            else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable { AppState.playTrack(song, songs) },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
+                .clickable { AppState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Album art with indicator
             Box {
                 AsyncImage(
                     url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                    modifier =
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                 )
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.4f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
@@ -583,12 +606,18 @@ private fun formatDuration(seconds: Long): String {
     return "%d:%02d".format(mins, secs)
 }
 
-private fun formatFileSize(bytes: Long?): String {
-    return try {
+private fun formatFileSize(bytes: Long?): String =
+    try {
         val safeBytes = bytes ?: 0L
         when {
-            safeBytes <= 0 -> "0 B"
-            safeBytes < 1024 -> "$safeBytes B"
+            safeBytes <= 0 -> {
+                "0 B"
+            }
+
+            safeBytes < 1024 -> {
+                "$safeBytes B"
+            }
+
             safeBytes < 1024 * 1024 -> {
                 val kb = safeBytes.toDouble() / 1024.0
                 "%.1f KB".format(kb)
@@ -608,25 +637,27 @@ private fun formatFileSize(bytes: Long?): String {
         println("Error formatting file size: ${e.message}")
         "Unknown"
     }
-}
 
 // ──────────────────────────────────────────────────────────── My Top 50 ──
 
 @Composable
 private fun TopPlaylistScreen(colorScheme: ColorScheme) {
     val stats = AppState.topSongs
-    val songs = stats.map { stat ->
-        SongItem(
-            id = stat.songId,
-            title = stat.title,
-            artists = stat.artists.split(", ").map { name ->
-                com.metrolist.shared.model.ArtistTiny(id = null, name = name)
-            },
-            thumbnail = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
-            duration = null,
-            album = null,
-        )
-    }
+    val songs =
+        stats.map { stat ->
+            SongItem(
+                id = stat.songId,
+                title = stat.title,
+                artists =
+                    stat.artists.split(", ").map { name ->
+                        com.metrolist.shared.model
+                            .ArtistTiny(id = null, name = name)
+                    },
+                thumbnail = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
+                duration = null,
+                album = null,
+            )
+        }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
@@ -638,23 +669,29 @@ private fun TopPlaylistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun TopPlaylistWideLayout(
+    stats: List<HistoryStat>,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     Box(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .widthIn(max = 1360.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .align(Alignment.TopCenter)
-                .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 1360.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(56.dp),
         ) {
             // ── Left panel ───────────────────────────────────────────────
             Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
             ) {
                 IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
@@ -663,12 +700,13 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
 
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(24.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colorScheme.primaryContainer),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(24.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -684,7 +722,9 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
                     "PLAYLIST",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing =
+                        androidx.compose.ui.unit
+                            .TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -766,7 +806,11 @@ private fun TopPlaylistWideLayout(stats: List<HistoryStat>, songs: List<SongItem
 }
 
 @Composable
-private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun TopPlaylistNarrowLayout(
+    stats: List<HistoryStat>,
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
             IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
@@ -776,11 +820,12 @@ private fun TopPlaylistNarrowLayout(stats: List<HistoryStat>, songs: List<SongIt
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .size(160.dp)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colorScheme.primaryContainer),
+                    modifier =
+                        Modifier
+                            .size(160.dp)
+                            .shadow(16.dp, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -905,23 +950,28 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun DownloadedPlaylistWideLayout(
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     Box(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .widthIn(max = 1360.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .align(Alignment.TopCenter)
-                .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 1360.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(56.dp),
         ) {
             // ── Left panel ───────────────────────────────────────────────
             Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
             ) {
                 IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
@@ -930,12 +980,13 @@ private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: Col
 
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(24.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colorScheme.secondaryContainer),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(24.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorScheme.secondaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -951,7 +1002,9 @@ private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: Col
                     "PLAYLIST",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing =
+                        androidx.compose.ui.unit
+                            .TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1015,7 +1068,10 @@ private fun DownloadedPlaylistWideLayout(songs: List<SongItem>, colorScheme: Col
 }
 
 @Composable
-private fun DownloadedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: ColorScheme) {
+private fun DownloadedPlaylistNarrowLayout(
+    songs: List<SongItem>,
+    colorScheme: ColorScheme,
+) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
             IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
@@ -1025,11 +1081,12 @@ private fun DownloadedPlaylistNarrowLayout(songs: List<SongItem>, colorScheme: C
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .size(160.dp)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colorScheme.secondaryContainer),
+                    modifier =
+                        Modifier
+                            .size(160.dp)
+                            .shadow(16.dp, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorScheme.secondaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1119,48 +1176,55 @@ private fun DownloadedSongRow(
     val isSingle = totalCount == 1
 
     // Determine card shape based on position
-    val cardShape = when {
-        isSingle -> RoundedCornerShape(8.dp)
-        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
-    }
+    val cardShape =
+        when {
+            isSingle -> RoundedCornerShape(8.dp)
+            isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+            else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) },
-        colors = CardDefaults.cardColors(
-            containerColor = if (useAlternateBackground) {
-                colorScheme.secondaryContainer // Use secondaryContainer for better contrast
-            } else {
-                colorScheme.surface // Keep surface for regular cards
-            },
-        ),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = if (isSingle) 2.dp else 0.dp)
+                .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) },
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (useAlternateBackground) {
+                        colorScheme.secondaryContainer // Use secondaryContainer for better contrast
+                    } else {
+                        colorScheme.surface // Keep surface for regular cards
+                    },
+            ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
                 AsyncImage(
                     url = song.thumbnail ?: "https://img.youtube.com/vi/${song.id}/maxresdefault.jpg",
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
                 )
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.4f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
@@ -1205,42 +1269,52 @@ private fun DownloadedSongRow(
 
 // Helper function to safely convert CachedSongEntry to SongItem with proper thumbnail handling
 private fun CachedSongEntry.toSafeSongItem(): SongItem {
-    val safeThumbnail = try {
-        thumbnailPath?.let { path ->
-            println("Processing thumbnail path: $path")
-            val file = java.io.File(path)
-            when {
-                file.exists() && file.length() > 0 -> {
-                    // Convert to URI safely
-                    try {
-                        val uri = file.toURI().toString()
-                        println("Successfully converted thumbnail to URI: $uri")
-                        uri
-                    } catch (e: Exception) {
-                        println("Error converting thumbnail path to URI: ${e.message}")
+    val safeThumbnail =
+        try {
+            thumbnailPath?.let { path ->
+                println("Processing thumbnail path: $path")
+                val file = java.io.File(path)
+                when {
+                    file.exists() && file.length() > 0 -> {
+                        // Convert to URI safely
+                        try {
+                            val uri = file.toURI().toString()
+                            println("Successfully converted thumbnail to URI: $uri")
+                            uri
+                        } catch (e: Exception) {
+                            println("Error converting thumbnail path to URI: ${e.message}")
+                            null
+                        }
+                    }
+
+                    else -> {
+                        println(
+                            "Thumbnail file doesn't exist or is empty: $path (exists: ${file.exists()}, size: ${if (file.exists()) {
+                                file
+                                    .length()
+                            } else {
+                                "N/A"
+                            }})",
+                        )
                         null
                     }
                 }
-
-                else -> {
-                    println(
-                        "Thumbnail file doesn't exist or is empty: $path (exists: ${file.exists()}, size: ${if (file.exists()) file.length() else "N/A"})",
-                    )
-                    null
-                }
             }
+        } catch (e: Exception) {
+            println("Error processing thumbnail for ${this.songId}: ${e.message}")
+            null
         }
-    } catch (e: Exception) {
-        println("Error processing thumbnail for ${this.songId}: ${e.message}")
-        null
-    }
 
     println("Final thumbnail URL for ${this.songId}: $safeThumbnail")
 
     return SongItem(
         id = songId,
         title = title,
-        artists = listOf(com.metrolist.shared.model.ArtistTiny(id = null, name = artist)),
+        artists =
+            listOf(
+                com.metrolist.shared.model
+                    .ArtistTiny(id = null, name = artist),
+            ),
         thumbnail = safeThumbnail,
         duration = null,
         album = null,
@@ -1248,8 +1322,8 @@ private fun CachedSongEntry.toSafeSongItem(): SongItem {
 }
 
 // Helper function to safely get cached songs with better error handling
-private fun getSafeCachedSongs(): List<CachedSongEntry> {
-    return try {
+private fun getSafeCachedSongs(): List<CachedSongEntry> =
+    try {
         println("Attempting to get cached songs...")
         SongCacheManager.getCachedSongs()
     } catch (e: Exception) {
@@ -1268,26 +1342,26 @@ private fun getSafeCachedSongs(): List<CachedSongEntry> {
             }
         }
     }
-}
 
 @Composable
 private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     val cachedEntries = remember { getSafeCachedSongs() }
-    val songs = cachedEntries.mapIndexedNotNull { index, entry ->
-        try {
-            println("Converting entry $index: ${entry.songId} - ${entry.title}")
-            println(
-                "Entry details - fileSize: ${entry.fileSize}, cachedAt: ${entry.cachedAt}, thumbnailPath: ${entry.thumbnailPath}",
-            )
-            val songItem = entry.toSafeSongItem()
-            println("Successfully converted entry $index")
-            songItem
-        } catch (e: Exception) {
-            println("Error converting cached entry $index (${entry.songId}): ${e.message}")
-            e.printStackTrace()
-            null
+    val songs =
+        cachedEntries.mapIndexedNotNull { index, entry ->
+            try {
+                println("Converting entry $index: ${entry.songId} - ${entry.title}")
+                println(
+                    "Entry details - fileSize: ${entry.fileSize}, cachedAt: ${entry.cachedAt}, thumbnailPath: ${entry.thumbnailPath}",
+                )
+                val songItem = entry.toSafeSongItem()
+                println("Successfully converted entry $index")
+                songItem
+            } catch (e: Exception) {
+                println("Error converting cached entry $index (${entry.songId}): ${e.message}")
+                e.printStackTrace()
+                null
+            }
         }
-    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
@@ -1332,19 +1406,21 @@ private fun CachedPlaylistWideLayout(
 ) {
     Box(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .widthIn(max = 1360.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .align(Alignment.TopCenter)
-                .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 1360.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(56.dp),
         ) {
             Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
             ) {
                 IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
@@ -1352,12 +1428,13 @@ private fun CachedPlaylistWideLayout(
                 Spacer(Modifier.height(20.dp))
 
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(24.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colorScheme.tertiaryContainer),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(24.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colorScheme.tertiaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1373,7 +1450,9 @@ private fun CachedPlaylistWideLayout(
                     "PLAYLIST",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing =
+                        androidx.compose.ui.unit
+                            .TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1450,11 +1529,12 @@ private fun CachedPlaylistNarrowLayout(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 Box(
-                    modifier = Modifier
-                        .size(160.dp)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colorScheme.tertiaryContainer),
+                    modifier =
+                        Modifier
+                            .size(160.dp)
+                            .shadow(16.dp, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colorScheme.tertiaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1535,56 +1615,62 @@ private fun CachedSongRow(
     val isSingle = totalCount == 1
 
     // Determine card shape based on position
-    val cardShape = when {
-        isSingle -> RoundedCornerShape(8.dp)
-        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
-    }
+    val cardShape =
+        when {
+            isSingle -> RoundedCornerShape(8.dp)
+            isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+            else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable {
-                try {
-                    val cachedSongs = getSafeCachedSongs()
-                    val songItems = cachedSongs.mapNotNull {
-                        try {
-                            it.toSafeSongItem()
-                        } catch (e: Exception) {
-                            null
-                        }
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = if (isSingle) 2.dp else 0.dp)
+                .clickable {
+                    try {
+                        val cachedSongs = getSafeCachedSongs()
+                        val songItems =
+                            cachedSongs.mapNotNull {
+                                try {
+                                    it.toSafeSongItem()
+                                } catch (e: Exception) {
+                                    null
+                                }
+                            }
+                        AppState.playTrack(song, songItems)
+                    } catch (e: Exception) {
+                        println("Error playing cached track: ${e.message}")
                     }
-                    AppState.playTrack(song, songItems)
-                } catch (e: Exception) {
-                    println("Error playing cached track: ${e.message}")
-                }
-            },
+                },
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box {
                 AsyncImage(
                     url = song.thumbnail?.takeIf { it.isNotBlank() } ?: "",
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                    modifier =
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                     shape = RoundedCornerShape(4.dp),
                 )
                 if (isCurrentTrack) {
                     Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.4f)),
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
@@ -1675,20 +1761,22 @@ private fun EmptyPlaylistWideLayout(
 ) {
     Box(Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .widthIn(max = 1360.dp)
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .align(Alignment.TopCenter)
-                .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
+            modifier =
+                Modifier
+                    .widthIn(max = 1360.dp)
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .align(Alignment.TopCenter)
+                    .padding(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(56.dp),
         ) {
             // ── Left panel ───────────────────────────────────────────────
             Column(
-                modifier = Modifier
-                    .width(220.dp)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .width(220.dp)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
             ) {
                 IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
@@ -1697,12 +1785,13 @@ private fun EmptyPlaylistWideLayout(
 
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .shadow(24.dp, RoundedCornerShape(12.dp))
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(iconBackground),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .shadow(24.dp, RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(iconBackground),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1718,7 +1807,9 @@ private fun EmptyPlaylistWideLayout(
                     "PLAYLIST",
                     style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                    letterSpacing = androidx.compose.ui.unit.TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    letterSpacing =
+                        androidx.compose.ui.unit
+                            .TextUnit(1f, androidx.compose.ui.unit.TextUnitType.Sp),
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -1770,11 +1861,12 @@ private fun EmptyPlaylistNarrowLayout(
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 // Playlist thumbnail
                 Box(
-                    modifier = Modifier
-                        .size(160.dp)
-                        .shadow(16.dp, RoundedCornerShape(8.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(iconBackground),
+                    modifier =
+                        Modifier
+                            .size(160.dp)
+                            .shadow(16.dp, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(iconBackground),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -1866,26 +1958,29 @@ private fun TopSongRow(
     val isSingle = totalCount == 1
 
     // Determine card shape based on position
-    val cardShape = when {
-        isSingle -> RoundedCornerShape(8.dp)
-        isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
-        isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-        else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
-    }
+    val cardShape =
+        when {
+            isSingle -> RoundedCornerShape(8.dp)
+            isFirst -> RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 0.dp, bottomEnd = 0.dp)
+            isLast -> RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+            else -> RoundedCornerShape(0.dp) // Middle items have no rounded corners
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = if (isSingle) 2.dp else 0.dp)
-            .clickable { AppState.playTrack(songs[rank - 1], songs) },
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = if (isSingle) 2.dp else 0.dp)
+                .clickable { AppState.playTrack(songs[rank - 1], songs) },
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1896,9 +1991,10 @@ private fun TopSongRow(
             )
             AsyncImage(
                 url = stat.thumbnailUrl ?: "https://img.youtube.com/vi/${stat.songId}/maxresdefault.jpg",
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(4.dp)),
                 shape = RoundedCornerShape(4.dp),
             )
             Spacer(Modifier.width(16.dp))

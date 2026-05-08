@@ -12,13 +12,13 @@ import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 
 object MaterialYouColorScheme {
-
-    private fun argbToColor(argb: Int): Color = Color(
-        red = ((argb shr 16) and 0xFF) / 255f,
-        green = ((argb shr 8) and 0xFF) / 255f,
-        blue = (argb and 0xFF) / 255f,
-        alpha = ((argb ushr 24) and 0xFF) / 255f,
-    )
+    private fun argbToColor(argb: Int): Color =
+        Color(
+            red = ((argb shr 16) and 0xFF) / 255f,
+            green = ((argb shr 8) and 0xFF) / 255f,
+            blue = (argb and 0xFF) / 255f,
+            alpha = ((argb ushr 24) and 0xFF) / 255f,
+        )
 
     private fun colorToArgb(color: Color): Int {
         val a = (color.alpha * 255).roundToInt()
@@ -37,27 +37,33 @@ object MaterialYouColorScheme {
         val delta = max - min
         val l = (max + min) / 2f
         val s = if (delta == 0f) 0f else delta / (1f - Math.abs(2 * l - 1f))
-        val h = when {
-            delta == 0f -> 0f
-            max == r -> ((g - b) / delta) % 6f
-            max == g -> ((b - r) / delta) + 2f
-            else -> ((r - g) / delta) + 4f
-        } * 60f
+        val h =
+            when {
+                delta == 0f -> 0f
+                max == r -> ((g - b) / delta) % 6f
+                max == g -> ((b - r) / delta) + 2f
+                else -> ((r - g) / delta) + 4f
+            } * 60f
         return floatArrayOf((h + 360f) % 360f, s * 100f, l * 100f)
     }
 
-    private fun hctToColor(hue: Float, chroma: Float, tone: Float): Color {
+    private fun hctToColor(
+        hue: Float,
+        chroma: Float,
+        tone: Float,
+    ): Color {
         val c = (1f - Math.abs(2 * (tone / 100f) - 1f)) * (chroma / 100f)
         val x = c * (1f - Math.abs((hue / 60f) % 2 - 1f))
         val m = (tone / 100f) - c / 2f
-        val (r1, g1, b1) = when {
-            hue < 60f -> Triple(c, x, 0f)
-            hue < 120f -> Triple(x, c, 0f)
-            hue < 180f -> Triple(0f, c, x)
-            hue < 240f -> Triple(0f, x, c)
-            hue < 300f -> Triple(x, 0f, c)
-            else -> Triple(c, 0f, x)
-        }
+        val (r1, g1, b1) =
+            when {
+                hue < 60f -> Triple(c, x, 0f)
+                hue < 120f -> Triple(x, c, 0f)
+                hue < 180f -> Triple(0f, c, x)
+                hue < 240f -> Triple(0f, x, c)
+                hue < 300f -> Triple(x, 0f, c)
+                else -> Triple(c, 0f, x)
+            }
         return Color((r1 + m).coerceIn(0f, 1f), (g1 + m).coerceIn(0f, 1f), (b1 + m).coerceIn(0f, 1f), 1f)
     }
 

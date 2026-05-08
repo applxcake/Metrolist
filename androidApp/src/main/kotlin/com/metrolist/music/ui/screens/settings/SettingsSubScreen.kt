@@ -232,12 +232,13 @@ internal fun SettingsSubScreenItemRow(
     ) {
         item.icon?.let { icon ->
             Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(10.dp)
-                    ),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(10.dp),
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

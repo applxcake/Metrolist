@@ -70,50 +70,55 @@ fun InteractiveSongItem(
     isCurrentSong: Boolean,
     onPlayClick: (SongItem) -> Unit,
     onMenuClick: (SongItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onPlayClick(song) }
-            .animateContentSize(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable { onPlayClick(song) }
+                .animateContentSize(),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Thumbnail
             Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(8.dp)),
             ) {
                 AsyncImage(
                     model = song.thumbnail,
                     contentDescription = song.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
 
                 // Play/pause overlay indicator
                 if (isCurrentSong) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f)),
-                        contentAlignment = Alignment.Center
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.4f)),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
@@ -123,17 +128,20 @@ fun InteractiveSongItem(
 
             // Song info
             Column(
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isCurrentSong) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isCurrentSong)
-                        MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (isCurrentSong) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(modifier = Modifier.height(2.dp))
@@ -143,18 +151,18 @@ fun InteractiveSongItem(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 // Duration and explicit indicator
                 Row(
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     song.duration?.let { duration ->
                         Text(
                             text = formatDuration(duration),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
@@ -163,14 +171,14 @@ fun InteractiveSongItem(
                         Surface(
                             modifier = Modifier.size(16.dp),
                             shape = RoundedCornerShape(2.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = "E",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.surface,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
                         }
@@ -183,26 +191,26 @@ fun InteractiveSongItem(
                 // Like button
                 IconButton(
                     onClick = { /* TODO: Toggle like */ },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.FavoriteBorder,
                         contentDescription = "Like",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
 
                 // Menu button
                 IconButton(
                     onClick = { onMenuClick(song) },
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "More options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -218,28 +226,31 @@ fun InteractiveAlbumItem(
     album: AlbumItem,
     onAlbumClick: (AlbumItem) -> Unit,
     onMenuClick: (AlbumItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onAlbumClick(album) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable { onAlbumClick(album) },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Album thumbnail
             AsyncImage(
                 model = album.thumbnail,
                 contentDescription = album.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(8.dp)),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -251,7 +262,7 @@ fun InteractiveAlbumItem(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(modifier = Modifier.height(2.dp))
@@ -261,14 +272,14 @@ fun InteractiveAlbumItem(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 album.year?.let { year ->
                     Text(
                         text = year,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -278,7 +289,7 @@ fun InteractiveAlbumItem(
                 Icons.Outlined.Album,
                 contentDescription = "Album",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -286,13 +297,13 @@ fun InteractiveAlbumItem(
             // Menu button
             IconButton(
                 onClick = { onMenuClick(album) },
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "More options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -307,28 +318,31 @@ fun InteractiveArtistItem(
     artist: ArtistItem,
     onArtistClick: (ArtistItem) -> Unit,
     onMenuClick: (ArtistItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onArtistClick(artist) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable { onArtistClick(artist) },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Artist thumbnail (circular)
             AsyncImage(
                 model = artist.thumbnail,
                 contentDescription = artist.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(28.dp)),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -340,14 +354,14 @@ fun InteractiveArtistItem(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 artist.subscribers?.let { subscribers ->
                     Text(
                         text = subscribers,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -357,7 +371,7 @@ fun InteractiveArtistItem(
                 Icons.Outlined.Person,
                 contentDescription = "Artist",
                 tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -365,13 +379,13 @@ fun InteractiveArtistItem(
             // Menu button
             IconButton(
                 onClick = { onMenuClick(artist) },
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "More options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -386,28 +400,31 @@ fun InteractivePlaylistItem(
     playlist: PlaylistItem,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onMenuClick: (PlaylistItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onPlaylistClick(playlist) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable { onPlaylistClick(playlist) },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             // Playlist thumbnail
             AsyncImage(
                 model = playlist.thumbnail,
                 contentDescription = playlist.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(8.dp)),
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -419,7 +436,7 @@ fun InteractivePlaylistItem(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(modifier = Modifier.height(2.dp))
@@ -430,7 +447,7 @@ fun InteractivePlaylistItem(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
@@ -438,7 +455,7 @@ fun InteractivePlaylistItem(
                     Text(
                         text = songCount,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -448,7 +465,7 @@ fun InteractivePlaylistItem(
                 Icons.Outlined.LibraryMusic,
                 contentDescription = "Playlist",
                 tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -456,13 +473,13 @@ fun InteractivePlaylistItem(
             // Menu button
             IconButton(
                 onClick = { onMenuClick(playlist) },
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "More options",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -476,12 +493,12 @@ fun InteractivePlaylistItem(
 fun SearchFilterChips(
     selectedFilter: String,
     onFilterSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         items(searchFilterOptions) { filter ->
             FilterChip(
@@ -491,17 +508,18 @@ fun SearchFilterChips(
                         Icon(
                             filter.iconRes,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(filter.displayName)
                     }
                 },
                 selected = selectedFilter == filter.id,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
             )
         }
     }
@@ -510,16 +528,17 @@ fun SearchFilterChips(
 data class SearchFilterOption(
     val id: String,
     val displayName: String,
-    val iconRes: ImageVector
+    val iconRes: ImageVector,
 )
 
-val searchFilterOptions = listOf(
-    SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
-    SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
-    SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
-    SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
-    SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic)
-)
+val searchFilterOptions =
+    listOf(
+        SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
+        SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
+        SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
+        SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
+        SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic),
+    )
 
 private fun formatDuration(durationMs: Long): String {
     val totalSeconds = durationMs / 1000

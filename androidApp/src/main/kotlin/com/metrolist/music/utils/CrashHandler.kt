@@ -16,24 +16,26 @@ import java.io.PrintWriter
 import java.io.StringWriter
 
 class CrashHandler private constructor(
-    private val applicationContext: Context
+    private val applicationContext: Context,
 ) : Thread.UncaughtExceptionHandler {
-
     private val defaultHandler: Thread.UncaughtExceptionHandler? =
         Thread.getDefaultUncaughtExceptionHandler()
 
-    override fun uncaughtException(thread: Thread, throwable: Throwable) {
+    override fun uncaughtException(
+        thread: Thread,
+        throwable: Throwable,
+    ) {
         try {
             val crashLog = buildCrashLog(throwable)
             Timber.e(throwable, "App crashed")
-            
-            // Launch crash activity
-            val intent = Intent(applicationContext, CrashActivity::class.java).apply {
-                putExtra(EXTRA_CRASH_LOG, crashLog)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            }
-            applicationContext.startActivity(intent)
 
+            // Launch crash activity
+            val intent =
+                Intent(applicationContext, CrashActivity::class.java).apply {
+                    putExtra(EXTRA_CRASH_LOG, crashLog)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+            applicationContext.startActivity(intent)
         } catch (e: Exception) {
             // If we fail to handle the crash, fall back to default handler
             Timber.e(e, "Error handling crash")
@@ -42,9 +44,11 @@ class CrashHandler private constructor(
     }
 
     private fun buildCrashLog(throwable: Throwable): String {
-        val stackTrace = StringWriter().apply {
-            throwable.printStackTrace(PrintWriter(this))
-        }.toString()
+        val stackTrace =
+            StringWriter()
+                .apply {
+                    throwable.printStackTrace(PrintWriter(this))
+                }.toString()
 
         return buildString {
             appendLine("Metrolist Crash Report")

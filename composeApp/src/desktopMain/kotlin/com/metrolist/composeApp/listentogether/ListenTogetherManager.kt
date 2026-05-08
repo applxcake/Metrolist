@@ -469,7 +469,7 @@ class ListenTogetherManager(
             }
 
             else -> {
-                /* Other events handled by UI */
+                // Other events handled by UI
             }
         }
     }
@@ -547,7 +547,7 @@ class ListenTogetherManager(
                                     position = adjustedPos,
                                     lastUpdate = now,
                                 )
-                                ).copy(
+                            ).copy(
                                 isPlaying = true,
                                 position = adjustedPos,
                                 lastUpdate = now,
@@ -595,7 +595,7 @@ class ListenTogetherManager(
                                     position = pos,
                                     lastUpdate = now,
                                 )
-                                ).copy(
+                            ).copy(
                                 isPlaying = false,
                                 position = pos,
                                 lastUpdate = now,
@@ -807,7 +807,11 @@ class ListenTogetherManager(
         }
     }
 
-    private fun syncToTrack(track: TrackInfo, shouldPlay: Boolean, position: Long) {
+    private fun syncToTrack(
+        track: TrackInfo,
+        shouldPlay: Boolean,
+        position: Long,
+    ) {
         bufferingTrackId = track.id
         isSyncing = true
         val generation = currentTrackGeneration
@@ -944,7 +948,10 @@ class ListenTogetherManager(
         client.createRoom(name)
     }
 
-    fun joinRoom(roomCode: String, overrideUsername: String? = null) {
+    fun joinRoom(
+        roomCode: String,
+        overrideUsername: String? = null,
+    ) {
         val name = overrideUsername ?: this.username.value
         if (name.isBlank()) return
         client.joinRoom(roomCode, name)
@@ -957,9 +964,15 @@ class ListenTogetherManager(
 
     fun approveJoin(userId: String) = client.approveJoin(userId)
 
-    fun rejectJoin(userId: String, reason: String? = null) = client.rejectJoin(userId, reason)
+    fun rejectJoin(
+        userId: String,
+        reason: String? = null,
+    ) = client.rejectJoin(userId, reason)
 
-    fun kickUser(userId: String, reason: String? = null) = client.kickUser(userId, reason)
+    fun kickUser(
+        userId: String,
+        reason: String? = null,
+    ) = client.kickUser(userId, reason)
 
     fun blockUser(username: String) {
         client.blockUser(username)
@@ -983,7 +996,10 @@ class ListenTogetherManager(
 
     fun approveSuggestion(suggestionId: String) = client.approveSuggestion(suggestionId)
 
-    fun rejectSuggestion(suggestionId: String, reason: String? = null) = client.rejectSuggestion(suggestionId, reason)
+    fun rejectSuggestion(
+        suggestionId: String,
+        reason: String? = null,
+    ) = client.rejectSuggestion(suggestionId, reason)
 
     fun forceReconnect() = client.forceReconnect()
 
@@ -1037,7 +1053,10 @@ class ListenTogetherManager(
     /**
      * Send queue synchronization to guests
      */
-    fun sendQueueSync(queue: List<SongItem>, queueTitle: String? = null) {
+    fun sendQueueSync(
+        queue: List<SongItem>,
+        queueTitle: String? = null,
+    ) {
         if (!isHost.value || !isInRoom.value) return
 
         val trackInfoList =
@@ -1083,12 +1102,13 @@ class ListenTogetherManager(
     }
 
     // Extension to convert TrackInfo to SongItem
-    private fun TrackInfo.toSongItem(): SongItem = SongItem(
-        id = id,
-        title = title,
-        artists = listOf(ArtistTiny(id = null, name = artist)),
-        album = album?.let { AlbumTiny(id = null, name = it) },
-        duration = (duration / 1000).toInt().toLong(),
-        thumbnail = thumbnail,
-    )
+    private fun TrackInfo.toSongItem(): SongItem =
+        SongItem(
+            id = id,
+            title = title,
+            artists = listOf(ArtistTiny(id = null, name = artist)),
+            album = album?.let { AlbumTiny(id = null, name = it) },
+            duration = (duration / 1000).toInt().toLong(),
+            thumbnail = thumbnail,
+        )
 }

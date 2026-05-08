@@ -60,7 +60,12 @@ object TrayManager {
      * Allow Compose side to push theme color overrides into the tray manager.
      * `bgArgb`, `fgArgb`, and `borderArgb` are ARGB ints from Compose `toArgb()`.
      */
-    fun setThemeColors(bgArgb: Int, fgArgb: Int, borderArgb: Int, dark: Boolean) {
+    fun setThemeColors(
+        bgArgb: Int,
+        fgArgb: Int,
+        borderArgb: Int,
+        dark: Boolean,
+    ) {
         try {
             useThemeColors = true
             themeBgColor = Color(bgArgb, true)
@@ -108,35 +113,47 @@ object TrayManager {
      * Detect system dark/light theme
      */
     private fun detectSystemTheme() {
-        isDarkTheme = try {
-            val osName = System.getProperty("os.name").lowercase()
-            when {
-                osName.contains("windows") -> {
-                    // Check Windows registry for theme setting
-                    val result = Runtime.getRuntime()
-                        .exec(arrayOf("reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme"))
-                        .inputStream.bufferedReader().readText()
+        isDarkTheme =
+            try {
+                val osName = System.getProperty("os.name").lowercase()
+                when {
+                    osName.contains("windows") -> {
+                        // Check Windows registry for theme setting
+                        val result =
+                            Runtime
+                                .getRuntime()
+                                .exec(
+                                    arrayOf(
+                                        "reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize /v AppsUseLightTheme",
+                                    ),
+                                ).inputStream
+                                .bufferedReader()
+                                .readText()
 
-                    result.contains("0x0") // Dark theme = 0, Light theme = 1
+                        result.contains("0x0") // Dark theme = 0, Light theme = 1
+                    }
+
+                    osName.contains("mac") -> {
+                        // Check macOS appearance
+                        val result =
+                            Runtime
+                                .getRuntime()
+                                .exec(arrayOf("defaults read -g AppleInterfaceStyle"))
+                                .inputStream
+                                .bufferedReader()
+                                .readText()
+
+                        result.trim().equals("Dark", ignoreCase = true)
+                    }
+
+                    else -> {
+                        // Linux/other - Default to light theme
+                        false
+                    }
                 }
-
-                osName.contains("mac") -> {
-                    // Check macOS appearance
-                    val result = Runtime.getRuntime()
-                        .exec(arrayOf("defaults read -g AppleInterfaceStyle"))
-                        .inputStream.bufferedReader().readText()
-
-                    result.trim().equals("Dark", ignoreCase = true)
-                }
-
-                else -> {
-                    // Linux/other - Default to light theme
-                    false
-                }
+            } catch (e: Exception) {
+                false // Default to light theme
             }
-        } catch (e: Exception) {
-            false // Default to light theme
-        }
     }
 
     /**
@@ -202,25 +219,28 @@ object TrayManager {
 
         if (trayIcon == null) {
             // Create new tray icon (no AWT PopupMenu) — we'll use a styled Swing popup
-            trayIcon = TrayIcon(icon, "Metrolist", null).apply {
-                isImageAutoSize = true
-                addActionListener { _ ->
-                    SwingUtilities.invokeLater { toggleWindowVisibility() }
-                }
-                addMouseListener(object : MouseAdapter() {
-                    override fun mouseReleased(e: MouseEvent) {
-                        if (e.isPopupTrigger) {
-                            SwingUtilities.invokeLater { showStyledPopupMenu() }
-                        }
+            trayIcon =
+                TrayIcon(icon, "Metrolist", null).apply {
+                    isImageAutoSize = true
+                    addActionListener { _ ->
+                        SwingUtilities.invokeLater { toggleWindowVisibility() }
                     }
+                    addMouseListener(
+                        object : MouseAdapter() {
+                            override fun mouseReleased(e: MouseEvent) {
+                                if (e.isPopupTrigger) {
+                                    SwingUtilities.invokeLater { showStyledPopupMenu() }
+                                }
+                            }
 
-                    override fun mousePressed(e: MouseEvent) {
-                        if (e.isPopupTrigger) {
-                            SwingUtilities.invokeLater { showStyledPopupMenu() }
-                        }
-                    }
-                })
-            }
+                            override fun mousePressed(e: MouseEvent) {
+                                if (e.isPopupTrigger) {
+                                    SwingUtilities.invokeLater { showStyledPopupMenu() }
+                                }
+                            }
+                        },
+                    )
+                }
             systemTray?.add(trayIcon)
         } else {
             // Update existing tray icon
@@ -233,7 +253,10 @@ object TrayManager {
     /**
      * Create state icon with subtle indicators on the app icon
      */
-    private fun createStateIcon(size: Int, isPlaying: Boolean): BufferedImage {
+    private fun createStateIcon(
+        size: Int,
+        isPlaying: Boolean,
+    ): BufferedImage {
         val image = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
         val g2d = image.createGraphics()
 
@@ -287,8 +310,8 @@ object TrayManager {
     /**
      * Get display scale factor for high-DPI displays
      */
-    private fun getDisplayScaleFactor(): Float {
-        return try {
+    private fun getDisplayScaleFactor(): Float =
+        try {
             val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
             val device = ge.defaultScreenDevice
             val config = device.defaultConfiguration
@@ -296,7 +319,6 @@ object TrayManager {
         } catch (e: Exception) {
             1.0f
         }
-    }
 
     /**
      * Build and show a styled dark JPopupMenu at the current mouse location
@@ -304,21 +326,24 @@ object TrayManager {
     private fun showStyledPopupMenu() {
         try {
             // Use dynamic colors based on detected theme or Compose-provided overrides
-            val bgColor = when {
-                useThemeColors && themeBgColor != null -> themeBgColor!!
-                isDarkTheme -> Color(0x121212)
-                else -> Color(0xFFFFFF)
-            }
-            val fgColor = when {
-                useThemeColors && themeFgColor != null -> themeFgColor!!
-                isDarkTheme -> Color(0xE0E0E0)
-                else -> Color(0x212121)
-            }
-            val borderColor = when {
-                useThemeColors && themeBorderColor != null -> themeBorderColor!!
-                isDarkTheme -> Color(0x2C2C2C)
-                else -> Color(0xDDDDDD)
-            }
+            val bgColor =
+                when {
+                    useThemeColors && themeBgColor != null -> themeBgColor!!
+                    isDarkTheme -> Color(0x121212)
+                    else -> Color(0xFFFFFF)
+                }
+            val fgColor =
+                when {
+                    useThemeColors && themeFgColor != null -> themeFgColor!!
+                    isDarkTheme -> Color(0xE0E0E0)
+                    else -> Color(0x212121)
+                }
+            val borderColor =
+                when {
+                    useThemeColors && themeBorderColor != null -> themeBorderColor!!
+                    isDarkTheme -> Color(0x2C2C2C)
+                    else -> Color(0xDDDDDD)
+                }
 
             UIManager.put("PopupMenu.background", ColorUIResource(bgColor))
             UIManager.put("MenuItem.background", ColorUIResource(bgColor))
@@ -329,42 +354,44 @@ object TrayManager {
 
             // Build a heavyweight transparent JDialog (focusable) to avoid lightweight popup artifacts
             val radius = 14
-            val menuWindow = javax.swing.JDialog().apply {
-                isUndecorated = true
-                isAlwaysOnTop = true
-                // Transparent window so our rounded content defines corners
-                background = Color(0, 0, 0, 0)
-                // Make window focusable so focus loss events fire when user clicks other apps
-                try {
-                    setFocusableWindowState(true)
-                } catch (_: Exception) {
+            val menuWindow =
+                javax.swing.JDialog().apply {
+                    isUndecorated = true
+                    isAlwaysOnTop = true
+                    // Transparent window so our rounded content defines corners
+                    background = Color(0, 0, 0, 0)
+                    // Make window focusable so focus loss events fire when user clicks other apps
+                    try {
+                        setFocusableWindowState(true)
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        setType(Window.Type.POPUP)
+                    } catch (_: Exception) {
+                    }
                 }
-                try {
-                    setType(Window.Type.POPUP)
-                } catch (_: Exception) {
-                }
-            }
 
             // Content panel paints rounded background
-            val content = object : javax.swing.JPanel() {
-                init {
-                    isOpaque = false
-                    layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
-                    border = javax.swing.border.EmptyBorder(8, 10, 8, 10)
-                }
-
-                override fun paintComponent(g: java.awt.Graphics) {
-                    val g2 = g.create() as java.awt.Graphics2D
-                    try {
-                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-                        g2.color = bgColor
-                        g2.fillRoundRect(0, 0, width, height, radius, radius)
-                    } finally {
-                        g2.dispose()
+            val content =
+                object : javax.swing.JPanel() {
+                    init {
+                        isOpaque = false
+                        layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
+                        border = javax.swing.border.EmptyBorder(8, 10, 8, 10)
                     }
-                    super.paintComponent(g)
+
+                    override fun paintComponent(g: java.awt.Graphics) {
+                        val g2 = g.create() as java.awt.Graphics2D
+                        try {
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+                            g2.color = bgColor
+                            g2.fillRoundRect(0, 0, width, height, radius, radius)
+                        } finally {
+                            g2.dispose()
+                        }
+                        super.paintComponent(g)
+                    }
                 }
-            }
 
             // Selection background color
             val selectionBg =
@@ -373,9 +400,9 @@ object TrayManager {
                             (
                                 themeBgColor?.let { it.rgb and 0xFFFFFF }?.let { Color(it).red }
                                     ?: 0
-                                ) < 128
-                            )
+                            ) < 128
                         )
+                    )
                 ) {
                     bgColor.brighter()
                 } else {
@@ -390,73 +417,79 @@ object TrayManager {
                 fontStyle: Int = Font.PLAIN,
                 fgOverride: Color? = null,
             ) {
-                val label = javax.swing.JLabel(text).apply {
-                    foreground = fgOverride ?: fgColor
-                    font = Font("Segoe UI", fontStyle, 12)
-                    isOpaque = false
-                    alignmentX = java.awt.Component.LEFT_ALIGNMENT
-                    border = javax.swing.border.EmptyBorder(6, 6, 6, 6)
-                    cursor =
-                        if (enabled && action != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
-                }
+                val label =
+                    javax.swing.JLabel(text).apply {
+                        foreground = fgOverride ?: fgColor
+                        font = Font("Segoe UI", fontStyle, 12)
+                        isOpaque = false
+                        alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                        border = javax.swing.border.EmptyBorder(6, 6, 6, 6)
+                        cursor =
+                            if (enabled && action != null) Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) else Cursor.getDefaultCursor()
+                    }
                 if (enabled && action != null) {
-                    label.addMouseListener(object : java.awt.event.MouseAdapter() {
-                        override fun mouseEntered(e: java.awt.event.MouseEvent?) {
-                            label.background = selectionBg
-                            label.isOpaque = true
-                            label.repaint()
-                        }
-
-                        override fun mouseExited(e: java.awt.event.MouseEvent?) {
-                            label.isOpaque = false
-                            label.repaint()
-                        }
-
-                        override fun mousePressed(e: java.awt.event.MouseEvent?) {
-                            try {
-                                action()
-                            } catch (_: Exception) {
+                    label.addMouseListener(
+                        object : java.awt.event.MouseAdapter() {
+                            override fun mouseEntered(e: java.awt.event.MouseEvent?) {
+                                label.background = selectionBg
+                                label.isOpaque = true
+                                label.repaint()
                             }
-                            // hide
-                            SwingUtilities.invokeLater {
+
+                            override fun mouseExited(e: java.awt.event.MouseEvent?) {
+                                label.isOpaque = false
+                                label.repaint()
+                            }
+
+                            override fun mousePressed(e: java.awt.event.MouseEvent?) {
                                 try {
-                                    menuWindow.isVisible = false
+                                    action()
                                 } catch (_: Exception) {
                                 }
+                                // hide
+                                SwingUtilities.invokeLater {
+                                    try {
+                                        menuWindow.isVisible = false
+                                    } catch (_: Exception) {
+                                    }
+                                }
                             }
-                        }
-                    })
+                        },
+                    )
                 }
                 content.add(label)
             }
 
             // Current track info
             AppState.currentTrack?.let { track ->
-                val title = javax.swing.JLabel(track.title).apply {
-                    foreground = fgColor
-                    font = Font("Segoe UI", Font.BOLD, 12)
-                    isOpaque = false
-                    alignmentX = java.awt.Component.LEFT_ALIGNMENT
-                    border = javax.swing.border.EmptyBorder(6, 6, 6, 6)
-                }
+                val title =
+                    javax.swing.JLabel(track.title).apply {
+                        foreground = fgColor
+                        font = Font("Segoe UI", Font.BOLD, 12)
+                        isOpaque = false
+                        alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                        border = javax.swing.border.EmptyBorder(6, 6, 6, 6)
+                    }
                 content.add(title)
-                val artist = javax.swing.JLabel("by ${track.artists.joinToString { it.name }}").apply {
-                    foreground = if (isDarkTheme) Color(0xBDBDBD) else Color(0x666666)
-                    font = Font("Segoe UI", Font.PLAIN, 11)
-                    isOpaque = false
-                    alignmentX = java.awt.Component.LEFT_ALIGNMENT
-                    border = javax.swing.border.EmptyBorder(4, 6, 4, 6)
-                }
+                val artist =
+                    javax.swing.JLabel("by ${track.artists.joinToString { it.name }}").apply {
+                        foreground = if (isDarkTheme) Color(0xBDBDBD) else Color(0x666666)
+                        font = Font("Segoe UI", Font.PLAIN, 11)
+                        isOpaque = false
+                        alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                        border = javax.swing.border.EmptyBorder(4, 6, 4, 6)
+                    }
                 content.add(artist)
                 // separator
-                val sep = javax.swing.JSeparator(javax.swing.SwingConstants.HORIZONTAL).apply {
-                    foreground = borderColor
-                    background = borderColor
-                    isOpaque = true
-                    preferredSize = java.awt.Dimension(1, 1)
-                    maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2)
-                    alignmentX = java.awt.Component.LEFT_ALIGNMENT
-                }
+                val sep =
+                    javax.swing.JSeparator(javax.swing.SwingConstants.HORIZONTAL).apply {
+                        foreground = borderColor
+                        background = borderColor
+                        isOpaque = true
+                        preferredSize = java.awt.Dimension(1, 1)
+                        maximumSize = java.awt.Dimension(Int.MAX_VALUE, 2)
+                        alignmentX = java.awt.Component.LEFT_ALIGNMENT
+                    }
                 content.add(sep)
             }
 
@@ -536,54 +569,62 @@ object TrayManager {
 
             // Add global mouse listener to dismiss the menu when clicking outside
             var awtListener: java.awt.event.AWTEventListener? = null
-            awtListener = object : java.awt.event.AWTEventListener {
-                override fun eventDispatched(ev: java.awt.AWTEvent) {
-                    try {
-                        if (ev is java.awt.event.MouseEvent && ev.id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
-                            val ex = ev.xOnScreen
-                            val ey = ev.yOnScreen
-                            val bounds =
-                                java.awt.Rectangle(menuWindow.x, menuWindow.y, menuWindow.width, menuWindow.height)
-                            if (!bounds.contains(ex, ey)) {
-                                SwingUtilities.invokeLater {
-                                    try {
-                                        menuWindow.isVisible = false
-                                    } catch (_: Exception) {
-                                    }
-                                    try {
-                                        java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(awtListener)
-                                    } catch (_: Exception) {
+            awtListener =
+                object : java.awt.event.AWTEventListener {
+                    override fun eventDispatched(ev: java.awt.AWTEvent) {
+                        try {
+                            if (ev is java.awt.event.MouseEvent && ev.id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
+                                val ex = ev.xOnScreen
+                                val ey = ev.yOnScreen
+                                val bounds =
+                                    java.awt.Rectangle(menuWindow.x, menuWindow.y, menuWindow.width, menuWindow.height)
+                                if (!bounds.contains(ex, ey)) {
+                                    SwingUtilities.invokeLater {
+                                        try {
+                                            menuWindow.isVisible = false
+                                        } catch (_: Exception) {
+                                        }
+                                        try {
+                                            java.awt.Toolkit
+                                                .getDefaultToolkit()
+                                                .removeAWTEventListener(awtListener)
+                                        } catch (_: Exception) {
+                                        }
                                     }
                                 }
                             }
+                        } catch (_: Exception) {
                         }
-                    } catch (_: Exception) {
                     }
                 }
-            }
             try {
-                java.awt.Toolkit.getDefaultToolkit()
+                java.awt.Toolkit
+                    .getDefaultToolkit()
                     .addAWTEventListener(awtListener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
             } catch (_: Exception) {
             }
 
             // Also hide when the menu window loses focus (robust fallback)
-            menuWindow.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
-                override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {}
-                override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
-                    SwingUtilities.invokeLater {
-                        try {
-                            menuWindow.isVisible = false
-                        } catch (_: Exception) {
-                        }
-                        try {
-                            java.awt.Toolkit.getDefaultToolkit()
-                                .removeAWTEventListener(awtListener)
-                        } catch (_: Exception) {
+            menuWindow.addWindowFocusListener(
+                object : java.awt.event.WindowFocusListener {
+                    override fun windowGainedFocus(e: java.awt.event.WindowEvent?) {}
+
+                    override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
+                        SwingUtilities.invokeLater {
+                            try {
+                                menuWindow.isVisible = false
+                            } catch (_: Exception) {
+                            }
+                            try {
+                                java.awt.Toolkit
+                                    .getDefaultToolkit()
+                                    .removeAWTEventListener(awtListener)
+                            } catch (_: Exception) {
+                            }
                         }
                     }
-                }
-            })
+                },
+            )
 
             // (focus already requested above)
         } catch (e: Exception) {
@@ -591,25 +632,32 @@ object TrayManager {
         }
     }
 
-    private fun createStyledMenuItem(text: String, fg: Color, bg: Color, action: () -> Unit): JMenuItem {
-        return JMenuItem(text).apply {
+    private fun createStyledMenuItem(
+        text: String,
+        fg: Color,
+        bg: Color,
+        action: () -> Unit,
+    ): JMenuItem =
+        JMenuItem(text).apply {
             font = Font("Segoe UI", Font.PLAIN, 12)
             foreground = fg
             background = bg
             isOpaque = true
             addActionListener { action() }
         }
-    }
 
     /**
      * Create a clean menu item with consistent styling
      */
-    private fun createCleanMenuItem(text: String, fontStyle: Int = Font.PLAIN, action: () -> Unit): MenuItem {
-        return MenuItem(text).apply {
+    private fun createCleanMenuItem(
+        text: String,
+        fontStyle: Int = Font.PLAIN,
+        action: () -> Unit,
+    ): MenuItem =
+        MenuItem(text).apply {
             font = Font("Segoe UI", fontStyle, 12)
             addActionListener { action() }
         }
-    }
 
     /**
      * Update tray icon when playback state changes
@@ -625,13 +673,14 @@ object TrayManager {
      */
     private fun updateTooltip() {
         trayIcon?.let { icon ->
-            val tooltip = if (AppState.currentTrack == null) {
-                "Metrolist"
-            } else {
-                val track = AppState.currentTrack!!
-                val state = if (AppState.isPlaying) "Playing" else "Paused"
-                "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
-            }
+            val tooltip =
+                if (AppState.currentTrack == null) {
+                    "Metrolist"
+                } else {
+                    val track = AppState.currentTrack!!
+                    val state = if (AppState.isPlaying) "Playing" else "Paused"
+                    "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
+                }
             icon.toolTip = tooltip
         }
     }

@@ -12,14 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object PlayerSliderColors {
-
     @Composable
-    fun getSliderColors(activeColor: Color, useDarkTheme: Boolean = true): SliderColors {
-        val inactiveTrackColor = if (useDarkTheme) {
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-        } else {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-        }
+    fun getSliderColors(
+        activeColor: Color,
+        useDarkTheme: Boolean = true,
+    ): SliderColors {
+        val inactiveTrackColor =
+            if (useDarkTheme) {
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+            }
 
         return SliderDefaults.colors(
             activeTrackColor = activeColor,
