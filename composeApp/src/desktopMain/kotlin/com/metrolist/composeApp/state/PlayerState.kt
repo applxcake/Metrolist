@@ -110,7 +110,7 @@ object PlayerState {
     // Related songs for expanded player
     var relatedSongs by mutableStateOf<List<SongItem>>(emptyList())
     var isRelatedLoading by mutableStateOf(false)
-    private var lastRelatedFetchId: String? = null
+    internal var lastRelatedFetchId: String? = null
 
     // Play history
     var historyEntries by mutableStateOf<List<HistoryEntry>>(emptyList())

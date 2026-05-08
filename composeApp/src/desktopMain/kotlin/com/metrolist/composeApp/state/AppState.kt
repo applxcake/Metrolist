@@ -434,24 +434,6 @@ object AppState {
     }
 
 
-    fun PlayerState.saveLikedSongs() {
-        try {
-            val jsonString = Json.encodeToString(PlayerState.likedSongs)
-            prefs.put("LIKED_SONGS_JSON", jsonString)
-            prefs.flush()
-        } catch (_: Exception) {
-            // Fallback to ID-based storage
-            val ids = PlayerState.likedSongs.map { it.id }.joinToString(",")
-            prefs.put("LIKED_SONG_IDS", ids)
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    fun PlayerState.isLiked(songId: String): Boolean = PlayerState.likedSongs.any { it.id == songId }
-
 
     // Discord RPC - cached artist icon
     var cachedArtistIcon by mutableStateOf<String?>(null)
@@ -490,11 +472,6 @@ object AppState {
     )
 
     // Sleep timer
-
-    // Related songs for expanded PlayerState.player
-    private var lastRelatedFetchId: String? = null
-
-    // Play history
 
     // Playback time tracking for YouTube sync
 
@@ -1667,9 +1644,9 @@ object AppState {
     }
 
     fun fetchRelated(videoId: String) {
-        if (PlayerState.isRelatedLoading || lastRelatedFetchId == videoId) return
+        if (PlayerState.isRelatedLoading || PlayerState.lastRelatedFetchId == videoId) return
         PlayerState.isRelatedLoading = true
-        lastRelatedFetchId = videoId
+        PlayerState.lastRelatedFetchId = videoId
         scope.launch {
             try {
                 val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
