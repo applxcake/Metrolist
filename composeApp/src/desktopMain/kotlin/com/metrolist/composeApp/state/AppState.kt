@@ -77,42 +77,13 @@ object AppState {
     val client get() = GlobalInnerTube.client
     internal val scope = CoroutineScope(Dispatchers.Main + Job())
 
-    private var libraryViewTypeInternal by mutableStateOf(
-        try {
-            AppSettings.settings.getStringOrNull("LIBRARY_VIEW_TYPE")?.let { LibraryViewType.valueOf(it) }
-        } catch (_: Exception) {
-            null
-        }
-            ?: LibraryViewType.LIST,
-    )
+    fun setLibraryViewType(type: LibraryViewType) {
+        LibraryState.setLibraryViewType(type)
+    }
 
     val libraryViewType: LibraryViewType
-        get() = libraryViewTypeInternal
+        get() = LibraryState.libraryViewType
 
-    fun setLibraryViewType(type: LibraryViewType) {
-        libraryViewTypeInternal = type
-        AppSettings.settings.putString("LIBRARY_VIEW_TYPE", type.name)
-    }
-
-    // Custom banner storage and management
-    private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
-
-    fun setCustomArtistBanner(
-        artistId: String,
-        imageUrl: String,
-    ) {
-        customBanners[artistId] = imageUrl
-        AppSettings.settings.putString("CUSTOM_BANNER_$artistId", imageUrl)
-        artistBannerCache[artistId] = imageUrl
-    }
-
-    fun removeCustomArtistBanner(artistId: String) {
-        customBanners.remove(artistId)
-        AppSettings.settings.remove("CUSTOM_BANNER_$artistId")
-        artistBannerCache.remove(artistId)
-    }
-
-    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: AppSettings.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
 
     val listenTogetherManager = ListenTogetherManager(ListenTogetherClient())
 
@@ -131,14 +102,22 @@ object AppState {
 
     fun getLazyGridState(key: String): LazyGridState = homeLazyGridStates.getOrPut(key) { LazyGridState() }
 
-    var selectedPlaylistId by mutableStateOf<String?>(null)
-    var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
-    var isPlaylistLoading by mutableStateOf(false)
-    var pendingPlaylistThumbnail by mutableStateOf<String?>(null)
+    val selectedPlaylistId get() = PlaylistAlbumState.selectedPlaylistId
+    var selectedPlaylistIdSetter: String?
+        get() = PlaylistAlbumState.selectedPlaylistId
+        set(value) { PlaylistAlbumState.selectedPlaylistId = value }
 
-    var selectedAlbumId by mutableStateOf<String?>(null)
-    var albumPageData by mutableStateOf<AlbumPage?>(null)
-    var isAlbumLoading by mutableStateOf(false)
+    val playlistData get() = PlaylistAlbumState.playlistData
+    val isPlaylistLoading get() = PlaylistAlbumState.isPlaylistLoading
+    val pendingPlaylistThumbnail get() = PlaylistAlbumState.pendingPlaylistThumbnail
+
+    val selectedAlbumId get() = PlaylistAlbumState.selectedAlbumId
+    var selectedAlbumIdSetter: String?
+        get() = PlaylistAlbumState.selectedAlbumId
+        set(value) { PlaylistAlbumState.selectedAlbumId = value }
+
+    val albumPageData get() = PlaylistAlbumState.albumPageData
+    val isAlbumLoading get() = PlaylistAlbumState.isAlbumLoading
 
     var isHomeLoading by mutableStateOf(false)
 
@@ -146,11 +125,10 @@ object AppState {
     var profilePicUrl by mutableStateOf<String?>(null)
 
     // New Home Data Structure
-    var homePageData by mutableStateOf(HomePageData())
-    var selectedChip by mutableStateOf<Chip?>(null)
-    private var previousHomePageData: HomePageData? = null
+    val homePageData get() = HomeState.homePageData
+    val selectedChip get() = HomeState.selectedChip
 
-    var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+    val librarySections get() = HomeState.librarySections
 
     var isFloatingPlayer by mutableStateOf(AppSettings.settings.getBoolean("FLOATING_PLAYER", false))
     var sliderStyleState by mutableStateOf(
@@ -201,92 +179,41 @@ object AppState {
         AppSettings.settings.putBoolean("PERSISTENT_SIDE_DRAWER", enabled)
     }
 
-    private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository by lazy {
-        org.koin.core.context.GlobalContext
-            .get()
-            .get()
-    }
-    var currentLyrics by mutableStateOf<String?>(null)
-    var isLyricsLoading by mutableStateOf(false)
-    var currentLyricsProvider by mutableStateOf<String?>(null)
+    val currentLyrics get() = LyricsState.currentLyrics
+    val isLyricsLoading get() = LyricsState.isLyricsLoading
+    val currentLyricsProvider get() = LyricsState.currentLyricsProvider
+    val lyricsProviderOrder get() = LyricsState.lyricsProviderOrder
+    val lyricsEnabledProviders get() = LyricsState.lyricsEnabledProviders
 
-    // Search Results
-    var searchSummaryPage by mutableStateOf<SearchSummaryPage?>(null)
-    var searchResultPage by mutableStateOf<SearchResultPage?>(null)
-    var selectedSearchFilter by mutableStateOf<SearchFilter?>(null)
-    var isSearchLoading by mutableStateOf(false)
-    var currentSearchQuery by mutableStateOf("")
+
+
 
 
     // Sidebar Navigation items
-    var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
-    var isEditingSidebar by mutableStateOf(false)
+    val sidebarNavItems get() = LibraryState.sidebarNavItems
+    var isEditingSidebar
+        get() = LibraryState.isEditingSidebar
+        set(value) { LibraryState.isEditingSidebar = value }
+    val hiddenPlaylistIds get() = LibraryState.hiddenPlaylistIds
 
-    // Sidebar playlist order/visibility
-    var playlistOrder by mutableStateOf(loadPlaylistOrder())
-    var hiddenPlaylistIds by mutableStateOf(loadHiddenPlaylistIds())
+    // Search Results
+    val searchSummaryPage get() = SearchState.searchSummaryPage
+    var searchSummaryPageSetter: SearchSummaryPage?
+        get() = SearchState.searchSummaryPage
+        set(value) { SearchState.searchSummaryPage = value }
 
-    // Search History
-    var searchHistory by mutableStateOf(loadSearchHistory())
+    val searchResultPage get() = SearchState.searchResultPage
+    var searchResultPageSetter: SearchResultPage?
+        get() = SearchState.searchResultPage
+        set(value) { SearchState.searchResultPage = value }
+    val selectedSearchFilter get() = SearchState.selectedSearchFilter
+    val isSearchLoading get() = SearchState.isSearchLoading
+    val searchHistory get() = SearchState.searchHistory
 
     // Miniplayer state
 
     // Like / Queue / Playlist - Enhanced liked songs system
-    // Store full song data in JSON format for better persistence
-    private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = AppSettings.settings.getString("LIKED_SONGS_JSON", "[]")
-        return try {
-            Json.decodeFromString<List<SongItem>>(jsonString)
-        } catch (_: Exception) {
-            // Fallback to old ID-based system if JSON parsing fails
-            val oldIds =
-                AppSettings.settings.getString("LIKED_SONG_IDS", "")
-                    .split(",")
-                    .filter { it.isNotBlank() }
-            // Convert old IDs to basic song items
-            oldIds.map { id ->
-                SongItem(
-                    id = id,
-                    title = "Liked Song",
-                    artists = listOf(),
-                    thumbnail = "https://img.youtube.com/vi/$id/maxresdefault.jpg",
-                    duration = null,
-                    album = null,
-                )
-            }
-        }
-    }
 
-
-    // Banner cache to prevent YouTube banner flash when using Last.fm
-    val artistBannerCache = mutableMapOf<String, String>()
-
-    // Lyrics provider preferences — ordered list with per-provider enable/disable (matches Android app default)
-    private val defaultLyricsOrder =
-        listOf(
-            LyricsProvider.LRCLIB,
-            LyricsProvider.BETTERLYRICS,
-            LyricsProvider.SIMPMUSIC,
-            LyricsProvider.KUGOU,
-            LyricsProvider.LYRICSPLUS,
-            LyricsProvider.YOUTUBESUBTITLE,
-            LyricsProvider.YOUTUBE,
-        )
-    var lyricsProviderOrder by mutableStateOf(
-        AppSettings.settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
-            ?.split(",")
-            ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
-            ?.filter { it != LyricsProvider.AUTO }
-            ?.takeIf { it.isNotEmpty() }
-            ?: defaultLyricsOrder,
-    )
-    var lyricsEnabledProviders by mutableStateOf(
-        AppSettings.settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
-            ?.split(",")
-            ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
-            ?.toSet()
-            ?: defaultLyricsOrder.toSet(),
-    )
 
     // Sleep timer
 
@@ -363,13 +290,13 @@ object AppState {
                                     }
 
                                     ArtistSource.LASTFM -> {
-                                        fetchLastFmIcon(firstArtist.name)
+                                        ArtistState.fetchLastFmIcon(firstArtist.name)
                                     }
 
                                     // Fallback to Last.fm only, not YouTube
                                     ArtistSource.CUSTOM -> {
-                                        getCustomArtistBanner(artistId ?: firstArtist.name)
-                                            ?: fetchLastFmIcon(firstArtist.name)
+                                        ArtistState.getCustomArtistBanner(artistId ?: firstArtist.name)
+                                            ?: ArtistState.fetchLastFmIcon(firstArtist.name)
                                     } // Fallback to Last.fm if no custom banner set
 
                                     else -> null
@@ -384,7 +311,7 @@ object AppState {
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
-                    fetchLyrics(song)
+                    LyricsState.fetchLyrics(song)
                     // If the song has no album (common for homepage/artist page carousels),
                     // fetch it in the background via /next and patch PlayerState.currentTrack.
                     if (song.album == null) {
@@ -403,8 +330,8 @@ object AppState {
                     refreshHistory()
                     resetPlaybackTracking(song.id)
                 } else {
-                    currentLyrics = null
-                    currentLyricsProvider = null
+                    LyricsState.currentLyrics = null
+                    LyricsState.currentLyricsProvider = null
                     DiscordRpcState.cachedArtistIcon = null
                 }
                 DiscordRpcState.updateDiscordRpc()
@@ -506,41 +433,6 @@ object AppState {
         }
     }
 
-    internal suspend fun fetchLastFmIcon(name: String): String? {
-        return try {
-            // Use Last.fm API to get the highest quality artist image
-            val artistInfo = LastFM.getArtistInfo(client, name)
-
-            val images = artistInfo?.get("image")?.jsonArray
-
-            // Last.fm returns images in multiple sizes, get the largest one
-            val largeImage =
-                images
-                    ?.lastOrNull()
-                    ?.jsonObject
-                    ?.get("#text")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            if (largeImage?.isNotBlank() == true) {
-                return largeImage
-            }
-
-            // Fallback to any available image if large is missing
-            images?.forEach { imageElement ->
-                val url = imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
-                if (url?.isNotBlank() == true &&
-                    url != "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
-                ) {
-                    return url
-                }
-            }
-
-            null
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
-        }
-    }
 
     private fun isNewerVersion(
         latest: String,
@@ -558,86 +450,41 @@ object AppState {
     }
 
 
-    private fun loadSearchHistory(): List<String> {
-        val saved = AppSettings.settings.getString("SEARCH_HISTORY", "")
-        if (saved.isEmpty()) return emptyList()
-        return saved.split("|")
-    }
-
     fun addSearchQuery(query: String) {
-        if (query.isBlank() || pauseSearchHistory) return
-        val current = searchHistory.toMutableList()
-        current.remove(query)
-        current.add(0, query)
-        val limited = current.take(10)
-        searchHistory = limited
-        AppSettings.settings.putString("SEARCH_HISTORY", limited.joinToString("|"))
+        SearchState.addSearchQuery(query)
     }
 
     fun removeSearchQuery(query: String) {
-        val current = searchHistory.toMutableList()
-        current.remove(query)
-        searchHistory = current
-        AppSettings.settings.putString("SEARCH_HISTORY", current.joinToString("|"))
+        SearchState.removeSearchQuery(query)
     }
 
-    private fun loadSidebarNavItems(): List<NavItem> {
-        val saved = AppSettings.settings.getStringOrNull("SIDEBAR_NAV_ITEMS")
-        val defaultItems =
-            listOf(
-                NavItem("home", "Home"),
-                NavItem("library", "Library"),
-                NavItem("history", "History"),
-                NavItem("stats", "Stats"),
-                NavItem("together", "Together"),
-            )
-        if (saved == null) return defaultItems
-
-        return try {
-            saved.split(",").map { it ->
-                val parts = it.split(":")
-                val id = parts[0]
-                val visible = parts[1].toBoolean()
-                val label = defaultItems.find { it.id == id }?.label ?: id.replaceFirstChar { it.uppercase() }
-                NavItem(id, label, visible)
-            }
-        } catch (_: Exception) {
-            defaultItems
-        }
+    fun search(query: String) {
+        SearchState.search(query)
     }
+
+    fun updateSearchFilter(filter: SearchFilter?) {
+        SearchState.updateSearchFilter(filter)
+    }
+
+    fun clearSearchHistory() {
+        SearchState.clearSearchHistory()
+    }
+
 
     fun saveSidebarNavItems(items: List<NavItem>) {
-        sidebarNavItems = items
-        val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
-        AppSettings.settings.putString("SIDEBAR_NAV_ITEMS", stringValue)
-    }
-
-    private fun loadPlaylistOrder(): List<String> {
-        val saved = AppSettings.settings.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
-        return saved.split(",").filter { it.isNotBlank() }
-    }
-
-    private fun loadHiddenPlaylistIds(): Set<String> {
-        val saved = AppSettings.settings.getStringOrNull("HIDDEN_PLAYLIST_IDS") ?: return emptySet()
-        return saved.split(",").filter { it.isNotBlank() }.toSet()
+        LibraryState.saveSidebarNavItems(items)
     }
 
     fun savePlaylistOrder(ids: List<String>) {
-        playlistOrder = ids
-        AppSettings.settings.putString("PLAYLIST_ORDER", ids.joinToString(","))
+        LibraryState.savePlaylistOrder(ids)
     }
 
     fun togglePlaylistVisibility(playlistId: String) {
-        val newSet = hiddenPlaylistIds.toMutableSet()
-        if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
-        hiddenPlaylistIds = newSet
-        AppSettings.settings.putString("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
+        LibraryState.togglePlaylistVisibility(playlistId)
     }
 
     fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {
-        if (playlistOrder.isEmpty()) return playlists
-        val orderMap = playlistOrder.withIndex().associate { (i, id) -> id to i }
-        return playlists.sortedWith(compareBy { orderMap[it.id] ?: Int.MAX_VALUE })
+        return LibraryState.getOrderedPlaylists(playlists)
     }
 
     // Theme Settings
@@ -1241,7 +1088,7 @@ object AppState {
         PlayerState.player.setVolume((PlayerState.volume * 100f).toInt())
     }
 
-    private fun refreshHistory() {
+    fun refreshHistory() {
         scope.launch(Dispatchers.IO) {
             val recent = HistoryRepository.getRecentHistory(50)
             val top = HistoryRepository.getMostPlayed(50)
@@ -1355,18 +1202,14 @@ object AppState {
     }
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
-        lyricsProviderOrder = order
-        AppSettings.settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
-        PlayerState.currentTrack?.let { fetchLyrics(it) }
+        LyricsState.updateLyricsProviderOrder(order)
     }
 
     fun toggleLyricsProvider(
         provider: LyricsProvider,
         enabled: Boolean,
     ) {
-        lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        AppSettings.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
-        PlayerState.currentTrack?.let { fetchLyrics(it) }
+        LyricsState.toggleLyricsProvider(provider, enabled)
     }
 
     fun copyToClipboard(text: String) {
@@ -1409,39 +1252,6 @@ object AppState {
         val dur = PlayerState.player.duration.value
         if (dur > 0) {
             PlayerState.player.seekTo((fraction * dur).toLong())
-        }
-    }
-
-    private fun fetchLyrics(song: SongItem) {
-        currentLyrics = null
-        currentLyricsProvider = null
-        isLyricsLoading = true
-        scope.launch {
-            try {
-                val orderedEnabled = lyricsProviderOrder.filter { it in lyricsEnabledProviders }
-                val result =
-                    lyricsRepository.getLyrics(
-                        videoId = song.id,
-                        title = song.title,
-                        artist = song.artists.joinToString { it.name },
-                        duration = (song.duration ?: 0) * 1000,
-                        album = song.album?.name,
-                        preferredProviders = orderedEnabled,
-                    )
-
-                if (PlayerState.currentTrack?.id != song.id) return@launch
-
-                currentLyrics = result?.lyrics
-                currentLyricsProvider = result?.provider
-            } catch (_: Exception) {
-                if (PlayerState.currentTrack?.id == song.id) {
-                    currentLyrics = "Lyrics not found"
-                }
-            } finally {
-                if (PlayerState.currentTrack?.id == song.id) {
-                    isLyricsLoading = false
-                }
-            }
         }
     }
 
@@ -1694,7 +1504,7 @@ object AppState {
         AppSettings.settings.putFloat("HISTORY_DURATION", duration)
     }
 
-    private fun resetPlaybackTracking(songId: String) {
+    fun resetPlaybackTracking(songId: String) {
         PlayerState.currentPlaybackSongId = songId
         PlayerState.playbackStartTimeMs = 0L
         PlayerState.accumulatedPlayTimeMs = 0L
@@ -1703,7 +1513,7 @@ object AppState {
         stopYouTubeSyncMonitor()
     }
 
-    private fun startYouTubeSyncMonitor() {
+    fun startYouTubeSyncMonitor() {
         if (PlayerState.youtubeSyncJob?.isActive == true) return
         PlayerState.youtubeSyncJob =
             scope.launch {
@@ -1716,12 +1526,12 @@ object AppState {
             }
     }
 
-    private fun stopYouTubeSyncMonitor() {
+    fun stopYouTubeSyncMonitor() {
         PlayerState.youtubeSyncJob?.cancel()
         PlayerState.youtubeSyncJob = null
     }
 
-    private fun trySyncCurrentSongToYouTube() {
+    fun trySyncCurrentSongToYouTube() {
         val songId = PlayerState.currentPlaybackSongId ?: return
         val minDurationMs = (historyDuration * 1000).toLong()
 
@@ -1848,10 +1658,6 @@ object AppState {
         }
     }
 
-    fun clearSearchHistory() {
-        searchHistory = emptyList()
-        AppSettings.settings.putString("SEARCH_HISTORY", "")
-    }
 
     fun updateDefaultOpenTab(tabId: String) {
         defaultOpenTab = tabId
@@ -1903,7 +1709,7 @@ object AppState {
         fetchHomeData()
     }
 
-    private fun fetchAccountInfo() {
+    fun fetchAccountInfo() {
         scope.launch {
             try {
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
@@ -1917,114 +1723,16 @@ object AppState {
     }
 
     fun fetchHomeData(params: String? = null) {
-        if (isHomeLoading) return
-        isHomeLoading = true
-        scope.launch {
-            try {
-                if (GlobalInnerTube.instance.visitorData == null) {
-                    val data = GlobalInnerTube.instance.fetchFreshVisitorData()
-                    if (data != null) {
-                        AppSettings.settings.putString("VISITOR_DATA", data)
-                    }
-                }
-
-                val result = GlobalYouTubeRepository.instance.getHomePageData(params)
-
-                if (params == null) {
-                    // Follow all continuation pages (like Android reference) to surface all sections
-                    val allSections = result.sections.toMutableList()
-                    var continuation = result.continuation
-                    while (continuation != null) {
-                        val (moreSections, nextToken) =
-                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                                continuation,
-                            )
-                        allSections.addAll(moreSections)
-                        continuation = nextToken
-                    }
-                    homePageData = result.copy(sections = allSections)
-                } else {
-                    homePageData = result.copy(chips = homePageData.chips)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isHomeLoading = false
-            }
-        }
+        HomeState.fetchHomeData(params)
     }
 
     fun toggleChip(chip: Chip?) {
-        if (chip == null || chip == selectedChip && previousHomePageData != null) {
-            homePageData = previousHomePageData ?: homePageData
-            previousHomePageData = null
-            selectedChip = null
-            return
-        }
-
-        if (selectedChip == null) {
-            previousHomePageData = homePageData
-        }
-
-        selectedChip = chip
-        fetchHomeData(chip.params)
+        HomeState.toggleChip(chip)
     }
 
-    fun search(query: String) {
-        if (query.isBlank()) return
-        currentSearchQuery = query
-        isSearchLoading = true
-        selectedSearchFilter = null
-        searchSummaryPage = null
-        searchResultPage = null
-
-        // Navigation Logic: ensure we leave detail pages when searching
-        ArtistState.selectedArtistId = null
-        selectedPlaylistId = null
-        selectedAlbumId = null
-        UiState.showSettings = false
-        UiState.showSignIn = false
-        UiState.showIntegrations = false
-        selectedLocalPlaylist = null
-
-        scope.launch {
-            try {
-                searchSummaryPage = GlobalYouTubeRepository.instance.getSearchSummary(query)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isSearchLoading = false
-            }
-        }
-    }
-
-    fun updateSearchFilter(filter: SearchFilter?) {
-        if (selectedSearchFilter == filter) return
-        selectedSearchFilter = filter
-        if (filter == null) {
-            search(currentSearchQuery)
-        } else {
-            isSearchLoading = true
-            scope.launch {
-                try {
-                    searchResultPage = GlobalYouTubeRepository.instance.searchFiltered(currentSearchQuery, filter)
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                } finally {
-                    isSearchLoading = false
-                }
-            }
-        }
-    }
 
     fun fetchLibraryData() {
-        scope.launch {
-            try {
-                val page = GlobalYouTubeRepository.instance.getLibrary()
-                librarySections = mapOf("Library" to page.items)
-            } catch (_: Exception) {
-            }
-        }
+        HomeState.fetchLibraryData()
     }
 
 
@@ -2032,38 +1740,11 @@ object AppState {
         id: String,
         thumbnailHint: String? = null,
     ) {
-        NavigationState.navigateTo(playlistId = id)
-        PlayerState.isExpanded = false
-        selectedPlaylistId = id
-        ArtistState.selectedArtistId = null
-        selectedAlbumId = null
-        pendingPlaylistThumbnail = thumbnailHint
-        isPlaylistLoading = true
-        scope.launch {
-            try {
-                playlistData = GlobalYouTubeRepository.instance.getPlaylist(id)
-            } catch (_: Exception) {
-            } finally {
-                isPlaylistLoading = false
-            }
-        }
+        PlaylistAlbumState.fetchPlaylistData(id, thumbnailHint)
     }
 
     fun fetchAlbumData(id: String) {
-        NavigationState.navigateTo(albumId = id)
-        PlayerState.isExpanded = false
-        selectedAlbumId = id
-        ArtistState.selectedArtistId = null
-        selectedPlaylistId = null
-        isAlbumLoading = true
-        scope.launch {
-            try {
-                albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)
-            } catch (_: Exception) {
-            } finally {
-                isAlbumLoading = false
-            }
-        }
+        PlaylistAlbumState.fetchAlbumData(id)
     }
 
     fun signOut() {
@@ -2076,26 +1757,14 @@ object AppState {
         GlobalInnerTube.instance.visitorData = null
         GlobalInnerTube.instance.dataSyncId = null
         profilePicUrl = null
-        homePageData = HomePageData()
-        librarySections = emptyMap()
-        fetchHomeData() // Refresh home for guest
+        HomeState.homePageData = HomePageData()
+        HomeState.librarySections = emptyMap()
+        HomeState.fetchHomeData() // Refresh home for guest
     }
 
     // Album playback method
     fun playAlbum(albumId: String) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
-                val songs = albumPage?.songs ?: emptyList()
-                if (songs.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        playTrack(songs.first(), songs)
-                    }
-                }
-            } catch (e: Exception) {
-                // Failed to play album - silently continue
-            }
-        }
+        PlaylistAlbumState.playAlbum(albumId)
     }
 
     // Home section configuration methods
@@ -2177,75 +1846,15 @@ object AppState {
     }
 
     // Album like functionality
-    private var likedAlbumIds by mutableStateOf<Set<String>>(
-        AppSettings.settings.getString("LIKED_ALBUMS", "")
-            .split(",")
-            .filter { it.isNotBlank() }
-            .toSet(),
-    )
+    val likedAlbumsCache get() = PlaylistAlbumState.likedAlbumsCache
 
-    // Cache for liked album data
-    var likedAlbumsCache by mutableStateOf<List<AlbumItem>>(emptyList())
-        private set
-
-    fun isAlbumLiked(albumId: String): Boolean = albumId in likedAlbumIds
+    fun isAlbumLiked(albumId: String): Boolean = PlaylistAlbumState.isAlbumLiked(albumId)
 
     fun toggleAlbumLike(album: AlbumItem) {
-        val albumId = album.id
-        likedAlbumIds =
-            if (albumId in likedAlbumIds) {
-                // Remove from cache when unliked
-                likedAlbumsCache = likedAlbumsCache.filter { it.id != albumId }
-                likedAlbumIds - albumId
-            } else {
-                // Add to cache when liked
-                likedAlbumsCache = listOf(album) + likedAlbumsCache.filter { it.id != albumId }
-                likedAlbumIds + albumId
-            }
-
-        // Persist to preferences
-        AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
+        PlaylistAlbumState.toggleAlbumLike(album)
     }
 
     fun getLikedAlbums(): List<AlbumItem> {
-        // Refresh cache if needed
-        if (likedAlbumIds.isNotEmpty() && likedAlbumsCache.isEmpty()) {
-            refreshLikedAlbumsCache()
-        }
-        return likedAlbumsCache
-    }
-
-    // Fetch album data for liked albums that aren't cached
-    private fun refreshLikedAlbumsCache() {
-        scope.launch {
-            val missingIds =
-                likedAlbumIds.filter { id ->
-                    likedAlbumsCache.none { it.id == id }
-                }
-
-            val fetchedAlbums = mutableListOf<AlbumItem>()
-            for (albumId in missingIds) {
-                try {
-                    val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
-                    albumPage?.let { fetchedAlbums.add(it.album) }
-                } catch (_: Exception) {
-                    // Remove from liked list if album no longer exists
-                    likedAlbumIds = likedAlbumIds - albumId
-                }
-            }
-
-            if (fetchedAlbums.isNotEmpty()) {
-                likedAlbumsCache =
-                    (likedAlbumsCache + fetchedAlbums)
-                        .distinctBy { it.id }
-                        .sortedBy { album ->
-                            // Keep order based on when they were liked (not perfect but reasonable)
-                            likedAlbumIds.indexOf(album.id)
-                        }
-            }
-
-            // Persist any changes to liked IDs
-            AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-        }
+        return PlaylistAlbumState.getLikedAlbums()
     }
 }

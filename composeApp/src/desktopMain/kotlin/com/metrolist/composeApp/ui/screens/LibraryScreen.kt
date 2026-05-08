@@ -590,7 +590,7 @@ private fun LibraryAlbumsContent(
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id
-                    AppState.selectedAlbumId = browseId
+                    AppState.selectedAlbumIdSetter = browseId
                     AppState.fetchAlbumData(browseId)
                 }
             }
@@ -610,7 +610,7 @@ private fun LibraryAlbumsContent(
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id
-                    AppState.selectedAlbumId = browseId
+                    AppState.selectedAlbumIdSetter = browseId
                     AppState.fetchAlbumData(browseId)
                 }
             }

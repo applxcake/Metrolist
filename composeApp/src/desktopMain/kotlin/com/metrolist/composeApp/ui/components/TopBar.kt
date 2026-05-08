@@ -9,6 +9,7 @@ package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -336,8 +337,8 @@ fun WindowScope.CustomTitleBar(
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
-                                AppState.selectedPlaylistId = entry.playlistId
-                                AppState.selectedAlbumId = entry.albumId
+                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                                PlaylistAlbumState.selectedAlbumId = entry.albumId
                             }
                         },
                         enabled = NavigationState.canGoBack,
@@ -369,8 +370,8 @@ fun WindowScope.CustomTitleBar(
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
-                                AppState.selectedPlaylistId = entry.playlistId
-                                AppState.selectedAlbumId = entry.albumId
+                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                                PlaylistAlbumState.selectedAlbumId = entry.albumId
                             }
                         },
                         enabled = NavigationState.canGoForward,
@@ -1052,8 +1053,8 @@ fun WindowScope.TopBarWithPlayer(
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
-                                AppState.selectedPlaylistId = entry.playlistId
-                                AppState.selectedAlbumId = entry.albumId
+                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                                PlaylistAlbumState.selectedAlbumId = entry.albumId
                             }
                         },
                         enabled = NavigationState.canGoBack,
@@ -1080,8 +1081,8 @@ fun WindowScope.TopBarWithPlayer(
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
-                                AppState.selectedPlaylistId = entry.playlistId
-                                AppState.selectedAlbumId = entry.albumId
+                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                                PlaylistAlbumState.selectedAlbumId = entry.albumId
                             }
                         },
                         enabled = NavigationState.canGoForward,

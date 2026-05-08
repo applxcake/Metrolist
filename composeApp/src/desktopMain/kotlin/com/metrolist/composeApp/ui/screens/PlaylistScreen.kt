@@ -85,7 +85,7 @@ private fun PlaylistWideLayout(
             modifier = Modifier.width(320.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            IconButton(onClick = { AppState.selectedPlaylistId = null }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { AppState.selectedPlaylistIdSetter = null }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
 
@@ -234,7 +234,7 @@ private fun PlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item(key = "compact_header") {
-            IconButton(onClick = { AppState.selectedPlaylistId = null }) {
+            IconButton(onClick = { AppState.selectedPlaylistIdSetter = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(16.dp))

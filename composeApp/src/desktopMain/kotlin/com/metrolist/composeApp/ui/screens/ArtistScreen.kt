@@ -122,7 +122,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth().height(420.dp)) {
                         // Check cached banner first to prevent flashing and ensure priority
-                        val cachedBanner = artistInfo?.id?.let { AppState.artistBannerCache[it] }
+                        val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
                             if (cachedBanner != null) {
                                 // Always prioritize cached banner from non-YouTube sources

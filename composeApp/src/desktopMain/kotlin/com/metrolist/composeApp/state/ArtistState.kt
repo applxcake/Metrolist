@@ -21,8 +21,35 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 object ArtistState {
+    // Custom banner storage and management
+    private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
+
+    fun setCustomArtistBanner(
+        artistId: String,
+        imageUrl: String,
+    ) {
+        customBanners[artistId] = imageUrl
+        AppSettings.settings.putString("CUSTOM_BANNER_$artistId", imageUrl)
+        artistBannerCache[artistId] = imageUrl
+    }
+
+    fun removeCustomArtistBanner(artistId: String) {
+        customBanners.remove(artistId)
+        AppSettings.settings.remove("CUSTOM_BANNER_$artistId")
+        artistBannerCache.remove(artistId)
+    }
+
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: AppSettings.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
+
+    // Banner cache to prevent YouTube banner flash when using Last.fm
+    val artistBannerCache = mutableMapOf<String, String>()
+
     // Core artist selection state
     var selectedArtistId by mutableStateOf<String?>(null)
     var artistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
@@ -86,8 +113,8 @@ object ArtistState {
         NavigationState.navigateTo(artistId = id)
         PlayerState.isExpanded = false
         selectedArtistId = id
-        AppState.selectedPlaylistId = null
-        AppState.selectedAlbumId = null
+        PlaylistAlbumState.selectedPlaylistId = null
+        PlaylistAlbumState.selectedAlbumId = null
         isArtistLoading = true
         artistIsSubscribed = false
         artistPhotos = emptyList()
@@ -145,7 +172,7 @@ object ArtistState {
                         val iconUrl =
                             when (artistIconSource) {
                                 ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
-                                ArtistSource.CUSTOM -> AppState.getCustomArtistBanner(artistId)
+                                ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null
                             }
                         iconUrl?.let { DiscordRpcState.artistIconCache[artistId] = it }
@@ -160,14 +187,14 @@ object ArtistState {
                                 }
 
                                 ArtistSource.CUSTOM -> {
-                                    AppState.getCustomArtistBanner(artistId)
+                                    getCustomArtistBanner(artistId)
                                 }
 
                                 else -> {
                                     null
                                 }
                             }
-                        bannerUrl?.let { AppState.artistBannerCache[artistId] = it }
+                        bannerUrl?.let { artistBannerCache[artistId] = it }
                     }
                     // Start auto-cycle if enabled and we have multiple Last.fm photos
                     if (lastFmPhotoAutoCycle && photos.filter { it.source == "Last.fm" }.size > 1) {
@@ -189,13 +216,13 @@ object ArtistState {
             val bannerUrl =
                 when (source) {
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
-                    ArtistSource.CUSTOM -> AppState.getCustomArtistBanner(artistId)
+                    ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                     else -> null
                 }
             if (bannerUrl != null) {
-                AppState.artistBannerCache[artistId] = bannerUrl
+                artistBannerCache[artistId] = bannerUrl
             } else {
-                AppState.artistBannerCache.remove(artistId)
+                artistBannerCache.remove(artistId)
             }
         }
 
@@ -204,7 +231,7 @@ object ArtistState {
             val selectedPhotoUrl =
                 when (source) {
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl
-                    ArtistSource.CUSTOM -> selectedArtistId?.let { AppState.getCustomArtistBanner(it) }
+                    ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
                     else -> null
                 }
             if (selectedPhotoUrl != null) {
@@ -253,7 +280,7 @@ object ArtistState {
         }
         if (artistBannerSource == ArtistSource.LASTFM) {
             selectedArtistId?.let { artistId ->
-                AppState.artistBannerCache[artistId] = url
+                artistBannerCache[artistId] = url
             }
         }
         // Show checkmark briefly for manual selection
@@ -326,7 +353,7 @@ object ArtistState {
                         }
                         // Update banner cache with new auto-cycled photo
                         selectedArtistId?.let { artistId ->
-                            AppState.artistBannerCache[artistId] = photos[nextIdx].url
+                            artistBannerCache[artistId] = photos[nextIdx].url
                         }
                     }
                 }
@@ -385,11 +412,11 @@ object ArtistState {
                 val photoUrl =
                     when (source) {
                         ArtistSource.LASTFM -> {
-                            AppState.fetchLastFmIcon(artistName)
+                            fetchLastFmIcon(artistName)
                         }
 
                         ArtistSource.CUSTOM -> {
-                            AppState.getCustomArtistBanner(artistId)
+                            getCustomArtistBanner(artistId) ?: fetchLastFmIcon(artistName)
                         }
 
                         else -> {
@@ -415,11 +442,11 @@ object ArtistState {
         try {
             when (source) {
                 ArtistSource.LASTFM -> {
-                    AppState.fetchLastFmIcon(artistName)
+                    fetchLastFmIcon(artistName)
                 }
 
                 ArtistSource.CUSTOM -> {
-                    AppState.getCustomArtistBanner(artistId)
+                    getCustomArtistBanner(artistId) ?: fetchLastFmIcon(artistName)
                 }
 
                 else -> {
@@ -429,4 +456,40 @@ object ArtistState {
         } catch (e: Exception) {
             null
         }
+
+    internal suspend fun fetchLastFmIcon(name: String): String? {
+        return try {
+            // Use Last.fm API to get the highest quality artist image
+            val artistInfo = LastFM.getArtistInfo(AppState.client, name)
+
+            val images = artistInfo?.get("image")?.jsonArray
+
+            // Last.fm returns images in multiple sizes, get the largest one
+            val largeImage =
+                images
+                    ?.lastOrNull()
+                    ?.jsonObject
+                    ?.get("#text")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+            if (largeImage?.isNotBlank() == true) {
+                return largeImage
+            }
+
+            // Fallback to any available image if large is missing
+            images?.forEach { imageElement ->
+                val url = imageElement.jsonObject["#text"]?.jsonPrimitive?.contentOrNull
+                if (url?.isNotBlank() == true &&
+                    url != "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png"
+                ) {
+                    return url
+                }
+            }
+
+            null
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
 }

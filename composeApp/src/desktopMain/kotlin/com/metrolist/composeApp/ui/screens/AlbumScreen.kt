@@ -112,7 +112,7 @@ private fun AlbumDesktopLayout(
                 horizontalAlignment = Alignment.Start,
             ) {
                 // Back Button
-                IconButton(onClick = { AppState.selectedAlbumId = null }, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = { AppState.selectedAlbumIdSetter = null }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
 
@@ -351,7 +351,7 @@ private fun AlbumCompactLayout(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { AppState.selectedAlbumId = null }) {
+                    IconButton(onClick = { AppState.selectedAlbumIdSetter = null }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
 

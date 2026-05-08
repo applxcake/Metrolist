@@ -152,10 +152,10 @@ object LayoutUtils {
         UiState.showIntegrations = false
         AppState.selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
-        AppState.selectedPlaylistId = null
-        AppState.selectedAlbumId = null
-        AppState.searchSummaryPage = null
-        AppState.searchResultPage = null
+        AppState.selectedPlaylistIdSetter = null
+        AppState.selectedAlbumIdSetter = null
+        AppState.searchSummaryPageSetter = null
+        AppState.searchResultPageSetter = null
         clearSearch()
         clearFocus()
         mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }
