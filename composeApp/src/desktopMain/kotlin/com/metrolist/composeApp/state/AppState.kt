@@ -123,32 +123,6 @@ object AppState {
     var isDownloadManagerLoaded by mutableStateOf(false)
 
 
-    // Remember expanded state
-
-    var seedColor by mutableStateOf(DefaultThemeColor)
-    var isWindowFocused by mutableStateOf(true)
-    var isMaximized by mutableStateOf(false)
-    var showSettings by mutableStateOf(false)
-    var showSignIn by mutableStateOf(false)
-    var showIntegrations by mutableStateOf(false)
-    var availableUpdate by mutableStateOf<String?>(null)
-
-    // Settings sub-screens
-    var showAppearanceSettings by mutableStateOf(false)
-    var showThemeSettings by mutableStateOf(false)
-    var showSliderStyleDialog by mutableStateOf(false)
-    var showPlayerBackgroundStyleDialog by mutableStateOf(false)
-    var showLayoutDialog by mutableStateOf(false)
-    var showPlayerSettings by mutableStateOf(false)
-    var showPersistentPlayerDrawer by mutableStateOf(false)
-    var isSearchFocused by mutableStateOf(false)
-    var showLyricsDrawer by mutableStateOf(false)
-    var showContentSettings by mutableStateOf(false)
-    var showLyricsSettings by mutableStateOf(false)
-    var showPrivacySettings by mutableStateOf(false)
-    var showStorageSettings by mutableStateOf(false)
-    var showAboutSettings by mutableStateOf(false)
-    var showListenTogetherSettings by mutableStateOf(false)
 
     // Scroll state cache for HomeScreen sections to prevent reset on scroll
     private val homeLazyListStates = mutableMapOf<String, LazyListState>()
@@ -462,10 +436,6 @@ object AppState {
                                             )
                                     }
 
-                                    ArtistSource.ITUNES -> {
-                                        GlobalYouTubeRepository.instance.fetchArtistIcon(firstArtist.name)
-                                    }
-
                                     ArtistSource.LASTFM -> {
                                         fetchLastFmIcon(firstArtist.name)
                                     }
@@ -475,6 +445,8 @@ object AppState {
                                         getCustomArtistBanner(artistId ?: firstArtist.name)
                                             ?: fetchLastFmIcon(firstArtist.name)
                                     } // Fallback to Last.fm if no custom banner set
+
+                                    else -> null
                                 }
 
                             cachedArtistIcon = icon ?: when (artistIconSource) {
@@ -583,7 +555,7 @@ object AppState {
                         ?.jsonPrimitive
                         ?.contentOrNull
                         ?.trimStart('v') ?: return@launch
-                if (isNewerVersion(tag, BuildConfig.APP_VERSION)) availableUpdate = tag
+                if (isNewerVersion(tag, BuildConfig.APP_VERSION)) UiState.availableUpdate = tag
             } catch (_: Exception) {
             }
         }
@@ -635,29 +607,6 @@ object AppState {
                 ) {
                     return url
                 }
-            }
-
-            null
-        } catch (e: Exception) {
-            e.printStackTrace()
-            null
-        }
-    }
-
-    private suspend fun fetchSpotifyIcon(name: String): String? {
-        return try {
-            // Skip direct Spotify API due to anti-bot measures, start with fallbacks
-
-            // Fallback to Last.fm for high-quality artist images
-            val lastfmIcon = fetchLastFmIcon(name)
-            if (lastfmIcon != null) {
-                return lastfmIcon
-            }
-
-            // Final fallback to YouTube Music search (only if Spotify is not the selected source)
-            val ytMusicIcon = GlobalYouTubeRepository.instance.fetchArtistIcon(name)
-            if (ytMusicIcon != null) {
-                return ytMusicIcon
             }
 
             null
@@ -1003,7 +952,6 @@ object AppState {
     var checkForUpdates by mutableStateOf(AppSettings.settings.getBoolean("CHECK_FOR_UPDATES", true))
 
     // UI Navigation States
-    var showIntegrationsSettings by mutableStateOf(false)
 
     // Player Behavior Settings
     var persistentQueue by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_QUEUE", true))
@@ -1044,7 +992,6 @@ object AppState {
 
     // Integration Settings
     var lastFmUsername by mutableStateOf(AppSettings.settings.getString("LASTFM_USERNAME", ""))
-    var showLastFmSettings by mutableStateOf(false)
 
     // Privacy Settings
     var pauseListenHistory by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_LISTEN_HISTORY", false))
@@ -1662,7 +1609,7 @@ object AppState {
         AppSettings.settings.putBoolean("AUTO_NIGHT_MODE", enabled)
         // Immediately apply to the current track using seed color luma as a proxy
         if (enabled) {
-            val luma = 0.299f * seedColor.red + 0.587f * seedColor.green + 0.114f * seedColor.blue
+            val luma = 0.299f * UiState.seedColor.red + 0.587f * UiState.seedColor.green + 0.114f * UiState.seedColor.blue
             pureBlack = luma <= 0.3f
         }
     }
@@ -1721,7 +1668,7 @@ object AppState {
         AppSettings.settings.putLong("SELECTED_THEME_COLOR", color.toLong())
         if (!dynamicTheme) {
             // Update seed color when not using dynamic theme
-            seedColor = Color(color)
+            UiState.seedColor = Color(color)
         }
     }
 
@@ -1733,7 +1680,7 @@ object AppState {
         selectedThemeColor = color
         AppSettings.settings.putLong("SELECTED_THEME_COLOR", color)
         if (!dynamicTheme) {
-            seedColor = Color(color.toULong())
+            UiState.seedColor = Color(color.toULong())
         }
     }
 
@@ -2058,7 +2005,7 @@ object AppState {
         GlobalInnerTube.instance.dataSyncId = dataSyncId
 
         isSignedIn = true
-        showSignIn = false
+        UiState.showSignIn = false
         fetchAccountInfo()
         fetchHomeData()
         fetchLibraryData()
@@ -2163,9 +2110,9 @@ object AppState {
         selectedArtistId = null
         selectedPlaylistId = null
         selectedAlbumId = null
-        showSettings = false
-        showSignIn = false
-        showIntegrations = false
+        UiState.showSettings = false
+        UiState.showSignIn = false
+        UiState.showIntegrations = false
         selectedLocalPlaylist = null
 
         scope.launch {
@@ -2278,10 +2225,6 @@ object AppState {
                     photos.add(ArtistPhoto(it, "Last.fm"))
                 }
 
-                // Fetch from iTunes (high res icon)
-                val itunesPhoto = GlobalYouTubeRepository.instance.fetchArtistIcon(name)
-                itunesPhoto?.let { photos.add(ArtistPhoto(it, "iTunes")) }
-
                 withContext(Dispatchers.Main) {
                     artistPhotos = photos
                     // Restore saved manual selection or auto-select first Last.fm photo when banner source is LASTFM
@@ -2298,7 +2241,6 @@ object AppState {
                     if (artistId != null && artistIconSource != ArtistSource.YOUTUBE) {
                         val iconUrl =
                             when (artistIconSource) {
-                                ArtistSource.ITUNES -> itunesPhoto
                                 ArtistSource.LASTFM -> photos.firstOrNull { it.source == "Last.fm" }?.url
                                 ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null
@@ -2309,10 +2251,6 @@ object AppState {
                     if (artistId != null) {
                         val bannerUrl =
                             when (artistBannerSource) {
-                                ArtistSource.ITUNES -> {
-                                    itunesPhoto
-                                }
-
                                 ArtistSource.LASTFM -> {
                                     selectedLastFmPhotoUrl
                                         ?: photos.firstOrNull { it.source == "Last.fm" }?.url
@@ -2347,7 +2285,6 @@ object AppState {
         selectedArtistId?.let { artistId ->
             val bannerUrl =
                 when (source) {
-                    ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl ?: artistPhotos.find { it.source == "Last.fm" }?.url
                     ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                     else -> null
@@ -2363,7 +2300,6 @@ object AppState {
         if (!lastFmPhotoAutoCycle) {
             val selectedPhotoUrl =
                 when (source) {
-                    ArtistSource.ITUNES -> artistPhotos.find { it.source == "iTunes" }?.url
                     ArtistSource.LASTFM -> selectedLastFmPhotoUrl
                     ArtistSource.CUSTOM -> selectedArtistId?.let { getCustomArtistBanner(it) }
                     else -> null
@@ -2636,10 +2572,6 @@ object AppState {
                             fetchLastFmIcon(artistName)
                         }
 
-                        ArtistSource.ITUNES -> {
-                            GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
-                        }
-
                         ArtistSource.CUSTOM -> {
                             getCustomArtistBanner(artistId)
                         }
@@ -2668,10 +2600,6 @@ object AppState {
             when (source) {
                 ArtistSource.LASTFM -> {
                     fetchLastFmIcon(artistName)
-                }
-
-                ArtistSource.ITUNES -> {
-                    GlobalYouTubeRepository.instance.fetchArtistIcon(artistName)
                 }
 
                 ArtistSource.CUSTOM -> {

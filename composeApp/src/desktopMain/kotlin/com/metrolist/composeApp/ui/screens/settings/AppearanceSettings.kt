@@ -56,6 +56,7 @@ import com.metrolist.composeApp.constants.DefaultThemeColor
 import com.metrolist.composeApp.state.AppLayout
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.ThemeMode
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun AppearanceSettingsScreen(
@@ -142,7 +143,7 @@ fun AppearanceSettingsScreen(
                         AppLayout.DYNAMIC -> "Flow - Streamlined experience"
                     },
                 colorScheme = colorScheme,
-                onClick = { AppState.showLayoutDialog = true },
+                onClick = { UiState.showLayoutDialog = true },
             )
         }
 
@@ -173,7 +174,7 @@ fun AppearanceSettingsScreen(
                 title = "Slider Style",
                 subtitle = "Choose your preferred slider appearance",
                 colorScheme = colorScheme,
-                onClick = { AppState.showSliderStyleDialog = true },
+                onClick = { UiState.showSliderStyleDialog = true },
             )
 
             SettingsActionRow(
@@ -185,7 +186,7 @@ fun AppearanceSettingsScreen(
                         com.metrolist.composeApp.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
                     },
                 colorScheme = colorScheme,
-                onClick = { AppState.showPlayerBackgroundStyleDialog = true },
+                onClick = { UiState.showPlayerBackgroundStyleDialog = true },
             )
 
             SettingsToggle(
@@ -198,37 +199,37 @@ fun AppearanceSettingsScreen(
         }
 
         // Layout dialog
-        if (AppState.showLayoutDialog) {
+        if (UiState.showLayoutDialog) {
             AppLayoutDialog(
                 colorScheme = colorScheme,
-                onDismiss = { AppState.showLayoutDialog = false },
+                onDismiss = { UiState.showLayoutDialog = false },
                 onLayoutSelected = { layout ->
                     AppState.updateAppLayout(layout)
-                    AppState.showLayoutDialog = false
+                    UiState.showLayoutDialog = false
                 },
             )
         }
 
         // Slider style dialog
-        if (AppState.showSliderStyleDialog) {
+        if (UiState.showSliderStyleDialog) {
             SliderStyleDialog(
                 colorScheme = colorScheme,
-                onDismiss = { AppState.showSliderStyleDialog = false },
+                onDismiss = { UiState.showSliderStyleDialog = false },
                 onStyleSelected = { style ->
                     AppState.updateSliderStyle(style)
-                    AppState.showSliderStyleDialog = false
+                    UiState.showSliderStyleDialog = false
                 },
             )
         }
 
         // Player background style dialog
-        if (AppState.showPlayerBackgroundStyleDialog) {
+        if (UiState.showPlayerBackgroundStyleDialog) {
             PlayerBackgroundStyleDialog(
                 colorScheme = colorScheme,
-                onDismiss = { AppState.showPlayerBackgroundStyleDialog = false },
+                onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
                 onStyleSelected = { style ->
                     AppState.playerBackgroundStyle = style
-                    AppState.showPlayerBackgroundStyleDialog = false
+                    UiState.showPlayerBackgroundStyleDialog = false
                 },
             )
         }
@@ -245,7 +246,7 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.showThemeSettings = false }) {
+            IconButton(onClick = { UiState.showThemeSettings = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(

@@ -165,6 +165,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
+import com.metrolist.composeApp.state.UiState
 
 
 
@@ -175,7 +176,7 @@ fun PersistentPlayerDrawer(
     modifier: Modifier = Modifier,
 ) {
     val drawerWidth = 380.dp
-    val drawerOpen = AppState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
+    val drawerOpen = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -212,7 +213,7 @@ fun PersistentPlayerDrawer(
                         fontWeight = FontWeight.Bold,
                     )
                     IconButton(
-                        onClick = { AppState.showPersistentPlayerDrawer = false },
+                        onClick = { UiState.showPersistentPlayerDrawer = false },
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
@@ -238,7 +239,7 @@ fun LyricsDrawer(
     modifier: Modifier = Modifier,
 ) {
     val drawerWidth = 420.dp
-    val drawerOpen = AppState.showLyricsDrawer && PlayerState.currentTrack != null
+    val drawerOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -275,7 +276,7 @@ fun LyricsDrawer(
                         fontWeight = FontWeight.Bold,
                     )
                     IconButton(
-                        onClick = { AppState.showLyricsDrawer = false },
+                        onClick = { UiState.showLyricsDrawer = false },
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
@@ -323,15 +324,15 @@ fun LyricsDrawerToggle(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val isOpen = AppState.showLyricsDrawer && PlayerState.currentTrack != null
+    val isOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
 
     IconButton(
         onClick = {
-            if (AppState.showLyricsDrawer) {
-                AppState.showLyricsDrawer = false
+            if (UiState.showLyricsDrawer) {
+                UiState.showLyricsDrawer = false
             } else {
-                AppState.showPersistentPlayerDrawer = false
-                AppState.showLyricsDrawer = true
+                UiState.showPersistentPlayerDrawer = false
+                UiState.showLyricsDrawer = true
             }
         },
         modifier = modifier.size(28.dp),
@@ -350,15 +351,15 @@ fun PersistentPlayerToggle(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val isOpen = AppState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
+    val isOpen = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
 
     IconButton(
         onClick = {
-            if (AppState.showPersistentPlayerDrawer) {
-                AppState.showPersistentPlayerDrawer = false
+            if (UiState.showPersistentPlayerDrawer) {
+                UiState.showPersistentPlayerDrawer = false
             } else {
-                AppState.showLyricsDrawer = false
-                AppState.showPersistentPlayerDrawer = true
+                UiState.showLyricsDrawer = false
+                UiState.showPersistentPlayerDrawer = true
             }
         },
         modifier = modifier.size(28.dp),
@@ -1527,14 +1528,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             modifier = Modifier.height(40.dp),
                         ) {
                             // Lyrics button - only color changes when pressed
-                            val isLyricsOpen = AppState.showLyricsDrawer
+                            val isLyricsOpen = UiState.showLyricsDrawer
                             IconButton(
                                 onClick = {
-                                    if (AppState.showLyricsDrawer) {
-                                        AppState.showLyricsDrawer = false
+                                    if (UiState.showLyricsDrawer) {
+                                        UiState.showLyricsDrawer = false
                                     } else {
-                                        AppState.showPersistentPlayerDrawer = false
-                                        AppState.showLyricsDrawer = true
+                                        UiState.showPersistentPlayerDrawer = false
+                                        UiState.showLyricsDrawer = true
                                     }
                                 },
                                 modifier = Modifier.size(32.dp),
@@ -1548,14 +1549,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             }
 
                             // Queue button - only color changes when pressed
-                            val isQueueOpen = AppState.showPersistentPlayerDrawer
+                            val isQueueOpen = UiState.showPersistentPlayerDrawer
                             IconButton(
                                 onClick = {
-                                    if (AppState.showPersistentPlayerDrawer) {
-                                        AppState.showPersistentPlayerDrawer = false
+                                    if (UiState.showPersistentPlayerDrawer) {
+                                        UiState.showPersistentPlayerDrawer = false
                                     } else {
-                                        AppState.showLyricsDrawer = false
-                                        AppState.showPersistentPlayerDrawer = true
+                                        UiState.showLyricsDrawer = false
+                                        UiState.showPersistentPlayerDrawer = true
                                     }
                                 },
                                 modifier = Modifier.size(32.dp),

@@ -192,7 +192,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     },
                     title = "Artist Icon Source",
                     current = AppState.artistIconSource,
-                    values = ArtistSource.entries,
+                    values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
                     valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
                     colorScheme = colorScheme,
                 )
@@ -217,7 +217,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     },
                     title = "Artist Banner Source",
                     current = AppState.artistBannerSource,
-                    values = ArtistSource.entries,
+                    values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
                     valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
                     colorScheme = colorScheme,
                 )

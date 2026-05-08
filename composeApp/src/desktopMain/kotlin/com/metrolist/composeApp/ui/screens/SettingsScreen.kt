@@ -44,44 +44,45 @@ import com.metrolist.composeApp.ui.screens.settings.SettingsGroup
 import com.metrolist.composeApp.ui.screens.settings.SettingsNavigationWithIcon
 import com.metrolist.composeApp.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.ThemeSettingsScreen
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun SettingsScreen(colorScheme: ColorScheme) {
     when {
-        AppState.showThemeSettings -> {
+        UiState.showThemeSettings -> {
             ThemeSettingsScreen(colorScheme)
         }
 
-        AppState.showAppearanceSettings -> {
+        UiState.showAppearanceSettings -> {
             AppearanceSettingsScreen(colorScheme)
         }
 
-        AppState.showPlayerSettings -> {
+        UiState.showPlayerSettings -> {
             PlayerSettingsScreen(colorScheme)
         }
 
-        AppState.showContentSettings -> {
+        UiState.showContentSettings -> {
             ContentSettingsScreen(colorScheme)
         }
 
-        AppState.showLyricsSettings -> {
+        UiState.showLyricsSettings -> {
             LyricsSettingsScreen(colorScheme)
         }
 
-        AppState.showPrivacySettings -> {
+        UiState.showPrivacySettings -> {
             PrivacySettingsScreen(colorScheme)
         }
 
-        AppState.showStorageSettings -> {
+        UiState.showStorageSettings -> {
             StorageSettingsScreen(colorScheme)
         }
 
-        AppState.showAboutSettings -> {
+        UiState.showAboutSettings -> {
             com.metrolist.composeApp.ui.screens.settings
                 .AboutScreen()
         }
 
-        AppState.showListenTogetherSettings -> {
+        UiState.showListenTogetherSettings -> {
             com.metrolist.composeApp.ui.screens.settings
                 .ListenTogetherSettingsScreen()
         }
@@ -96,7 +97,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                     modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { AppState.showSettings = false }) {
+                    IconButton(onClick = { UiState.showSettings = false }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                     Text(
@@ -113,7 +114,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Theme, colors, and visual preferences",
                         icon = Icons.Outlined.Palette,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAppearanceSettings = true },
+                        onClick = { UiState.showAppearanceSettings = true },
                     )
                 }
 
@@ -125,21 +126,21 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Playback settings and audio preferences",
                         icon = Icons.Outlined.PlayArrow,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showPlayerSettings = true },
+                        onClick = { UiState.showPlayerSettings = true },
                     )
                     SettingsNavigationWithIcon(
                         title = "Content & Filters",
                         subtitle = "Content filtering and display options",
                         icon = Icons.Outlined.Language,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showContentSettings = true },
+                        onClick = { UiState.showContentSettings = true },
                     )
                     SettingsNavigationWithIcon(
                         title = "Lyrics",
                         subtitle = "Lyrics providers and priority settings",
                         icon = Icons.Outlined.Translate,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showLyricsSettings = true },
+                        onClick = { UiState.showLyricsSettings = true },
                     )
                 }
 
@@ -151,7 +152,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Shared listening sessions and sync settings",
                         icon = Icons.Outlined.People,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showListenTogetherSettings = true },
+                        onClick = { UiState.showListenTogetherSettings = true },
                     )
                 }
 
@@ -163,7 +164,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "History and data privacy controls",
                         icon = Icons.Outlined.Security,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showPrivacySettings = true },
+                        onClick = { UiState.showPrivacySettings = true },
                     )
                 }
 
@@ -175,7 +176,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "Cache management and storage settings",
                         icon = Icons.Outlined.Storage,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showStorageSettings = true },
+                        onClick = { UiState.showStorageSettings = true },
                     )
                 }
 
@@ -187,7 +188,7 @@ fun SettingsScreen(colorScheme: ColorScheme) {
                         subtitle = "App information and updates",
                         icon = Icons.Outlined.Info,
                         colorScheme = colorScheme,
-                        onClick = { AppState.showAboutSettings = true },
+                        onClick = { UiState.showAboutSettings = true },
                     )
                 }
             }

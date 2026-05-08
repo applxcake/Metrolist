@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun AddToPlaylistDialog() {
@@ -75,7 +76,7 @@ fun AddToPlaylistDialog() {
                         Text("Sign in to add to playlists", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
                             PlayerState.showAddToPlaylistSong = null
-                            AppState.showSignIn = true
+                            UiState.showSignIn = true
                         }) {
                             Text("Sign in")
                         }

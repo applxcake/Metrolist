@@ -132,11 +132,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         artistInfo?.banner ?: artistInfo?.thumbnail
                                     }
 
-                                    ArtistSource.ITUNES -> {
-                                        val itunesUrl = AppState.artistPhotos.find { it.source == "iTunes" }?.url
-                                        itunesUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
-                                    }
-
                                     ArtistSource.LASTFM -> {
                                         val lastfmUrl = AppState.selectedLastFmPhotoUrl
                                         lastfmUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
@@ -146,6 +141,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         // Custom source fallback to YouTube
                                         artistInfo?.banner ?: artistInfo?.thumbnail
                                     }
+
+                                    else -> null
                                 }
                             }
 
@@ -339,11 +336,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 photo.url == AppState.selectedLastFmPhotoUrl
                                             }
 
-                                            "iTunes" -> {
-                                                AppState.artistBannerSource == ArtistSource.ITUNES &&
-                                                    AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
-                                            }
-
                                             else -> {
                                                 false
                                             }
@@ -363,8 +355,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 .clickable {
                                                     when (photo.source) {
                                                         "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
-                                                        "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
-                                                    }
+                                                }
                                                 },
                                     ) {
                                         AsyncImage(
@@ -587,11 +578,6 @@ fun ArtistPhotosFullScreen(
                             photo.url == AppState.selectedLastFmPhotoUrl
                         }
 
-                        "iTunes" -> {
-                            AppState.artistBannerSource == ArtistSource.ITUNES &&
-                                AppState.artistPhotos.find { it.source == "iTunes" }?.url == photo.url
-                        }
-
                         else -> {
                             false
                         }
@@ -610,7 +596,6 @@ fun ArtistPhotosFullScreen(
                             .clickable {
                                 when (photo.source) {
                                     "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
-                                    "iTunes" -> AppState.updateArtistBannerSource(ArtistSource.ITUNES)
                                 }
                                 onBack()
                             },

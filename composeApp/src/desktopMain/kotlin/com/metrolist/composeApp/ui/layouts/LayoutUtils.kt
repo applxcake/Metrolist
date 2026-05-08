@@ -36,6 +36,7 @@ import com.metrolist.composeApp.state.AppState
 import java.awt.Cursor
 import kotlin.math.abs
 import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.composeApp.state.UiState
 
 object LayoutUtils {
     @Composable
@@ -71,8 +72,8 @@ object LayoutUtils {
     ): State<String> =
         remember(
             searchText,
-            AppState.showSignIn,
-            AppState.showIntegrations,
+            UiState.showSignIn,
+            UiState.showIntegrations,
             AppState.selectedLocalPlaylist,
             AppState.selectedArtistId,
             AppState.selectedPlaylistId,
@@ -84,9 +85,9 @@ object LayoutUtils {
         ) {
             derivedStateOf {
                 when {
-                    AppState.showSignIn -> LayoutConstants.PageKeys.SIGN_IN
+                    UiState.showSignIn -> LayoutConstants.PageKeys.SIGN_IN
 
-                    AppState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
+                    UiState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
 
                     AppState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
 
@@ -109,7 +110,7 @@ object LayoutUtils {
         visibleItems: List<com.metrolist.composeApp.state.NavItem>,
         selectedNavIndex: Int,
     ): State<String> =
-        remember(AppState.selectedLocalPlaylist, AppState.showIntegrations) {
+        remember(AppState.selectedLocalPlaylist, UiState.showIntegrations) {
             derivedStateOf {
                 when (AppState.selectedLocalPlaylist) {
                     LayoutConstants.PlaylistTypes.TOP50 -> {
@@ -129,7 +130,7 @@ object LayoutUtils {
                     }
 
                     else -> {
-                        if (AppState.showIntegrations) {
+                        if (UiState.showIntegrations) {
                             "Integrations"
                         } else {
                             visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
@@ -145,9 +146,9 @@ object LayoutUtils {
         clearFocus: () -> Unit = {},
     ) {
         PlayerState.isExpanded = false
-        AppState.showSignIn = false
-        AppState.showSettings = false
-        AppState.showIntegrations = false
+        UiState.showSignIn = false
+        UiState.showSettings = false
+        UiState.showIntegrations = false
         AppState.selectedLocalPlaylist = null
         AppState.selectedArtistId = null
         AppState.selectedPlaylistId = null

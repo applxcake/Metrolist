@@ -67,6 +67,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun MiniplayerWindow() {
@@ -81,7 +82,7 @@ fun MiniplayerWindow() {
         windowState.size = windowSize
     }
 
-    val seedColor = AppState.seedColor
+    val seedColor = UiState.seedColor
     val isNightMode = AppState.pureBlack
 
     Window(

@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.metrolist.composeApp.state.AppSettings
+import com.metrolist.composeApp.state.UiState
 
 private enum class IntegrationSection(
     val title: String,
@@ -102,7 +103,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
     var selectedSection by remember { mutableStateOf(IntegrationSection.DISCORD) }
 
     Dialog(
-        onDismissRequest = { AppState.showIntegrationsSettings = false },
+        onDismissRequest = { UiState.showIntegrationsSettings = false },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Card(
@@ -242,7 +243,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                     }
 
                     IconButton(
-                        onClick = { AppState.showIntegrationsSettings = false },
+                        onClick = { UiState.showIntegrationsSettings = false },
                         modifier =
                             Modifier
                                 .align(Alignment.TopEnd)
@@ -764,10 +765,10 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
             )
 
-            if (AppState.availableUpdate != null) {
+            if (UiState.availableUpdate != null) {
                 SettingsNavigationWithIcon(
                     title = "Update available",
-                    subtitle = "Version ${AppState.availableUpdate} is available",
+                    subtitle = "Version ${UiState.availableUpdate} is available",
                     icon = Icons.Outlined.NewReleases,
                     colorScheme = colorScheme,
                     onClick = { AppState.openUpdatePage() },

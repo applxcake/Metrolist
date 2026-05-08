@@ -127,6 +127,7 @@ import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -328,9 +329,9 @@ fun WindowScope.CustomTitleBar(
                             NavigationState.goBack()?.let { entry ->
 
                                 PlayerState.isExpanded = false
-                                AppState.showSignIn = false
-                                AppState.showSettings = false
-                                AppState.showIntegrations = false
+                                UiState.showSignIn = false
+                                UiState.showSettings = false
+                                UiState.showIntegrations = false
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
@@ -361,9 +362,9 @@ fun WindowScope.CustomTitleBar(
                             NavigationState.goForward()?.let { entry ->
 
                                 PlayerState.isExpanded = false
-                                AppState.showSignIn = false
-                                AppState.showSettings = false
-                                AppState.showIntegrations = false
+                                UiState.showSignIn = false
+                                UiState.showSettings = false
+                                UiState.showIntegrations = false
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
@@ -433,7 +434,7 @@ fun WindowScope.CustomTitleBar(
                                         .onFocusChanged {
                                             isSearchFocused = it.isFocused
                                             onSearchFocusChange(it.isFocused)
-                                            AppState.isSearchFocused = it.isFocused
+                                            UiState.isSearchFocused = it.isFocused
                                         }.onKeyEvent {
                                             if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
                                                 PlayerState.isExpanded = false
@@ -672,9 +673,9 @@ private fun AccountMenuPanel(
                             FilledTonalButton(
                                 onClick = {
                                     onDismiss()
-                                    AppState.showSignIn = true
-                                    AppState.showSettings = false
-                                    AppState.showIntegrations = false
+                                    UiState.showSignIn = true
+                                    UiState.showSettings = false
+                                    UiState.showIntegrations = false
                                     PlayerState.isExpanded = false
                                 },
                                 modifier = Modifier.height(32.dp),
@@ -808,10 +809,10 @@ private fun AccountMenuPanel(
                                     .fillMaxWidth()
                                     .clickable {
                                         onDismiss()
-                                        AppState.showIntegrationsSettings = true
-                                        AppState.showSettings =
+                                        UiState.showIntegrationsSettings = true
+                                        UiState.showSettings =
                                             false
-                                        AppState.showSignIn = false
+                                        UiState.showSignIn = false
                                         PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -842,10 +843,10 @@ private fun AccountMenuPanel(
                                     .fillMaxWidth()
                                     .clickable {
                                         onDismiss()
-                                        AppState.showSettings = true
-                                        AppState.showSignIn =
+                                        UiState.showSettings = true
+                                        UiState.showSignIn =
                                             false
-                                        AppState.showIntegrations = false
+                                        UiState.showIntegrations = false
                                         PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -869,7 +870,7 @@ private fun AccountMenuPanel(
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                        val pendingUpdate = AppState.availableUpdate
+                        val pendingUpdate = UiState.availableUpdate
                         if (pendingUpdate != null) {
                             HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                             Row(
@@ -1417,14 +1418,14 @@ fun WindowScope.TopBarWithPlayer(
 
                             Spacer(Modifier.width(4.dp))
 
-                            val isLyricsOpen = AppState.showLyricsDrawer
+                            val isLyricsOpen = UiState.showLyricsDrawer
                             IconButton(
                                 onClick = {
-                                    if (AppState.showLyricsDrawer) {
-                                        AppState.showLyricsDrawer = false
+                                    if (UiState.showLyricsDrawer) {
+                                        UiState.showLyricsDrawer = false
                                     } else {
-                                        AppState.showPersistentPlayerDrawer = false
-                                        AppState.showLyricsDrawer = true
+                                        UiState.showPersistentPlayerDrawer = false
+                                        UiState.showLyricsDrawer = true
                                     }
                                 },
                                 modifier = Modifier.size(28.dp),
@@ -1437,14 +1438,14 @@ fun WindowScope.TopBarWithPlayer(
                                 )
                             }
 
-                            val isQueueOpen = AppState.showPersistentPlayerDrawer
+                            val isQueueOpen = UiState.showPersistentPlayerDrawer
                             IconButton(
                                 onClick = {
-                                    if (AppState.showPersistentPlayerDrawer) {
-                                        AppState.showPersistentPlayerDrawer = false
+                                    if (UiState.showPersistentPlayerDrawer) {
+                                        UiState.showPersistentPlayerDrawer = false
                                     } else {
-                                        AppState.showLyricsDrawer = false
-                                        AppState.showPersistentPlayerDrawer = true
+                                        UiState.showLyricsDrawer = false
+                                        UiState.showPersistentPlayerDrawer = true
                                     }
                                 },
                                 modifier = Modifier.size(28.dp),

@@ -66,6 +66,7 @@ import com.metrolist.composeApp.ui.components.StandardBottomPlayer
 import com.metrolist.composeApp.ui.components.TopBarWithPlayer
 import com.metrolist.composeApp.ui.components.WindowControls
 import com.metrolist.composeApp.ui.screens.settings.SettingsOverlay
+import com.metrolist.composeApp.state.UiState
 
 data class LayoutState(
     val searchText: String,
@@ -113,7 +114,7 @@ fun WindowScope.ExpressLayout(
             isSearchFocused = isSearchFocused,
             onSearchFocusChange = {
                 isSearchFocused = it
-                AppState.isSearchFocused = it
+                UiState.isSearchFocused = it
             },
             selectedNavIndex = selectedNavIndex,
             onNavSelect = { idx ->
@@ -206,7 +207,7 @@ private fun WindowScope.SidebarPriorityLayout(
             isSearchFocused = isSearchFocused,
             onSearchFocusChange = {
                 isSearchFocused = it
-                AppState.isSearchFocused = it
+                UiState.isSearchFocused = it
             },
             selectedNavIndex = selectedNavIndex,
             onNavSelect = { idx ->
@@ -300,7 +301,7 @@ private fun WindowScope.SidebarPriorityLayout(
                     modifier =
                         Modifier.weight(1f).fillMaxWidth().padding(
                             start = if (!isSidebarVisible) 8.dp else 0.dp,
-                            end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                            end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                         ),
                     shape =
                         RoundedCornerShape(
@@ -342,7 +343,7 @@ private fun WindowScope.SidebarPriorityLayout(
 
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(MaterialTheme.colorScheme)
         }
     }
@@ -379,7 +380,7 @@ private fun WindowScope.TopBarPlayerLayout(
             isSearchFocused = isSearchFocused,
             onSearchFocusChange = {
                 isSearchFocused = it
-                AppState.isSearchFocused = it
+                UiState.isSearchFocused = it
             },
             selectedNavIndex = selectedNavIndex,
             onNavSelect = { idx ->
@@ -463,7 +464,7 @@ private fun WindowScope.TopBarPlayerLayout(
                 modifier =
                     Modifier.weight(1f).fillMaxHeight().padding(
                         start = if (!isSidebarVisible) 8.dp else 0.dp,
-                        end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                        end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                     ),
                 shape =
                     RoundedCornerShape(
@@ -502,7 +503,7 @@ private fun WindowScope.TopBarPlayerLayout(
         // Bottom player hidden for these layouts
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(MaterialTheme.colorScheme)
         }
     }
@@ -544,7 +545,7 @@ private fun WindowScope.SidebarSearchLayout(
             isSearchFocused = isSearchFocused,
             onSearchFocusChange = {
                 isSearchFocused = it
-                AppState.isSearchFocused = it
+                UiState.isSearchFocused = it
             },
             selectedNavIndex = selectedNavIndex,
             onNavSelect = { idx ->
@@ -608,7 +609,7 @@ private fun WindowScope.SidebarSearchLayout(
 
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(MaterialTheme.colorScheme)
         }
     }
@@ -665,7 +666,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                 modifier =
                     Modifier.weight(1f).fillMaxHeight().padding(
                         start = if (!isSidebarVisible) 8.dp else 0.dp,
-                        end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                        end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
                     ),
                 shape =
                     RoundedCornerShape(
@@ -724,7 +725,7 @@ private fun rememberLayoutState(): LayoutState {
         isSearchFocused = isSearchFocused,
         onSearchFocusChange = {
             isSearchFocused = it
-            AppState.isSearchFocused = it
+            UiState.isSearchFocused = it
         },
         selectedNavIndex = selectedNavIndex,
         onNavSelect = { idx ->
@@ -803,7 +804,7 @@ private fun WindowScope.StandardLayoutWithSidebar(
 
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(colorScheme)
         }
     }
@@ -890,7 +891,7 @@ private fun FloatingContentLayout(
 
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(colorScheme)
         }
     }
@@ -940,7 +941,7 @@ private fun TopBarPlayerContent(
 
         AddToPlaylistDialog()
 
-        if (AppState.showSettings) {
+        if (UiState.showSettings) {
             SettingsOverlay(colorScheme)
         }
 
@@ -1050,7 +1051,7 @@ private fun RowScope.StandardContentSurface(
         modifier =
             Modifier.weight(1f).fillMaxHeight().padding(
                 start = if (!isSidebarVisible) 8.dp else 0.dp,
-                end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
             ),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer,
@@ -1121,7 +1122,7 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
         modifier =
             Modifier.weight(1f).fillMaxSize().padding(
                 start = 8.dp,
-                end = if (!AppState.showPersistentPlayerDrawer) 8.dp else 0.dp,
+                end = if (!UiState.showPersistentPlayerDrawer) 8.dp else 0.dp,
             ),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
         color = colorScheme.surfaceContainer,

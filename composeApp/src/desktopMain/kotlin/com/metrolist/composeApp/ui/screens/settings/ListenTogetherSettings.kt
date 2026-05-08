@@ -76,6 +76,7 @@ import com.metrolist.composeApp.listentogether.LogEntry
 import com.metrolist.composeApp.listentogether.LogLevel
 import com.metrolist.composeApp.state.AppState
 import kotlinx.coroutines.launch
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun ListenTogetherSettingsScreen() {
@@ -103,7 +104,7 @@ fun ListenTogetherSettingsScreen() {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.showListenTogetherSettings = false }) {
+            IconButton(onClick = { UiState.showListenTogetherSettings = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(

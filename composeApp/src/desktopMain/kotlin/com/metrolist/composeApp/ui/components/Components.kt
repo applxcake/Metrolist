@@ -64,6 +64,7 @@ import kotlinx.coroutines.withContext
 import java.net.URI
 import kotlin.math.roundToInt
 import org.jetbrains.skia.Image as SkiaImage
+import com.metrolist.composeApp.state.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,7 +218,7 @@ fun AsyncImage(
                     val sampledColor = PlayerColorExtractor.extractSeedColor(skiaImage)
                     val bright = PlayerColorExtractor.isArtworkBright(skiaImage)
                     withContext(Dispatchers.Main) {
-                        AppState.seedColor = sampledColor
+                        UiState.seedColor = sampledColor
                         AppState.applyAutoNightMode(bright)
                     }
                 }

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
@@ -41,7 +42,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.showIntegrationsSettings = false }) {
+            IconButton(onClick = { UiState.showIntegrationsSettings = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(
@@ -103,7 +104,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 subtitle = if (AppState.lastFmUsername.isNotBlank()) "Signed in as ${AppState.lastFmUsername}" else "Not connected",
                 icon = Icons.Outlined.MusicNote,
                 colorScheme = colorScheme,
-                onClick = { AppState.showLastFmSettings = true },
+                onClick = { UiState.showLastFmSettings = true },
             )
         }
 
@@ -119,10 +120,10 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
             )
 
-            if (AppState.availableUpdate != null) {
+            if (UiState.availableUpdate != null) {
                 SettingsNavigationWithIcon(
                     title = "Update available",
-                    subtitle = "Version ${AppState.availableUpdate} is available",
+                    subtitle = "Version ${UiState.availableUpdate} is available",
                     icon = Icons.Outlined.NewReleases,
                     colorScheme = colorScheme,
                     onClick = { AppState.openUpdatePage() },

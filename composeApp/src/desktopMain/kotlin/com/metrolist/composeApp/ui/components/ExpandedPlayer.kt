@@ -87,6 +87,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Image
 import java.net.URI
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun ExpandedPlayerView(
@@ -94,7 +95,7 @@ fun ExpandedPlayerView(
     onMaximize: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
 ) {
-    val seedColor = AppState.seedColor
+    val seedColor = UiState.seedColor
     val playerBackgroundStyle = AppState.playerBackgroundStyle
 
     val currentTrack = PlayerState.currentTrack

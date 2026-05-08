@@ -35,6 +35,7 @@ import javax.swing.SwingUtilities
 import javax.swing.UIManager
 import javax.swing.plaf.ColorUIResource
 import kotlin.math.roundToInt
+import com.metrolist.composeApp.state.UiState
 
 /**
  * Modern system tray manager for Metrolist Desktop
@@ -721,7 +722,7 @@ object TrayManager {
     @OptIn(DelicateCoroutinesApi::class)
     private fun showSettings() {
         GlobalScope.launch(Dispatchers.Main) {
-            AppState.showSettings = true
+            UiState.showSettings = true
             window?.let { win ->
                 if (!win.isVisible) {
                     win.isVisible = true

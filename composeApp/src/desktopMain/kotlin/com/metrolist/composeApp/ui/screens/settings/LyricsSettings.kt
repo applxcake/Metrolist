@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun LyricsSettingsScreen(colorScheme: ColorScheme) {
@@ -36,7 +37,7 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.showLyricsSettings = false }) {
+            IconButton(onClick = { UiState.showLyricsSettings = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(

@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.UiState
 
 private enum class SettingsSection(
     val title: String,
@@ -125,7 +126,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
 
     CompositionLocalProvider(LocalSettingsSearchQuery provides searchQuery) {
         Dialog(
-            onDismissRequest = { AppState.showSettings = false },
+            onDismissRequest = { UiState.showSettings = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Card(
@@ -263,7 +264,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            if (AppState.showThemeSettings) {
+                            if (UiState.showThemeSettings) {
                                 ThemeSettingsScreen(colorScheme)
                             } else {
                                 androidx.compose.animation.AnimatedContent(
@@ -288,7 +289,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         SettingsSection.APPEARANCE -> {
                                             AppearanceSettingsScreen(
                                                 colorScheme = colorScheme,
-                                                onNavigateToTheme = { AppState.showThemeSettings = true },
+                                                onNavigateToTheme = { UiState.showThemeSettings = true },
                                             )
                                         }
 
@@ -338,7 +339,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         }
 
                         IconButton(
-                            onClick = { AppState.showSettings = false },
+                            onClick = { UiState.showSettings = false },
                             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
                         ) {
                             Icon(

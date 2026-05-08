@@ -69,6 +69,7 @@ import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.AppSettings
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun FullAccountMenuPanel(
@@ -192,9 +193,9 @@ fun FullAccountMenuPanel(
                             FilledTonalButton(
                                 onClick = {
                                     onDismiss()
-                                    AppState.showSignIn = true
-                                    AppState.showSettings = false
-                                    AppState.showIntegrations = false
+                                    UiState.showSignIn = true
+                                    UiState.showSettings = false
+                                    UiState.showIntegrations = false
                                     PlayerState.isExpanded = false
                                 },
                                 modifier = Modifier.height(32.dp),
@@ -328,10 +329,10 @@ fun FullAccountMenuPanel(
                                     .fillMaxWidth()
                                     .clickable {
                                         onDismiss()
-                                        AppState.showIntegrationsSettings = true
-                                        AppState.showSettings =
+                                        UiState.showIntegrationsSettings = true
+                                        UiState.showSettings =
                                             false
-                                        AppState.showSignIn = false
+                                        UiState.showSignIn = false
                                         PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -362,10 +363,10 @@ fun FullAccountMenuPanel(
                                     .fillMaxWidth()
                                     .clickable {
                                         onDismiss()
-                                        AppState.showSettings = true
-                                        AppState.showSignIn =
+                                        UiState.showSettings = true
+                                        UiState.showSignIn =
                                             false
-                                        AppState.showIntegrations = false
+                                        UiState.showIntegrations = false
                                         PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,

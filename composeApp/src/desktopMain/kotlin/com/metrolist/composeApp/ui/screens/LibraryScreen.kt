@@ -76,6 +76,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.composeApp.state.UiState
 
 enum class LibraryFilter {
     LIBRARY,
@@ -1096,7 +1097,7 @@ private fun SignInItem(colorScheme: ColorScheme) {
             Spacer(Modifier.height(12.dp))
             Text("Sign in to see your library", color = colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { AppState.showSignIn = true }) {
+            Button(onClick = { UiState.showSignIn = true }) {
                 Text("Sign in")
             }
         }

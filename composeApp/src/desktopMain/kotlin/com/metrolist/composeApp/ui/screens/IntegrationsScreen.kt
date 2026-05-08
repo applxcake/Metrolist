@@ -64,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.metrolist.composeApp.state.AppSettings
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun IntegrationsScreen(colorScheme: ColorScheme) {
@@ -72,7 +73,7 @@ fun IntegrationsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.showIntegrations = false }) {
+            IconButton(onClick = { UiState.showIntegrations = false }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(

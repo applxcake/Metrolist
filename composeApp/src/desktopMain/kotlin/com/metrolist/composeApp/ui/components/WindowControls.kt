@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun WindowControls(
@@ -74,7 +75,7 @@ fun WindowControls(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
                     Icons.Default.CropSquare,
-                    if (AppState.isMaximized) "Restore" else "Maximize",
+                    if (UiState.isMaximized) "Restore" else "Maximize",
                     modifier = Modifier.size(16.dp),
                     tint = colorScheme.onSurface,
                 )

@@ -75,6 +75,7 @@ import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import com.metrolist.composeApp.state.AppSettings
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun WindowScope.App(
@@ -83,7 +84,7 @@ fun WindowScope.App(
     onMaximize: () -> Unit,
     isLinux: Boolean = false,
 ) {
-    val animatedPrimary by animateColorAsState(targetValue = AppState.seedColor, animationSpec = tween(1000))
+    val animatedPrimary by animateColorAsState(targetValue = UiState.seedColor, animationSpec = tween(1000))
 
     MetrolistTheme(seedColor = animatedPrimary) {
         val colorScheme = MaterialTheme.colorScheme
@@ -97,11 +98,11 @@ fun WindowScope.App(
             } catch (_: Exception) {
             }
         }
-        val windowCornerRadius = if (AppState.isMaximized) 0.dp else 12.dp
+        val windowCornerRadius = if (UiState.isMaximized) 0.dp else 12.dp
         val outlineColor =
-            if (!AppState.isMaximized) {
+            if (!UiState.isMaximized) {
                 if (isLinux) {
-                    if (AppState.isWindowFocused) {
+                    if (UiState.isWindowFocused) {
                         colorScheme.outlineVariant
                     } else {
                         colorScheme.outlineVariant.copy(
@@ -109,7 +110,7 @@ fun WindowScope.App(
                         )
                     }
                 } else {
-                    if (AppState.isWindowFocused) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
+                    if (UiState.isWindowFocused) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent
                 }
             } else {
                 Color.Transparent
@@ -118,10 +119,10 @@ fun WindowScope.App(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(if (AppState.isMaximized || isLinux) 0.dp else 1.dp)
+                    .padding(if (UiState.isMaximized || isLinux) 0.dp else 1.dp)
                     .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
-            if (AppState.showIntegrationsSettings) {
+            if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
             Surface(
@@ -130,7 +131,7 @@ fun WindowScope.App(
                         .fillMaxSize()
                         .onKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
-                                if (AppState.isSearchFocused) {
+                                if (UiState.isSearchFocused) {
                                     false
                                 } else {
                                     when (event.key) {
@@ -174,12 +175,12 @@ fun WindowScope.App(
                                         }
 
                                         Key.L -> {
-                                            AppState.showLyricsDrawer = !AppState.showLyricsDrawer
+                                            UiState.showLyricsDrawer = !UiState.showLyricsDrawer
                                             true
                                         }
 
                                         Key.Q -> {
-                                            AppState.showPersistentPlayerDrawer = !AppState.showPersistentPlayerDrawer
+                                            UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                                             true
                                         }
 
@@ -214,7 +215,7 @@ fun WindowScope.App(
                             Modifier
                                 .fillMaxSize()
                                 .border(
-                                    if (AppState.isMaximized) 0.dp else 1.dp,
+                                    if (UiState.isMaximized) 0.dp else 1.dp,
                                     outlineColor,
                                     RoundedCornerShape(windowCornerRadius),
                                 ),
@@ -341,7 +342,7 @@ fun main() {
             )
 
         val logoPainter = painterResource("logo.svg")
-        val animatedPrimary by animateColorAsState(targetValue = AppState.seedColor, animationSpec = tween(1000))
+        val animatedPrimary by animateColorAsState(targetValue = UiState.seedColor, animationSpec = tween(1000))
 
         val dynamicIcon =
             remember(animatedPrimary) {
@@ -420,11 +421,11 @@ fun main() {
                 val listener =
                     object : WindowAdapter() {
                         override fun windowActivated(e: WindowEvent?) {
-                            AppState.isWindowFocused = true
+                            UiState.isWindowFocused = true
                         }
 
                         override fun windowDeactivated(e: WindowEvent?) {
-                            AppState.isWindowFocused = false
+                            UiState.isWindowFocused = false
                         }
                     }
                 window.addWindowListener(listener)
@@ -454,7 +455,7 @@ fun main() {
                 DisposableEffect(window) {
                     fun applyShape() {
                         window.shape =
-                            if (AppState.isMaximized) {
+                            if (UiState.isMaximized) {
                                 null
                             } else {
                                 java.awt.geom.RoundRectangle2D.Double(
@@ -476,9 +477,9 @@ fun main() {
                     applyShape()
                     onDispose { window.removeComponentListener(resizeListener) }
                 }
-                LaunchedEffect(AppState.isMaximized) {
+                LaunchedEffect(UiState.isMaximized) {
                     window.shape =
-                        if (AppState.isMaximized) {
+                        if (UiState.isMaximized) {
                             null
                         } else {
                             java.awt.geom.RoundRectangle2D.Double(
@@ -493,7 +494,7 @@ fun main() {
                 }
             }
             LaunchedEffect(windowState.placement) {
-                AppState.isMaximized = windowState.placement == WindowPlacement.Maximized
+                UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
             App(
                 onClose = {
@@ -509,7 +510,7 @@ fun main() {
                         } else {
                             WindowPlacement.Maximized
                         }
-                    AppState.isMaximized = windowState.placement == WindowPlacement.Maximized
+                    UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
                 },
                 isLinux = isLinux,
             )

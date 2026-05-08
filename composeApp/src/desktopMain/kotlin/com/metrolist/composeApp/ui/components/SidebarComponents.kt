@@ -103,6 +103,7 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.awt.Cursor
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun SidebarContent(
@@ -220,7 +221,7 @@ private fun SidebarSearchField(
                                 .fillMaxSize()
                                 .onFocusChanged {
                                     onSearchFocusChange(it.isFocused)
-                                    AppState.isSearchFocused = it.isFocused
+                                    UiState.isSearchFocused = it.isFocused
                                 },
                         singleLine = true,
                         cursorBrush = SolidColor(colorScheme.primary),
@@ -340,8 +341,8 @@ private fun StandardSidebarNavigation(
         visibleItems.forEachIndexed { idx, navItem ->
             val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
             val selected =
-                selectedNavIndex == idx && !AppState.showSignIn && !AppState.showSettings &&
-                    !AppState.showIntegrations && AppState.selectedArtistId == null &&
+                selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
+                    !UiState.showIntegrations && AppState.selectedArtistId == null &&
                     AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 
