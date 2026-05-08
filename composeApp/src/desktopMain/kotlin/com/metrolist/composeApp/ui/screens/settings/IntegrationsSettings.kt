@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.DiscordRpcState
 
 @Composable
 fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
@@ -58,37 +59,37 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 title = "Enable Discord RPC",
                 subtitle = "Shows what you're listening to in Discord",
                 icon = Icons.Outlined.Forum,
-                checked = AppState.discordRpcEnabled,
-                onCheckedChange = { AppState.toggleDiscordRpc(it) },
+                checked = DiscordRpcState.discordRpcEnabled,
+                onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                 colorScheme = colorScheme,
             )
 
-            if (AppState.discordRpcEnabled) {
+            if (DiscordRpcState.discordRpcEnabled) {
                 Column(modifier = Modifier.padding(start = 16.dp)) {
                     SettingsToggle(
                         title = "Show buttons",
                         subtitle = "Displays buttons in Discord status (visible to others)",
-                        checked = AppState.discordRpcShowButtons,
-                        onCheckedChange = { AppState.toggleDiscordRpcShowButtons(it) },
+                        checked = DiscordRpcState.discordRpcShowButtons,
+                        onCheckedChange = { DiscordRpcState.toggleDiscordRpcShowButtons(it) },
                         colorScheme = colorScheme,
                     )
 
-                    if (AppState.discordRpcShowButtons) {
+                    if (DiscordRpcState.discordRpcShowButtons) {
                         Spacer(Modifier.height(8.dp))
 
                         SettingsToggle(
                             title = "Show button 1",
                             subtitle = "\"Listen on YouTube Music\" button",
-                            checked = AppState.discordRpcButton1Visible,
-                            onCheckedChange = { AppState.toggleDiscordRpcButton1Visible(it) },
+                            checked = DiscordRpcState.discordRpcButton1Visible,
+                            onCheckedChange = { DiscordRpcState.toggleDiscordRpcButton1Visible(it) },
                             colorScheme = colorScheme,
                         )
 
                         SettingsToggle(
                             title = "Show button 2",
                             subtitle = "\"View on Metrolist Desktop\" button",
-                            checked = AppState.discordRpcButton2Visible,
-                            onCheckedChange = { AppState.toggleDiscordRpcButton2Visible(it) },
+                            checked = DiscordRpcState.discordRpcButton2Visible,
+                            onCheckedChange = { DiscordRpcState.toggleDiscordRpcButton2Visible(it) },
                             colorScheme = colorScheme,
                         )
                     }

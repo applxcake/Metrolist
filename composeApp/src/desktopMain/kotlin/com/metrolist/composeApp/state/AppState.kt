@@ -123,7 +123,6 @@ object AppState {
     var isDownloadManagerLoaded by mutableStateOf(false)
 
 
-
     // Scroll state cache for HomeScreen sections to prevent reset on scroll
     private val homeLazyListStates = mutableMapOf<String, LazyListState>()
     private val homeLazyGridStates = mutableMapOf<String, LazyGridState>()
@@ -196,16 +195,12 @@ object AppState {
         }.getOrDefault(SliderStyle.DEFAULT),
     )
     var useRoundedRectPlayButton by mutableStateOf(AppSettings.settings.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
-    var discordRpcButton1Visible by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
-    var discordRpcButton2Visible by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
 
 
     fun toggleSongCache(enabled: Boolean) {
         songCacheEnabled = enabled
         AppSettings.settings.putBoolean("SONG_CACHE_ENABLED", enabled)
     }
-
-
 
 
     var songCacheEnabled by mutableStateOf(AppSettings.settings.getBoolean("SONG_CACHE_ENABLED", true))
@@ -258,34 +253,6 @@ object AppState {
     var isSearchLoading by mutableStateOf(false)
     var currentSearchQuery by mutableStateOf("")
 
-    // Discord RPC Preferences
-    var discordRpcEnabled by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_ENABLED", false))
-    var discordRpcShowIdle by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_IDLE", true))
-    var discordRpcUseDetails by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_USE_DETAILS", true))
-    var discordRpcShowButtons by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_BUTTONS", true))
-    var discordRpcAppId by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_APP_ID", ""))
-    var discordRpcActivityType by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_ACTIVITY_TYPE", "LISTENING"))
-    var discordRpcButton1Text by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_BUTTON1_TEXT", "Listen on YouTube Music"))
-    var discordRpcButton2Text by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_BUTTON2_TEXT", "Visit Metrolist"))
-    var discordRpcAppIdPref by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
-    var discordRpcButton1Url by mutableStateOf(
-        AppSettings.settings.getString(
-            "DISCORD_RPC_BUTTON1_URL",
-            "https://music.youtube.com/watch?v={video_id}",
-        ),
-    )
-    var discordRpcButton2Url by mutableStateOf(
-        AppSettings.settings.getString(
-            "DISCORD_RPC_BUTTON2_URL",
-            "https://github.com/MetrolistGroup/Metrolist",
-        ),
-    )
-    var discordRpcShowArtistIcon by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
-
-    fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
-        discordRpcShowArtistIcon = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
-    }
 
     // Sidebar Navigation items
     var sidebarNavItems by mutableStateOf(loadSidebarNavItems())
@@ -326,11 +293,6 @@ object AppState {
         }
     }
 
-
-
-    // Discord RPC - cached artist icon
-    var cachedArtistIcon by mutableStateOf<String?>(null)
-    val artistIconCache = mutableMapOf<String, String>()
 
     // Banner cache to prevent YouTube banner flash when using Last.fm
     val artistBannerCache = mutableMapOf<String, String>()
@@ -389,7 +351,7 @@ object AppState {
                         stopYouTubeSyncMonitor()
                     }
                 }
-                updateDiscordRpc()
+                DiscordRpcState.updateDiscordRpc()
             }
         }
 
@@ -411,7 +373,7 @@ object AppState {
                 listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
                     // Reset cached icon then try to resolve it
-                    cachedArtistIcon = null
+                    DiscordRpcState.cachedArtistIcon = null
                     val firstArtist = song.artists.firstOrNull()
                     if (firstArtist != null) {
                         val existingThumb = firstArtist.thumbnail
@@ -449,13 +411,13 @@ object AppState {
                                     else -> null
                                 }
 
-                            cachedArtistIcon = icon ?: when (artistIconSource) {
+                            DiscordRpcState.cachedArtistIcon = icon ?: when (artistIconSource) {
                                 ArtistSource.YOUTUBE -> existingThumb
 
                                 // Only fallback to YouTube thumbnail if YouTube is the selected source
                                 else -> null // For non-YouTube sources, don't fallback to YouTube thumbnail
                             }
-                            updateDiscordRpc()
+                            DiscordRpcState.updateDiscordRpc()
                         }
                     }
                     fetchLyrics(song)
@@ -466,7 +428,7 @@ object AppState {
                             val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id)
                             if (album != null && PlayerState.currentTrack?.id == song.id) {
                                 PlayerState.currentTrack = PlayerState.currentTrack?.copy(album = album)
-                                updateDiscordRpc()
+                                DiscordRpcState.updateDiscordRpc()
                             }
                         }
                     }
@@ -479,14 +441,14 @@ object AppState {
                 } else {
                     currentLyrics = null
                     currentLyricsProvider = null
-                    cachedArtistIcon = null
+                    DiscordRpcState.cachedArtistIcon = null
                 }
-                updateDiscordRpc()
+                DiscordRpcState.updateDiscordRpc()
             }
         }
         scope.launch {
             PlayerState.player.currentPosition.collectLatest {
-                updateDiscordRpc()
+                DiscordRpcState.updateDiscordRpc()
             }
         }
         scope.launch {
@@ -530,7 +492,7 @@ object AppState {
         scope.launch {
             while (true) {
                 delay(30000)
-                if (!PlayerState.isPlaying || PlayerState.currentTrack == null) updateDiscordRpc()
+                if (!PlayerState.isPlaying || PlayerState.currentTrack == null) DiscordRpcState.updateDiscordRpc()
             }
         }
 
@@ -631,89 +593,6 @@ object AppState {
         return false
     }
 
-    private fun updateDiscordRpc() {
-        if (discordRpcEnabled) {
-            DiscordRPCManager.update(PlayerState.currentTrack, PlayerState.isPlaying, PlayerState.player.currentPosition.value, cachedArtistIcon)
-        } else {
-            DiscordRPCManager.clear()
-        }
-    }
-
-    fun toggleDiscordRpc(enabled: Boolean) {
-        discordRpcEnabled = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_ENABLED", enabled)
-        updateDiscordRpc()
-    }
-
-    fun toggleDiscordRpcShowIdle(enabled: Boolean) {
-        discordRpcShowIdle = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_IDLE", enabled)
-        updateDiscordRpc()
-    }
-
-    fun toggleDiscordRpcUseDetails(enabled: Boolean) {
-        discordRpcUseDetails = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_USE_DETAILS", enabled)
-        updateDiscordRpc()
-    }
-
-    fun toggleDiscordRpcShowButtons(enabled: Boolean) {
-        discordRpcShowButtons = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_BUTTONS", enabled)
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcButton1Text(text: String) {
-        discordRpcButton1Text = text
-        AppSettings.settings.putString("DISCORD_RPC_BUTTON1_TEXT", text)
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcButton2Text(text: String) {
-        discordRpcButton2Text = text
-        AppSettings.settings.putString("DISCORD_RPC_BUTTON2_TEXT", text)
-        updateDiscordRpc()
-    }
-
-    fun toggleDiscordRpcButton1Visible(enabled: Boolean) {
-        discordRpcButton1Visible = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_BUTTON1_VISIBLE", enabled)
-        updateDiscordRpc()
-    }
-
-    fun toggleDiscordRpcButton2Visible(enabled: Boolean) {
-        discordRpcButton2Visible = enabled
-        AppSettings.settings.putBoolean("DISCORD_RPC_BUTTON2_VISIBLE", enabled)
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcAppId(id: String) {
-        discordRpcAppId = id
-        AppSettings.settings.putString("DISCORD_RPC_APP_ID", id)
-    }
-
-    fun applyDiscordRpcAppId() {
-        DiscordRPCManager.reinit()
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcActivityType(type: String) {
-        discordRpcActivityType = type
-        AppSettings.settings.putString("DISCORD_RPC_ACTIVITY_TYPE", type)
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcButton1Url(url: String) {
-        discordRpcButton1Url = url
-        AppSettings.settings.putString("DISCORD_RPC_BUTTON1_URL", url)
-        updateDiscordRpc()
-    }
-
-    fun updateDiscordRpcButton2Url(url: String) {
-        discordRpcButton2Url = url
-        AppSettings.settings.putString("DISCORD_RPC_BUTTON2_URL", url)
-        updateDiscordRpc()
-    }
 
     private fun loadSearchHistory(): List<String> {
         val saved = AppSettings.settings.getString("SEARCH_HISTORY", "")
@@ -1570,10 +1449,6 @@ object AppState {
     }
 
 
-
-
-
-
     fun updateFloatingPlayerMode(enabled: Boolean) {
         isFloatingPlayer = enabled
         AppSettings.settings.putBoolean("FLOATING_PLAYER", enabled)
@@ -2245,7 +2120,7 @@ object AppState {
                                 ArtistSource.CUSTOM -> getCustomArtistBanner(artistId)
                                 else -> null
                             }
-                        iconUrl?.let { artistIconCache[artistId] = it }
+                        iconUrl?.let { DiscordRpcState.artistIconCache[artistId] = it }
                     }
                     // Populate banner cache to prevent YouTube banner flash
                     if (artistId != null) {
@@ -2582,7 +2457,7 @@ object AppState {
                     }
                 if (photoUrl != null) {
                     withContext(Dispatchers.Main) {
-                        artistIconCache[artistId] = photoUrl
+                        DiscordRpcState.artistIconCache[artistId] = photoUrl
                     }
                 }
             } catch (e: Exception) {

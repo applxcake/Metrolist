@@ -89,6 +89,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.composeApp.state.DiscordRpcState
 
 @Composable
 fun NowPlayingBars(
@@ -185,7 +186,7 @@ fun YTGridItem(
     val thumbnail =
         if (item is ArtistItem) {
             val cacheKey = item.id
-            val cached = AppState.artistIconCache[cacheKey]
+            val cached = DiscordRpcState.artistIconCache[cacheKey]
             cached ?: item.thumbnail
         } else {
             item.thumbnail
@@ -193,7 +194,7 @@ fun YTGridItem(
 
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
-            if (AppState.artistIconCache[item.id] == null) {
+            if (DiscordRpcState.artistIconCache[item.id] == null) {
                 AppState.fetchArtistIconOnDemand(item.id, item.title, AppState.artistIconSource)
             }
         }
@@ -527,7 +528,7 @@ fun YTListItem(
     val thumbnail =
         if (item is ArtistItem) {
             val cacheKey = item.id
-            val cached = AppState.artistIconCache[cacheKey]
+            val cached = DiscordRpcState.artistIconCache[cacheKey]
             cached ?: item.thumbnail
         } else {
             item.thumbnail
@@ -535,7 +536,7 @@ fun YTListItem(
 
     if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
         LaunchedEffect(item.id, AppState.artistIconSource) {
-            if (AppState.artistIconCache[item.id] == null) {
+            if (DiscordRpcState.artistIconCache[item.id] == null) {
                 AppState.fetchArtistIconOnDemand(item.id, item.title, AppState.artistIconSource)
             }
         }

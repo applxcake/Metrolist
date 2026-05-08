@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.DiscordRpcState
 
 private enum class IntegrationSection(
     val title: String,
@@ -280,18 +281,18 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 title = "Enable Rich Presence",
                 subtitle = "Share your current music on Discord",
                 icon = Icons.Outlined.Forum,
-                checked = AppState.discordRpcEnabled,
-                onCheckedChange = { AppState.toggleDiscordRpc(it) },
+                checked = DiscordRpcState.discordRpcEnabled,
+                onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                 colorScheme = colorScheme,
             )
 
-            if (AppState.discordRpcEnabled) {
+            if (DiscordRpcState.discordRpcEnabled) {
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     color = colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
 
-                var appIdInput by remember { mutableStateOf(AppState.discordRpcAppId) }
+                var appIdInput by remember { mutableStateOf(DiscordRpcState.discordRpcAppId) }
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                     Spacer(Modifier.height(6.dp))
@@ -303,13 +304,13 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                             value = appIdInput,
                             onValueChange = {
                                 appIdInput = it
-                                AppState.updateDiscordRpcAppId(it)
+                                DiscordRpcState.updateDiscordRpcAppId(it)
                             },
                             modifier = Modifier.weight(1f),
                             placeholder = { Text("Leave empty for default (Metrolist)") },
                             singleLine = true,
                         )
-                        Button(onClick = { AppState.applyDiscordRpcAppId() }) {
+                        Button(onClick = { DiscordRpcState.applyDiscordRpcAppId() }) {
                             Text("Apply")
                         }
                     }
@@ -339,8 +340,8 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         activityTypes.forEach { (key, label) ->
                             FilterChip(
-                                selected = AppState.discordRpcActivityType == key,
-                                onClick = { AppState.updateDiscordRpcActivityType(key) },
+                                selected = DiscordRpcState.discordRpcActivityType == key,
+                                onClick = { DiscordRpcState.updateDiscordRpcActivityType(key) },
                                 label = { Text(label) },
                             )
                         }
@@ -355,36 +356,36 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                 SettingsToggle(
                     title = "Show artist icons",
                     subtitle = "Display artist profile pictures in Discord status",
-                    checked = AppState.discordRpcShowArtistIcon,
-                    onCheckedChange = { AppState.toggleDiscordRpcShowArtistIcon(it) },
+                    checked = DiscordRpcState.discordRpcShowArtistIcon,
+                    onCheckedChange = { DiscordRpcState.toggleDiscordRpcShowArtistIcon(it) },
                     colorScheme = colorScheme,
                 )
 
                 SettingsToggle(
                     title = "Show when paused",
                     subtitle = "Keep your status visible even when music is not playing",
-                    checked = AppState.discordRpcShowIdle,
-                    onCheckedChange = { AppState.toggleDiscordRpcShowIdle(it) },
+                    checked = DiscordRpcState.discordRpcShowIdle,
+                    onCheckedChange = { DiscordRpcState.toggleDiscordRpcShowIdle(it) },
                     colorScheme = colorScheme,
                 )
 
                 SettingsToggle(
                     title = "Show Details",
                     subtitle = "Show song title as primary status",
-                    checked = AppState.discordRpcUseDetails,
-                    onCheckedChange = { AppState.toggleDiscordRpcUseDetails(it) },
+                    checked = DiscordRpcState.discordRpcUseDetails,
+                    onCheckedChange = { DiscordRpcState.toggleDiscordRpcUseDetails(it) },
                     colorScheme = colorScheme,
                 )
 
                 SettingsToggle(
                     title = "Show Buttons",
                     subtitle = "Show clickable buttons in your Discord profile",
-                    checked = AppState.discordRpcShowButtons,
-                    onCheckedChange = { AppState.toggleDiscordRpcShowButtons(it) },
+                    checked = DiscordRpcState.discordRpcShowButtons,
+                    onCheckedChange = { DiscordRpcState.toggleDiscordRpcShowButtons(it) },
                     colorScheme = colorScheme,
                 )
 
-                if (AppState.discordRpcShowButtons) {
+                if (DiscordRpcState.discordRpcShowButtons) {
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -392,12 +393,12 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
 
                     DiscordButtonConfig(
                         number = 1,
-                        visible = AppState.discordRpcButton1Visible,
-                        onVisibleChange = { AppState.toggleDiscordRpcButton1Visible(it) },
-                        label = AppState.discordRpcButton1Text,
-                        onLabelChange = { AppState.updateDiscordRpcButton1Text(it) },
-                        url = AppState.discordRpcButton1Url,
-                        onUrlChange = { AppState.updateDiscordRpcButton1Url(it) },
+                        visible = DiscordRpcState.discordRpcButton1Visible,
+                        onVisibleChange = { DiscordRpcState.toggleDiscordRpcButton1Visible(it) },
+                        label = DiscordRpcState.discordRpcButton1Text,
+                        onLabelChange = { DiscordRpcState.updateDiscordRpcButton1Text(it) },
+                        url = DiscordRpcState.discordRpcButton1Url,
+                        onUrlChange = { DiscordRpcState.updateDiscordRpcButton1Url(it) },
                         colorScheme = colorScheme,
                     )
 
@@ -408,12 +409,12 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
 
                     DiscordButtonConfig(
                         number = 2,
-                        visible = AppState.discordRpcButton2Visible,
-                        onVisibleChange = { AppState.toggleDiscordRpcButton2Visible(it) },
-                        label = AppState.discordRpcButton2Text,
-                        onLabelChange = { AppState.updateDiscordRpcButton2Text(it) },
-                        url = AppState.discordRpcButton2Url,
-                        onUrlChange = { AppState.updateDiscordRpcButton2Url(it) },
+                        visible = DiscordRpcState.discordRpcButton2Visible,
+                        onVisibleChange = { DiscordRpcState.toggleDiscordRpcButton2Visible(it) },
+                        label = DiscordRpcState.discordRpcButton2Text,
+                        onLabelChange = { DiscordRpcState.updateDiscordRpcButton2Text(it) },
+                        url = DiscordRpcState.discordRpcButton2Url,
+                        onUrlChange = { DiscordRpcState.updateDiscordRpcButton2Url(it) },
                         colorScheme = colorScheme,
                     )
 

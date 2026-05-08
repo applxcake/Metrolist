@@ -14,6 +14,7 @@ import dev.firstdark.rpc.enums.ActivityType
 import dev.firstdark.rpc.handlers.RPCEventHandler
 import dev.firstdark.rpc.models.DiscordRichPresence
 import dev.firstdark.rpc.models.User
+import com.metrolist.composeApp.state.DiscordRpcState
 
 object DiscordRPCManager {
     private const val DEFAULT_CLIENT_ID = "1481169442346893362"
@@ -39,7 +40,7 @@ object DiscordRPCManager {
         }
 
     fun init() {
-        val clientId = AppState.discordRpcAppId.ifBlank { DEFAULT_CLIENT_ID }
+        val clientId = DiscordRpcState.discordRpcAppId.ifBlank { DEFAULT_CLIENT_ID }
         if (initialized && currentClientId == clientId) return
         currentClientId = clientId
         try {
@@ -84,7 +85,7 @@ object DiscordRPCManager {
             if (!initialized) return
         }
 
-        if (song == null || (!isPlaying && !AppState.discordRpcShowIdle)) {
+        if (song == null || (!isPlaying && !DiscordRpcState.discordRpcShowIdle)) {
             clear()
             return
         }
@@ -121,7 +122,7 @@ object DiscordRPCManager {
             val firstArtist = song.artists.firstOrNull()
 
             val actType =
-                when (AppState.discordRpcActivityType) {
+                when (DiscordRpcState.discordRpcActivityType) {
                     "PLAYING" -> ActivityType.PLAYING
                     "WATCHING" -> ActivityType.WATCHING
                     "COMPETING" -> ActivityType.COMPETING
@@ -161,17 +162,17 @@ object DiscordRPCManager {
                 }
             }
 
-            if (AppState.discordRpcShowButtons) {
+            if (DiscordRpcState.discordRpcShowButtons) {
                 val buttons = mutableListOf<DiscordRichPresence.RPCButton>()
 
-                if (AppState.discordRpcButton1Visible) {
+                if (DiscordRpcState.discordRpcButton1Visible) {
                     val label =
-                        AppState.discordRpcButton1Text
+                        DiscordRpcState.discordRpcButton1Text
                             .replace("{song_name}", song.title)
                             .replace("{artist_name}", artistName)
                             .replace("{album_name}", albumName ?: "")
                     val url =
-                        AppState.discordRpcButton1Url
+                        DiscordRpcState.discordRpcButton1Url
                             .replace("{video_id}", song.id)
                             .replace("{song_name}", song.title)
                             .replace("{artist_name}", artistName)
@@ -181,14 +182,14 @@ object DiscordRPCManager {
                     }
                 }
 
-                if (AppState.discordRpcButton2Visible) {
+                if (DiscordRpcState.discordRpcButton2Visible) {
                     val label =
-                        AppState.discordRpcButton2Text
+                        DiscordRpcState.discordRpcButton2Text
                             .replace("{song_name}", song.title)
                             .replace("{artist_name}", artistName)
                             .replace("{album_name}", albumName ?: "")
                     val url =
-                        AppState.discordRpcButton2Url
+                        DiscordRpcState.discordRpcButton2Url
                             .replace("{video_id}", song.id)
                             .replace("{song_name}", song.title)
                             .replace("{artist_name}", artistName)
