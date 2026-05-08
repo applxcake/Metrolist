@@ -33,23 +33,23 @@ object PlayerState {
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
-    var volume by mutableStateOf(AppSettings.settings.getFloat("PLAYER_VOLUME", 0.7f))
-    var crossfadeEnabled by mutableStateOf(AppSettings.settings.getBoolean("CROSSFADE_ENABLED", false))
-    var crossfadeDuration by mutableStateOf(AppSettings.settings.getFloat("CROSSFADE_DURATION", 5f))
+    var volume by SettingsState::volume
+    var crossfadeEnabled by SettingsState::crossfadeEnabled
+    var crossfadeDuration by SettingsState::crossfadeDuration
     internal var crossfadeOutJob: Job? = null
     internal var crossfadeInJob: Job? = null
     internal var crossfadeOutTriggered = false
 
-    var isExpanded by mutableStateOf(AppSettings.settings.getBoolean("PLAYER_EXPANDED", false))
-    var shuffleEnabled by mutableStateOf(AppSettings.settings.getBoolean("SHUFFLE_ENABLED", false))
+    var isExpanded by SettingsState::isExpanded
+    var shuffleEnabled by SettingsState::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     internal var recommendationPool: List<SongItem> = emptyList()
     internal var recommendationCursor = 0
     internal val queuedSongIds = linkedSetOf<String>()
 
-    var swapPlayerControls by mutableStateOf(AppSettings.settings.getBoolean("SWAP_PLAYER_CONTROLS", false))
-    var animatedGradient by mutableStateOf(AppSettings.settings.getBoolean("ANIMATED_GRADIENT", true))
+    var swapPlayerControls by SettingsState::swapPlayerControls
+    var animatedGradient by SettingsState::animatedGradient
 
     // Liked songs
     var likedSongs by mutableStateOf(loadLikedSongs())
@@ -116,14 +116,14 @@ object PlayerState {
     internal val YOUTUBE_SYNC_INTERVAL_MS = 5_000L
 
     // Miniplayer
-    var showMiniplayer by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MINIPLAYER", false))
-    var miniplayerNightMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_NIGHT_MODE", false))
-    var miniplayerFocusMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_FOCUS_MODE", false))
+    var showMiniplayer by SettingsState::showMiniplayer
+    var miniplayerNightMode by SettingsState::miniplayerNightMode
+    var miniplayerFocusMode by SettingsState::miniplayerFocusMode
 
     fun toggleShuffle() {
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
-        AppSettings.settings.putBoolean("SHUFFLE_ENABLED", shuffleEnabled)
+        SettingsState.toggleShuffle(shuffleEnabled)
     }
 
     fun cycleRepeatMode() {
@@ -138,12 +138,12 @@ object PlayerState {
     fun setVolumeLevel(level: Float) {
         volume = level
         player.setVolume((level * 100).toInt())
-        AppSettings.settings.putFloat("PLAYER_VOLUME", level)
+        SettingsState.updateVolume(level)
     }
 
     fun toggleCrossfade(enabled: Boolean) {
         crossfadeEnabled = enabled
-        AppSettings.settings.putBoolean("CROSSFADE_ENABLED", enabled)
+        SettingsState.updateCrossfade(enabled)
         if (!enabled) {
             crossfadeOutJob?.cancel()
             crossfadeInJob?.cancel()
@@ -154,7 +154,7 @@ object PlayerState {
 
     fun updateCrossfadeDuration(seconds: Float) {
         crossfadeDuration = seconds
-        AppSettings.settings.putFloat("CROSSFADE_DURATION", seconds)
+        SettingsState.updateCrossfadeDuration(seconds)
     }
 
     internal fun triggerCrossfadeOut(remainingMs: Long) {
@@ -194,11 +194,11 @@ object PlayerState {
 
     fun toggleSwapPlayerControls(enabled: Boolean) {
         swapPlayerControls = enabled
-        AppSettings.settings.putBoolean("SWAP_PLAYER_CONTROLS", enabled)
+        SettingsState.toggleSwapPlayerControls(enabled)
     }
 
     fun toggleAnimatedGradient(enabled: Boolean) {
         animatedGradient = enabled
-        AppSettings.settings.putBoolean("ANIMATED_GRADIENT", enabled)
+        SettingsState.toggleAnimatedGradient(enabled)
     }
 }

@@ -24,6 +24,13 @@ object SettingsState {
     )
     var useRoundedRectPlayButton by mutableStateOf(AppSettings.settings.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
 
+    var songCacheEnabled by mutableStateOf(AppSettings.settings.getBoolean("SONG_CACHE_ENABLED", true))
+
+    fun toggleSongCache(enabled: Boolean) {
+        songCacheEnabled = enabled
+        AppSettings.settings.putBoolean("SONG_CACHE_ENABLED", enabled)
+    }
+
     var appLayout by mutableStateOf(
         when (AppSettings.settings.getString("APP_LAYOUT", "EXPRESS")) {
             "COMFORTABLE" -> AppLayout.COMFORTABLE
@@ -210,6 +217,68 @@ object SettingsState {
 
     // Default open tab
     var defaultOpenTab by mutableStateOf(AppSettings.settings.getString("DEFAULT_OPEN_TAB", "home"))
+
+    // Player State Settings
+    var volume by mutableStateOf(AppSettings.settings.getFloat("PLAYER_VOLUME", 0.7f))
+    var crossfadeEnabled by mutableStateOf(AppSettings.settings.getBoolean("CROSSFADE_ENABLED", false))
+    var crossfadeDuration by mutableStateOf(AppSettings.settings.getFloat("CROSSFADE_DURATION", 5f))
+    var isExpanded by mutableStateOf(AppSettings.settings.getBoolean("PLAYER_EXPANDED", false))
+    var shuffleEnabled by mutableStateOf(AppSettings.settings.getBoolean("SHUFFLE_ENABLED", false))
+    var swapPlayerControls by mutableStateOf(AppSettings.settings.getBoolean("SWAP_PLAYER_CONTROLS", false))
+    var animatedGradient by mutableStateOf(AppSettings.settings.getBoolean("ANIMATED_GRADIENT", true))
+    var showMiniplayer by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MINIPLAYER", false))
+    var miniplayerNightMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_NIGHT_MODE", false))
+    var miniplayerFocusMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_FOCUS_MODE", false))
+
+    fun updateVolume(level: Float) {
+        volume = level
+        AppSettings.settings.putFloat("PLAYER_VOLUME", level)
+    }
+
+    fun updateCrossfade(enabled: Boolean) {
+        crossfadeEnabled = enabled
+        AppSettings.settings.putBoolean("CROSSFADE_ENABLED", enabled)
+    }
+
+    fun updateCrossfadeDuration(seconds: Float) {
+        crossfadeDuration = seconds
+        AppSettings.settings.putFloat("CROSSFADE_DURATION", seconds)
+    }
+
+    fun toggleShuffle(enabled: Boolean) {
+        shuffleEnabled = enabled
+        AppSettings.settings.putBoolean("SHUFFLE_ENABLED", enabled)
+    }
+
+    fun toggleSwapPlayerControls(enabled: Boolean) {
+        swapPlayerControls = enabled
+        AppSettings.settings.putBoolean("SWAP_PLAYER_CONTROLS", enabled)
+    }
+
+    fun toggleAnimatedGradient(enabled: Boolean) {
+        animatedGradient = enabled
+        AppSettings.settings.putBoolean("ANIMATED_GRADIENT", enabled)
+    }
+
+    fun updateShowMiniplayer(enabled: Boolean) {
+        showMiniplayer = enabled
+        AppSettings.settings.putBoolean("SHOW_MINIPLAYER", enabled)
+    }
+
+    fun updateMiniplayerNightMode(enabled: Boolean) {
+        miniplayerNightMode = enabled
+        AppSettings.settings.putBoolean("MINIPLAYER_NIGHT_MODE", enabled)
+    }
+
+    fun updateMiniplayerFocusMode(enabled: Boolean) {
+        miniplayerFocusMode = enabled
+        AppSettings.settings.putBoolean("MINIPLAYER_FOCUS_MODE", enabled)
+    }
+
+    fun updateIsExpanded(expanded: Boolean) {
+        isExpanded = expanded
+        AppSettings.settings.putBoolean("PLAYER_EXPANDED", expanded)
+    }
 
     fun updateFloatingPlayerMode(enabled: Boolean) {
         isFloatingPlayer = enabled

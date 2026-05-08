@@ -5,7 +5,7 @@
 
 package com.metrolist.composeApp.ui.screens.settings
 
-import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.composeApp.state.SettingsState
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -91,20 +91,20 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Enable high refresh rate",
                 subtitle = "Higher refresh rates provide smoother visual experience",
-                checked = AppState.enableHighRefreshRate,
-                onCheckedChange = { AppState.toggleHighRefreshRate(it) },
+                checked = SettingsState.enableHighRefreshRate,
+                onCheckedChange = { SettingsState.toggleHighRefreshRate(it) },
                 colorScheme = colorScheme,
             )
 
             // Only show dynamic theme when using default color
             val isUsingDefaultColor =
-                AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
+                SettingsState.selectedThemeColor == DefaultThemeColor.value.toLong()
             if (isUsingDefaultColor) {
                 SettingsToggle(
                     title = "Enable dynamic theme",
                     subtitle = "Uses colors from album artwork and system accent color",
-                    checked = AppState.dynamicTheme,
-                    onCheckedChange = { AppState.toggleDynamicTheme(it) },
+                    checked = SettingsState.dynamicTheme,
+                    onCheckedChange = { SettingsState.toggleDynamicTheme(it) },
                     colorScheme = colorScheme,
                 )
             }
@@ -136,7 +136,7 @@ fun AppearanceSettingsScreen(
             SettingsActionRow(
                 title = "App Layout",
                 subtitle =
-                    when (AppState.appLayout) {
+                    when (SettingsState.appLayout) {
                         AppLayout.EXPRESS -> "Canvas - Clean foundation"
                         AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
                         AppLayout.FOCUSED -> "Stage - Performance focused"
@@ -157,16 +157,16 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hide album artwork in the player interface",
-                checked = AppState.hidePlayerThumbnail,
-                onCheckedChange = { AppState.toggleHidePlayerThumbnail(it) },
+                checked = SettingsState.hidePlayerThumbnail,
+                onCheckedChange = { SettingsState.toggleHidePlayerThumbnail(it) },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crop album artwork to fit player interface",
-                checked = AppState.cropAlbumArt,
-                onCheckedChange = { AppState.toggleCropAlbumArt(it) },
+                checked = SettingsState.cropAlbumArt,
+                onCheckedChange = { SettingsState.toggleCropAlbumArt(it) },
                 colorScheme = colorScheme,
             )
 
@@ -180,7 +180,7 @@ fun AppearanceSettingsScreen(
             SettingsActionRow(
                 title = "Player background style",
                 subtitle =
-                    when (AppState.playerBackgroundStyle) {
+                    when (SettingsState.playerBackgroundStyle) {
                         com.metrolist.composeApp.constants.PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
                         com.metrolist.composeApp.constants.PlayerBackgroundStyle.GRADIENT -> "Gradient"
                         com.metrolist.composeApp.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
@@ -192,8 +192,8 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
-                checked = PlayerState.swapPlayerControls,
-                onCheckedChange = { PlayerState.toggleSwapPlayerControls(it) },
+                checked = SettingsState.swapPlayerControls,
+                onCheckedChange = { SettingsState.toggleSwapPlayerControls(it) },
                 colorScheme = colorScheme,
             )
         }
@@ -204,7 +204,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showLayoutDialog = false },
                 onLayoutSelected = { layout ->
-                    AppState.updateAppLayout(layout)
+                    SettingsState.updateAppLayout(layout)
                     UiState.showLayoutDialog = false
                 },
             )
@@ -216,7 +216,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showSliderStyleDialog = false },
                 onStyleSelected = { style ->
-                    AppState.updateSliderStyle(style)
+                    SettingsState.updateSliderStyle(style)
                     UiState.showSliderStyleDialog = false
                 },
             )
@@ -228,7 +228,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
                 onStyleSelected = { style ->
-                    AppState.playerBackgroundStyle = style
+                    SettingsState.playerBackgroundStyle = style
                     UiState.showPlayerBackgroundStyleDialog = false
                 },
             )
@@ -272,32 +272,32 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
             ) {
                 ThemeModeButton(
                     mode = ThemeMode.AUTO,
-                    isSelected = AppState.themeMode == ThemeMode.AUTO,
+                    isSelected = SettingsState.themeMode == ThemeMode.AUTO,
                     colorScheme = colorScheme,
-                    onClick = { AppState.updateThemeMode(ThemeMode.AUTO) },
+                    onClick = { SettingsState.updateThemeMode(ThemeMode.AUTO) },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.LIGHT,
-                    isSelected = AppState.themeMode == ThemeMode.LIGHT,
+                    isSelected = SettingsState.themeMode == ThemeMode.LIGHT,
                     colorScheme = colorScheme,
-                    onClick = { AppState.updateThemeMode(ThemeMode.LIGHT) },
+                    onClick = { SettingsState.updateThemeMode(ThemeMode.LIGHT) },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.DARK,
-                    isSelected = AppState.themeMode == ThemeMode.DARK && !AppState.pureBlack,
+                    isSelected = SettingsState.themeMode == ThemeMode.DARK && !SettingsState.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        AppState.updateThemeMode(ThemeMode.DARK)
-                        AppState.togglePureBlack(false)
+                        SettingsState.updateThemeMode(ThemeMode.DARK)
+                        SettingsState.togglePureBlack(false)
                     },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.PURE_BLACK,
-                    isSelected = AppState.pureBlack,
+                    isSelected = SettingsState.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        AppState.updateThemeMode(ThemeMode.DARK)
-                        AppState.togglePureBlack(true)
+                        SettingsState.updateThemeMode(ThemeMode.DARK)
+                        SettingsState.togglePureBlack(true)
                     },
                 )
             }
@@ -349,18 +349,18 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                             color = color,
                             isSelected =
                                 if (name == "Dynamic") {
-                                    AppState.selectedThemeColor == DefaultThemeColor.value.toLong()
+                                    SettingsState.selectedThemeColor == DefaultThemeColor.value.toLong()
                                 } else {
-                                    AppState.selectedThemeColor == color.value.toLong()
+                                    SettingsState.selectedThemeColor == color.value.toLong()
                                 },
                             colorScheme = colorScheme,
                             onClick = {
                                 if (name == "Dynamic") {
-                                    AppState.setSelectedThemeColor(DefaultThemeColor.value)
-                                    AppState.toggleDynamicTheme(true)
+                                    SettingsState.setSelectedThemeColor(DefaultThemeColor.value)
+                                    SettingsState.toggleDynamicTheme(true)
                                 } else {
-                                    AppState.setSelectedThemeColor(color.value)
-                                    AppState.toggleDynamicTheme(false)
+                                    SettingsState.setSelectedThemeColor(color.value)
+                                    SettingsState.toggleDynamicTheme(false)
                                 }
                             },
                         )
@@ -569,7 +569,7 @@ fun AppLayoutDialog(
                                 .fillMaxWidth()
                                 .clickable { onLayoutSelected(layout) }
                                 .background(
-                                    if (AppState.appLayout == layout) {
+                                    if (SettingsState.appLayout == layout) {
                                         colorScheme.secondaryContainer.copy(alpha = 0.5f)
                                     } else {
                                         colorScheme.surface
@@ -583,7 +583,7 @@ fun AppLayoutDialog(
                             name,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight =
-                                if (AppState.appLayout == layout) FontWeight.SemiBold
+                                if (SettingsState.appLayout == layout) FontWeight.SemiBold
                                 else FontWeight.Normal,
                             color = colorScheme.onSurface,
                         )

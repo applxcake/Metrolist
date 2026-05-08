@@ -130,36 +130,21 @@ object AppState {
 
     val librarySections get() = HomeState.librarySections
 
-    var isFloatingPlayer by mutableStateOf(AppSettings.settings.getBoolean("FLOATING_PLAYER", false))
-    var sliderStyleState by mutableStateOf(
-        runCatching {
-            SliderStyle.valueOf(AppSettings.settings.getString("SLIDER_STYLE", SliderStyle.DEFAULT.name))
-        }.getOrDefault(SliderStyle.DEFAULT),
-    )
-    var useRoundedRectPlayButton by mutableStateOf(AppSettings.settings.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
-
+    var isFloatingPlayer by SettingsState::isFloatingPlayer
+    var sliderStyleState by SettingsState::sliderStyleState
+    var useRoundedRectPlayButton by SettingsState::useRoundedRectPlayButton
 
     fun toggleSongCache(enabled: Boolean) {
-        songCacheEnabled = enabled
-        AppSettings.settings.putBoolean("SONG_CACHE_ENABLED", enabled)
+        SettingsState.toggleSongCache(enabled)
     }
 
-
-    var songCacheEnabled by mutableStateOf(AppSettings.settings.getBoolean("SONG_CACHE_ENABLED", true))
+    var songCacheEnabled by SettingsState::songCacheEnabled
 
     // --- Material 3 Expressive Layout ---
-    var appLayout by mutableStateOf(
-        when (AppSettings.settings.getString("APP_LAYOUT", "EXPRESS")) {
-            "COMFORTABLE" -> AppLayout.COMFORTABLE
-            "FOCUSED" -> AppLayout.FOCUSED
-            "DYNAMIC" -> AppLayout.DYNAMIC
-            else -> AppLayout.EXPRESS
-        },
-    )
+    var appLayout by SettingsState::appLayout
 
     fun updateAppLayout(layout: AppLayout) {
-        appLayout = layout
-        AppSettings.settings.putString("APP_LAYOUT", layout.name)
+        SettingsState.updateAppLayout(layout)
     }
 
     /** Animated album-color gradient layer (Compose) - disabled for now. */
@@ -172,11 +157,10 @@ object AppState {
     fun mainShellContentAlpha(): Float = 1f
 
     // Persistent side drawer toggle
-    var persistentSideDrawer by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_SIDE_DRAWER", false))
+    var persistentSideDrawer by SettingsState::persistentSideDrawer
 
     fun togglePersistentSideDrawer(enabled: Boolean) {
-        persistentSideDrawer = enabled
-        AppSettings.settings.putBoolean("PERSISTENT_SIDE_DRAWER", enabled)
+        SettingsState.togglePersistentSideDrawer(enabled)
     }
 
     val currentLyrics get() = LyricsState.currentLyrics
@@ -488,104 +472,54 @@ object AppState {
     }
 
     // Theme Settings
-    var pureBlack by mutableStateOf(AppSettings.settings.getBoolean("PURE_BLACK", false))
-    var autoNightMode by mutableStateOf(AppSettings.settings.getBoolean("AUTO_NIGHT_MODE", false))
+    var pureBlack by SettingsState::pureBlack
+    var autoNightMode by SettingsState::autoNightMode
 
     // Modern theme system (replaces pure black with proper dark/light/auto modes)
-    private var _themeMode by mutableStateOf(
-        when (AppSettings.settings.getString("THEME_MODE", "AUTO")) {
-            "LIGHT" -> ThemeMode.LIGHT
-            "DARK" -> ThemeMode.DARK
-            "PURE_BLACK" -> ThemeMode.DARK
-            else -> ThemeMode.AUTO
-        },
-    )
+    var themeMode by SettingsState::themeMode
 
-    // Set pureBlack based on saved theme mode
-    init {
-        if (AppSettings.settings.getString("THEME_MODE", "AUTO") == "PURE_BLACK") {
-            pureBlack = true
-        }
-    }
-
-    var themeMode: ThemeMode
-        get() = _themeMode
-        set(value) {
-            _themeMode = value
-            AppSettings.settings.putString("THEME_MODE", value.name)
-            // Update pureBlack based on theme mode
-            if (value == ThemeMode.PURE_BLACK) {
-                pureBlack = true
-            } else if (value == ThemeMode.DARK) {
-                pureBlack = false
-            }
-        }
-    var dynamicTheme by mutableStateOf(AppSettings.settings.getBoolean("DYNAMIC_THEME", true))
-    var selectedThemeColor by mutableStateOf(
-        AppSettings.settings.getLong("SELECTED_THEME_COLOR", DefaultThemeColor.value.toLong()),
-    )
+    var dynamicTheme by SettingsState::dynamicTheme
+    var selectedThemeColor by SettingsState::selectedThemeColor
 
     // Appearance Settings
-    var enableHighRefreshRate by mutableStateOf(AppSettings.settings.getBoolean("ENABLE_HIGH_REFRESH_RATE", true))
-    var newMiniPlayerDesign by mutableStateOf(AppSettings.settings.getBoolean("NEW_MINI_PLAYER_DESIGN", true))
-    var newPlayerDesign by mutableStateOf(AppSettings.settings.getBoolean("NEW_PLAYER_DESIGN", true))
-    var hidePlayerThumbnail by mutableStateOf(AppSettings.settings.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
-    var cropAlbumArt by mutableStateOf(AppSettings.settings.getBoolean("CROP_ALBUM_ART", false))
-    var playerBackgroundStyle: PlayerBackgroundStyle
-        get() =
-            PlayerBackgroundStyle.entries.getOrNull(AppSettings.settings.getInt("PLAYER_BACKGROUND_STYLE", 0))
-                ?: PlayerBackgroundStyle.BLURRED_ARTWORK
-        set(value) {
-            AppSettings.settings.putInt("PLAYER_BACKGROUND_STYLE", value.ordinal)
-        }
-    var useLoginForBrowse by mutableStateOf(AppSettings.settings.getBoolean("USE_LOGIN_FOR_BROWSE", true))
-    var ytmSync by mutableStateOf(AppSettings.settings.getBoolean("YTM_SYNC", true))
+    var enableHighRefreshRate by SettingsState::enableHighRefreshRate
+    var newMiniPlayerDesign by SettingsState::newMiniPlayerDesign
+    var newPlayerDesign by SettingsState::newPlayerDesign
+    var hidePlayerThumbnail by SettingsState::hidePlayerThumbnail
+    var cropAlbumArt by SettingsState::cropAlbumArt
+    var playerBackgroundStyle by SettingsState::playerBackgroundStyle
+    var useLoginForBrowse by SettingsState::useLoginForBrowse
+    var ytmSync by SettingsState::ytmSync
 
     // Content Settings
-    var hideExplicit by mutableStateOf(AppSettings.settings.getBoolean("HIDE_EXPLICIT", false))
-    var hideVideoSongs by mutableStateOf(AppSettings.settings.getBoolean("HIDE_VIDEO_SONGS", false))
-    var showArtistPhotos by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_PHOTOS", true))
+    var hideExplicit by SettingsState::hideExplicit
+    var hideVideoSongs by SettingsState::hideVideoSongs
+    var showArtistPhotos by SettingsState::showArtistPhotos
 
     // Library playlist visibility settings
-    var showLikedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LIKED_PLAYLIST", true))
-    var showDownloadedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_DOWNLOADED_PLAYLIST", true))
-    var showTopPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_TOP_PLAYLIST", true))
-    var showUploadedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_UPLOADED_PLAYLIST", true))
-    var showCachedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_CACHED_PLAYLIST", true))
+    var showLikedPlaylist by SettingsState::showLikedPlaylist
+    var showDownloadedPlaylist by SettingsState::showDownloadedPlaylist
+    var showTopPlaylist by SettingsState::showTopPlaylist
+    var showUploadedPlaylist by SettingsState::showUploadedPlaylist
+    var showCachedPlaylist by SettingsState::showCachedPlaylist
 
     // Home section configuration
-    var homeSectionOrder by mutableStateOf(
-        AppSettings.settings.getString("HOME_SECTION_ORDER", "")
-            .split(",")
-            .filter { it.isNotEmpty() }
-            .map { it.toIntOrNull() ?: 0 },
-    )
+    var homeSectionOrder by SettingsState::homeSectionOrder
 
-    // Dynamic section visibility - stores visibility by section title
-    private val sectionVisibilityPrefs: Map<String, Boolean> =
-        AppSettings.settings.getString("HOME_SECTION_VISIBILITY", "")
-            .split(",")
-            .filter { it.contains(":") }
-            .associate<String, String, Boolean> { entry ->
-                val parts = entry.split(":", limit = 2)
-                parts[0] to (parts.getOrNull(1) == "true")
-            }
-
-    var homeSectionVisibility by mutableStateOf<MutableMap<String, Boolean>>(sectionVisibilityPrefs.toMutableMap())
-    var showMixedForYou by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MIXED_FOR_YOU", true))
-    var showListenAgain by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LISTEN_AGAIN", true))
-    var showRecentlyPlayed by mutableStateOf(AppSettings.settings.getBoolean("SHOW_RECENTLY_PLAYED", true))
-    var showQuickPicks by mutableStateOf(AppSettings.settings.getBoolean("SHOW_QUICK_PICKS", true))
-    var showCharts by mutableStateOf(AppSettings.settings.getBoolean("SHOW_CHARTS", true))
-    var showNewReleases by mutableStateOf(AppSettings.settings.getBoolean("SHOW_NEW_RELEASES", true))
-    var showMadeForYou by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MADE_FOR_YOU", true))
-    var showSimilarTo by mutableStateOf(AppSettings.settings.getBoolean("SHOW_SIMILAR_TO", true))
-    var showTrendingMusic by mutableStateOf(AppSettings.settings.getBoolean("SHOW_TRENDING_MUSIC", true))
+    var homeSectionVisibility by SettingsState::homeSectionVisibility
+    var showMixedForYou by SettingsState::showMixedForYou
+    var showListenAgain by SettingsState::showListenAgain
+    var showRecentlyPlayed by SettingsState::showRecentlyPlayed
+    var showQuickPicks by SettingsState::showQuickPicks
+    var showCharts by SettingsState::showCharts
+    var showNewReleases by SettingsState::showNewReleases
+    var showMadeForYou by SettingsState::showMadeForYou
+    var showSimilarTo by SettingsState::showSimilarTo
+    var showTrendingMusic by SettingsState::showTrendingMusic
 
     // Function to check if a home section should be shown based on its title
     fun shouldShowHomeSection(section: HomeSection): Boolean {
-        // Use dynamic visibility settings, default to true for new sections
-        return homeSectionVisibility.getOrDefault(section.title, true)
+        return SettingsState.shouldShowHomeSection(section)
     }
 
     // Function to toggle section visibility dynamically
@@ -593,104 +527,92 @@ object AppState {
         sectionTitle: String,
         visible: Boolean,
     ) {
-        homeSectionVisibility =
-            homeSectionVisibility.toMutableMap().apply {
-                this[sectionTitle] = visible
-            }
-        // Save to preferences
-        val serialized = homeSectionVisibility.map { "${it.key}:${it.value}" }.joinToString(",")
-        AppSettings.settings.putString("HOME_SECTION_VISIBILITY", serialized)
+        SettingsState.toggleHomeSectionVisibility(sectionTitle, visible)
     }
 
     // Content and language settings
-    var contentLanguage by mutableStateOf(AppSettings.settings.getString("CONTENT_LANGUAGE", "SYSTEM_DEFAULT"))
-    var contentCountry by mutableStateOf(AppSettings.settings.getString("CONTENT_COUNTRY", "SYSTEM_DEFAULT"))
-    var appLanguage by mutableStateOf(AppSettings.settings.getString("APP_LANGUAGE", "SYSTEM_DEFAULT"))
+    var contentLanguage by SettingsState::contentLanguage
+    var contentCountry by SettingsState::contentCountry
+    var appLanguage by SettingsState::appLanguage
 
     // Artist page display settings
-    var showArtistDescription by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_DESCRIPTION", true))
-    var showArtistSubscriberCount by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", true))
-    var showMonthlyListeners by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MONTHLY_LISTENERS", true))
+    var showArtistDescription by SettingsState::showArtistDescription
+    var showArtistSubscriberCount by SettingsState::showArtistSubscriberCount
+    var showMonthlyListeners by SettingsState::showMonthlyListeners
 
     // Proxy settings
-    var proxyEnabled by mutableStateOf(AppSettings.settings.getBoolean("PROXY_ENABLED", false))
-    var proxyUrl by mutableStateOf(AppSettings.settings.getString("PROXY_URL", "host:port"))
-    var proxyType by mutableStateOf(AppSettings.settings.getString("PROXY_TYPE", "HTTP"))
-    var proxyUsername by mutableStateOf(AppSettings.settings.getString("PROXY_USERNAME", "username"))
-    var proxyPassword by mutableStateOf(AppSettings.settings.getString("PROXY_PASSWORD", "password"))
+    var proxyEnabled by SettingsState::proxyEnabled
+    var proxyUrl by SettingsState::proxyUrl
+    var proxyType by SettingsState::proxyType
+    var proxyUsername by SettingsState::proxyUsername
+    var proxyPassword by SettingsState::proxyPassword
 
     // Home page settings
-    var randomizeHomeOrder by mutableStateOf(AppSettings.settings.getBoolean("RANDOMIZE_HOME_ORDER", true))
-    var topListLength by mutableStateOf(AppSettings.settings.getString("TOP_SIZE", "50").toFloatOrNull() ?: 50f)
-    var quickPicksMode by mutableStateOf(AppSettings.settings.getString("QUICK_PICKS_MODE", "QUICK_PICKS"))
+    var randomizeHomeOrder by SettingsState::randomizeHomeOrder
+    var topListLength by SettingsState::topListLength
+    var quickPicksMode by SettingsState::quickPicksMode
 
     // Player Settings
-    var audioQuality by mutableStateOf(AppSettings.settings.getString("AUDIO_QUALITY", "AUTO"))
-    var audioOffload by mutableStateOf(AppSettings.settings.getBoolean("AUDIO_OFFLOAD", false))
-    var seekExtraSeconds by mutableStateOf(AppSettings.settings.getBoolean("SEEK_EXTRA_SECONDS", false))
-    var pauseOnMute by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_ON_MUTE", false))
-    var resumeOnBluetoothConnect by mutableStateOf(AppSettings.settings.getBoolean("RESUME_ON_BLUETOOTH_CONNECT", false))
-    var keepScreenOn by mutableStateOf(AppSettings.settings.getBoolean("KEEP_SCREEN_ON", false))
+    var audioQuality by SettingsState::audioQuality
+    var audioOffload by SettingsState::audioOffload
+    var seekExtraSeconds by SettingsState::seekExtraSeconds
+    var pauseOnMute by SettingsState::pauseOnMute
+    var resumeOnBluetoothConnect by SettingsState::resumeOnBluetoothConnect
+    var keepScreenOn by SettingsState::keepScreenOn
 
     // Appearance Settings
-    var miniPlayerOutline by mutableStateOf(AppSettings.settings.getBoolean("MINI_PLAYER_OUTLINE", false))
-    var squigglySlider by mutableStateOf(AppSettings.settings.getBoolean("SQUIGGLY_SLIDER", false))
-    var sliderStyle by mutableStateOf(SliderStyle.valueOf(AppSettings.settings.getString("SLIDER_STYLE", "DEFAULT")))
+    var miniPlayerOutline by SettingsState::miniPlayerOutline
+    var squigglySlider by SettingsState::squigglySlider
+    var sliderStyle by SettingsState::sliderStyle
 
     // Developer & Updates
-    var developerMode by mutableStateOf(AppSettings.settings.getBoolean("DEVELOPER_MODE", false))
-    var checkForUpdates by mutableStateOf(AppSettings.settings.getBoolean("CHECK_FOR_UPDATES", true))
+    var developerMode by SettingsState::developerMode
+    var checkForUpdates by SettingsState::checkForUpdates
 
     // UI Navigation States
 
     // Player Behavior Settings
-    var persistentQueue by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_QUEUE", true))
-    var persistentShuffleAcrossQueues by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", false))
-    var rememberShuffleAndRepeat by mutableStateOf(AppSettings.settings.getBoolean("REMEMBER_SHUFFLE_AND_REPEAT", false))
-    var swipeToSong by mutableStateOf(AppSettings.settings.getBoolean("SWIPE_TO_SONG", false))
-    var swipeToRemoveSong by mutableStateOf(AppSettings.settings.getBoolean("SWIPE_TO_REMOVE_SONG", false))
-    var showLyrics by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LYRICS", false))
+    var persistentQueue by SettingsState::persistentQueue
+    var persistentShuffleAcrossQueues by SettingsState::persistentShuffleAcrossQueues
+    var rememberShuffleAndRepeat by SettingsState::rememberShuffleAndRepeat
+    var swipeToSong by SettingsState::swipeToSong
+    var swipeToRemoveSong by SettingsState::swipeToRemoveSong
+    var showLyrics by SettingsState::showLyrics
 
     // Lyrics Animation Settings (matching Android app)
-    var lyricsAnimationStyle by mutableStateOf(
-        AppSettings.settings.getString("LYRICS_ANIMATION_STYLE", "APPLE"),
-    )
-    var lyricsGlowEffect by mutableStateOf(AppSettings.settings.getBoolean("LYRICS_GLOW_EFFECT", false))
-    var lyricsTextSize by mutableStateOf(AppSettings.settings.getFloat("LYRICS_TEXT_SIZE", 24f).takeIf { it > 0 } ?: 24f)
-    var lyricsLineSpacing by mutableStateOf(AppSettings.settings.getFloat("LYRICS_LINE_SPACING", 1.3f).takeIf { it > 0 } ?: 1.3f)
-    var lyricsClickToSeek by mutableStateOf(AppSettings.settings.getBoolean("LYRICS_CLICK_TO_SEEK", true))
+    var lyricsAnimationStyle by SettingsState::lyricsAnimationStyle
+    var lyricsGlowEffect by SettingsState::lyricsGlowEffect
+    var lyricsTextSize by SettingsState::lyricsTextSize
+    var lyricsLineSpacing by SettingsState::lyricsLineSpacing
+    var lyricsClickToSeek by SettingsState::lyricsClickToSeek
 
     fun updateLyricsAnimationStyle(style: String) {
-        lyricsAnimationStyle = style
-        AppSettings.settings.putString("LYRICS_ANIMATION_STYLE", style)
+        SettingsState.updateLyricsAnimationStyle(style)
     }
 
     fun updateLyricsGlowEffect(enabled: Boolean) {
-        lyricsGlowEffect = enabled
-        AppSettings.settings.putBoolean("LYRICS_GLOW_EFFECT", enabled)
+        SettingsState.updateLyricsGlowEffect(enabled)
     }
 
     fun updateLyricsTextSize(size: Float) {
-        lyricsTextSize = size
-        AppSettings.settings.putFloat("LYRICS_TEXT_SIZE", size)
+        SettingsState.updateLyricsTextSize(size)
     }
 
     fun updateLyricsLineSpacing(spacing: Float) {
-        lyricsLineSpacing = spacing
-        AppSettings.settings.putFloat("LYRICS_LINE_SPACING", spacing)
+        SettingsState.updateLyricsLineSpacing(spacing)
     }
 
     // Integration Settings
-    var lastFmUsername by mutableStateOf(AppSettings.settings.getString("LASTFM_USERNAME", ""))
+    var lastFmUsername by SettingsState::lastFmUsername
 
     // Privacy Settings
-    var pauseListenHistory by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_LISTEN_HISTORY", false))
-    var pauseSearchHistory by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_SEARCH_HISTORY", false))
-    var syncHistoryToYouTube by mutableStateOf(AppSettings.settings.getBoolean("SYNC_HISTORY_TO_YOUTUBE", false))
-    var historyDuration by mutableStateOf(AppSettings.settings.getFloat("HISTORY_DURATION", 30f))
+    var pauseListenHistory by SettingsState::pauseListenHistory
+    var pauseSearchHistory by SettingsState::pauseSearchHistory
+    var syncHistoryToYouTube by SettingsState::syncHistoryToYouTube
+    var historyDuration by SettingsState::historyDuration
 
     // Default open tab (nav item ID)
-    var defaultOpenTab by mutableStateOf(AppSettings.settings.getString("DEFAULT_OPEN_TAB", "home"))
+    var defaultOpenTab by SettingsState::defaultOpenTab
 
     // Local playlist nav ("top50", "downloaded", "cached", "uploaded")
     var selectedLocalPlaylist: String? by mutableStateOf(null)
@@ -1257,251 +1179,146 @@ object AppState {
 
 
     fun updateFloatingPlayerMode(enabled: Boolean) {
-        isFloatingPlayer = enabled
-        AppSettings.settings.putBoolean("FLOATING_PLAYER", enabled)
+        SettingsState.updateFloatingPlayerMode(enabled)
     }
 
     fun updateSliderStyle(style: SliderStyle) {
-        sliderStyle = style
-        sliderStyleState = style
-        AppSettings.settings.putString("SLIDER_STYLE", style.name)
+        SettingsState.updateSliderStyle(style)
     }
 
     fun toggleRoundedRectPlayButton(enabled: Boolean) {
-        useRoundedRectPlayButton = enabled
-        AppSettings.settings.putBoolean("ROUNDED_RECT_PLAY_BUTTON", enabled)
+        SettingsState.toggleRoundedRectPlayButton(enabled)
     }
 
-
     fun togglePureBlack(enabled: Boolean) {
-        pureBlack = enabled
-        AppSettings.settings.putBoolean("PURE_BLACK", enabled)
-        // Update theme mode based on pure black setting
-        if (enabled) {
-            _themeMode = ThemeMode.DARK
-            AppSettings.settings.putString("THEME_MODE", "PURE_BLACK")
-        } else if (themeMode == ThemeMode.DARK) {
-            _themeMode = ThemeMode.DARK
-            AppSettings.settings.putString("THEME_MODE", "DARK")
-        }
+        SettingsState.togglePureBlack(enabled)
     }
 
     fun toggleAutoNightMode(enabled: Boolean) {
-        autoNightMode = enabled
-        AppSettings.settings.putBoolean("AUTO_NIGHT_MODE", enabled)
-        // Immediately apply to the current track using seed color luma as a proxy
-        if (enabled) {
-            val luma = 0.299f * UiState.seedColor.red + 0.587f * UiState.seedColor.green + 0.114f * UiState.seedColor.blue
-            pureBlack = luma <= 0.3f
-        }
+        SettingsState.toggleAutoNightMode(enabled)
     }
 
     /** Called after each track's album art is decoded; no-op when autoNightMode is off. */
     fun applyAutoNightMode(isBright: Boolean) {
-        if (autoNightMode) pureBlack = !isBright
+        SettingsState.applyAutoNightMode(isBright)
     }
-
 
     // Modern theme system functions
 
     fun toggleDynamicTheme(enabled: Boolean) {
-        dynamicTheme = enabled
-        AppSettings.settings.putBoolean("DYNAMIC_THEME", enabled)
+        SettingsState.toggleDynamicTheme(enabled)
     }
 
     // Appearance Settings Functions
     fun toggleHighRefreshRate(enabled: Boolean) {
-        enableHighRefreshRate = enabled
-        AppSettings.settings.putBoolean("ENABLE_HIGH_REFRESH_RATE", enabled)
+        SettingsState.toggleHighRefreshRate(enabled)
     }
 
     fun toggleNewMiniPlayerDesign(enabled: Boolean) {
-        newMiniPlayerDesign = enabled
-        AppSettings.settings.putBoolean("NEW_MINI_PLAYER_DESIGN", enabled)
+        SettingsState.toggleNewMiniPlayerDesign(enabled)
     }
 
     fun toggleNewPlayerDesign(enabled: Boolean) {
-        newPlayerDesign = enabled
-        AppSettings.settings.putBoolean("NEW_PLAYER_DESIGN", enabled)
+        SettingsState.toggleNewPlayerDesign(enabled)
     }
 
     fun toggleHidePlayerThumbnail(enabled: Boolean) {
-        hidePlayerThumbnail = enabled
-        AppSettings.settings.putBoolean("HIDE_PLAYER_THUMBNAIL", enabled)
+        SettingsState.toggleHidePlayerThumbnail(enabled)
     }
 
     fun toggleCropAlbumArt(enabled: Boolean) {
-        cropAlbumArt = enabled
-        AppSettings.settings.putBoolean("CROP_ALBUM_ART", enabled)
+        SettingsState.toggleCropAlbumArt(enabled)
     }
 
     fun toggleUseLoginForBrowse(enabled: Boolean) {
-        useLoginForBrowse = enabled
-        AppSettings.settings.putBoolean("USE_LOGIN_FOR_BROWSE", enabled)
+        SettingsState.toggleUseLoginForBrowse(enabled)
     }
 
     fun toggleYtmSync(enabled: Boolean) {
-        ytmSync = enabled
-        AppSettings.settings.putBoolean("YTM_SYNC", enabled)
+        SettingsState.toggleYtmSync(enabled)
     }
 
     fun setSelectedThemeColor(color: ULong) {
-        selectedThemeColor = color.toLong()
-        AppSettings.settings.putLong("SELECTED_THEME_COLOR", color.toLong())
-        if (!dynamicTheme) {
-            // Update seed color when not using dynamic theme
-            UiState.seedColor = Color(color)
-        }
+        SettingsState.setSelectedThemeColor(color)
     }
 
     fun updateThemeMode(mode: ThemeMode) {
-        themeMode = mode
+        SettingsState.updateThemeMode(mode)
     }
 
     fun updateThemeColor(color: Long) {
-        selectedThemeColor = color
-        AppSettings.settings.putLong("SELECTED_THEME_COLOR", color)
-        if (!dynamicTheme) {
-            UiState.seedColor = Color(color.toULong())
-        }
+        SettingsState.updateThemeColor(color)
     }
 
-    fun getCurrentThemeIsDark(): Boolean =
-        when (themeMode) {
-            ThemeMode.LIGHT -> {
-                false
-            }
-
-            ThemeMode.DARK -> {
-                true
-            }
-
-            ThemeMode.PURE_BLACK -> {
-                true
-            }
-
-            ThemeMode.AUTO -> {
-                // Check system dark mode (Windows registry or JavaFX preference)
-                try {
-                    val osName = System.getProperty("os.name").lowercase()
-                    when {
-                        osName.contains("windows") -> {
-                            // Check Windows registry for dark mode
-                            val process =
-                                ProcessBuilder(
-                                    "reg",
-                                    "query",
-                                    "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
-                                    "/v",
-                                    "AppsUseLightTheme",
-                                ).start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            // AppsUseLightTheme: 0 = dark, 1 = light
-                            !output.contains("0x1")
-                        }
-
-                        osName.contains("mac") -> {
-                            // Check macOS system preference
-                            val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            output.trim().lowercase() == "dark"
-                        }
-
-                        else -> {
-                            // Linux/other: fallback to current pure black setting
-                            pureBlack
-                        }
-                    }
-                } catch (_: Exception) {
-                    // Fallback to current pure black setting if detection fails
-                    pureBlack
-                }
-            }
-        }
+    fun getCurrentThemeIsDark(): Boolean {
+        return SettingsState.getCurrentThemeIsDark()
+    }
 
     fun toggleHideExplicit(enabled: Boolean) {
-        hideExplicit = enabled
-        AppSettings.settings.putBoolean("HIDE_EXPLICIT", enabled)
+        SettingsState.toggleHideExplicit(enabled)
     }
 
     fun toggleHideVideoSongs(enabled: Boolean) {
-        hideVideoSongs = enabled
-        AppSettings.settings.putBoolean("HIDE_VIDEO_SONGS", enabled)
+        SettingsState.toggleHideVideoSongs(enabled)
     }
 
     fun toggleShowArtistPhotos(enabled: Boolean) {
-        showArtistPhotos = enabled
-        AppSettings.settings.putBoolean("SHOW_ARTIST_PHOTOS", enabled)
+        SettingsState.toggleShowArtistPhotos(enabled)
     }
 
     // Content and language settings functions
     fun updateContentLanguage(language: String) {
-        contentLanguage = language
-        AppSettings.settings.putString("CONTENT_LANGUAGE", language)
+        SettingsState.updateContentLanguage(language)
     }
 
     fun updateContentCountry(country: String) {
-        contentCountry = country
-        AppSettings.settings.putString("CONTENT_COUNTRY", country)
+        SettingsState.updateContentCountry(country)
     }
 
     fun updateAppLanguage(language: String) {
-        appLanguage = language
-        AppSettings.settings.putString("APP_LANGUAGE", language)
+        SettingsState.updateAppLanguage(language)
     }
 
     // Artist page display settings functions
     fun toggleShowArtistDescription(enabled: Boolean) {
-        showArtistDescription = enabled
-        AppSettings.settings.putBoolean("SHOW_ARTIST_DESCRIPTION", enabled)
+        SettingsState.toggleShowArtistDescription(enabled)
     }
 
     fun toggleShowArtistSubscriberCount(enabled: Boolean) {
-        showArtistSubscriberCount = enabled
-        AppSettings.settings.putBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", enabled)
+        SettingsState.toggleShowArtistSubscriberCount(enabled)
     }
 
     fun toggleShowMonthlyListeners(enabled: Boolean) {
-        showMonthlyListeners = enabled
-        AppSettings.settings.putBoolean("SHOW_MONTHLY_LISTENERS", enabled)
+        SettingsState.toggleShowMonthlyListeners(enabled)
     }
 
     // Home page settings functions
     fun toggleRandomizeHomeOrder(enabled: Boolean) {
-        randomizeHomeOrder = enabled
-        AppSettings.settings.putBoolean("RANDOMIZE_HOME_ORDER", enabled)
+        SettingsState.toggleRandomizeHomeOrder(enabled)
     }
 
     fun updateTopListLength(size: Float) {
-        topListLength = size
-        AppSettings.settings.putString("TOP_SIZE", size.toInt().toString())
+        SettingsState.updateTopListLength(size)
     }
 
     fun updateQuickPicksMode(mode: String) {
-        quickPicksMode = mode
-        AppSettings.settings.putString("QUICK_PICKS_MODE", mode)
+        SettingsState.updateQuickPicksMode(mode)
     }
 
     fun togglePauseListenHistory(enabled: Boolean) {
-        pauseListenHistory = enabled
-        AppSettings.settings.putBoolean("PAUSE_LISTEN_HISTORY", enabled)
+        SettingsState.togglePauseListenHistory(enabled)
     }
 
     fun togglePauseSearchHistory(enabled: Boolean) {
-        pauseSearchHistory = enabled
-        AppSettings.settings.putBoolean("PAUSE_SEARCH_HISTORY", enabled)
+        SettingsState.togglePauseSearchHistory(enabled)
     }
 
     fun toggleSyncHistoryToYouTube(enabled: Boolean) {
-        syncHistoryToYouTube = enabled
-        AppSettings.settings.putBoolean("SYNC_HISTORY_TO_YOUTUBE", enabled)
+        SettingsState.toggleSyncHistoryToYouTube(enabled)
     }
 
     fun updateHistoryDuration(duration: Float) {
-        historyDuration = duration
-        AppSettings.settings.putFloat("HISTORY_DURATION", duration)
+        SettingsState.updateHistoryDuration(duration)
     }
 
     fun resetPlaybackTracking(songId: String) {
@@ -1559,86 +1376,70 @@ object AppState {
 
     // Player Settings Functions
     fun updateAudioQuality(quality: String) {
-        audioQuality = quality
-        AppSettings.settings.putString("AUDIO_QUALITY", quality)
+        SettingsState.updateAudioQuality(quality)
     }
 
     fun toggleAudioOffload(enabled: Boolean) {
-        audioOffload = enabled
-        AppSettings.settings.putBoolean("AUDIO_OFFLOAD", enabled)
+        SettingsState.toggleAudioOffload(enabled)
     }
 
     fun togglePersistentQueue(enabled: Boolean) {
-        persistentQueue = enabled
-        AppSettings.settings.putBoolean("PERSISTENT_QUEUE", enabled)
+        SettingsState.togglePersistentQueue(enabled)
     }
 
     fun togglePersistentShuffleAcrossQueues(enabled: Boolean) {
-        persistentShuffleAcrossQueues = enabled
-        AppSettings.settings.putBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", enabled)
+        SettingsState.togglePersistentShuffleAcrossQueues(enabled)
     }
 
     fun toggleRememberShuffleAndRepeat(enabled: Boolean) {
-        rememberShuffleAndRepeat = enabled
-        AppSettings.settings.putBoolean("REMEMBER_SHUFFLE_AND_REPEAT", enabled)
+        SettingsState.toggleRememberShuffleAndRepeat(enabled)
     }
 
     fun toggleSwipeToSong(enabled: Boolean) {
-        swipeToSong = enabled
-        AppSettings.settings.putBoolean("SWIPE_TO_SONG", enabled)
+        SettingsState.toggleSwipeToSong(enabled)
     }
 
     fun toggleSwipeToRemoveSong(enabled: Boolean) {
-        swipeToRemoveSong = enabled
-        AppSettings.settings.putBoolean("SWIPE_TO_REMOVE_SONG", enabled)
+        SettingsState.toggleSwipeToRemoveSong(enabled)
     }
 
     fun toggleShowLyrics(enabled: Boolean) {
-        showLyrics = enabled
-        AppSettings.settings.putBoolean("SHOW_LYRICS", enabled)
+        SettingsState.toggleShowLyrics(enabled)
     }
 
     fun toggleSeekExtraSeconds(enabled: Boolean) {
-        seekExtraSeconds = enabled
-        AppSettings.settings.putBoolean("SEEK_EXTRA_SECONDS", enabled)
+        SettingsState.toggleSeekExtraSeconds(enabled)
     }
 
     fun togglePauseOnMute(enabled: Boolean) {
-        pauseOnMute = enabled
-        AppSettings.settings.putBoolean("PAUSE_ON_MUTE", enabled)
+        SettingsState.togglePauseOnMute(enabled)
     }
 
     fun toggleResumeOnBluetoothConnect(enabled: Boolean) {
-        resumeOnBluetoothConnect = enabled
-        AppSettings.settings.putBoolean("RESUME_ON_BLUETOOTH_CONNECT", enabled)
+        SettingsState.toggleResumeOnBluetoothConnect(enabled)
     }
 
     fun toggleKeepScreenOn(enabled: Boolean) {
-        keepScreenOn = enabled
-        AppSettings.settings.putBoolean("KEEP_SCREEN_ON", enabled)
+        SettingsState.toggleKeepScreenOn(enabled)
     }
 
     // Appearance Settings Functions
     fun toggleMiniPlayerOutline(enabled: Boolean) {
-        miniPlayerOutline = enabled
-        AppSettings.settings.putBoolean("MINI_PLAYER_OUTLINE", enabled)
+        SettingsState.toggleMiniPlayerOutline(enabled)
     }
 
     fun toggleSquigglySlider(enabled: Boolean) {
-        squigglySlider = enabled
-        AppSettings.settings.putBoolean("SQUIGGLY_SLIDER", enabled)
+        SettingsState.toggleSquigglySlider(enabled)
     }
 
     // Privacy Settings Functions
     fun toggleDeveloperMode(enabled: Boolean) {
-        developerMode = enabled
-        AppSettings.settings.putBoolean("DEVELOPER_MODE", enabled)
+        SettingsState.toggleDeveloperMode(enabled)
     }
 
     // Integration Settings Functions
     fun toggleCheckForUpdates(enabled: Boolean) {
-        checkForUpdates = enabled
-        AppSettings.settings.putBoolean("CHECK_FOR_UPDATES", enabled)
+        SettingsState.toggleCheckForUpdates(enabled)
     }
 
     fun openUpdatePage() {
@@ -1660,13 +1461,11 @@ object AppState {
 
 
     fun updateDefaultOpenTab(tabId: String) {
-        defaultOpenTab = tabId
-        AppSettings.settings.putString("DEFAULT_OPEN_TAB", tabId)
+        SettingsState.updateDefaultOpenTab(tabId)
     }
 
     fun toggleMiniplayerFocusMode() {
-        PlayerState.miniplayerFocusMode = !PlayerState.miniplayerFocusMode
-        AppSettings.settings.putBoolean("MINIPLAYER_FOCUS_MODE", PlayerState.miniplayerFocusMode)
+        SettingsState.updateMiniplayerFocusMode(!SettingsState.miniplayerFocusMode)
     }
 
     fun updateAuth(
@@ -1769,80 +1568,65 @@ object AppState {
 
     // Home section configuration methods
     fun updateHomeSectionOrder(order: List<Int>) {
-        homeSectionOrder = order
-        AppSettings.settings.putString("HOME_SECTION_ORDER", order.joinToString(","))
+        SettingsState.updateHomeSectionOrder(order)
     }
 
     // Home section toggle methods
     fun toggleShowMixedForYou(enabled: Boolean) {
-        showMixedForYou = enabled
-        AppSettings.settings.putBoolean("SHOW_MIXED_FOR_YOU", enabled)
+        SettingsState.toggleShowMixedForYou(enabled)
     }
 
     fun toggleShowListenAgain(enabled: Boolean) {
-        showListenAgain = enabled
-        AppSettings.settings.putBoolean("SHOW_LISTEN_AGAIN", enabled)
+        SettingsState.toggleShowListenAgain(enabled)
     }
 
     fun toggleShowRecentlyPlayed(enabled: Boolean) {
-        showRecentlyPlayed = enabled
-        AppSettings.settings.putBoolean("SHOW_RECENTLY_PLAYED", enabled)
+        SettingsState.toggleShowRecentlyPlayed(enabled)
     }
 
     fun toggleShowQuickPicks(enabled: Boolean) {
-        showQuickPicks = enabled
-        AppSettings.settings.putBoolean("SHOW_QUICK_PICKS", enabled)
+        SettingsState.toggleShowQuickPicks(enabled)
     }
 
     fun toggleShowCharts(enabled: Boolean) {
-        showCharts = enabled
-        AppSettings.settings.putBoolean("SHOW_CHARTS", enabled)
+        SettingsState.toggleShowCharts(enabled)
     }
 
     fun toggleShowNewReleases(enabled: Boolean) {
-        showNewReleases = enabled
-        AppSettings.settings.putBoolean("SHOW_NEW_RELEASES", enabled)
+        SettingsState.toggleShowNewReleases(enabled)
     }
 
     fun toggleShowMadeForYou(enabled: Boolean) {
-        showMadeForYou = enabled
-        AppSettings.settings.putBoolean("SHOW_MADE_FOR_YOU", enabled)
+        SettingsState.toggleShowMadeForYou(enabled)
     }
 
     fun toggleShowSimilarTo(enabled: Boolean) {
-        showSimilarTo = enabled
-        AppSettings.settings.putBoolean("SHOW_SIMILAR_TO", enabled)
+        SettingsState.toggleShowSimilarTo(enabled)
     }
 
     fun toggleShowTrendingMusic(enabled: Boolean) {
-        showTrendingMusic = enabled
-        AppSettings.settings.putBoolean("SHOW_TRENDING_MUSIC", enabled)
+        SettingsState.toggleShowTrendingMusic(enabled)
     }
 
     // Playlist visibility toggle methods (for future library customization)
     fun toggleShowLikedPlaylist(enabled: Boolean) {
-        showLikedPlaylist = enabled
-        AppSettings.settings.putBoolean("SHOW_LIKED_PLAYLIST", enabled)
+        SettingsState.toggleShowLikedPlaylist(enabled)
     }
 
     fun toggleShowDownloadedPlaylist(enabled: Boolean) {
-        showDownloadedPlaylist = enabled
-        AppSettings.settings.putBoolean("SHOW_DOWNLOADED_PLAYLIST", enabled)
+        SettingsState.toggleShowDownloadedPlaylist(enabled)
     }
 
     fun toggleShowTopPlaylist(enabled: Boolean) {
-        showTopPlaylist = enabled
-        AppSettings.settings.putBoolean("SHOW_TOP_PLAYLIST", enabled)
+        SettingsState.toggleShowTopPlaylist(enabled)
     }
 
     fun toggleShowUploadedPlaylist(enabled: Boolean) {
-        showUploadedPlaylist = enabled
-        AppSettings.settings.putBoolean("SHOW_UPLOADED_PLAYLIST", enabled)
+        SettingsState.toggleShowUploadedPlaylist(enabled)
     }
 
     fun toggleShowCachedPlaylist(enabled: Boolean) {
-        showCachedPlaylist = enabled
-        AppSettings.settings.putBoolean("SHOW_CACHED_PLAYLIST", enabled)
+        SettingsState.toggleShowCachedPlaylist(enabled)
     }
 
     // Album like functionality

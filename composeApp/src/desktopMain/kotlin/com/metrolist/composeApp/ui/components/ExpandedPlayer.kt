@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.PlayerBackgroundStyle
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +97,7 @@ fun ExpandedPlayerView(
     onFocus: (() -> Unit)? = null,
 ) {
     val seedColor = UiState.seedColor
-    val playerBackgroundStyle = AppState.playerBackgroundStyle
+    val playerBackgroundStyle = SettingsState.playerBackgroundStyle
 
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
