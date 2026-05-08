@@ -71,18 +71,15 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.net.HttpURLConnection
 import java.net.URI
-import java.util.prefs.Preferences
-
 
 
 object AppState {
     val client get() = GlobalInnerTube.client
-    val prefs: Preferences = Preferences.userNodeForPackage(AppState::class.java)
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     private var libraryViewTypeInternal by mutableStateOf(
         try {
-            prefs.get("LIBRARY_VIEW_TYPE", null)?.let { LibraryViewType.valueOf(it) }
+            AppSettings.settings.getStringOrNull("LIBRARY_VIEW_TYPE")?.let { LibraryViewType.valueOf(it) }
         } catch (_: Exception) {
             null
         }
@@ -94,11 +91,7 @@ object AppState {
 
     fun setLibraryViewType(type: LibraryViewType) {
         libraryViewTypeInternal = type
-        prefs.put("LIBRARY_VIEW_TYPE", type.name)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LIBRARY_VIEW_TYPE", type.name)
     }
 
     // Navigation history for back/forward buttons
@@ -156,27 +149,17 @@ object AppState {
         imageUrl: String,
     ) {
         customBanners[artistId] = imageUrl
-        prefs.put("CUSTOM_BANNER_$artistId", imageUrl)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-
+        AppSettings.settings.putString("CUSTOM_BANNER_$artistId", imageUrl)
         artistBannerCache[artistId] = imageUrl
     }
 
     fun removeCustomArtistBanner(artistId: String) {
         customBanners.remove(artistId)
-        prefs.remove("CUSTOM_BANNER_$artistId")
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-
+        AppSettings.settings.remove("CUSTOM_BANNER_$artistId")
         artistBannerCache.remove(artistId)
     }
 
-    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: prefs.get("CUSTOM_BANNER_$artistId", null)
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: AppSettings.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
 
     val listenTogetherManager = ListenTogetherManager(ListenTogetherClient())
 
@@ -234,19 +217,19 @@ object AppState {
     var isArtistPhotosLoading by mutableStateOf(false)
     var artistBannerSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(prefs.get("ARTIST_BANNER_SOURCE", ArtistSource.YOUTUBE.name))
+            ArtistSource.valueOf(AppSettings.settings.getString("ARTIST_BANNER_SOURCE", ArtistSource.YOUTUBE.name))
         }.getOrDefault(ArtistSource.YOUTUBE),
     )
     var artistIconSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(prefs.get("ARTIST_ICON_SOURCE", ArtistSource.YOUTUBE.name))
+            ArtistSource.valueOf(AppSettings.settings.getString("ARTIST_ICON_SOURCE", ArtistSource.YOUTUBE.name))
         }.getOrDefault(ArtistSource.YOUTUBE),
     )
 
     // Transient per-artist: which specific Last.fm photo is actively shown as banner (null = none selected)
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
-    var lastFmPhotoAutoCycle by mutableStateOf(prefs.getBoolean("LASTFM_PHOTO_AUTO_CYCLE", false))
-    var lastFmPhotoCycleInterval by mutableStateOf(prefs.getFloat("LASTFM_PHOTO_CYCLE_INTERVAL", 6f))
+    var lastFmPhotoAutoCycle by mutableStateOf(AppSettings.settings.getBoolean("LASTFM_PHOTO_AUTO_CYCLE", false))
+    var lastFmPhotoCycleInterval by mutableStateOf(AppSettings.settings.getFloat("LASTFM_PHOTO_CYCLE_INTERVAL", 6f))
     private var autoCycleJob: Job? = null
 
     // Checkmark display control: show briefly when manually selected, hide during auto-cycle
@@ -279,34 +262,30 @@ object AppState {
 
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
 
-    var isFloatingPlayer by mutableStateOf(prefs.getBoolean("FLOATING_PLAYER", false))
+    var isFloatingPlayer by mutableStateOf(AppSettings.settings.getBoolean("FLOATING_PLAYER", false))
     var sliderStyleState by mutableStateOf(
         runCatching {
-            SliderStyle.valueOf(prefs.get("SLIDER_STYLE", SliderStyle.DEFAULT.name))
+            SliderStyle.valueOf(AppSettings.settings.getString("SLIDER_STYLE", SliderStyle.DEFAULT.name))
         }.getOrDefault(SliderStyle.DEFAULT),
     )
-    var useRoundedRectPlayButton by mutableStateOf(prefs.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
-    var discordRpcButton1Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
-    var discordRpcButton2Visible by mutableStateOf(prefs.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
+    var useRoundedRectPlayButton by mutableStateOf(AppSettings.settings.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
+    var discordRpcButton1Visible by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
+    var discordRpcButton2Visible by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
 
 
     fun toggleSongCache(enabled: Boolean) {
         songCacheEnabled = enabled
-        prefs.putBoolean("SONG_CACHE_ENABLED", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SONG_CACHE_ENABLED", enabled)
     }
 
 
 
 
-    var songCacheEnabled by mutableStateOf(prefs.getBoolean("SONG_CACHE_ENABLED", true))
+    var songCacheEnabled by mutableStateOf(AppSettings.settings.getBoolean("SONG_CACHE_ENABLED", true))
 
     // --- Material 3 Expressive Layout ---
     var appLayout by mutableStateOf(
-        when (prefs.get("APP_LAYOUT", "EXPRESS")) {
+        when (AppSettings.settings.getString("APP_LAYOUT", "EXPRESS")) {
             "COMFORTABLE" -> AppLayout.COMFORTABLE
             "FOCUSED" -> AppLayout.FOCUSED
             "DYNAMIC" -> AppLayout.DYNAMIC
@@ -316,11 +295,7 @@ object AppState {
 
     fun updateAppLayout(layout: AppLayout) {
         appLayout = layout
-        prefs.put("APP_LAYOUT", layout.name)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("APP_LAYOUT", layout.name)
     }
 
     /** Animated album-color gradient layer (Compose) - disabled for now. */
@@ -333,15 +308,11 @@ object AppState {
     fun mainShellContentAlpha(): Float = 1f
 
     // Persistent side drawer toggle
-    var persistentSideDrawer by mutableStateOf(prefs.getBoolean("PERSISTENT_SIDE_DRAWER", false))
+    var persistentSideDrawer by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_SIDE_DRAWER", false))
 
     fun togglePersistentSideDrawer(enabled: Boolean) {
         persistentSideDrawer = enabled
-        prefs.putBoolean("PERSISTENT_SIDE_DRAWER", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PERSISTENT_SIDE_DRAWER", enabled)
     }
 
     private val lyricsRepository: com.metrolist.shared.repository.LyricsRepository by lazy {
@@ -361,36 +332,32 @@ object AppState {
     var currentSearchQuery by mutableStateOf("")
 
     // Discord RPC Preferences
-    var discordRpcEnabled by mutableStateOf(prefs.getBoolean("DISCORD_RPC_ENABLED", false))
-    var discordRpcShowIdle by mutableStateOf(prefs.getBoolean("DISCORD_RPC_SHOW_IDLE", true))
-    var discordRpcUseDetails by mutableStateOf(prefs.getBoolean("DISCORD_RPC_USE_DETAILS", true))
-    var discordRpcShowButtons by mutableStateOf(prefs.getBoolean("DISCORD_RPC_SHOW_BUTTONS", true))
-    var discordRpcAppId by mutableStateOf(prefs.get("DISCORD_RPC_APP_ID", ""))
-    var discordRpcActivityType by mutableStateOf(prefs.get("DISCORD_RPC_ACTIVITY_TYPE", "LISTENING"))
-    var discordRpcButton1Text by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON1_TEXT", "Listen on YouTube Music"))
-    var discordRpcButton2Text by mutableStateOf(prefs.get("DISCORD_RPC_BUTTON2_TEXT", "Visit Metrolist"))
-    var discordRpcAppIdPref by mutableStateOf(prefs.get("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
+    var discordRpcEnabled by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_ENABLED", false))
+    var discordRpcShowIdle by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_IDLE", true))
+    var discordRpcUseDetails by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_USE_DETAILS", true))
+    var discordRpcShowButtons by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_BUTTONS", true))
+    var discordRpcAppId by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_APP_ID", ""))
+    var discordRpcActivityType by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_ACTIVITY_TYPE", "LISTENING"))
+    var discordRpcButton1Text by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_BUTTON1_TEXT", "Listen on YouTube Music"))
+    var discordRpcButton2Text by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_BUTTON2_TEXT", "Visit Metrolist"))
+    var discordRpcAppIdPref by mutableStateOf(AppSettings.settings.getString("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
     var discordRpcButton1Url by mutableStateOf(
-        prefs.get(
+        AppSettings.settings.getString(
             "DISCORD_RPC_BUTTON1_URL",
             "https://music.youtube.com/watch?v={video_id}",
         ),
     )
     var discordRpcButton2Url by mutableStateOf(
-        prefs.get(
+        AppSettings.settings.getString(
             "DISCORD_RPC_BUTTON2_URL",
             "https://github.com/MetrolistGroup/Metrolist",
         ),
     )
-    var discordRpcShowArtistIcon by mutableStateOf(prefs.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
+    var discordRpcShowArtistIcon by mutableStateOf(AppSettings.settings.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
 
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled
-        prefs.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
     }
 
     // Sidebar Navigation items
@@ -409,14 +376,13 @@ object AppState {
     // Like / Queue / Playlist - Enhanced liked songs system
     // Store full song data in JSON format for better persistence
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = prefs.get("LIKED_SONGS_JSON", "[]")
+        val jsonString = AppSettings.settings.getString("LIKED_SONGS_JSON", "[]")
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             // Fallback to old ID-based system if JSON parsing fails
             val oldIds =
-                prefs
-                    .get("LIKED_SONG_IDS", "")
+                AppSettings.settings.getString("LIKED_SONG_IDS", "")
                     .split(",")
                     .filter { it.isNotBlank() }
             // Convert old IDs to basic song items
@@ -454,8 +420,7 @@ object AppState {
             LyricsProvider.YOUTUBE,
         )
     var lyricsProviderOrder by mutableStateOf(
-        prefs
-            .get("LYRICS_PROVIDER_ORDER", null)
+        AppSettings.settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.filter { it != LyricsProvider.AUTO }
@@ -463,8 +428,7 @@ object AppState {
             ?: defaultLyricsOrder,
     )
     var lyricsEnabledProviders by mutableStateOf(
-        prefs
-            .get("LYRICS_ENABLED_PROVIDERS", null)
+        AppSettings.settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.toSet()
@@ -775,91 +739,55 @@ object AppState {
 
     fun toggleDiscordRpc(enabled: Boolean) {
         discordRpcEnabled = enabled
-        prefs.putBoolean("DISCORD_RPC_ENABLED", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_ENABLED", enabled)
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowIdle(enabled: Boolean) {
         discordRpcShowIdle = enabled
-        prefs.putBoolean("DISCORD_RPC_SHOW_IDLE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_IDLE", enabled)
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcUseDetails(enabled: Boolean) {
         discordRpcUseDetails = enabled
-        prefs.putBoolean("DISCORD_RPC_USE_DETAILS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_USE_DETAILS", enabled)
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowButtons(enabled: Boolean) {
         discordRpcShowButtons = enabled
-        prefs.putBoolean("DISCORD_RPC_SHOW_BUTTONS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_SHOW_BUTTONS", enabled)
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Text(text: String) {
         discordRpcButton1Text = text
-        prefs.put("DISCORD_RPC_BUTTON1_TEXT", text)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_BUTTON1_TEXT", text)
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Text(text: String) {
         discordRpcButton2Text = text
-        prefs.put("DISCORD_RPC_BUTTON2_TEXT", text)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_BUTTON2_TEXT", text)
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton1Visible(enabled: Boolean) {
         discordRpcButton1Visible = enabled
-        prefs.putBoolean("DISCORD_RPC_BUTTON1_VISIBLE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_BUTTON1_VISIBLE", enabled)
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton2Visible(enabled: Boolean) {
         discordRpcButton2Visible = enabled
-        prefs.putBoolean("DISCORD_RPC_BUTTON2_VISIBLE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DISCORD_RPC_BUTTON2_VISIBLE", enabled)
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcAppId(id: String) {
         discordRpcAppId = id
-        prefs.put("DISCORD_RPC_APP_ID", id)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_APP_ID", id)
     }
 
     fun applyDiscordRpcAppId() {
@@ -869,36 +797,24 @@ object AppState {
 
     fun updateDiscordRpcActivityType(type: String) {
         discordRpcActivityType = type
-        prefs.put("DISCORD_RPC_ACTIVITY_TYPE", type)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_ACTIVITY_TYPE", type)
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Url(url: String) {
         discordRpcButton1Url = url
-        prefs.put("DISCORD_RPC_BUTTON1_URL", url)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_BUTTON1_URL", url)
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Url(url: String) {
         discordRpcButton2Url = url
-        prefs.put("DISCORD_RPC_BUTTON2_URL", url)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DISCORD_RPC_BUTTON2_URL", url)
         updateDiscordRpc()
     }
 
     private fun loadSearchHistory(): List<String> {
-        val saved = prefs.get("SEARCH_HISTORY", "")
+        val saved = AppSettings.settings.getString("SEARCH_HISTORY", "")
         if (saved.isEmpty()) return emptyList()
         return saved.split("|")
     }
@@ -910,26 +826,18 @@ object AppState {
         current.add(0, query)
         val limited = current.take(10)
         searchHistory = limited
-        prefs.put("SEARCH_HISTORY", limited.joinToString("|"))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("SEARCH_HISTORY", limited.joinToString("|"))
     }
 
     fun removeSearchQuery(query: String) {
         val current = searchHistory.toMutableList()
         current.remove(query)
         searchHistory = current
-        prefs.put("SEARCH_HISTORY", current.joinToString("|"))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("SEARCH_HISTORY", current.joinToString("|"))
     }
 
     private fun loadSidebarNavItems(): List<NavItem> {
-        val saved = prefs.get("SIDEBAR_NAV_ITEMS", null)
+        val saved = AppSettings.settings.getStringOrNull("SIDEBAR_NAV_ITEMS")
         val defaultItems =
             listOf(
                 NavItem("home", "Home"),
@@ -956,41 +864,29 @@ object AppState {
     fun saveSidebarNavItems(items: List<NavItem>) {
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
-        prefs.put("SIDEBAR_NAV_ITEMS", stringValue)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("SIDEBAR_NAV_ITEMS", stringValue)
     }
 
     private fun loadPlaylistOrder(): List<String> {
-        val saved = prefs.get("PLAYLIST_ORDER", null) ?: return emptyList()
+        val saved = AppSettings.settings.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
         return saved.split(",").filter { it.isNotBlank() }
     }
 
     private fun loadHiddenPlaylistIds(): Set<String> {
-        val saved = prefs.get("HIDDEN_PLAYLIST_IDS", null) ?: return emptySet()
+        val saved = AppSettings.settings.getStringOrNull("HIDDEN_PLAYLIST_IDS") ?: return emptySet()
         return saved.split(",").filter { it.isNotBlank() }.toSet()
     }
 
     fun savePlaylistOrder(ids: List<String>) {
         playlistOrder = ids
-        prefs.put("PLAYLIST_ORDER", ids.joinToString(","))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("PLAYLIST_ORDER", ids.joinToString(","))
     }
 
     fun togglePlaylistVisibility(playlistId: String) {
         val newSet = hiddenPlaylistIds.toMutableSet()
         if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
         hiddenPlaylistIds = newSet
-        prefs.put("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
     }
 
     fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {
@@ -1000,12 +896,12 @@ object AppState {
     }
 
     // Theme Settings
-    var pureBlack by mutableStateOf(prefs.getBoolean("PURE_BLACK", false))
-    var autoNightMode by mutableStateOf(prefs.getBoolean("AUTO_NIGHT_MODE", false))
+    var pureBlack by mutableStateOf(AppSettings.settings.getBoolean("PURE_BLACK", false))
+    var autoNightMode by mutableStateOf(AppSettings.settings.getBoolean("AUTO_NIGHT_MODE", false))
 
     // Modern theme system (replaces pure black with proper dark/light/auto modes)
     private var _themeMode by mutableStateOf(
-        when (prefs.get("THEME_MODE", "AUTO")) {
+        when (AppSettings.settings.getString("THEME_MODE", "AUTO")) {
             "LIGHT" -> ThemeMode.LIGHT
             "DARK" -> ThemeMode.DARK
             "PURE_BLACK" -> ThemeMode.DARK
@@ -1015,7 +911,7 @@ object AppState {
 
     // Set pureBlack based on saved theme mode
     init {
-        if (prefs.get("THEME_MODE", "AUTO") == "PURE_BLACK") {
+        if (AppSettings.settings.getString("THEME_MODE", "AUTO") == "PURE_BLACK") {
             pureBlack = true
         }
     }
@@ -1024,59 +920,50 @@ object AppState {
         get() = _themeMode
         set(value) {
             _themeMode = value
-            prefs.put("THEME_MODE", value.name)
+            AppSettings.settings.putString("THEME_MODE", value.name)
             // Update pureBlack based on theme mode
             if (value == ThemeMode.PURE_BLACK) {
                 pureBlack = true
             } else if (value == ThemeMode.DARK) {
                 pureBlack = false
             }
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
         }
-    var dynamicTheme by mutableStateOf(prefs.getBoolean("DYNAMIC_THEME", true))
+    var dynamicTheme by mutableStateOf(AppSettings.settings.getBoolean("DYNAMIC_THEME", true))
     var selectedThemeColor by mutableStateOf(
-        prefs.getLong("SELECTED_THEME_COLOR", DefaultThemeColor.value.toLong()),
+        AppSettings.settings.getLong("SELECTED_THEME_COLOR", DefaultThemeColor.value.toLong()),
     )
 
     // Appearance Settings
-    var enableHighRefreshRate by mutableStateOf(prefs.getBoolean("ENABLE_HIGH_REFRESH_RATE", true))
-    var newMiniPlayerDesign by mutableStateOf(prefs.getBoolean("NEW_MINI_PLAYER_DESIGN", true))
-    var newPlayerDesign by mutableStateOf(prefs.getBoolean("NEW_PLAYER_DESIGN", true))
-    var hidePlayerThumbnail by mutableStateOf(prefs.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
-    var cropAlbumArt by mutableStateOf(prefs.getBoolean("CROP_ALBUM_ART", false))
+    var enableHighRefreshRate by mutableStateOf(AppSettings.settings.getBoolean("ENABLE_HIGH_REFRESH_RATE", true))
+    var newMiniPlayerDesign by mutableStateOf(AppSettings.settings.getBoolean("NEW_MINI_PLAYER_DESIGN", true))
+    var newPlayerDesign by mutableStateOf(AppSettings.settings.getBoolean("NEW_PLAYER_DESIGN", true))
+    var hidePlayerThumbnail by mutableStateOf(AppSettings.settings.getBoolean("HIDE_PLAYER_THUMBNAIL", false))
+    var cropAlbumArt by mutableStateOf(AppSettings.settings.getBoolean("CROP_ALBUM_ART", false))
     var playerBackgroundStyle: PlayerBackgroundStyle
         get() =
-            PlayerBackgroundStyle.entries.getOrNull(prefs.getInt("PLAYER_BACKGROUND_STYLE", 0))
+            PlayerBackgroundStyle.entries.getOrNull(AppSettings.settings.getInt("PLAYER_BACKGROUND_STYLE", 0))
                 ?: PlayerBackgroundStyle.BLURRED_ARTWORK
         set(value) {
-            prefs.putInt("PLAYER_BACKGROUND_STYLE", value.ordinal)
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
+            AppSettings.settings.putInt("PLAYER_BACKGROUND_STYLE", value.ordinal)
         }
-    var useLoginForBrowse by mutableStateOf(prefs.getBoolean("USE_LOGIN_FOR_BROWSE", true))
-    var ytmSync by mutableStateOf(prefs.getBoolean("YTM_SYNC", true))
+    var useLoginForBrowse by mutableStateOf(AppSettings.settings.getBoolean("USE_LOGIN_FOR_BROWSE", true))
+    var ytmSync by mutableStateOf(AppSettings.settings.getBoolean("YTM_SYNC", true))
 
     // Content Settings
-    var hideExplicit by mutableStateOf(prefs.getBoolean("HIDE_EXPLICIT", false))
-    var hideVideoSongs by mutableStateOf(prefs.getBoolean("HIDE_VIDEO_SONGS", false))
-    var showArtistPhotos by mutableStateOf(prefs.getBoolean("SHOW_ARTIST_PHOTOS", true))
+    var hideExplicit by mutableStateOf(AppSettings.settings.getBoolean("HIDE_EXPLICIT", false))
+    var hideVideoSongs by mutableStateOf(AppSettings.settings.getBoolean("HIDE_VIDEO_SONGS", false))
+    var showArtistPhotos by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_PHOTOS", true))
 
     // Library playlist visibility settings
-    var showLikedPlaylist by mutableStateOf(prefs.getBoolean("SHOW_LIKED_PLAYLIST", true))
-    var showDownloadedPlaylist by mutableStateOf(prefs.getBoolean("SHOW_DOWNLOADED_PLAYLIST", true))
-    var showTopPlaylist by mutableStateOf(prefs.getBoolean("SHOW_TOP_PLAYLIST", true))
-    var showUploadedPlaylist by mutableStateOf(prefs.getBoolean("SHOW_UPLOADED_PLAYLIST", true))
-    var showCachedPlaylist by mutableStateOf(prefs.getBoolean("SHOW_CACHED_PLAYLIST", true))
+    var showLikedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LIKED_PLAYLIST", true))
+    var showDownloadedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_DOWNLOADED_PLAYLIST", true))
+    var showTopPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_TOP_PLAYLIST", true))
+    var showUploadedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_UPLOADED_PLAYLIST", true))
+    var showCachedPlaylist by mutableStateOf(AppSettings.settings.getBoolean("SHOW_CACHED_PLAYLIST", true))
 
     // Home section configuration
     var homeSectionOrder by mutableStateOf(
-        prefs
-            .get("HOME_SECTION_ORDER", "")
+        AppSettings.settings.getString("HOME_SECTION_ORDER", "")
             .split(",")
             .filter { it.isNotEmpty() }
             .map { it.toIntOrNull() ?: 0 },
@@ -1084,8 +971,7 @@ object AppState {
 
     // Dynamic section visibility - stores visibility by section title
     private val sectionVisibilityPrefs: Map<String, Boolean> =
-        prefs
-            .get("HOME_SECTION_VISIBILITY", "")
+        AppSettings.settings.getString("HOME_SECTION_VISIBILITY", "")
             .split(",")
             .filter { it.contains(":") }
             .associate<String, String, Boolean> { entry ->
@@ -1094,15 +980,15 @@ object AppState {
             }
 
     var homeSectionVisibility by mutableStateOf<MutableMap<String, Boolean>>(sectionVisibilityPrefs.toMutableMap())
-    var showMixedForYou by mutableStateOf(prefs.getBoolean("SHOW_MIXED_FOR_YOU", true))
-    var showListenAgain by mutableStateOf(prefs.getBoolean("SHOW_LISTEN_AGAIN", true))
-    var showRecentlyPlayed by mutableStateOf(prefs.getBoolean("SHOW_RECENTLY_PLAYED", true))
-    var showQuickPicks by mutableStateOf(prefs.getBoolean("SHOW_QUICK_PICKS", true))
-    var showCharts by mutableStateOf(prefs.getBoolean("SHOW_CHARTS", true))
-    var showNewReleases by mutableStateOf(prefs.getBoolean("SHOW_NEW_RELEASES", true))
-    var showMadeForYou by mutableStateOf(prefs.getBoolean("SHOW_MADE_FOR_YOU", true))
-    var showSimilarTo by mutableStateOf(prefs.getBoolean("SHOW_SIMILAR_TO", true))
-    var showTrendingMusic by mutableStateOf(prefs.getBoolean("SHOW_TRENDING_MUSIC", true))
+    var showMixedForYou by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MIXED_FOR_YOU", true))
+    var showListenAgain by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LISTEN_AGAIN", true))
+    var showRecentlyPlayed by mutableStateOf(AppSettings.settings.getBoolean("SHOW_RECENTLY_PLAYED", true))
+    var showQuickPicks by mutableStateOf(AppSettings.settings.getBoolean("SHOW_QUICK_PICKS", true))
+    var showCharts by mutableStateOf(AppSettings.settings.getBoolean("SHOW_CHARTS", true))
+    var showNewReleases by mutableStateOf(AppSettings.settings.getBoolean("SHOW_NEW_RELEASES", true))
+    var showMadeForYou by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MADE_FOR_YOU", true))
+    var showSimilarTo by mutableStateOf(AppSettings.settings.getBoolean("SHOW_SIMILAR_TO", true))
+    var showTrendingMusic by mutableStateOf(AppSettings.settings.getBoolean("SHOW_TRENDING_MUSIC", true))
 
     // Function to check if a home section should be shown based on its title
     fun shouldShowHomeSection(section: HomeSection): Boolean {
@@ -1121,120 +1007,100 @@ object AppState {
             }
         // Save to preferences
         val serialized = homeSectionVisibility.map { "${it.key}:${it.value}" }.joinToString(",")
-        prefs.put("HOME_SECTION_VISIBILITY", serialized)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("HOME_SECTION_VISIBILITY", serialized)
     }
 
     // Content and language settings
-    var contentLanguage by mutableStateOf(prefs.get("CONTENT_LANGUAGE", "SYSTEM_DEFAULT"))
-    var contentCountry by mutableStateOf(prefs.get("CONTENT_COUNTRY", "SYSTEM_DEFAULT"))
-    var appLanguage by mutableStateOf(prefs.get("APP_LANGUAGE", "SYSTEM_DEFAULT"))
+    var contentLanguage by mutableStateOf(AppSettings.settings.getString("CONTENT_LANGUAGE", "SYSTEM_DEFAULT"))
+    var contentCountry by mutableStateOf(AppSettings.settings.getString("CONTENT_COUNTRY", "SYSTEM_DEFAULT"))
+    var appLanguage by mutableStateOf(AppSettings.settings.getString("APP_LANGUAGE", "SYSTEM_DEFAULT"))
 
     // Artist page display settings
-    var showArtistDescription by mutableStateOf(prefs.getBoolean("SHOW_ARTIST_DESCRIPTION", true))
-    var showArtistSubscriberCount by mutableStateOf(prefs.getBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", true))
-    var showMonthlyListeners by mutableStateOf(prefs.getBoolean("SHOW_MONTHLY_LISTENERS", true))
+    var showArtistDescription by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_DESCRIPTION", true))
+    var showArtistSubscriberCount by mutableStateOf(AppSettings.settings.getBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", true))
+    var showMonthlyListeners by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MONTHLY_LISTENERS", true))
 
     // Proxy settings
-    var proxyEnabled by mutableStateOf(prefs.getBoolean("PROXY_ENABLED", false))
-    var proxyUrl by mutableStateOf(prefs.get("PROXY_URL", "host:port"))
-    var proxyType by mutableStateOf(prefs.get("PROXY_TYPE", "HTTP"))
-    var proxyUsername by mutableStateOf(prefs.get("PROXY_USERNAME", "username"))
-    var proxyPassword by mutableStateOf(prefs.get("PROXY_PASSWORD", "password"))
+    var proxyEnabled by mutableStateOf(AppSettings.settings.getBoolean("PROXY_ENABLED", false))
+    var proxyUrl by mutableStateOf(AppSettings.settings.getString("PROXY_URL", "host:port"))
+    var proxyType by mutableStateOf(AppSettings.settings.getString("PROXY_TYPE", "HTTP"))
+    var proxyUsername by mutableStateOf(AppSettings.settings.getString("PROXY_USERNAME", "username"))
+    var proxyPassword by mutableStateOf(AppSettings.settings.getString("PROXY_PASSWORD", "password"))
 
     // Home page settings
-    var randomizeHomeOrder by mutableStateOf(prefs.getBoolean("RANDOMIZE_HOME_ORDER", true))
-    var topListLength by mutableStateOf(prefs.get("TOP_SIZE", "50").toFloatOrNull() ?: 50f)
-    var quickPicksMode by mutableStateOf(prefs.get("QUICK_PICKS_MODE", "QUICK_PICKS"))
+    var randomizeHomeOrder by mutableStateOf(AppSettings.settings.getBoolean("RANDOMIZE_HOME_ORDER", true))
+    var topListLength by mutableStateOf(AppSettings.settings.getString("TOP_SIZE", "50").toFloatOrNull() ?: 50f)
+    var quickPicksMode by mutableStateOf(AppSettings.settings.getString("QUICK_PICKS_MODE", "QUICK_PICKS"))
 
     // Player Settings
-    var audioQuality by mutableStateOf(prefs.get("AUDIO_QUALITY", "AUTO"))
-    var audioOffload by mutableStateOf(prefs.getBoolean("AUDIO_OFFLOAD", false))
-    var seekExtraSeconds by mutableStateOf(prefs.getBoolean("SEEK_EXTRA_SECONDS", false))
-    var pauseOnMute by mutableStateOf(prefs.getBoolean("PAUSE_ON_MUTE", false))
-    var resumeOnBluetoothConnect by mutableStateOf(prefs.getBoolean("RESUME_ON_BLUETOOTH_CONNECT", false))
-    var keepScreenOn by mutableStateOf(prefs.getBoolean("KEEP_SCREEN_ON", false))
+    var audioQuality by mutableStateOf(AppSettings.settings.getString("AUDIO_QUALITY", "AUTO"))
+    var audioOffload by mutableStateOf(AppSettings.settings.getBoolean("AUDIO_OFFLOAD", false))
+    var seekExtraSeconds by mutableStateOf(AppSettings.settings.getBoolean("SEEK_EXTRA_SECONDS", false))
+    var pauseOnMute by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_ON_MUTE", false))
+    var resumeOnBluetoothConnect by mutableStateOf(AppSettings.settings.getBoolean("RESUME_ON_BLUETOOTH_CONNECT", false))
+    var keepScreenOn by mutableStateOf(AppSettings.settings.getBoolean("KEEP_SCREEN_ON", false))
 
     // Appearance Settings
-    var miniPlayerOutline by mutableStateOf(prefs.getBoolean("MINI_PLAYER_OUTLINE", false))
-    var squigglySlider by mutableStateOf(prefs.getBoolean("SQUIGGLY_SLIDER", false))
-    var sliderStyle by mutableStateOf(SliderStyle.valueOf(prefs.get("SLIDER_STYLE", "DEFAULT")))
+    var miniPlayerOutline by mutableStateOf(AppSettings.settings.getBoolean("MINI_PLAYER_OUTLINE", false))
+    var squigglySlider by mutableStateOf(AppSettings.settings.getBoolean("SQUIGGLY_SLIDER", false))
+    var sliderStyle by mutableStateOf(SliderStyle.valueOf(AppSettings.settings.getString("SLIDER_STYLE", "DEFAULT")))
 
     // Developer & Updates
-    var developerMode by mutableStateOf(prefs.getBoolean("DEVELOPER_MODE", false))
-    var checkForUpdates by mutableStateOf(prefs.getBoolean("CHECK_FOR_UPDATES", true))
+    var developerMode by mutableStateOf(AppSettings.settings.getBoolean("DEVELOPER_MODE", false))
+    var checkForUpdates by mutableStateOf(AppSettings.settings.getBoolean("CHECK_FOR_UPDATES", true))
 
     // UI Navigation States
     var showIntegrationsSettings by mutableStateOf(false)
 
     // Player Behavior Settings
-    var persistentQueue by mutableStateOf(prefs.getBoolean("PERSISTENT_QUEUE", true))
-    var persistentShuffleAcrossQueues by mutableStateOf(prefs.getBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", false))
-    var rememberShuffleAndRepeat by mutableStateOf(prefs.getBoolean("REMEMBER_SHUFFLE_AND_REPEAT", false))
-    var swipeToSong by mutableStateOf(prefs.getBoolean("SWIPE_TO_SONG", false))
-    var swipeToRemoveSong by mutableStateOf(prefs.getBoolean("SWIPE_TO_REMOVE_SONG", false))
-    var showLyrics by mutableStateOf(prefs.getBoolean("SHOW_LYRICS", false))
+    var persistentQueue by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_QUEUE", true))
+    var persistentShuffleAcrossQueues by mutableStateOf(AppSettings.settings.getBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", false))
+    var rememberShuffleAndRepeat by mutableStateOf(AppSettings.settings.getBoolean("REMEMBER_SHUFFLE_AND_REPEAT", false))
+    var swipeToSong by mutableStateOf(AppSettings.settings.getBoolean("SWIPE_TO_SONG", false))
+    var swipeToRemoveSong by mutableStateOf(AppSettings.settings.getBoolean("SWIPE_TO_REMOVE_SONG", false))
+    var showLyrics by mutableStateOf(AppSettings.settings.getBoolean("SHOW_LYRICS", false))
 
     // Lyrics Animation Settings (matching Android app)
     var lyricsAnimationStyle by mutableStateOf(
-        prefs.get("LYRICS_ANIMATION_STYLE", "APPLE"),
+        AppSettings.settings.getString("LYRICS_ANIMATION_STYLE", "APPLE"),
     )
-    var lyricsGlowEffect by mutableStateOf(prefs.getBoolean("LYRICS_GLOW_EFFECT", false))
-    var lyricsTextSize by mutableStateOf(prefs.getFloat("LYRICS_TEXT_SIZE", 24f).takeIf { it > 0 } ?: 24f)
-    var lyricsLineSpacing by mutableStateOf(prefs.getFloat("LYRICS_LINE_SPACING", 1.3f).takeIf { it > 0 } ?: 1.3f)
-    var lyricsClickToSeek by mutableStateOf(prefs.getBoolean("LYRICS_CLICK_TO_SEEK", true))
+    var lyricsGlowEffect by mutableStateOf(AppSettings.settings.getBoolean("LYRICS_GLOW_EFFECT", false))
+    var lyricsTextSize by mutableStateOf(AppSettings.settings.getFloat("LYRICS_TEXT_SIZE", 24f).takeIf { it > 0 } ?: 24f)
+    var lyricsLineSpacing by mutableStateOf(AppSettings.settings.getFloat("LYRICS_LINE_SPACING", 1.3f).takeIf { it > 0 } ?: 1.3f)
+    var lyricsClickToSeek by mutableStateOf(AppSettings.settings.getBoolean("LYRICS_CLICK_TO_SEEK", true))
 
     fun updateLyricsAnimationStyle(style: String) {
         lyricsAnimationStyle = style
-        prefs.put("LYRICS_ANIMATION_STYLE", style)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LYRICS_ANIMATION_STYLE", style)
     }
 
     fun updateLyricsGlowEffect(enabled: Boolean) {
         lyricsGlowEffect = enabled
-        prefs.putBoolean("LYRICS_GLOW_EFFECT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("LYRICS_GLOW_EFFECT", enabled)
     }
 
     fun updateLyricsTextSize(size: Float) {
         lyricsTextSize = size
-        prefs.putFloat("LYRICS_TEXT_SIZE", size)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("LYRICS_TEXT_SIZE", size)
     }
 
     fun updateLyricsLineSpacing(spacing: Float) {
         lyricsLineSpacing = spacing
-        prefs.putFloat("LYRICS_LINE_SPACING", spacing)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("LYRICS_LINE_SPACING", spacing)
     }
 
     // Integration Settings
-    var lastFmUsername by mutableStateOf(prefs.get("LASTFM_USERNAME", ""))
+    var lastFmUsername by mutableStateOf(AppSettings.settings.getString("LASTFM_USERNAME", ""))
     var showLastFmSettings by mutableStateOf(false)
 
     // Privacy Settings
-    var pauseListenHistory by mutableStateOf(prefs.getBoolean("PAUSE_LISTEN_HISTORY", false))
-    var pauseSearchHistory by mutableStateOf(prefs.getBoolean("PAUSE_SEARCH_HISTORY", false))
-    var syncHistoryToYouTube by mutableStateOf(prefs.getBoolean("SYNC_HISTORY_TO_YOUTUBE", false))
-    var historyDuration by mutableStateOf(prefs.getFloat("HISTORY_DURATION", 30f))
+    var pauseListenHistory by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_LISTEN_HISTORY", false))
+    var pauseSearchHistory by mutableStateOf(AppSettings.settings.getBoolean("PAUSE_SEARCH_HISTORY", false))
+    var syncHistoryToYouTube by mutableStateOf(AppSettings.settings.getBoolean("SYNC_HISTORY_TO_YOUTUBE", false))
+    var historyDuration by mutableStateOf(AppSettings.settings.getFloat("HISTORY_DURATION", 30f))
 
     // Default open tab (nav item ID)
-    var defaultOpenTab by mutableStateOf(prefs.get("DEFAULT_OPEN_TAB", "home"))
+    var defaultOpenTab by mutableStateOf(AppSettings.settings.getString("DEFAULT_OPEN_TAB", "home"))
 
     // Local playlist nav ("top50", "downloaded", "cached", "uploaded")
     var selectedLocalPlaylist: String? by mutableStateOf(null)
@@ -1747,11 +1613,7 @@ object AppState {
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
-        prefs.put("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -1760,11 +1622,7 @@ object AppState {
         enabled: Boolean,
     ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        prefs.put("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -1818,61 +1676,41 @@ object AppState {
 
     fun updateFloatingPlayerMode(enabled: Boolean) {
         isFloatingPlayer = enabled
-        prefs.putBoolean("FLOATING_PLAYER", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("FLOATING_PLAYER", enabled)
     }
 
     fun updateSliderStyle(style: SliderStyle) {
         sliderStyle = style
         sliderStyleState = style
-        prefs.put("SLIDER_STYLE", style.name)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("SLIDER_STYLE", style.name)
     }
 
     fun toggleRoundedRectPlayButton(enabled: Boolean) {
         useRoundedRectPlayButton = enabled
-        prefs.putBoolean("ROUNDED_RECT_PLAY_BUTTON", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("ROUNDED_RECT_PLAY_BUTTON", enabled)
     }
 
 
     fun togglePureBlack(enabled: Boolean) {
         pureBlack = enabled
-        prefs.putBoolean("PURE_BLACK", enabled)
+        AppSettings.settings.putBoolean("PURE_BLACK", enabled)
         // Update theme mode based on pure black setting
         if (enabled) {
             _themeMode = ThemeMode.DARK
-            prefs.put("THEME_MODE", "PURE_BLACK")
+            AppSettings.settings.putString("THEME_MODE", "PURE_BLACK")
         } else if (themeMode == ThemeMode.DARK) {
             _themeMode = ThemeMode.DARK
-            prefs.put("THEME_MODE", "DARK")
-        }
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
+            AppSettings.settings.putString("THEME_MODE", "DARK")
         }
     }
 
     fun toggleAutoNightMode(enabled: Boolean) {
         autoNightMode = enabled
-        prefs.putBoolean("AUTO_NIGHT_MODE", enabled)
+        AppSettings.settings.putBoolean("AUTO_NIGHT_MODE", enabled)
         // Immediately apply to the current track using seed color luma as a proxy
         if (enabled) {
             val luma = 0.299f * seedColor.red + 0.587f * seedColor.green + 0.114f * seedColor.blue
             pureBlack = luma <= 0.3f
-        }
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
         }
     }
 
@@ -1886,84 +1724,48 @@ object AppState {
 
     fun toggleDynamicTheme(enabled: Boolean) {
         dynamicTheme = enabled
-        prefs.putBoolean("DYNAMIC_THEME", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DYNAMIC_THEME", enabled)
     }
 
     // Appearance Settings Functions
     fun toggleHighRefreshRate(enabled: Boolean) {
         enableHighRefreshRate = enabled
-        prefs.putBoolean("ENABLE_HIGH_REFRESH_RATE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("ENABLE_HIGH_REFRESH_RATE", enabled)
     }
 
     fun toggleNewMiniPlayerDesign(enabled: Boolean) {
         newMiniPlayerDesign = enabled
-        prefs.putBoolean("NEW_MINI_PLAYER_DESIGN", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("NEW_MINI_PLAYER_DESIGN", enabled)
     }
 
     fun toggleNewPlayerDesign(enabled: Boolean) {
         newPlayerDesign = enabled
-        prefs.putBoolean("NEW_PLAYER_DESIGN", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("NEW_PLAYER_DESIGN", enabled)
     }
 
     fun toggleHidePlayerThumbnail(enabled: Boolean) {
         hidePlayerThumbnail = enabled
-        prefs.putBoolean("HIDE_PLAYER_THUMBNAIL", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("HIDE_PLAYER_THUMBNAIL", enabled)
     }
 
     fun toggleCropAlbumArt(enabled: Boolean) {
         cropAlbumArt = enabled
-        prefs.putBoolean("CROP_ALBUM_ART", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("CROP_ALBUM_ART", enabled)
     }
 
     fun toggleUseLoginForBrowse(enabled: Boolean) {
         useLoginForBrowse = enabled
-        prefs.putBoolean("USE_LOGIN_FOR_BROWSE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("USE_LOGIN_FOR_BROWSE", enabled)
     }
 
     fun toggleYtmSync(enabled: Boolean) {
         ytmSync = enabled
-        prefs.putBoolean("YTM_SYNC", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("YTM_SYNC", enabled)
     }
 
     fun setSelectedThemeColor(color: ULong) {
         selectedThemeColor = color.toLong()
-        prefs.putLong("SELECTED_THEME_COLOR", color.toLong())
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putLong("SELECTED_THEME_COLOR", color.toLong())
         if (!dynamicTheme) {
             // Update seed color when not using dynamic theme
             seedColor = Color(color)
@@ -1976,11 +1778,7 @@ object AppState {
 
     fun updateThemeColor(color: Long) {
         selectedThemeColor = color
-        prefs.putLong("SELECTED_THEME_COLOR", color)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putLong("SELECTED_THEME_COLOR", color)
         if (!dynamicTheme) {
             seedColor = Color(color.toULong())
         }
@@ -2043,149 +1841,85 @@ object AppState {
 
     fun toggleHideExplicit(enabled: Boolean) {
         hideExplicit = enabled
-        prefs.putBoolean("HIDE_EXPLICIT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("HIDE_EXPLICIT", enabled)
     }
 
     fun toggleHideVideoSongs(enabled: Boolean) {
         hideVideoSongs = enabled
-        prefs.putBoolean("HIDE_VIDEO_SONGS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("HIDE_VIDEO_SONGS", enabled)
     }
 
     fun toggleShowArtistPhotos(enabled: Boolean) {
         showArtistPhotos = enabled
-        prefs.putBoolean("SHOW_ARTIST_PHOTOS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_ARTIST_PHOTOS", enabled)
     }
 
     // Content and language settings functions
     fun updateContentLanguage(language: String) {
         contentLanguage = language
-        prefs.put("CONTENT_LANGUAGE", language)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("CONTENT_LANGUAGE", language)
     }
 
     fun updateContentCountry(country: String) {
         contentCountry = country
-        prefs.put("CONTENT_COUNTRY", country)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("CONTENT_COUNTRY", country)
     }
 
     fun updateAppLanguage(language: String) {
         appLanguage = language
-        prefs.put("APP_LANGUAGE", language)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("APP_LANGUAGE", language)
     }
 
     // Artist page display settings functions
     fun toggleShowArtistDescription(enabled: Boolean) {
         showArtistDescription = enabled
-        prefs.putBoolean("SHOW_ARTIST_DESCRIPTION", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_ARTIST_DESCRIPTION", enabled)
     }
 
     fun toggleShowArtistSubscriberCount(enabled: Boolean) {
         showArtistSubscriberCount = enabled
-        prefs.putBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_ARTIST_SUBSCRIBER_COUNT", enabled)
     }
 
     fun toggleShowMonthlyListeners(enabled: Boolean) {
         showMonthlyListeners = enabled
-        prefs.putBoolean("SHOW_MONTHLY_LISTENERS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_MONTHLY_LISTENERS", enabled)
     }
 
     // Home page settings functions
     fun toggleRandomizeHomeOrder(enabled: Boolean) {
         randomizeHomeOrder = enabled
-        prefs.putBoolean("RANDOMIZE_HOME_ORDER", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("RANDOMIZE_HOME_ORDER", enabled)
     }
 
     fun updateTopListLength(size: Float) {
         topListLength = size
-        prefs.put("TOP_SIZE", size.toInt().toString())
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("TOP_SIZE", size.toInt().toString())
     }
 
     fun updateQuickPicksMode(mode: String) {
         quickPicksMode = mode
-        prefs.put("QUICK_PICKS_MODE", mode)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("QUICK_PICKS_MODE", mode)
     }
 
     fun togglePauseListenHistory(enabled: Boolean) {
         pauseListenHistory = enabled
-        prefs.putBoolean("PAUSE_LISTEN_HISTORY", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PAUSE_LISTEN_HISTORY", enabled)
     }
 
     fun togglePauseSearchHistory(enabled: Boolean) {
         pauseSearchHistory = enabled
-        prefs.putBoolean("PAUSE_SEARCH_HISTORY", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PAUSE_SEARCH_HISTORY", enabled)
     }
 
     fun toggleSyncHistoryToYouTube(enabled: Boolean) {
         syncHistoryToYouTube = enabled
-        prefs.putBoolean("SYNC_HISTORY_TO_YOUTUBE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SYNC_HISTORY_TO_YOUTUBE", enabled)
     }
 
     fun updateHistoryDuration(duration: Float) {
         historyDuration = duration
-        prefs.putFloat("HISTORY_DURATION", duration)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("HISTORY_DURATION", duration)
     }
 
     private fun resetPlaybackTracking(songId: String) {
@@ -2244,149 +1978,85 @@ object AppState {
     // Player Settings Functions
     fun updateAudioQuality(quality: String) {
         audioQuality = quality
-        prefs.put("AUDIO_QUALITY", quality)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("AUDIO_QUALITY", quality)
     }
 
     fun toggleAudioOffload(enabled: Boolean) {
         audioOffload = enabled
-        prefs.putBoolean("AUDIO_OFFLOAD", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("AUDIO_OFFLOAD", enabled)
     }
 
     fun togglePersistentQueue(enabled: Boolean) {
         persistentQueue = enabled
-        prefs.putBoolean("PERSISTENT_QUEUE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PERSISTENT_QUEUE", enabled)
     }
 
     fun togglePersistentShuffleAcrossQueues(enabled: Boolean) {
         persistentShuffleAcrossQueues = enabled
-        prefs.putBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PERSISTENT_SHUFFLE_ACROSS_QUEUES", enabled)
     }
 
     fun toggleRememberShuffleAndRepeat(enabled: Boolean) {
         rememberShuffleAndRepeat = enabled
-        prefs.putBoolean("REMEMBER_SHUFFLE_AND_REPEAT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("REMEMBER_SHUFFLE_AND_REPEAT", enabled)
     }
 
     fun toggleSwipeToSong(enabled: Boolean) {
         swipeToSong = enabled
-        prefs.putBoolean("SWIPE_TO_SONG", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SWIPE_TO_SONG", enabled)
     }
 
     fun toggleSwipeToRemoveSong(enabled: Boolean) {
         swipeToRemoveSong = enabled
-        prefs.putBoolean("SWIPE_TO_REMOVE_SONG", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SWIPE_TO_REMOVE_SONG", enabled)
     }
 
     fun toggleShowLyrics(enabled: Boolean) {
         showLyrics = enabled
-        prefs.putBoolean("SHOW_LYRICS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_LYRICS", enabled)
     }
 
     fun toggleSeekExtraSeconds(enabled: Boolean) {
         seekExtraSeconds = enabled
-        prefs.putBoolean("SEEK_EXTRA_SECONDS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SEEK_EXTRA_SECONDS", enabled)
     }
 
     fun togglePauseOnMute(enabled: Boolean) {
         pauseOnMute = enabled
-        prefs.putBoolean("PAUSE_ON_MUTE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("PAUSE_ON_MUTE", enabled)
     }
 
     fun toggleResumeOnBluetoothConnect(enabled: Boolean) {
         resumeOnBluetoothConnect = enabled
-        prefs.putBoolean("RESUME_ON_BLUETOOTH_CONNECT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("RESUME_ON_BLUETOOTH_CONNECT", enabled)
     }
 
     fun toggleKeepScreenOn(enabled: Boolean) {
         keepScreenOn = enabled
-        prefs.putBoolean("KEEP_SCREEN_ON", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("KEEP_SCREEN_ON", enabled)
     }
 
     // Appearance Settings Functions
     fun toggleMiniPlayerOutline(enabled: Boolean) {
         miniPlayerOutline = enabled
-        prefs.putBoolean("MINI_PLAYER_OUTLINE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("MINI_PLAYER_OUTLINE", enabled)
     }
 
     fun toggleSquigglySlider(enabled: Boolean) {
         squigglySlider = enabled
-        prefs.putBoolean("SQUIGGLY_SLIDER", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SQUIGGLY_SLIDER", enabled)
     }
 
     // Privacy Settings Functions
     fun toggleDeveloperMode(enabled: Boolean) {
         developerMode = enabled
-        prefs.putBoolean("DEVELOPER_MODE", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("DEVELOPER_MODE", enabled)
     }
 
     // Integration Settings Functions
     fun toggleCheckForUpdates(enabled: Boolean) {
         checkForUpdates = enabled
-        prefs.putBoolean("CHECK_FOR_UPDATES", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("CHECK_FOR_UPDATES", enabled)
     }
 
     fun openUpdatePage() {
@@ -2408,29 +2078,17 @@ object AppState {
 
     fun clearSearchHistory() {
         searchHistory = emptyList()
-        prefs.put("SEARCH_HISTORY", "")
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("SEARCH_HISTORY", "")
     }
 
     fun updateDefaultOpenTab(tabId: String) {
         defaultOpenTab = tabId
-        prefs.put("DEFAULT_OPEN_TAB", tabId)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("DEFAULT_OPEN_TAB", tabId)
     }
 
     fun toggleMiniplayerFocusMode() {
         PlayerState.miniplayerFocusMode = !PlayerState.miniplayerFocusMode
-        prefs.putBoolean("MINIPLAYER_FOCUS_MODE", PlayerState.miniplayerFocusMode)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("MINIPLAYER_FOCUS_MODE", PlayerState.miniplayerFocusMode)
     }
 
     fun updateAuth(
@@ -2438,9 +2096,9 @@ object AppState {
         visitorData: String,
         dataSyncId: String,
     ) {
-        prefs.put("COOKIES", cookie)
-        prefs.put("VISITOR_DATA", visitorData)
-        prefs.put("DATASYNC_ID", dataSyncId)
+        AppSettings.settings.putString("COOKIES", cookie)
+        AppSettings.settings.putString("VISITOR_DATA", visitorData)
+        AppSettings.settings.putString("DATASYNC_ID", dataSyncId)
 
         GlobalYouTubeRepository.instance.setCookie(cookie)
         GlobalInnerTube.instance.visitorData = visitorData
@@ -2451,16 +2109,12 @@ object AppState {
         fetchAccountInfo()
         fetchHomeData()
         fetchLibraryData()
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
     }
 
     fun loadSession() {
-        val cookies = prefs.get("COOKIES", null)
-        val visitorData = prefs.get("VISITOR_DATA", null)
-        val dataSyncId = prefs.get("DATASYNC_ID", null)
+        val cookies = AppSettings.settings.getStringOrNull("COOKIES")
+        val visitorData = AppSettings.settings.getStringOrNull("VISITOR_DATA")
+        val dataSyncId = AppSettings.settings.getStringOrNull("DATASYNC_ID")
 
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
@@ -2468,7 +2122,7 @@ object AppState {
         if (cookies != null) {
             GlobalYouTubeRepository.instance.setCookie(cookies)
             isSignedIn = true
-            profilePicUrl = prefs.get("PFP_URL", null)
+            profilePicUrl = AppSettings.settings.getStringOrNull("PFP_URL")
             fetchAccountInfo()
             fetchLibraryData()
         }
@@ -2483,8 +2137,7 @@ object AppState {
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
                 if (info != null) {
                     profilePicUrl = info.thumbnailUrl
-                    prefs.put("PFP_URL", info.thumbnailUrl ?: "")
-                    prefs.flush()
+                    AppSettings.settings.putString("PFP_URL", info.thumbnailUrl ?: "")
                 }
             } catch (_: Exception) {
             }
@@ -2499,8 +2152,7 @@ object AppState {
                 if (GlobalInnerTube.instance.visitorData == null) {
                     val data = GlobalInnerTube.instance.fetchFreshVisitorData()
                     if (data != null) {
-                        prefs.put("VISITOR_DATA", data)
-                        prefs.flush()
+                        AppSettings.settings.putString("VISITOR_DATA", data)
                     }
                 }
 
@@ -2737,12 +2389,7 @@ object AppState {
 
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
-        prefs.put("ARTIST_BANNER_SOURCE", source.name)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
-
+        AppSettings.settings.putString("ARTIST_BANNER_SOURCE", source.name)
         // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
             val bannerUrl =
@@ -2793,25 +2440,17 @@ object AppState {
 
     fun updateArtistIconSource(source: ArtistSource) {
         artistIconSource = source
-        prefs.put("ARTIST_ICON_SOURCE", source.name)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("ARTIST_ICON_SOURCE", source.name)
     }
 
     // Persistent manual photo selection: saves and restores last selected photo per artist
-    private fun getSavedLastFmPhotoUrl(artistId: String): String? = prefs.get("LASTFM_MANUAL_PHOTO_$artistId", null)
+    private fun getSavedLastFmPhotoUrl(artistId: String): String? = AppSettings.settings.getStringOrNull("LASTFM_MANUAL_PHOTO_$artistId")
 
     private fun saveLastFmPhotoUrl(
         artistId: String,
         url: String,
     ) {
-        prefs.put("LASTFM_MANUAL_PHOTO_$artistId", url)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
     }
 
     fun selectLastFmPhoto(url: String) {
@@ -2837,21 +2476,13 @@ object AppState {
         }
         if (artistBannerSource != ArtistSource.LASTFM) {
             artistBannerSource = ArtistSource.LASTFM
-            prefs.put("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
+            AppSettings.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
         }
     }
 
     fun toggleLastFmAutoCycle() {
         lastFmPhotoAutoCycle = !lastFmPhotoAutoCycle
-        prefs.putBoolean("LASTFM_PHOTO_AUTO_CYCLE", lastFmPhotoAutoCycle)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("LASTFM_PHOTO_AUTO_CYCLE", lastFmPhotoAutoCycle)
         if (lastFmPhotoAutoCycle) {
             // Clear checkmarks when entering auto-cycle mode
             recentlySelectedPhotoUrl = null
@@ -2862,7 +2493,7 @@ object AppState {
                 // Switch to LASTFM source if we have Last.fm photos
                 if (artistBannerSource != ArtistSource.LASTFM) {
                     artistBannerSource = ArtistSource.LASTFM
-                    prefs.put("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+                    AppSettings.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
                 }
                 // Auto-select first Last.fm photo if none selected yet
                 if (selectedLastFmPhotoUrl == null) {
@@ -2880,11 +2511,7 @@ object AppState {
 
     fun updateLastFmPhotoCycleInterval(seconds: Float) {
         lastFmPhotoCycleInterval = seconds
-        prefs.putFloat("LASTFM_PHOTO_CYCLE_INTERVAL", seconds)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("LASTFM_PHOTO_CYCLE_INTERVAL", seconds)
         // Restart auto-cycle with new interval if it's currently running
         if (lastFmPhotoAutoCycle && artistPhotos.filter { it.source == "Last.fm" }.size > 1) {
             startLastFmAutoCycle()
@@ -3028,10 +2655,10 @@ object AppState {
     }
 
     fun signOut() {
-        prefs.remove("COOKIES")
-        prefs.remove("VISITOR_DATA")
-        prefs.remove("DATASYNC_ID")
-        prefs.remove("PFP_URL")
+        AppSettings.settings.remove("COOKIES")
+        AppSettings.settings.remove("VISITOR_DATA")
+        AppSettings.settings.remove("DATASYNC_ID")
+        AppSettings.settings.remove("PFP_URL")
         isSignedIn = false
         GlobalYouTubeRepository.instance.setCookie(null)
         GlobalInnerTube.instance.visitorData = null
@@ -3039,10 +2666,6 @@ object AppState {
         profilePicUrl = null
         homePageData = HomePageData()
         librarySections = emptyMap()
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
         fetchHomeData() // Refresh home for guest
     }
 
@@ -3130,145 +2753,84 @@ object AppState {
     // Home section configuration methods
     fun updateHomeSectionOrder(order: List<Int>) {
         homeSectionOrder = order
-        prefs.put("HOME_SECTION_ORDER", order.joinToString(","))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("HOME_SECTION_ORDER", order.joinToString(","))
     }
 
     // Home section toggle methods
     fun toggleShowMixedForYou(enabled: Boolean) {
         showMixedForYou = enabled
-        prefs.putBoolean("SHOW_MIXED_FOR_YOU", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_MIXED_FOR_YOU", enabled)
     }
 
     fun toggleShowListenAgain(enabled: Boolean) {
         showListenAgain = enabled
-        prefs.putBoolean("SHOW_LISTEN_AGAIN", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_LISTEN_AGAIN", enabled)
     }
 
     fun toggleShowRecentlyPlayed(enabled: Boolean) {
         showRecentlyPlayed = enabled
-        prefs.putBoolean("SHOW_RECENTLY_PLAYED", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_RECENTLY_PLAYED", enabled)
     }
 
     fun toggleShowQuickPicks(enabled: Boolean) {
         showQuickPicks = enabled
-        prefs.putBoolean("SHOW_QUICK_PICKS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_QUICK_PICKS", enabled)
     }
 
     fun toggleShowCharts(enabled: Boolean) {
         showCharts = enabled
-        prefs.putBoolean("SHOW_CHARTS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_CHARTS", enabled)
     }
 
     fun toggleShowNewReleases(enabled: Boolean) {
         showNewReleases = enabled
-        prefs.putBoolean("SHOW_NEW_RELEASES", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_NEW_RELEASES", enabled)
     }
 
     fun toggleShowMadeForYou(enabled: Boolean) {
         showMadeForYou = enabled
-        prefs.putBoolean("SHOW_MADE_FOR_YOU", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_MADE_FOR_YOU", enabled)
     }
 
     fun toggleShowSimilarTo(enabled: Boolean) {
         showSimilarTo = enabled
-        prefs.putBoolean("SHOW_SIMILAR_TO", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_SIMILAR_TO", enabled)
     }
 
     fun toggleShowTrendingMusic(enabled: Boolean) {
         showTrendingMusic = enabled
-        prefs.putBoolean("SHOW_TRENDING_MUSIC", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_TRENDING_MUSIC", enabled)
     }
 
     // Playlist visibility toggle methods (for future library customization)
     fun toggleShowLikedPlaylist(enabled: Boolean) {
         showLikedPlaylist = enabled
-        prefs.putBoolean("SHOW_LIKED_PLAYLIST", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_LIKED_PLAYLIST", enabled)
     }
 
     fun toggleShowDownloadedPlaylist(enabled: Boolean) {
         showDownloadedPlaylist = enabled
-        prefs.putBoolean("SHOW_DOWNLOADED_PLAYLIST", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_DOWNLOADED_PLAYLIST", enabled)
     }
 
     fun toggleShowTopPlaylist(enabled: Boolean) {
         showTopPlaylist = enabled
-        prefs.putBoolean("SHOW_TOP_PLAYLIST", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_TOP_PLAYLIST", enabled)
     }
 
     fun toggleShowUploadedPlaylist(enabled: Boolean) {
         showUploadedPlaylist = enabled
-        prefs.putBoolean("SHOW_UPLOADED_PLAYLIST", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_UPLOADED_PLAYLIST", enabled)
     }
 
     fun toggleShowCachedPlaylist(enabled: Boolean) {
         showCachedPlaylist = enabled
-        prefs.putBoolean("SHOW_CACHED_PLAYLIST", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHOW_CACHED_PLAYLIST", enabled)
     }
 
     // Album like functionality
     private var likedAlbumIds by mutableStateOf<Set<String>>(
-        prefs
-            .get("LIKED_ALBUMS", "")
+        AppSettings.settings.getString("LIKED_ALBUMS", "")
             .split(",")
             .filter { it.isNotBlank() }
             .toSet(),
@@ -3294,11 +2856,7 @@ object AppState {
             }
 
         // Persist to preferences
-        prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
     }
 
     fun getLikedAlbums(): List<AlbumItem> {
@@ -3339,11 +2897,7 @@ object AppState {
             }
 
             // Persist any changes to liked IDs
-            prefs.put("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
+            AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
         }
     }
 }

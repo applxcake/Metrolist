@@ -22,12 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.prefs.Preferences
 
 object PlayerState {
-    private val prefs: Preferences
-        get() = AppState.prefs
-
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     val player = MusicPlayer()
@@ -37,23 +33,23 @@ object PlayerState {
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
-    var volume by mutableStateOf(prefs.getFloat("PLAYER_VOLUME", 0.7f))
-    var crossfadeEnabled by mutableStateOf(prefs.getBoolean("CROSSFADE_ENABLED", false))
-    var crossfadeDuration by mutableStateOf(prefs.getFloat("CROSSFADE_DURATION", 5f))
+    var volume by mutableStateOf(AppSettings.settings.getFloat("PLAYER_VOLUME", 0.7f))
+    var crossfadeEnabled by mutableStateOf(AppSettings.settings.getBoolean("CROSSFADE_ENABLED", false))
+    var crossfadeDuration by mutableStateOf(AppSettings.settings.getFloat("CROSSFADE_DURATION", 5f))
     internal var crossfadeOutJob: Job? = null
     internal var crossfadeInJob: Job? = null
     internal var crossfadeOutTriggered = false
 
-    var isExpanded by mutableStateOf(prefs.getBoolean("PLAYER_EXPANDED", false))
-    var shuffleEnabled by mutableStateOf(prefs.getBoolean("SHUFFLE_ENABLED", false))
+    var isExpanded by mutableStateOf(AppSettings.settings.getBoolean("PLAYER_EXPANDED", false))
+    var shuffleEnabled by mutableStateOf(AppSettings.settings.getBoolean("SHUFFLE_ENABLED", false))
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     internal var recommendationPool: List<SongItem> = emptyList()
     internal var recommendationCursor = 0
     internal val queuedSongIds = linkedSetOf<String>()
 
-    var swapPlayerControls by mutableStateOf(prefs.getBoolean("SWAP_PLAYER_CONTROLS", false))
-    var animatedGradient by mutableStateOf(prefs.getBoolean("ANIMATED_GRADIENT", true))
+    var swapPlayerControls by mutableStateOf(AppSettings.settings.getBoolean("SWAP_PLAYER_CONTROLS", false))
+    var animatedGradient by mutableStateOf(AppSettings.settings.getBoolean("ANIMATED_GRADIENT", true))
 
     // Liked songs
     var likedSongs by mutableStateOf(loadLikedSongs())
@@ -61,13 +57,12 @@ object PlayerState {
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = prefs.get("LIKED_SONGS_JSON", "[]")
+        val jsonString = AppSettings.settings.getString("LIKED_SONGS_JSON", "[]")
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             val oldIds =
-                prefs
-                    .get("LIKED_SONG_IDS", "")
+                AppSettings.settings.getString("LIKED_SONG_IDS", "")
                     .split(",")
                     .filter { it.isNotBlank() }
             oldIds.map { id ->
@@ -86,15 +81,10 @@ object PlayerState {
     fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
-            prefs.put("LIKED_SONGS_JSON", jsonString)
-            prefs.flush()
+            AppSettings.settings.putString("LIKED_SONGS_JSON", jsonString)
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
-            prefs.put("LIKED_SONG_IDS", ids)
-            try {
-                prefs.flush()
-            } catch (_: Exception) {
-            }
+            AppSettings.settings.putString("LIKED_SONG_IDS", ids)
         }
     }
 
@@ -126,18 +116,14 @@ object PlayerState {
     internal val YOUTUBE_SYNC_INTERVAL_MS = 5_000L
 
     // Miniplayer
-    var showMiniplayer by mutableStateOf(prefs.getBoolean("SHOW_MINIPLAYER", false))
-    var miniplayerNightMode by mutableStateOf(prefs.getBoolean("MINIPLAYER_NIGHT_MODE", false))
-    var miniplayerFocusMode by mutableStateOf(prefs.getBoolean("MINIPLAYER_FOCUS_MODE", false))
+    var showMiniplayer by mutableStateOf(AppSettings.settings.getBoolean("SHOW_MINIPLAYER", false))
+    var miniplayerNightMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_NIGHT_MODE", false))
+    var miniplayerFocusMode by mutableStateOf(AppSettings.settings.getBoolean("MINIPLAYER_FOCUS_MODE", false))
 
     fun toggleShuffle() {
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
-        prefs.putBoolean("SHUFFLE_ENABLED", shuffleEnabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SHUFFLE_ENABLED", shuffleEnabled)
     }
 
     fun cycleRepeatMode() {
@@ -152,35 +138,23 @@ object PlayerState {
     fun setVolumeLevel(level: Float) {
         volume = level
         player.setVolume((level * 100).toInt())
-        prefs.putFloat("PLAYER_VOLUME", level)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("PLAYER_VOLUME", level)
     }
 
     fun toggleCrossfade(enabled: Boolean) {
         crossfadeEnabled = enabled
-        prefs.putBoolean("CROSSFADE_ENABLED", enabled)
+        AppSettings.settings.putBoolean("CROSSFADE_ENABLED", enabled)
         if (!enabled) {
             crossfadeOutJob?.cancel()
             crossfadeInJob?.cancel()
             crossfadeOutTriggered = false
             player.setVolume((volume * 100).toInt())
         }
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
     }
 
     fun updateCrossfadeDuration(seconds: Float) {
         crossfadeDuration = seconds
-        prefs.putFloat("CROSSFADE_DURATION", seconds)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putFloat("CROSSFADE_DURATION", seconds)
     }
 
     internal fun triggerCrossfadeOut(remainingMs: Long) {
@@ -220,19 +194,11 @@ object PlayerState {
 
     fun toggleSwapPlayerControls(enabled: Boolean) {
         swapPlayerControls = enabled
-        prefs.putBoolean("SWAP_PLAYER_CONTROLS", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("SWAP_PLAYER_CONTROLS", enabled)
     }
 
     fun toggleAnimatedGradient(enabled: Boolean) {
         animatedGradient = enabled
-        prefs.putBoolean("ANIMATED_GRADIENT", enabled)
-        try {
-            prefs.flush()
-        } catch (_: Exception) {
-        }
+        AppSettings.settings.putBoolean("ANIMATED_GRADIENT", enabled)
     }
 }
