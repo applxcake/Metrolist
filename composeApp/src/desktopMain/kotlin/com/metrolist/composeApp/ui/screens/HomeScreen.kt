@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
@@ -56,7 +57,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                 } else {
                     lazyListState.firstVisibleItemScrollOffset
                 }
-            }.collect { AppState.topBarScrollOffset = it }
+            }.collect { ArtistState.topBarScrollOffset = it }
         }
 
         LazyColumn(

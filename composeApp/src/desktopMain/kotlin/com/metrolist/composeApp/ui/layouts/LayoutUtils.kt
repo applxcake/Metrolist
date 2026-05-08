@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.layouts
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -75,7 +76,7 @@ object LayoutUtils {
             UiState.showSignIn,
             UiState.showIntegrations,
             AppState.selectedLocalPlaylist,
-            AppState.selectedArtistId,
+            ArtistState.selectedArtistId,
             AppState.selectedPlaylistId,
             AppState.selectedAlbumId,
             AppState.searchSummaryPage,
@@ -91,7 +92,7 @@ object LayoutUtils {
 
                     AppState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
 
-                    AppState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
+                    ArtistState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
 
                     AppState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
 
@@ -150,7 +151,7 @@ object LayoutUtils {
         UiState.showSettings = false
         UiState.showIntegrations = false
         AppState.selectedLocalPlaylist = null
-        AppState.selectedArtistId = null
+        ArtistState.selectedArtistId = null
         AppState.selectedPlaylistId = null
         AppState.selectedAlbumId = null
         AppState.searchSummaryPage = null

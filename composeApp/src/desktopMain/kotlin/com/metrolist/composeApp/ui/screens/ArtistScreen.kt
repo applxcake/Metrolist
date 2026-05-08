@@ -67,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.YTGridItem
@@ -80,20 +81,20 @@ import com.metrolist.shared.ui.components.LoadingScreen
 
 @Composable
 fun ArtistScreen(colorScheme: ColorScheme) {
-    if (AppState.artistSectionTitle != null) {
+    if (ArtistState.artistSectionTitle != null) {
         ArtistSectionScreen(colorScheme)
         return
     }
 
-    if (AppState.isArtistLoading) {
+    if (ArtistState.isArtistLoading) {
         LoadingScreen()
         return
     }
 
-    val artistInfo = AppState.artistData["header"]?.firstOrNull() as? ArtistItem
-    val artistId = artistInfo?.id ?: AppState.selectedArtistId ?: "unknown"
-    val isSubscribed = AppState.artistIsSubscribed
-    val hasSongs = AppState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
+    val artistInfo = ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem
+    val artistId = artistInfo?.id ?: ArtistState.selectedArtistId ?: "unknown"
+    val isSubscribed = ArtistState.artistIsSubscribed
+    val hasSongs = ArtistState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
     val lazyListState = AppState.getLazyListState("artist_$artistId")
@@ -105,7 +106,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
             } else {
                 lazyListState.firstVisibleItemScrollOffset
             }
-        }.collect { AppState.topBarScrollOffset = it }
+        }.collect { ArtistState.topBarScrollOffset = it }
     }
 
     // Show either the full screen photos view or the regular artist screen
@@ -127,13 +128,13 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 // Always prioritize cached banner from non-YouTube sources
                                 cachedBanner
                             } else {
-                                when (AppState.artistBannerSource) {
+                                when (ArtistState.artistBannerSource) {
                                     ArtistSource.YOUTUBE -> {
                                         artistInfo?.banner ?: artistInfo?.thumbnail
                                     }
 
                                     ArtistSource.LASTFM -> {
-                                        val lastfmUrl = AppState.selectedLastFmPhotoUrl
+                                        val lastfmUrl = ArtistState.selectedLastFmPhotoUrl
                                         lastfmUrl ?: (artistInfo?.banner ?: artistInfo?.thumbnail)
                                     }
 
@@ -182,7 +183,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         )
 
                         IconButton(
-                            onClick = { AppState.selectedArtistId = null },
+                            onClick = { ArtistState.selectedArtistId = null },
                             colors =
                                 IconButtonDefaults.iconButtonColors(
                                     containerColor = colorScheme.surface.copy(alpha = 0.5f),
@@ -227,7 +228,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             ) {
                                 if (AppState.isSignedIn) {
                                     OutlinedButton(
-                                        onClick = { AppState.toggleArtistSubscription() },
+                                        onClick = { ArtistState.toggleArtistSubscription() },
                                         colors =
                                             ButtonDefaults.outlinedButtonColors(
                                                 containerColor =
@@ -255,7 +256,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 }
 
                                 OutlinedButton(
-                                    onClick = { AppState.startArtistRadio() },
+                                    onClick = { ArtistState.startArtistRadio() },
                                     shape = RoundedCornerShape(50),
                                     modifier = Modifier.height(40.dp),
                                 ) {
@@ -265,7 +266,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 }
 
                                 IconButton(
-                                    onClick = { AppState.shuffleArtistSongs() },
+                                    onClick = { ArtistState.shuffleArtistSongs() },
                                     enabled = hasSongs,
                                     modifier =
                                         Modifier
@@ -296,10 +297,10 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 }
 
                 // ── Artist Photos Section (Last.fm images) ─────────────────────────
-                if (AppState.showArtistPhotos && AppState.artistPhotos.isNotEmpty()) {
+                if (AppState.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(vertical = 16.dp)) {
-                            val lastFmCount = AppState.artistPhotos.count { it.source == "Last.fm" }
+                            val lastFmCount = ArtistState.artistPhotos.count { it.source == "Last.fm" }
                             Row(
                                 modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -312,7 +313,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     color = colorScheme.onSurfaceVariant,
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (AppState.artistPhotos.size > 3) {
+                                    if (ArtistState.artistPhotos.size > 3) {
                                         TextButton(
                                             onClick = { showAllPhotosFullScreen = true },
                                             colors =
@@ -329,11 +330,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 contentPadding = PaddingValues(horizontal = 32.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                items(AppState.artistPhotos) { photo ->
+                                items(ArtistState.artistPhotos) { photo ->
                                     val isBanner =
                                         when (photo.source) {
                                             "Last.fm" -> {
-                                                photo.url == AppState.selectedLastFmPhotoUrl
+                                                photo.url == ArtistState.selectedLastFmPhotoUrl
                                             }
 
                                             else -> {
@@ -343,8 +344,8 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                                     // Show checkmark only when recently manually selected (not during auto-cycle)
                                     val showCheckmark =
-                                        !AppState.lastFmPhotoAutoCycle &&
-                                            photo.url == AppState.recentlySelectedPhotoUrl
+                                        !ArtistState.lastFmPhotoAutoCycle &&
+                                            photo.url == ArtistState.recentlySelectedPhotoUrl
 
                                     Box(
                                         modifier =
@@ -354,7 +355,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 .background(colorScheme.surfaceVariant)
                                                 .clickable {
                                                     when (photo.source) {
-                                                        "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
+                                                        "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
                                                 }
                                                 },
                                     ) {
@@ -436,11 +437,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                     }
                 }
 
-                AppState.artistData.forEach { (sectionTitle, sectionItems) ->
+                ArtistState.artistData.forEach { (sectionTitle, sectionItems) ->
                     if (sectionTitle == "header") return@forEach
                     item(key = sectionTitle) {
                         Column(modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)) {
-                            val browseLink = AppState.artistSectionBrowseIds[sectionTitle]
+                            val browseLink = ArtistState.artistSectionBrowseIds[sectionTitle]
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -459,7 +460,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         color = colorScheme.primary,
                                         modifier =
                                             Modifier.clickable {
-                                                AppState.fetchArtistSection(
+                                                ArtistState.fetchArtistSection(
                                                     sectionTitle,
                                                     browseLink.first!!,
                                                     browseLink.second,
@@ -474,9 +475,9 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         color = colorScheme.primary,
                                         modifier =
                                             Modifier.clickable {
-                                                AppState.artistSectionTitle = sectionTitle
-                                                AppState.artistSectionItems = sectionItems
-                                                AppState.isArtistSectionLoading = false
+                                                ArtistState.artistSectionTitle = sectionTitle
+                                                ArtistState.artistSectionItems = sectionItems
+                                                ArtistState.isArtistSectionLoading = false
                                             },
                                     )
                                 }
@@ -501,7 +502,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 }
 
                                                 is ArtistItem -> {
-                                                    AppState.fetchArtistData(item.id)
+                                                    ArtistState.fetchArtistData(item.id)
                                                 }
 
                                                 is AlbumItem -> {
@@ -533,7 +534,7 @@ fun ArtistPhotosFullScreen(
     onBack: () -> Unit,
     colorScheme: ColorScheme,
 ) {
-    val artistId = (AppState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: AppState.selectedArtistId ?: "unknown"
+    val artistId = (ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: ArtistState.selectedArtistId ?: "unknown"
     val gridState = AppState.getLazyGridState("artist_photos_$artistId")
 
     Column(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
@@ -571,11 +572,11 @@ fun ArtistPhotosFullScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(AppState.artistPhotos) { photo ->
+            items(ArtistState.artistPhotos) { photo ->
                 val isBanner =
                     when (photo.source) {
                         "Last.fm" -> {
-                            photo.url == AppState.selectedLastFmPhotoUrl
+                            photo.url == ArtistState.selectedLastFmPhotoUrl
                         }
 
                         else -> {
@@ -585,8 +586,8 @@ fun ArtistPhotosFullScreen(
 
                 // Show checkmark only when recently manually selected (not during auto-cycle)
                 val showCheckmark =
-                    !AppState.lastFmPhotoAutoCycle &&
-                        photo.url == AppState.recentlySelectedPhotoUrl
+                    !ArtistState.lastFmPhotoAutoCycle &&
+                        photo.url == ArtistState.recentlySelectedPhotoUrl
 
                 Card(
                     modifier =
@@ -595,7 +596,7 @@ fun ArtistPhotosFullScreen(
                             .aspectRatio(16f / 9f)
                             .clickable {
                                 when (photo.source) {
-                                    "Last.fm" -> AppState.selectLastFmPhoto(photo.url)
+                                    "Last.fm" -> ArtistState.selectLastFmPhoto(photo.url)
                                 }
                                 onBack()
                             },
@@ -658,16 +659,16 @@ fun ArtistPhotosFullScreen(
 
 @Composable
 private fun ArtistSectionScreen(colorScheme: ColorScheme) {
-    val sectionTitle = AppState.artistSectionTitle ?: return
-    val items = AppState.artistSectionItems
-    val loading = AppState.isArtistSectionLoading
+    val sectionTitle = ArtistState.artistSectionTitle ?: return
+    val items = ArtistState.artistSectionItems
+    val loading = ArtistState.isArtistSectionLoading
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 60.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { AppState.clearArtistSection() }) {
+            IconButton(onClick = { ArtistState.clearArtistSection() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.width(8.dp))
@@ -700,8 +701,8 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
                             }
 
                             is ArtistItem -> {
-                                AppState.clearArtistSection()
-                                AppState.fetchArtistData(item.id)
+                                ArtistState.clearArtistSection()
+                                ArtistState.fetchArtistData(item.id)
                             }
 
                             is AlbumItem -> {

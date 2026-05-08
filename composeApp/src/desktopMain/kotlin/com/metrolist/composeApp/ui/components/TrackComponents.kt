@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -174,7 +175,7 @@ fun YTGridItem(
 
     val finalOnClick = {
         when (item) {
-            is ArtistItem -> AppState.fetchArtistData(item.id)
+            is ArtistItem -> ArtistState.fetchArtistData(item.id)
             is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
             is AlbumItem -> AppState.fetchAlbumData(item.id)
             else -> onClick()
@@ -192,10 +193,10 @@ fun YTGridItem(
             item.thumbnail
         }
 
-    if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
-        LaunchedEffect(item.id, AppState.artistIconSource) {
+    if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
+        LaunchedEffect(item.id, ArtistState.artistIconSource) {
             if (DiscordRpcState.artistIconCache[item.id] == null) {
-                AppState.fetchArtistIconOnDemand(item.id, item.title, AppState.artistIconSource)
+                ArtistState.fetchArtistIconOnDemand(item.id, item.title, ArtistState.artistIconSource)
             }
         }
     }
@@ -432,7 +433,7 @@ fun YTGridItem(
                     subtitle
                         .getStringAnnotations("ARTIST", offset, offset)
                         .firstOrNull()
-                        ?.let { AppState.fetchArtistData(it.item) }
+                        ?.let { ArtistState.fetchArtistData(it.item) }
                     subtitle
                         .getStringAnnotations("ALBUM", offset, offset)
                         .firstOrNull()
@@ -516,7 +517,7 @@ fun YTListItem(
 
     val finalOnClick = {
         when (item) {
-            is ArtistItem -> AppState.fetchArtistData(item.id)
+            is ArtistItem -> ArtistState.fetchArtistData(item.id)
             is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
             is AlbumItem -> AppState.fetchAlbumData(item.id)
             else -> onClick()
@@ -534,10 +535,10 @@ fun YTListItem(
             item.thumbnail
         }
 
-    if (item is ArtistItem && AppState.artistIconSource != ArtistSource.YOUTUBE) {
-        LaunchedEffect(item.id, AppState.artistIconSource) {
+    if (item is ArtistItem && ArtistState.artistIconSource != ArtistSource.YOUTUBE) {
+        LaunchedEffect(item.id, ArtistState.artistIconSource) {
             if (DiscordRpcState.artistIconCache[item.id] == null) {
-                AppState.fetchArtistIconOnDemand(item.id, item.title, AppState.artistIconSource)
+                ArtistState.fetchArtistIconOnDemand(item.id, item.title, ArtistState.artistIconSource)
             }
         }
     }
@@ -699,7 +700,7 @@ fun YTListItem(
                         subtitle
                             .getStringAnnotations("ARTIST", offset, offset)
                             .firstOrNull()
-                            ?.let { AppState.fetchArtistData(it.item) }
+                            ?.let { ArtistState.fetchArtistData(it.item) }
                         subtitle
                             .getStringAnnotations("ALBUM", offset, offset)
                             .firstOrNull()
@@ -795,7 +796,7 @@ fun SpeedDialGridItem(
 
     val finalOnClick = {
         when (item) {
-            is ArtistItem -> AppState.fetchArtistData(item.id)
+            is ArtistItem -> ArtistState.fetchArtistData(item.id)
             is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
             is AlbumItem -> AppState.fetchAlbumData(item.id)
             else -> onClick()

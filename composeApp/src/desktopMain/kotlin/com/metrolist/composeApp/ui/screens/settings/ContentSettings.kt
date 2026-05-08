@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.CountryCodeToName
 import com.metrolist.composeApp.state.LanguageCodeToName
@@ -177,7 +178,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsActionRow(
                 title = "Artist icon source",
                 subtitle =
-                    AppState.artistIconSource.name
+                    ArtistState.artistIconSource.name
                         .lowercase()
                         .replaceFirstChar { it.uppercase() },
                 colorScheme = colorScheme,
@@ -187,11 +188,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 EnumDialog(
                     onDismiss = { showIconSourceDialog = false },
                     onSelect = {
-                        AppState.updateArtistIconSource(it)
+                        ArtistState.updateArtistIconSource(it)
                         showIconSourceDialog = false
                     },
                     title = "Artist Icon Source",
-                    current = AppState.artistIconSource,
+                    current = ArtistState.artistIconSource,
                     values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
                     valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
                     colorScheme = colorScheme,
@@ -202,7 +203,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsActionRow(
                 title = "Artist banner source",
                 subtitle =
-                    AppState.artistBannerSource.name
+                    ArtistState.artistBannerSource.name
                         .lowercase()
                         .replaceFirstChar { it.uppercase() },
                 colorScheme = colorScheme,
@@ -212,27 +213,27 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 EnumDialog(
                     onDismiss = { showBannerSourceDialog = false },
                     onSelect = {
-                        AppState.updateArtistBannerSource(it)
+                        ArtistState.updateArtistBannerSource(it)
                         showBannerSourceDialog = false
                     },
                     title = "Artist Banner Source",
-                    current = AppState.artistBannerSource,
+                    current = ArtistState.artistBannerSource,
                     values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
                     valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
                     colorScheme = colorScheme,
                 )
             }
 
-            if (AppState.artistBannerSource == ArtistSource.LASTFM) {
+            if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
                 SettingsToggle(
                     title = "Auto-cycle Last.fm photos",
-                    subtitle = "Automatically cycles through Last.fm artist photos every ${AppState.lastFmPhotoCycleInterval.toInt()} seconds",
-                    checked = AppState.lastFmPhotoAutoCycle,
-                    onCheckedChange = { AppState.toggleLastFmAutoCycle() },
+                    subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
+                    checked = ArtistState.lastFmPhotoAutoCycle,
+                    onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
                     colorScheme = colorScheme,
                 )
 
-                if (AppState.lastFmPhotoAutoCycle) {
+                if (ArtistState.lastFmPhotoAutoCycle) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(
                             "Auto-cycle interval",
@@ -251,8 +252,8 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                                 color = colorScheme.onSurfaceVariant,
                             )
                             Slider(
-                                value = AppState.lastFmPhotoCycleInterval,
-                                onValueChange = { AppState.updateLastFmPhotoCycleInterval(it) },
+                                value = ArtistState.lastFmPhotoCycleInterval,
+                                onValueChange = { ArtistState.updateLastFmPhotoCycleInterval(it) },
                                 valueRange = 2f..15f,
                                 steps = 12,
                                 modifier = Modifier.weight(1f),
@@ -270,7 +271,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                             )
                         }
                         Text(
-                            "${AppState.lastFmPhotoCycleInterval.toInt()} seconds",
+                            "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
                             style = MaterialTheme.typography.labelMedium,
                             color = colorScheme.primary,
                             modifier = Modifier.padding(start = 16.dp, top = 4.dp),
@@ -279,7 +280,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 }
             }
 
-            if (AppState.artistBannerSource == ArtistSource.LASTFM) {
+            if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
                 SettingsToggle(
                     title = "Show artist photos",
                     subtitle = "Shows photo section in artist pages",

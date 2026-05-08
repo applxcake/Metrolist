@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.screens.AlbumScreen
 import com.metrolist.composeApp.ui.screens.ArtistScreen
@@ -54,7 +55,7 @@ fun AppContentHost(
                 }
 
                 "artist" -> {
-                    if (AppState.selectedArtistId != null) {
+                    if (ArtistState.selectedArtistId != null) {
                         ArtistScreen(
                             colorScheme,
                         )

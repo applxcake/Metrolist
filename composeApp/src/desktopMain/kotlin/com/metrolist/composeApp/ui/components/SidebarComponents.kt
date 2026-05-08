@@ -7,6 +7,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -342,7 +343,7 @@ private fun StandardSidebarNavigation(
             val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
             val selected =
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
-                    !UiState.showIntegrations && AppState.selectedArtistId == null &&
+                    !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
                     AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 

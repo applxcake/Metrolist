@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.material.icons.Icons
@@ -116,13 +117,13 @@ fun SongContextMenu(
             HorizontalDivider()
             if (navigableArtists.size == 1) {
                 MenuItem("Go to Artist") {
-                    AppState.fetchArtistData(navigableArtists[0].id!!)
+                    ArtistState.fetchArtistData(navigableArtists[0].id!!)
                     onDismiss()
                 }
             } else if (navigableArtists.size > 1) {
                 navigableArtists.forEach { artist ->
                     MenuItem("Go to ${artist.name}") {
-                        AppState.fetchArtistData(artist.id!!)
+                        ArtistState.fetchArtistData(artist.id!!)
                         onDismiss()
                     }
                 }
@@ -181,13 +182,13 @@ fun AlbumContextMenu(
             HorizontalDivider()
             if (navigableArtists.size == 1) {
                 MenuItem("Go to Artist") {
-                    AppState.fetchArtistData(navigableArtists[0].id!!)
+                    ArtistState.fetchArtistData(navigableArtists[0].id!!)
                     onDismiss()
                 }
             } else {
                 navigableArtists.forEach { artist ->
                     MenuItem("Go to ${artist.name}") {
-                        AppState.fetchArtistData(artist.id!!)
+                        ArtistState.fetchArtistData(artist.id!!)
                         onDismiss()
                     }
                 }

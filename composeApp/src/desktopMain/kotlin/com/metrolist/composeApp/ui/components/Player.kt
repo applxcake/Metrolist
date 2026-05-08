@@ -7,6 +7,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.AnimatedContent
@@ -1238,7 +1239,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() },
                                         ) {
-                                            artist.id?.let { AppState.fetchArtistData(it) }
+                                            artist.id?.let { ArtistState.fetchArtistData(it) }
                                         },
                                 )
                                 if (idx < artists.lastIndex) {

@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.animateColorAsState
@@ -147,7 +148,7 @@ fun PlayerMenuPanel(
                                     colorScheme = colorScheme,
                                 ) {
                                     if (track.artists.size == 1 && track.artists[0].id != null) {
-                                        AppState.fetchArtistData(track.artists[0].id!!)
+                                        ArtistState.fetchArtistData(track.artists[0].id!!)
                                     }
                                     onDismiss()
                                 }

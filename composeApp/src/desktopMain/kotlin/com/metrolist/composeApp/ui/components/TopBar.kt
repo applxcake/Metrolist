@@ -7,6 +7,7 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.Spring
@@ -334,7 +335,7 @@ fun WindowScope.CustomTitleBar(
                                 UiState.showIntegrations = false
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
-                                AppState.selectedArtistId = entry.artistId
+                                ArtistState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
                                 AppState.selectedAlbumId = entry.albumId
                             }
@@ -367,7 +368,7 @@ fun WindowScope.CustomTitleBar(
                                 UiState.showIntegrations = false
 
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
-                                AppState.selectedArtistId = entry.artistId
+                                ArtistState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
                                 AppState.selectedAlbumId = entry.albumId
                             }
@@ -1050,7 +1051,7 @@ fun WindowScope.TopBarWithPlayer(
                             NavigationState.goBack()?.let { entry ->
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
-                                AppState.selectedArtistId = entry.artistId
+                                ArtistState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
                                 AppState.selectedAlbumId = entry.albumId
                             }
@@ -1078,7 +1079,7 @@ fun WindowScope.TopBarWithPlayer(
                             NavigationState.goForward()?.let { entry ->
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
-                                AppState.selectedArtistId = entry.artistId
+                                ArtistState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
                                 AppState.selectedAlbumId = entry.albumId
                             }

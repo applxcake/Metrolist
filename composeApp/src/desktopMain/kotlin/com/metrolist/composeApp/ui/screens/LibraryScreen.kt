@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.foundation.background
@@ -535,7 +536,7 @@ private fun LibraryArtistsContent(
         ) {
             items(filteredArtists) { artist ->
                 YTListItem(artist, colorScheme) {
-                    AppState.fetchArtistData(artist.id)
+                    ArtistState.fetchArtistData(artist.id)
                 }
             }
         }
@@ -549,7 +550,7 @@ private fun LibraryArtistsContent(
         ) {
             items(filteredArtists) { artist ->
                 YTGridItem(artist, colorScheme) {
-                    AppState.fetchArtistData(artist.id)
+                    ArtistState.fetchArtistData(artist.id)
                 }
             }
         }
