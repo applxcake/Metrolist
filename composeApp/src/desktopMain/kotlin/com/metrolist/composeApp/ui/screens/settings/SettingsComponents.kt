@@ -404,12 +404,6 @@ fun LyricsProviderPriorityDialog(
 }
 
 @Composable
-@Deprecated("Use LyricsProviderPriorityDialog and individual switches in ContentSettings instead")
-fun LyricsProviderList(colorScheme: ColorScheme) {
-    // Kept for binary compatibility during migration if needed, but we will remove it from ContentSettings
-}
-
-@Composable
 fun LanguageDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,

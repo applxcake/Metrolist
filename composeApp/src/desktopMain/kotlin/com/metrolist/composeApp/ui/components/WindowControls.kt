@@ -7,7 +7,6 @@
 
 package com.metrolist.composeApp.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,60 +98,6 @@ fun WindowControls(
 }
 
 @Composable
-fun FloatingWindowControls(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PersistentPlayerToggle(colorScheme = colorScheme)
-        LyricsDrawerToggle(colorScheme = colorScheme)
-
-        Surface(
-            modifier = Modifier.size(28.dp),
-            shape = CircleShape,
-            color = colorScheme.surfaceContainerHigh,
-            onClick = onMinimize,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Remove, "Minimize", modifier = Modifier.size(14.dp), tint = colorScheme.onSurface)
-            }
-        }
-        Surface(
-            modifier = Modifier.size(28.dp),
-            shape = CircleShape,
-            color = colorScheme.surfaceContainerHigh,
-            onClick = onMaximize,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.CropSquare,
-                    if (AppState.isMaximized) "Restore" else "Maximize",
-                    modifier = Modifier.size(12.dp),
-                    tint = colorScheme.onSurface,
-                )
-            }
-        }
-        Surface(
-            modifier = Modifier.size(28.dp),
-            shape = CircleShape,
-            color = colorScheme.surfaceContainerHigh,
-            onClick = onClose,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Close, "Close", modifier = Modifier.size(14.dp), tint = colorScheme.onSurface)
-            }
-        }
-    }
-}
-
-@Composable
 fun FloatingSidebarControls(
     onToggleSidebar: () -> Unit,
     colorScheme: ColorScheme,
@@ -196,72 +140,6 @@ fun FloatingSidebarControls(
                         tint = colorScheme.onSurface,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun OverlayWindowControls(
-    onClose: () -> Unit,
-    onMinimize: () -> Unit,
-    onMaximize: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .padding(16.dp)
-                .background(
-                    Color.Black.copy(alpha = 0.3f),
-                    RoundedCornerShape(20.dp),
-                ).padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Surface(
-            modifier = Modifier.size(32.dp),
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.15f),
-            onClick = onMinimize,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Remove,
-                    "Minimize",
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White.copy(alpha = 0.9f),
-                )
-            }
-        }
-        Surface(
-            modifier = Modifier.size(32.dp),
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.15f),
-            onClick = onMaximize,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Default.CropSquare,
-                    if (AppState.isMaximized) "Restore" else "Maximize",
-                    modifier = Modifier.size(14.dp),
-                    tint = Color.White.copy(alpha = 0.9f),
-                )
-            }
-        }
-        Surface(
-            modifier = Modifier.size(32.dp),
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.15f),
-            onClick = onClose,
-        ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.Close,
-                    "Close",
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White.copy(alpha = 0.9f),
-                )
             }
         }
     }

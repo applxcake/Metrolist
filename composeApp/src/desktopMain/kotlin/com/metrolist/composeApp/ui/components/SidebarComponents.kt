@@ -642,53 +642,6 @@ fun SidebarWithPlayerAndSearch(
     }
 }
 
-@Composable
-fun MiniPlayerInSidebar(colorScheme: ColorScheme) {
-    val track = AppState.currentTrack
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AsyncImage(
-                url = track?.thumbnail ?: "",
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    track?.title ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    track?.artists?.joinToString { it.name } ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = { AppState.togglePlay() }) {
-                Icon(
-                    if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (AppState.isPlaying) "Pause" else "Play",
-                    tint = colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
 private val MyStatsIcon = Icons.Outlined.BarChart
 private val MyTogetherIcon = Icons.Outlined.Group
 
@@ -747,34 +700,3 @@ fun SidebarSectionHeader(
     }
 }
 
-@Composable
-fun SidebarDragHandle(
-    sidebarWidth: Float,
-    onWidthChange: (Float) -> Unit,
-    colorScheme: ColorScheme,
-) {
-    Box(
-        modifier =
-            Modifier
-                .width(8.dp)
-                .fillMaxHeight()
-                .pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR)))
-                .pointerInput(Unit) {
-                    detectDragGestures { change ->
-                        val newWidth =
-                            (sidebarWidth + change.x).coerceIn(
-                                SideRailCollapsedWidth.value,
-                                400f,
-                            )
-                        onWidthChange(newWidth)
-                    }
-                }.drawBehind {
-                    drawLine(
-                        color = colorScheme.outline.copy(alpha = 0.3f),
-                        start = Offset(size.width / 2, 0f),
-                        end = Offset(size.width / 2, size.height),
-                        strokeWidth = 1.dp.toPx(),
-                    )
-                },
-    )
-}
