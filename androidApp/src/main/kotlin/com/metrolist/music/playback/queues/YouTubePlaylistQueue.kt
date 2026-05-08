@@ -23,7 +23,7 @@ class YouTubePlaylistQueue(
     private val playlistId: String,
     private val playlistTitle: String? = null,
     private val initialSongs: List<SongItem> = emptyList(),
-    private val initialContinuation: String? = null,
+    initialContinuation: String? = null,
     private val startIndex: Int = 0,
     override val preloadItem: MediaMetadata? = null,
 ) : Queue {

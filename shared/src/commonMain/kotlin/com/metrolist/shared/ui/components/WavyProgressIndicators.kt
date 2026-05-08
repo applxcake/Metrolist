@@ -42,7 +42,7 @@ fun WavyLinearProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    androidx.compose.material3.LinearWavyProgressIndicator(
+    LinearWavyProgressIndicator(
         modifier = modifier,
         color = color,
         trackColor = trackColor,
@@ -57,7 +57,7 @@ fun WavyCircularProgressIndicator(
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
-    androidx.compose.material3.CircularWavyProgressIndicator(
+    CircularWavyProgressIndicator(
         progress = progress,
         modifier = modifier,
         color = color,

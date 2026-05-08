@@ -23,7 +23,7 @@ data class AlbumEntity(
     val themeColor: Int? = null,
     val songCount: Int,
     val duration: Int,
-    @ColumnInfo(defaultValue = false.toString())
+    @ColumnInfo(defaultValue = false)
     val explicit: Boolean = false,
     val lastUpdateTime: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
     val bookmarkedAt: LocalDateTime? = null,

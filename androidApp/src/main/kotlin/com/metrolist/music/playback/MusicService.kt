@@ -349,7 +349,7 @@ class MusicService :
         }
     }
 
-    private suspend fun connectDiscordClient() {
+    private fun connectDiscordClient() {
         if (discordClient != null) return
 
         try {
@@ -1037,11 +1037,7 @@ class MusicService :
         if (!autoLoadMoreEnabled) return false
 
         val disableWhenRepeatAll = preferences[DisableLoadMoreWhenRepeatAllKey] ?: false
-        if (disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL) {
-            return false
-        }
-
-        return true
+        return !(disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL)
     }
 
     private suspend fun isSimilarContentEnabled(): Boolean {

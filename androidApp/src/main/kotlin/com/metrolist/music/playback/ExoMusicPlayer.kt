@@ -242,7 +242,7 @@ class ExoMusicPlayer {
                             override fun onPlayerError(error: PlaybackException) {
                                 Timber.tag(TAG).e(error, "player error code=%d message=%s", error.errorCode, error.message)
                                 if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
-                                    val cause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+                                    val cause = error.cause as? HttpDataSource.InvalidResponseCodeException
                                     if (cause != null &&
                                         (cause.responseCode == 403 || cause.responseCode == 410 || cause.responseCode == 416)
                                     ) {

@@ -275,14 +275,13 @@ fun SwipeGestureHandler(
                                 dragAmount = 0f
                             },
                             onDragEnd = {
-                                val threshold = autoSwipeThreshold
                                 when {
-                                    dragAmount > threshold -> {
+                                    dragAmount > autoSwipeThreshold -> {
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
                                     }
 
-                                    dragAmount < -threshold -> {
+                                    dragAmount < -autoSwipeThreshold -> {
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()
                                     }

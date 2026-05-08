@@ -131,7 +131,7 @@ class PlayerClientDirector(
                     ?: return null
             if (isPlayable(initialResponse)) {
                 if (!client.useWebPoTokens || allowUntokenizedWebPoClient) {
-                    if (client.useWebPoTokens && allowUntokenizedWebPoClient) {
+                    if (client.useWebPoTokens) {
                         YtLogger.d(
                             TAG,
                             "client=${client.clientName} allowing untokenized playable response (explicit or SAPISID session)",

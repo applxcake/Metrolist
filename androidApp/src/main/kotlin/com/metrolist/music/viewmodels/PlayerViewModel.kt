@@ -249,13 +249,10 @@ class PlayerViewModel(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
-            val orderStr = providerOrder
-            val enabledStr = enabledProviders
-
             val order =
-                com.metrolist.shared.api.lyrics.LyricsProviderRegistry
-                    .deserializeProviderOrder(orderStr)
-            val enabled = enabledStr.split(",").toSet()
+                LyricsProviderRegistry
+                    .deserializeProviderOrder(providerOrder)
+            val enabled = enabledProviders.split(",").toSet()
 
             val providers =
                 order.filter { it in enabled }.mapNotNull { name ->

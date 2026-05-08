@@ -14,7 +14,7 @@ class YouTubeSubtitleLyricsProvider(
      * Get lyrics from YouTube subtitle/transcript for a given video ID.
      * This requires the YouTube transcript endpoint to be available in innertube.
      */
-    suspend fun getLyrics(videoId: String): Result<String> {
+    fun getLyrics(videoId: String): Result<String> {
         // YouTube transcript fetching requires specialized innertube endpoints
         // For now, return failure as this needs full innertube integration
         return Result.failure(Exception("YouTube subtitle provider requires innertube transcript endpoint"))

@@ -46,8 +46,6 @@ fun PlaybackError(
             ?: error.message
             ?: stringResource(R.string.error_unknown)
 
-    val errorMessage = rawErrorMessage
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -78,7 +76,7 @@ fun PlaybackError(
 
         // Error details
         Text(
-            text = errorMessage,
+            text = rawErrorMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

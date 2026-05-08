@@ -110,12 +110,12 @@ class YouTubeRepository(
             if (info != null) lastAccountInfo = info
             info
         } catch (e: Exception) {
-            com.metrolist.shared.youtube.logging.YtLogger
+            YtLogger
                 .e(TAG, "getAccountInfo typed parse failed: ${e.message}", e)
             try {
                 val httpResponse = innerTube.accountMenu(YouTubeClient.WEB_REMIX)
                 val rawBody = httpResponse.bodyAsText()
-                com.metrolist.shared.youtube.logging.YtLogger
+                YtLogger
                     .d(TAG, "getAccountInfo raw response (first 500 chars): ${rawBody.take(500)}")
                 val json =
                     kotlinx.serialization.json.Json
@@ -187,10 +187,10 @@ class YouTubeRepository(
                         return info
                     }
                 }
-                com.metrolist.shared.youtube.logging.YtLogger
+                YtLogger
                     .w(TAG, "getAccountInfo: no activeAccountHeaderRenderer in response")
             } catch (e2: Exception) {
-                com.metrolist.shared.youtube.logging.YtLogger
+                YtLogger
                     .e(TAG, "getAccountInfo raw parse also failed: ${e2.message}", e2)
             }
             null
@@ -1801,7 +1801,7 @@ class YouTubeRepository(
             repeat(16) {
                 append(
                     chars[
-                        kotlin.random.Random.Default
+                        kotlin.random.Random
                             .nextInt(chars.length),
                     ],
                 )

@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
@@ -442,7 +441,6 @@ private fun WordLevelLyrics(
                 }
 
                 val (wordIdxMap, charInWordMap, wordLenMap) = charToWordData
-                val wordFactors = effectiveWordFactors
 
                 val wordWobbles = FloatArray(words.size)
                 words.forEachIndexed { wordIdx, word ->
@@ -472,7 +470,7 @@ private fun WordLevelLyrics(
 
                     val (sungFactor, wordItem, _) =
                         if (wordIdx != -1) {
-                            wordFactors[wordIdx]
+                            effectiveWordFactors[wordIdx]
                         } else {
                             Triple(
                                 0f,
@@ -525,7 +523,7 @@ private fun WordLevelLyrics(
                         }
 
                     val nudgeScale =
-                        if (wordItem != null && !wordFactors[wordIdx].third && sungFactor > 0f) {
+                        if (wordItem != null && !effectiveWordFactors[wordIdx].third && sungFactor > 0f) {
                             0.038f * sin(charLp * PI.toFloat()) * exp(-3f * charLp)
                         } else {
                             0f
@@ -574,7 +572,7 @@ private fun WordLevelLyrics(
 
                     val (sungFactor, wordItem, isWordSung) =
                         if (wordIdx != -1) {
-                            wordFactors[wordIdx]
+                            effectiveWordFactors[wordIdx]
                         } else {
                             Triple(
                                 0f,

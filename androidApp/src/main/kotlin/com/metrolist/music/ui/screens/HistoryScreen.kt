@@ -113,10 +113,10 @@ fun HistoryScreen(
         ) {
             // Filter chips
             ChipsRow(
-                chips = HistoryFilter.values().map { it.displayName },
-                selectedIndex = HistoryFilter.values().indexOf(selectedFilter),
+                chips = HistoryFilter.entries.map { it.displayName },
+                selectedIndex = HistoryFilter.entries.indexOf(selectedFilter),
                 onChipSelected = { index ->
-                    selectedFilter = HistoryFilter.values()[index]
+                    selectedFilter = HistoryFilter.entries.toTypedArray()[index]
                 },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )

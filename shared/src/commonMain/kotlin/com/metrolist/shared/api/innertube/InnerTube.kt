@@ -374,7 +374,7 @@ class InnerTube(
                 GetTranscriptBody(
                     context = client.toContext(locale, null, null),
                     params =
-                        Base64.Default.encode(
+                        Base64.encode(
                             "\n${11.toChar()}$videoId".encodeToByteArray(),
                         ),
                 ),
