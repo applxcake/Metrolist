@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.layouts
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -141,7 +143,7 @@ object LayoutUtils {
         clearSearch: () -> Unit = {},
         clearFocus: () -> Unit = {},
     ) {
-        AppState.isExpanded = false
+        PlayerState.isExpanded = false
         AppState.showSignIn = false
         AppState.showSettings = false
         AppState.showIntegrations = false

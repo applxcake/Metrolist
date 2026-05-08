@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -211,16 +213,16 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
             lyricsRaw?.trim().equals("Lyrics not found", ignoreCase = true) == true
         }
 
-    val playerPos by AppState.player.currentPosition.collectAsState(0L)
+    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
     val lazyListState = rememberLazyListState()
     val colorScheme = MaterialTheme.colorScheme
 
     var effectivePosition by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(playerPos, AppState.isPlaying) {
+    LaunchedEffect(playerPos, PlayerState.isPlaying) {
         val basePos = playerPos
         val baseTime = System.currentTimeMillis()
         while (isActive) {
-            effectivePosition = if (AppState.isPlaying) basePos + (System.currentTimeMillis() - baseTime) else basePos
+            effectivePosition = if (PlayerState.isPlaying) basePos + (System.currentTimeMillis() - baseTime) else basePos
             delay(8L)
         }
     }
@@ -343,7 +345,7 @@ fun DesktopLyricsView(transparentBackground: Boolean = false) {
                                         effectivePosition = effectivePosition,
                                         activeColor = colorScheme.primary,
                                         onSeek = {
-                                            if (isLrcSynced) AppState.player.seekTo(entry.time)
+                                            if (isLrcSynced) PlayerState.player.seekTo(entry.time)
                                         },
                                     )
                                 }
@@ -462,7 +464,7 @@ private fun LyricsLine(
     val isBackground = entry.isBackground
 
     val bgScale = if (isBackground) 0.85f else 1f
-    val isFullscreen = AppState.isExpanded
+    val isFullscreen = PlayerState.isExpanded
     val activeFontSp = if (isBackground) (if (isFullscreen) 28.sp else 18.sp) else (if (isFullscreen) 35.sp else 22.sp)
     val idleFontSp = if (isBackground) (if (isFullscreen) 22.sp else 15.sp) else (if (isFullscreen) 28.sp else 18.sp)
     val activeLineHSp = if (isBackground) (if (isFullscreen) 38.sp else 25.sp) else (if (isFullscreen) 48.sp else 30.sp)

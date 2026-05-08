@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Download
@@ -47,7 +49,7 @@ fun SongContextMenu(
     onDismiss: () -> Unit,
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val isLiked = AppState.isLiked(song.id)
+        val isLiked = PlayerState.isLiked(song.id)
 
         val isDownloaded = AppState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED
         val isDownloading = AppState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
@@ -99,7 +101,7 @@ fun SongContextMenu(
         }
         if (AppState.isSignedIn) {
             MenuItem("Add to Playlist") {
-                AppState.showAddToPlaylistSong = song
+                PlayerState.showAddToPlaylistSong = song
                 AppState.fetchUserPlaylists()
                 onDismiss()
             }

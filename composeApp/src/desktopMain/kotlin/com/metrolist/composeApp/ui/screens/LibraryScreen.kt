@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -884,7 +886,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
             AutoPlaylist(
                 type = "liked",
                 title = "Liked Songs",
-                subtitle = "${AppState.likedSongs.size} songs",
+                subtitle = "${PlayerState.likedSongs.size} songs",
                 icon = Icons.Filled.Favorite,
                 iconTint = { Color.White },
                 iconBackground = { colorScheme.error },
@@ -910,7 +912,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
             AutoPlaylist(
                 type = "top50",
                 title = "My Top 50",
-                subtitle = "${AppState.topSongs.size} songs",
+                subtitle = "${PlayerState.topSongs.size} songs",
                 icon = Icons.AutoMirrored.Outlined.TrendingUp,
                 iconTint = { colorScheme.onPrimaryContainer },
                 iconBackground = { colorScheme.primaryContainer },

@@ -7,6 +7,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -164,7 +166,7 @@ fun SidebarPlaylistEntry(
                 .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
                 .hoverable(hoverIS)
                 .clickable {
-                    AppState.isExpanded = false
+                    PlayerState.isExpanded = false
                     AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()
                 }.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -231,7 +233,7 @@ fun SidebarPlaylistGridEntry(
                 .background(if (isHovered) colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent)
                 .hoverable(hoverIS)
                 .clickable {
-                    AppState.isExpanded = false
+                    PlayerState.isExpanded = false
                     AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()
                 }.padding(6.dp),
@@ -282,7 +284,7 @@ fun CollapsedPlaylistThumb(
                 .fillMaxWidth()
                 .hoverable(hoverIS)
                 .clickable {
-                    AppState.isExpanded = false
+                    PlayerState.isExpanded = false
                     AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                     onClick()
                 },

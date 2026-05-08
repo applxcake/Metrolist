@@ -7,6 +7,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -163,7 +165,7 @@ fun MiniTopBarPlayer(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val track = AppState.currentTrack
+    val track = PlayerState.currentTrack
 
     Row(
         modifier = modifier.padding(horizontal = 8.dp),
@@ -194,7 +196,7 @@ fun MiniTopBarPlayer(
         }
 
         PlayerControls(
-            isPlaying = AppState.isPlaying,
+            isPlaying = PlayerState.isPlaying,
             onPrevious = { AppState.skipPrevious() },
             onPlayPause = { AppState.togglePlay() },
             onNext = { AppState.skipNext() },

@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.utils
 
+import com.metrolist.composeApp.state.PlayerState
+
 import com.metrolist.composeApp.state.AppState
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -215,7 +217,7 @@ object TrayManager {
         }
 
         // Use appropriate icon based on current state
-        val icon = if (AppState.isPlaying) cachedPlayingIcon else cachedPausedIcon
+        val icon = if (PlayerState.isPlaying) cachedPlayingIcon else cachedPausedIcon
 
         if (trayIcon == null) {
             // Create new tray icon (no AWT PopupMenu) — we'll use a styled Swing popup
@@ -280,7 +282,7 @@ object TrayManager {
             g2d.color = Color(0x4CAF50)
             g2d.fillOval(indicatorX, indicatorY, indicatorSize, indicatorSize)
         } else {
-            if (AppState.currentTrack != null) {
+            if (PlayerState.currentTrack != null) {
                 g2d.color = Color.BLACK
                 g2d.fillOval(indicatorX - 1, indicatorY - 1, indicatorSize + 2, indicatorSize + 2)
                 g2d.color = Color.GRAY
@@ -461,7 +463,7 @@ object TrayManager {
             }
 
             // Current track info
-            AppState.currentTrack?.let { track ->
+            PlayerState.currentTrack?.let { track ->
                 val title =
                     javax.swing.JLabel(track.title).apply {
                         foreground = fgColor
@@ -494,7 +496,7 @@ object TrayManager {
             }
 
             // Playback controls
-            addRow(if (AppState.isPlaying) "Pause" else "Play", action = { AppState.togglePlay() })
+            addRow(if (PlayerState.isPlaying) "Pause" else "Play", action = { AppState.togglePlay() })
             addRow("Next Track", action = { AppState.skipNext() })
             addRow("Previous Track", action = { AppState.skipPrevious() })
 
@@ -674,11 +676,11 @@ object TrayManager {
     private fun updateTooltip() {
         trayIcon?.let { icon ->
             val tooltip =
-                if (AppState.currentTrack == null) {
+                if (PlayerState.currentTrack == null) {
                     "Metrolist"
                 } else {
-                    val track = AppState.currentTrack!!
-                    val state = if (AppState.isPlaying) "Playing" else "Paused"
+                    val track = PlayerState.currentTrack!!
+                    val state = if (PlayerState.isPlaying) "Playing" else "Paused"
                     "$state: ${track.title}\nby ${track.artists.joinToString { it.name }}\n\nMetrolist"
                 }
             icon.toolTip = tooltip
@@ -709,7 +711,7 @@ object TrayManager {
     @OptIn(DelicateCoroutinesApi::class)
     private fun showMiniplayer() {
         GlobalScope.launch(Dispatchers.Main) {
-            AppState.showMiniplayer = true
+            PlayerState.showMiniplayer = true
         }
     }
 

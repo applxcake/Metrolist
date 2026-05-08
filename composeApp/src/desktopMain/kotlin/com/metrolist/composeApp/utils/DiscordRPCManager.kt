@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.utils
 
+import com.metrolist.composeApp.state.PlayerState
+
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.model.SongItem
 import dev.firstdark.rpc.DiscordRpc
@@ -95,7 +97,7 @@ object DiscordRPCManager {
             if (songDuration != null && songDuration > 0) {
                 songDuration
             } else {
-                AppState.player.duration.value / 1000
+                PlayerState.player.duration.value / 1000
             }
 
         val songChanged = song.id != lastSongId

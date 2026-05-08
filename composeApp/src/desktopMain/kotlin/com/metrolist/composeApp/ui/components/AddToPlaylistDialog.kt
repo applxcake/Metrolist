@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +41,11 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 
 @Composable
 fun AddToPlaylistDialog() {
-    val song = AppState.showAddToPlaylistSong ?: return
+    val song = PlayerState.showAddToPlaylistSong ?: return
 
     // Always fetch playlists when dialog opens
-    LaunchedEffect(AppState.showAddToPlaylistSong) {
-        if (AppState.showAddToPlaylistSong != null) {
+    LaunchedEffect(PlayerState.showAddToPlaylistSong) {
+        if (PlayerState.showAddToPlaylistSong != null) {
             AppState.fetchUserPlaylists()
         }
     }
@@ -52,7 +54,7 @@ fun AddToPlaylistDialog() {
 
     AlertDialog(
         onDismissRequest = {
-            AppState.showAddToPlaylistSong = null
+            PlayerState.showAddToPlaylistSong = null
             addResult = null
         },
         title = { Text("Add to Playlist") },
@@ -72,7 +74,7 @@ fun AddToPlaylistDialog() {
                         )
                         Text("Sign in to add to playlists", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = {
-                            AppState.showAddToPlaylistSong = null
+                            PlayerState.showAddToPlaylistSong = null
                             AppState.showSignIn = true
                         }) {
                             Text("Sign in")
@@ -80,7 +82,7 @@ fun AddToPlaylistDialog() {
                     }
                 }
 
-                AppState.userPlaylists.isEmpty() -> {
+                PlayerState.userPlaylists.isEmpty() -> {
                     Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
                         ContainedLoadingIndicator()
                     }
@@ -94,7 +96,7 @@ fun AddToPlaylistDialog() {
 
                 else -> {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp)) {
-                        items(AppState.userPlaylists) { playlist ->
+                        items(PlayerState.userPlaylists) { playlist ->
                             ListItem(
                                 headlineContent = { Text(playlist.title) },
                                 supportingContent = playlist.author?.let { { Text(it) } },
@@ -121,7 +123,7 @@ fun AddToPlaylistDialog() {
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = {
-                AppState.showAddToPlaylistSong = null
+                PlayerState.showAddToPlaylistSong = null
                 addResult = null
             }) {
                 Text("Cancel")

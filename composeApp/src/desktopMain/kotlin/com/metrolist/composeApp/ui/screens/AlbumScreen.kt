@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -312,7 +314,7 @@ private fun AlbumDesktopLayout(
                 onDismiss = { showAlbumMenu = false },
                 onShowAddToPlaylistDialog = {
                     songs.firstOrNull()?.let { song ->
-                        AppState.showAddToPlaylistSong = song
+                        PlayerState.showAddToPlaylistSong = song
                         AppState.fetchUserPlaylists()
                     }
                     showAlbumMenu = false
@@ -432,7 +434,7 @@ private fun AlbumCompactLayout(
                 onDismiss = { showAlbumMenu = false },
                 onShowAddToPlaylistDialog = {
                     songs.firstOrNull()?.let { song ->
-                        AppState.showAddToPlaylistSong = song
+                        PlayerState.showAddToPlaylistSong = song
                         AppState.fetchUserPlaylists()
                     }
                     showAlbumMenu = false
@@ -461,7 +463,7 @@ private fun AlbumTrackRow(
 
     // Optimized state derivation
     val isCurrentTrack by remember(song.id) {
-        derivedStateOf { AppState.currentTrack?.id == song.id }
+        derivedStateOf { PlayerState.currentTrack?.id == song.id }
     }
 
     Box {
@@ -490,7 +492,7 @@ private fun AlbumTrackRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isCurrentTrack) {
-                    NowPlayingBars(AppState.isPlaying, colorScheme.primary)
+                    NowPlayingBars(PlayerState.isPlaying, colorScheme.primary)
                 } else {
                     Text(
                         text = (index + 1).toString(),

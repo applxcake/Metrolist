@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +64,7 @@ fun PlayerMenuPanel(
     onShowDetailsDialog: () -> Unit,
     onShowSleepTimerDialog: () -> Unit,
 ) {
-    val currentTrack = song ?: AppState.currentTrack
+    val currentTrack = song ?: PlayerState.currentTrack
 
     Popup(
         alignment = Alignment.BottomEnd,
@@ -163,7 +165,7 @@ fun PlayerMenuPanel(
                                 }
                             }
 
-                            val isLiked = AppState.isLiked(track.id)
+                            val isLiked = PlayerState.isLiked(track.id)
                             MenuActionRow(
                                 icon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 title = if (isLiked) "Remove from Library" else "Add to Library",
@@ -192,14 +194,14 @@ fun PlayerMenuPanel(
                             onShowDetailsDialog()
                         }
 
-                        val sleepActive = AppState.sleepTimerEnabled
+                        val sleepActive = PlayerState.sleepTimerEnabled
                         MenuActionRow(
                             icon = Icons.Outlined.Bedtime,
                             title =
                                 if (sleepActive) {
                                     when {
-                                        AppState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
-                                        else -> "Sleep: ${formatSleepTime(AppState.sleepTimerTimeLeftMs)}"
+                                        PlayerState.sleepTimerStopAfterCurrentSong -> "Stopping after current song"
+                                        else -> "Sleep: ${formatSleepTime(PlayerState.sleepTimerTimeLeftMs)}"
                                     }
                                 } else {
                                     "Sleep Timer"

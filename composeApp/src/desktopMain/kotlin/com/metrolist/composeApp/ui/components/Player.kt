@@ -7,6 +7,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -173,7 +175,7 @@ fun PersistentPlayerDrawer(
     modifier: Modifier = Modifier,
 ) {
     val drawerWidth = 380.dp
-    val drawerOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
+    val drawerOpen = AppState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -236,7 +238,7 @@ fun LyricsDrawer(
     modifier: Modifier = Modifier,
 ) {
     val drawerWidth = 420.dp
-    val drawerOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
+    val drawerOpen = AppState.showLyricsDrawer && PlayerState.currentTrack != null
 
     AnimatedVisibility(
         visible = drawerOpen,
@@ -287,7 +289,7 @@ fun LyricsDrawer(
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     val lyricsRaw = AppState.currentLyrics ?: ""
-                    val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                     val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                     var isSelectionMode by remember { mutableStateOf(false) }
                     val selectedIndices = remember { mutableStateListOf<Int>() }
@@ -296,7 +298,7 @@ fun LyricsDrawer(
                         lyrics = lyrics,
                         provider = AppState.currentLyricsProvider,
                         currentPosition = playerPos,
-                        onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                        onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                         isLoading = AppState.isLyricsLoading,
                         textSize = AppState.lyricsTextSize,
                         isSelectionMode = isSelectionMode,
@@ -321,7 +323,7 @@ fun LyricsDrawerToggle(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val isOpen = AppState.showLyricsDrawer && AppState.currentTrack != null
+    val isOpen = AppState.showLyricsDrawer && PlayerState.currentTrack != null
 
     IconButton(
         onClick = {
@@ -348,7 +350,7 @@ fun PersistentPlayerToggle(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    val isOpen = AppState.showPersistentPlayerDrawer && AppState.currentTrack != null
+    val isOpen = AppState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
 
     IconButton(
         onClick = {
@@ -372,8 +374,8 @@ fun PersistentPlayerToggle(
 
 @Composable
 private fun QueueContent(colorScheme: ColorScheme) {
-    val queueItems by AppState.queue.items.collectAsState()
-    val currentIndex by AppState.queue.currentIndex.collectAsState()
+    val queueItems by PlayerState.queue.items.collectAsState()
+    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
 
@@ -381,7 +383,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
     val uniqueUpNext = upNext.distinctBy { it.id }
 
     // Fetch related songs when drawer opens
-    val videoId = AppState.currentTrack?.id
+    val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
         if (videoId != null) AppState.fetchRelated(videoId)
     }
@@ -444,7 +446,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
         }
 
         when {
-            AppState.isRelatedLoading -> {
+            PlayerState.isRelatedLoading -> {
                 item {
                     Box(
                         Modifier
@@ -457,7 +459,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
                 }
             }
 
-            AppState.relatedSongs.isEmpty() -> {
+            PlayerState.relatedSongs.isEmpty() -> {
                 item {
                     Box(
                         Modifier
@@ -475,14 +477,14 @@ private fun QueueContent(colorScheme: ColorScheme) {
             }
 
             else -> {
-                itemsIndexed(AppState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { index, song ->
+                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { index, song ->
                     QueueListItem(
                         song = song,
                         colorScheme = colorScheme,
                         index = null,
                         isActive = false,
                         showAddIcon = true,
-                        onClick = { AppState.playTrack(song, AppState.relatedSongs) },
+                        onClick = { AppState.playTrack(song, PlayerState.relatedSongs) },
                     )
                 }
             }
@@ -638,17 +640,17 @@ private fun formatQueueTime(durationMs: Long): String {
 
 @Composable
 private fun PersistentRelatedContent(colorScheme: ColorScheme) {
-    val videoId = AppState.currentTrack?.id
+    val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
         if (videoId != null) AppState.fetchRelated(videoId)
     }
 
     when {
-        AppState.isRelatedLoading -> {
+        PlayerState.isRelatedLoading -> {
             LoadingScreen()
         }
 
-        AppState.relatedSongs.isEmpty() -> {
+        PlayerState.relatedSongs.isEmpty() -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     "No related songs",
@@ -660,13 +662,13 @@ private fun PersistentRelatedContent(colorScheme: ColorScheme) {
 
         else -> {
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(AppState.relatedSongs) { song ->
+                items(PlayerState.relatedSongs) { song ->
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { AppState.playTrack(song, AppState.relatedSongs) }
+                                .clickable { AppState.playTrack(song, PlayerState.relatedSongs) }
                                 .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -700,8 +702,8 @@ private fun PersistentRelatedContent(colorScheme: ColorScheme) {
 
 @Composable
 private fun UpNextContent() {
-    val queueItems by AppState.queue.items.collectAsState()
-    val currentIndex by AppState.queue.currentIndex.collectAsState()
+    val queueItems by PlayerState.queue.items.collectAsState()
+    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
     val upNext =
         if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else queueItems
 
@@ -753,17 +755,17 @@ private fun UpNextContent() {
 
 @Composable
 private fun RelatedContent() {
-    val videoId = AppState.currentTrack?.id
+    val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
         if (videoId != null) AppState.fetchRelated(videoId)
     }
 
     when {
-        AppState.isRelatedLoading -> {
+        PlayerState.isRelatedLoading -> {
             LoadingScreen()
         }
 
-        AppState.relatedSongs.isEmpty() -> {
+        PlayerState.relatedSongs.isEmpty() -> {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     "No related songs",
@@ -775,13 +777,13 @@ private fun RelatedContent() {
 
         else -> {
             LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(AppState.relatedSongs) { song ->
+                items(PlayerState.relatedSongs) { song ->
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { AppState.playTrack(song, AppState.relatedSongs) }
+                                .clickable { AppState.playTrack(song, PlayerState.relatedSongs) }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1109,8 +1111,8 @@ private fun formatTime(ms: Long): String {
 
 @Composable
 fun StandardBottomPlayer(colorScheme: ColorScheme) {
-    val playerPosition by AppState.player.currentPosition.collectAsState()
-    val playerDuration by AppState.player.duration.collectAsState()
+    val playerPosition by PlayerState.player.currentPosition.collectAsState()
+    val playerDuration by PlayerState.player.duration.collectAsState()
 
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -1120,12 +1122,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
     // Real-time extrapolation: advance position at 60fps between player updates
     var extrapolatedProgress by remember { mutableStateOf(0f) }
-    LaunchedEffect(playerPosition, playerDuration, AppState.isPlaying) {
+    LaunchedEffect(playerPosition, playerDuration, PlayerState.isPlaying) {
         if (playerDuration <= 0L) {
             extrapolatedProgress = 0f
             return@LaunchedEffect
         }
-        if (!AppState.isPlaying) {
+        if (!PlayerState.isPlaying) {
             extrapolatedProgress = playerPosition.toFloat() / playerDuration.toFloat()
             return@LaunchedEffect
         }
@@ -1186,7 +1188,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             isDragging = false
                         },
                         style = AppState.sliderStyleState,
-                        isPlaying = AppState.isPlaying,
+                        isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                         isFocused = false,
@@ -1206,21 +1208,21 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             val songInfo = @Composable {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.wrapContentWidth()) {
                     AsyncImage(
-                        url = AppState.currentTrack?.thumbnail ?: "",
+                        url = PlayerState.currentTrack?.thumbnail ?: "",
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                         extractColor = true,
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.widthIn(max = 200.dp)) {
                         Text(
-                            AppState.currentTrack?.title ?: "Not Playing",
+                            PlayerState.currentTrack?.title ?: "Not Playing",
                             style = if (isNarrow) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             color = colorScheme.onSurface,
                         )
-                        val artists = AppState.currentTrack?.artists ?: emptyList()
+                        val artists = PlayerState.currentTrack?.artists ?: emptyList()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             artists.forEachIndexed { idx, artist ->
                                 Text(
@@ -1258,9 +1260,9 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         modifier = Modifier.height(40.dp),
                     ) {
                         // Heart button - only color changes when pressed
-                        val isCurrentLiked = AppState.currentTrack?.let { AppState.isLiked(it.id) } == true
+                        val isCurrentLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true
                         IconButton(
-                            onClick = { AppState.currentTrack?.let { AppState.toggleLike(it) } },
+                            onClick = { PlayerState.currentTrack?.let { AppState.toggleLike(it) } },
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
@@ -1274,7 +1276,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         // Share button - only color changes when pressed
                         IconButton(
                             onClick = {
-                                AppState.currentTrack?.let { track ->
+                                PlayerState.currentTrack?.let { track ->
                                     AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
                                 }
                             },
@@ -1392,13 +1394,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                if (PlayerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 null,
                                 modifier = Modifier.size(28.dp),
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
-                                if (AppState.isPlaying) "Pause" else "Play",
+                                if (PlayerState.isPlaying) "Pause" else "Play",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -1435,7 +1437,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             ) {
                 // Section 1: Left - Song Info
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-                    if (AppState.swapPlayerControls) playbackControls() else songInfo()
+                    if (PlayerState.swapPlayerControls) playbackControls() else songInfo()
                 }
 
                 // Section 2: Middle - Playback Controls
@@ -1443,7 +1445,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                     Modifier.wrapContentWidth().fillMaxHeight().padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (AppState.swapPlayerControls) songInfo() else playbackControls()
+                    if (PlayerState.swapPlayerControls) songInfo() else playbackControls()
                 }
 
                 // Section 3: Right - Actions
@@ -1468,8 +1470,8 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
                                     ) {
                                         MetrolistVolumeSlider(
-                                            value = AppState.volume,
-                                            onValueChange = { AppState.setVolumeLevel(it) },
+                                            value = PlayerState.volume,
+                                            onValueChange = { PlayerState.setVolumeLevel(it) },
                                             modifier = Modifier.width(100.dp).padding(horizontal = 4.dp),
                                             accentColor = colorScheme.primary,
                                             showIconInside = false,
@@ -1481,15 +1483,15 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                         modifier = Modifier.size(32.dp),
                                     ) {
                                         Icon(
-                                            if (AppState.volume >
+                                            if (PlayerState.volume >
                                                 0.66f
                                             ) {
                                                 MetrolistVolumeUpIcon
-                                            } else if (AppState.volume >
+                                            } else if (PlayerState.volume >
                                                 0.33f
                                             ) {
                                                 MetrolistVolumeDownIcon
-                                            } else if (AppState.volume >
+                                            } else if (PlayerState.volume >
                                                 0f
                                             ) {
                                                 MetrolistVolumeMuteIcon
@@ -1506,13 +1508,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                             // Miniplayer toggle button - add after volume
                             IconButton(
-                                onClick = { AppState.showMiniplayer = !AppState.showMiniplayer },
+                                onClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    if (AppState.showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
-                                    contentDescription = if (AppState.showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                                    tint = if (AppState.showMiniplayer) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    if (PlayerState.showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
+                                    contentDescription = if (PlayerState.showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                                    tint = if (PlayerState.showMiniplayer) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -1570,19 +1572,19 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 // Repeat button - only color changes when pressed
                                 IconButton(
                                     onClick = {
-                                        AppState.repeatMode = RepeatMode.entries[(AppState.repeatMode.ordinal + 1) % 3]
+                                        PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
                                     },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        when (AppState.repeatMode) {
+                                        when (PlayerState.repeatMode) {
                                             RepeatMode.OFF -> Icons.Outlined.Repeat
                                             RepeatMode.ALL -> Icons.Outlined.Repeat
                                             RepeatMode.ONE -> Icons.Outlined.RepeatOne
                                         },
                                         contentDescription = "Repeat",
                                         tint =
-                                            if (AppState.repeatMode !=
+                                            if (PlayerState.repeatMode !=
                                                 RepeatMode.OFF
                                             ) {
                                                 colorScheme.primary
@@ -1595,13 +1597,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                                 // Shuffle button - only color changes when pressed
                                 IconButton(
-                                    onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled },
+                                    onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
                                         Icons.Outlined.Shuffle,
                                         contentDescription = "Shuffle",
-                                        tint = if (AppState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1610,12 +1612,12 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                         // Fullscreen toggle button (separate) - only color changes when pressed
                         IconButton(
-                            onClick = { AppState.isExpanded = !AppState.isExpanded },
+                            onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                if (AppState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                                contentDescription = if (AppState.isExpanded) "Exit fullscreen" else "Fullscreen",
+                                if (PlayerState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                                contentDescription = if (PlayerState.isExpanded) "Exit fullscreen" else "Fullscreen",
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -1645,8 +1647,8 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             colorScheme = colorScheme,
             onDismiss = { showPlayerMenu = false },
             onShowAddToPlaylistDialog = {
-                AppState.currentTrack?.let { song ->
-                    AppState.showAddToPlaylistSong = song
+                PlayerState.currentTrack?.let { song ->
+                    PlayerState.showAddToPlaylistSong = song
                     AppState.fetchUserPlaylists()
                 }
                 showPlayerMenu = false
@@ -1670,7 +1672,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     // Media Details Dialog
     if (showDetailsDialog) {
         MediaDetailsDialog(
-            song = AppState.currentTrack,
+            song = PlayerState.currentTrack,
             onDismiss = { showDetailsDialog = false },
         )
     }

@@ -11,6 +11,8 @@
 
 package com.metrolist.composeApp.ui.layouts
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -145,7 +147,7 @@ fun WindowScope.ExpressLayout(
         },
         expansionProgress = expansionProgress,
         hasTopBar = true,
-        showPlayer = AppState.currentTrack != null && !AppState.isExpanded,
+        showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded,
     )
 }
 
@@ -334,7 +336,7 @@ private fun WindowScope.SidebarPriorityLayout(
         }
 
         // Bottom player
-        if (AppState.currentTrack != null && !AppState.isExpanded) {
+        if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
             StandardBottomPlayer(MaterialTheme.colorScheme)
         }
 
@@ -600,7 +602,7 @@ private fun WindowScope.SidebarSearchLayout(
         )
 
         // Bottom player
-        if (AppState.currentTrack != null && !AppState.isExpanded) {
+        if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
             StandardBottomPlayer(MaterialTheme.colorScheme)
         }
 
@@ -823,7 +825,7 @@ private fun FloatingContentLayout(
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
 
     val frosted = AppState.useFrostedGlassChrome
-    val showPlayer = AppState.currentTrack != null && !AppState.isExpanded
+    val showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded
 
     Column(Modifier.fillMaxSize()) {
         if (layoutState.showAccountPanel) {
@@ -933,7 +935,7 @@ private fun TopBarPlayerContent(
             isSidebarVisible = LayoutUtils.isSidebarExpanded(layoutState.sidebarWidth),
             expansionProgress = expansionProgress,
             showDragHandle = true,
-            showPlayer = AppState.currentTrack != null && !AppState.isExpanded,
+            showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded,
         )
 
         AddToPlaylistDialog()
@@ -943,7 +945,7 @@ private fun TopBarPlayerContent(
         }
 
         // Bottom player at Column level
-        if (AppState.currentTrack != null && !AppState.isExpanded) {
+        if (PlayerState.currentTrack != null && !PlayerState.isExpanded) {
             StandardBottomPlayer(colorScheme)
         }
     }

@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun HistoryScreen(colorScheme: ColorScheme) {
-    var entries by remember { mutableStateOf(AppState.historyEntries) }
+    var entries by remember { mutableStateOf(PlayerState.historyEntries) }
     var isLoading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {

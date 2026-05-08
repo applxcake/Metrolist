@@ -7,6 +7,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -158,7 +160,7 @@ fun WindowScope.CustomTitleBar(
         val midColor = colorScheme.surface.copy(alpha = 0.78f)
         val bgColor =
             when {
-                AppState.isExpanded -> Color.Transparent
+                PlayerState.isExpanded -> Color.Transparent
                 frosted -> Color.Transparent
                 else -> colorScheme.surfaceContainer
             }
@@ -323,7 +325,7 @@ fun WindowScope.CustomTitleBar(
                         onClick = {
                             AppState.goBack()?.let { entry ->
 
-                                AppState.isExpanded = false
+                                PlayerState.isExpanded = false
                                 AppState.showSignIn = false
                                 AppState.showSettings = false
                                 AppState.showIntegrations = false
@@ -356,7 +358,7 @@ fun WindowScope.CustomTitleBar(
                         onClick = {
                             AppState.goForward()?.let { entry ->
 
-                                AppState.isExpanded = false
+                                PlayerState.isExpanded = false
                                 AppState.showSignIn = false
                                 AppState.showSettings = false
                                 AppState.showIntegrations = false
@@ -432,7 +434,7 @@ fun WindowScope.CustomTitleBar(
                                             AppState.isSearchFocused = it.isFocused
                                         }.onKeyEvent {
                                             if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
-                                                AppState.isExpanded = false
+                                                PlayerState.isExpanded = false
                                                 AppState.addSearchQuery(searchText)
                                                 AppState.search(searchText)
                                                 focusManager.clearFocus()
@@ -446,7 +448,7 @@ fun WindowScope.CustomTitleBar(
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions =
                                     KeyboardActions(onSearch = {
-                                        AppState.isExpanded = false
+                                        PlayerState.isExpanded = false
                                         AppState.addSearchQuery(searchText)
                                         AppState.search(searchText)
                                         focusManager.clearFocus()
@@ -497,7 +499,7 @@ fun WindowScope.CustomTitleBar(
                                     DropdownMenuItem(
                                         text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
                                         onClick = {
-                                            AppState.isExpanded = false
+                                            PlayerState.isExpanded = false
                                             onSearchChange(query)
                                             AppState.addSearchQuery(query)
                                             AppState.search(query)
@@ -671,7 +673,7 @@ private fun AccountMenuPanel(
                                     AppState.showSignIn = true
                                     AppState.showSettings = false
                                     AppState.showIntegrations = false
-                                    AppState.isExpanded = false
+                                    PlayerState.isExpanded = false
                                 },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -808,7 +810,7 @@ private fun AccountMenuPanel(
                                         AppState.showSettings =
                                             false
                                         AppState.showSignIn = false
-                                        AppState.isExpanded = false
+                                        PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -842,7 +844,7 @@ private fun AccountMenuPanel(
                                         AppState.showSignIn =
                                             false
                                         AppState.showIntegrations = false
-                                        AppState.isExpanded = false
+                                        PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -965,12 +967,12 @@ fun WindowScope.TopBarWithPlayer(
     onShowAccountPanel: () -> Unit = {},
     onDismissAccountPanel: () -> Unit = {},
 ) {
-    val currentTrack = AppState.currentTrack
-    val isPlaying = AppState.isPlaying
-    val position by AppState.player.currentPosition.collectAsState()
-    val duration by AppState.player.duration.collectAsState()
+    val currentTrack = PlayerState.currentTrack
+    val isPlaying = PlayerState.isPlaying
+    val position by PlayerState.player.currentPosition.collectAsState()
+    val duration by PlayerState.player.duration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-    val swapControls = AppState.swapPlayerControls
+    val swapControls = PlayerState.swapPlayerControls
 
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -1043,7 +1045,7 @@ fun WindowScope.TopBarWithPlayer(
                     IconButton(
                         onClick = {
                             AppState.goBack()?.let { entry ->
-                                AppState.isExpanded = false
+                                PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
@@ -1071,7 +1073,7 @@ fun WindowScope.TopBarWithPlayer(
                     IconButton(
                         onClick = {
                             AppState.goForward()?.let { entry ->
-                                AppState.isExpanded = false
+                                PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
                                 AppState.selectedPlaylistId = entry.playlistId
@@ -1246,13 +1248,13 @@ fun WindowScope.TopBarWithPlayer(
                                 horizontalArrangement = Arrangement.Start,
                             ) {
                                 IconButton(
-                                    onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled },
+                                    onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
                                         Icons.Outlined.Shuffle,
                                         contentDescription = "Shuffle",
-                                        tint = if (AppState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                        tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -1327,14 +1329,14 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 IconButton(
-                                    onClick = { AppState.cycleRepeatMode() },
+                                    onClick = { PlayerState.cycleRepeatMode() },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        if (AppState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
+                                        if (PlayerState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
                                         contentDescription = "Repeat",
                                         tint =
-                                            if (AppState.repeatMode !=
+                                            if (PlayerState.repeatMode !=
                                                 RepeatMode.OFF
                                             ) {
                                                 colorScheme.primary
@@ -1454,12 +1456,12 @@ fun WindowScope.TopBarWithPlayer(
                             }
 
                             IconButton(
-                                onClick = { AppState.isExpanded = !AppState.isExpanded },
+                                onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    if (AppState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                                    contentDescription = if (AppState.isExpanded) "Exit fullscreen" else "Fullscreen",
+                                    if (PlayerState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                                    contentDescription = if (PlayerState.isExpanded) "Exit fullscreen" else "Fullscreen",
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )

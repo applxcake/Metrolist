@@ -11,6 +11,8 @@
 
 package com.metrolist.composeApp
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -147,26 +149,26 @@ fun WindowScope.App(
                                         }
 
                                         Key.M -> {
-                                            if (AppState.volume > 0) {
-                                                AppState.player.setVolume(0)
+                                            if (PlayerState.volume > 0) {
+                                                PlayerState.player.setVolume(0)
                                             } else {
-                                                AppState.player.setVolume(50)
+                                                PlayerState.player.setVolume(50)
                                             }
                                             true
                                         }
 
                                         Key.S -> {
-                                            AppState.shuffleEnabled = !AppState.shuffleEnabled
+                                            PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled
                                             true
                                         }
 
                                         Key.R -> {
-                                            AppState.cycleRepeatMode()
+                                            PlayerState.cycleRepeatMode()
                                             true
                                         }
 
                                         Key.F -> {
-                                            AppState.isExpanded = !AppState.isExpanded
+                                            PlayerState.isExpanded = !PlayerState.isExpanded
                                             true
                                         }
 
@@ -181,14 +183,14 @@ fun WindowScope.App(
                                         }
 
                                         Key.Equals, Key.Plus -> {
-                                            AppState.volume = (AppState.volume + 0.1f).coerceIn(0f, 1f)
-                                            AppState.player.setVolume((AppState.volume * 100).toInt())
+                                            PlayerState.volume = (PlayerState.volume + 0.1f).coerceIn(0f, 1f)
+                                            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
                                             true
                                         }
 
                                         Key.Minus -> {
-                                            AppState.volume = (AppState.volume - 0.1f).coerceIn(0f, 1f)
-                                            AppState.player.setVolume((AppState.volume * 100).toInt())
+                                            PlayerState.volume = (PlayerState.volume - 0.1f).coerceIn(0f, 1f)
+                                            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
                                             true
                                         }
 
@@ -224,7 +226,7 @@ fun WindowScope.App(
                         }
                     }
 
-                    if (AppState.currentTrack != null && AppState.isExpanded) {
+                    if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             ExpandedPlayerView(
                                 onMinimize = {
@@ -384,7 +386,7 @@ fun main() {
         Window(
             onCloseRequest = {
                 saveWindowState(windowState)
-                AppState.player.release()
+                PlayerState.player.release()
                 exitApplication()
             },
             title = "Metrolist",
@@ -434,7 +436,7 @@ fun main() {
                 // Removed SMTC integration
             }
 
-            LaunchedEffect(AppState.isPlaying, AppState.currentTrack) {
+            LaunchedEffect(PlayerState.isPlaying, PlayerState.currentTrack) {
                 TrayManager.updateTrayIcon()
                 // Removed SMTC integration
             }
@@ -496,7 +498,7 @@ fun main() {
             App(
                 onClose = {
                     saveWindowState(windowState)
-                    AppState.player.release()
+                    PlayerState.player.release()
                     exitApplication()
                 },
                 onMinimize = { windowState.isMinimized = true },

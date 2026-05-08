@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -68,9 +70,9 @@ import com.metrolist.composeApp.ui.theme.MetrolistTheme
 
 @Composable
 fun MiniplayerWindow() {
-    if (!AppState.showMiniplayer) return
+    if (!PlayerState.showMiniplayer) return
 
-    val isFocusMode = AppState.miniplayerFocusMode
+    val isFocusMode = PlayerState.miniplayerFocusMode
     val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 120.dp)
     val windowState = remember { WindowState(size = windowSize) }
 
@@ -83,7 +85,7 @@ fun MiniplayerWindow() {
     val isNightMode = AppState.pureBlack
 
     Window(
-        onCloseRequest = { AppState.showMiniplayer = false },
+        onCloseRequest = { PlayerState.showMiniplayer = false },
         title = "Miniplayer",
         resizable = false,
         visible = true,
@@ -121,14 +123,14 @@ private fun StandardMiniplayer(
         Box(modifier = Modifier.fillMaxSize()) {
             // Blurred Background - Uses album art for a rich blur effect
             AsyncImage(
-                url = AppState.currentTrack?.thumbnail ?: "",
+                url = PlayerState.currentTrack?.thumbnail ?: "",
                 modifier = Modifier.fillMaxSize().blur(250.dp),
                 shape = RoundedCornerShape(0.dp),
             )
 
             // Tint/Opacity layer - Increased alpha for lower transparency
             // Remove overlay in expanded mode (focus mode) so album art is not hidden
-            if (!AppState.miniplayerFocusMode) {
+            if (!PlayerState.miniplayerFocusMode) {
                 Box(
                     modifier =
                         Modifier
@@ -153,7 +155,7 @@ private fun StandardMiniplayer(
             ) {
                 // Album Art
                 AsyncImage(
-                    url = AppState.currentTrack?.thumbnail ?: "",
+                    url = PlayerState.currentTrack?.thumbnail ?: "",
                     modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp)),
                     shape = RoundedCornerShape(8.dp),
                 )
@@ -162,7 +164,7 @@ private fun StandardMiniplayer(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = AppState.currentTrack?.title ?: "Not Playing",
+                        text = PlayerState.currentTrack?.title ?: "Not Playing",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colorScheme.onSurface,
@@ -171,7 +173,7 @@ private fun StandardMiniplayer(
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val artists = AppState.currentTrack?.artists ?: emptyList()
+                        val artists = PlayerState.currentTrack?.artists ?: emptyList()
                         Text(
                             text = artists.joinToString { it.name },
                             style = MaterialTheme.typography.bodyMedium,
@@ -180,7 +182,7 @@ private fun StandardMiniplayer(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        val album = AppState.currentTrack?.album
+                        val album = PlayerState.currentTrack?.album
                         if (album != null && album.name.isNotBlank()) {
                             Text(
                                 " • ",
@@ -221,7 +223,7 @@ private fun StandardMiniplayer(
                     )
                 }
                 IconButton(
-                    onClick = { AppState.showMiniplayer = false },
+                    onClick = { PlayerState.showMiniplayer = false },
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
@@ -236,10 +238,10 @@ private fun StandardMiniplayer(
             // Playbar at the bottom with enough height to prevent wavy/squiggles from clipping
             Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)) {
                 PlayerSlider(
-                    value = AppState.progress,
+                    value = PlayerState.progress,
                     onValueChange = { AppState.seekTo(it) },
                     style = AppState.sliderStyleState,
-                    isPlaying = AppState.isPlaying,
+                    isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
                     modifier = Modifier.fillMaxSize(),
                     isFocused = false,
@@ -265,7 +267,7 @@ private fun FocusModeMiniplayer(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             AsyncImage(
-                url = AppState.currentTrack?.thumbnail ?: "",
+                url = PlayerState.currentTrack?.thumbnail ?: "",
                 modifier =
                     Modifier.fillMaxSize().then(
                         if (isHovered) Modifier.blur(150.dp) else Modifier,
@@ -311,7 +313,7 @@ private fun FocusModeMiniplayer(
                             )
                         }
                         IconButton(
-                            onClick = { AppState.showMiniplayer = false },
+                            onClick = { PlayerState.showMiniplayer = false },
                             modifier = Modifier.size(24.dp),
                         ) {
                             Icon(Icons.Outlined.Close, null, modifier = Modifier.size(18.dp), tint = Color.White)
@@ -324,7 +326,7 @@ private fun FocusModeMiniplayer(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            text = AppState.currentTrack?.title ?: "Not Playing",
+                            text = PlayerState.currentTrack?.title ?: "Not Playing",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -333,7 +335,7 @@ private fun FocusModeMiniplayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = AppState.currentTrack?.artists?.joinToString { it.name } ?: "",
+                            text = PlayerState.currentTrack?.artists?.joinToString { it.name } ?: "",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,
@@ -364,7 +366,7 @@ private fun FocusModeMiniplayer(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        if (AppState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        if (PlayerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                         null,
                                         modifier = Modifier.size(32.dp),
                                         tint = Color.White,
@@ -379,10 +381,10 @@ private fun FocusModeMiniplayer(
                     }
 
                     PlayerSlider(
-                        value = AppState.progress,
+                        value = PlayerState.progress,
                         onValueChange = { AppState.seekTo(it) },
                         style = AppState.sliderStyleState,
-                        isPlaying = AppState.isPlaying,
+                        isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp),
                         isFocused = false,
@@ -459,7 +461,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
         Spacer(Modifier.width(8.dp))
 
         MetrolistPlayPauseButton(
-            isPlaying = AppState.isPlaying,
+            isPlaying = PlayerState.isPlaying,
             onClick = { AppState.togglePlay() },
             colorScheme = colorScheme,
             isWide = false,

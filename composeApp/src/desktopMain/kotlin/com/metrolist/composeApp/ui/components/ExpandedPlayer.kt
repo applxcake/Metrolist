@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,8 +97,8 @@ fun ExpandedPlayerView(
     val seedColor = AppState.seedColor
     val playerBackgroundStyle = AppState.playerBackgroundStyle
 
-    val currentTrack = AppState.currentTrack
-    val isPlaying = AppState.isPlaying
+    val currentTrack = PlayerState.currentTrack
+    val isPlaying = PlayerState.isPlaying
     var showPlayerMenu by remember { mutableStateOf(false) }
 
     // Gradient colors state
@@ -345,17 +347,17 @@ fun ExpandedPlayerView(
                         Spacer(Modifier.height(24.dp))
 
                         // Progress Bar
-                        val position by AppState.player.currentPosition.collectAsState()
-                        val duration by AppState.player.duration.collectAsState()
+                        val position by PlayerState.player.currentPosition.collectAsState()
+                        val duration by PlayerState.player.duration.collectAsState()
                         val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
 
                         var extrapolatedProgress by remember { mutableStateOf(progress) }
-                        LaunchedEffect(position, duration, AppState.isPlaying) {
+                        LaunchedEffect(position, duration, PlayerState.isPlaying) {
                             if (duration <= 0) {
                                 extrapolatedProgress = 0f
                                 return@LaunchedEffect
                             }
-                            if (!AppState.isPlaying) {
+                            if (!PlayerState.isPlaying) {
                                 extrapolatedProgress = progress
                                 return@LaunchedEffect
                             }
@@ -376,7 +378,7 @@ fun ExpandedPlayerView(
                             },
                             onValueChangeFinished = {},
                             style = AppState.sliderStyleState,
-                            isPlaying = AppState.isPlaying,
+                            isPlaying = PlayerState.isPlaying,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxWidth(0.8f).height(32.dp),
                             isFocused = true,
@@ -549,7 +551,7 @@ fun ExpandedPlayerView(
                                 .background(Color.Transparent),
                     ) {
                         val lyricsRaw = AppState.currentLyrics ?: ""
-                        val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                        val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                         val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
@@ -560,7 +562,7 @@ fun ExpandedPlayerView(
                             lyrics = lyrics,
                             provider = AppState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                            onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = AppState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
@@ -584,7 +586,7 @@ fun ExpandedPlayerView(
                                     Modifier
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable { AppState.isExpanded = false }
+                                        .clickable { PlayerState.isExpanded = false }
                                         .padding(4.dp),
                                 tint = Color.White.copy(alpha = 0.7f),
                             )
@@ -653,7 +655,7 @@ fun ExpandedPlayerView(
                         contentAlignment = Alignment.TopEnd,
                     ) {
                         IconButton(
-                            onClick = { AppState.isExpanded = false },
+                            onClick = { PlayerState.isExpanded = false },
                         ) {
                             Icon(
                                 Icons.Default.Close,
@@ -708,7 +710,7 @@ fun ExpandedPlayerView(
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = { AppState.shuffleEnabled = !AppState.shuffleEnabled }) {
+                        IconButton(onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled }) {
                             Icon(Icons.Outlined.Shuffle, "Shuffle", tint = Color.White.copy(alpha = 0.7f))
                         }
                         IconButton(onClick = { AppState.skipPrevious() }) {
@@ -737,8 +739,8 @@ fun ExpandedPlayerView(
                             Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         IconButton(onClick = {
-                            AppState.repeatMode =
-                                when (AppState.repeatMode) {
+                            PlayerState.repeatMode =
+                                when (PlayerState.repeatMode) {
                                     RepeatMode.OFF -> RepeatMode.ALL
                                     RepeatMode.ALL -> RepeatMode.ONE
                                     RepeatMode.ONE -> RepeatMode.OFF
@@ -749,18 +751,18 @@ fun ExpandedPlayerView(
                     }
 
                     // Progress - using PlayerSlider for consistent styling with bottom player
-                    val position by AppState.player.currentPosition.collectAsState()
-                    val duration by AppState.player.duration.collectAsState()
+                    val position by PlayerState.player.currentPosition.collectAsState()
+                    val duration by PlayerState.player.duration.collectAsState()
                     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
 
                     // Extrapolated progress for smooth animation
                     var extrapolatedProgress by remember { mutableStateOf(progress) }
-                    LaunchedEffect(position, duration, AppState.isPlaying) {
+                    LaunchedEffect(position, duration, PlayerState.isPlaying) {
                         if (duration <= 0) {
                             extrapolatedProgress = 0f
                             return@LaunchedEffect
                         }
-                        if (!AppState.isPlaying) {
+                        if (!PlayerState.isPlaying) {
                             extrapolatedProgress = progress
                             return@LaunchedEffect
                         }
@@ -781,7 +783,7 @@ fun ExpandedPlayerView(
                         },
                         onValueChangeFinished = {},
                         style = AppState.sliderStyleState,
-                        isPlaying = AppState.isPlaying,
+                        isPlaying = PlayerState.isPlaying,
                         color = seedColor,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
                         isFocused = true,
@@ -798,7 +800,7 @@ fun ExpandedPlayerView(
                                 .background(Color.Transparent),
                     ) {
                         val lyricsRaw = AppState.currentLyrics ?: ""
-                        val playerPos by AppState.player.currentPosition.collectAsState(0L)
+                        val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                         val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
@@ -809,7 +811,7 @@ fun ExpandedPlayerView(
                             lyrics = lyrics,
                             provider = AppState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (AppState.lyricsClickToSeek) AppState.player.seekTo(pos) },
+                            onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = AppState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
@@ -881,8 +883,8 @@ fun ExpandedPlayerView(
                 colorScheme = MaterialTheme.colorScheme,
                 onDismiss = { showPlayerMenu = false },
                 onShowAddToPlaylistDialog = {
-                    AppState.currentTrack?.let { song ->
-                        AppState.showAddToPlaylistSong = song
+                    PlayerState.currentTrack?.let { song ->
+                        PlayerState.showAddToPlaylistSong = song
                         AppState.fetchUserPlaylists()
                     }
                     showPlayerMenu = false

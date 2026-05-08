@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,8 +115,8 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
                 if (songs.isNotEmpty()) {
                     ytmSongs = songs
                     // Update local liked songs with YTM data
-                    AppState.likedSongs = songs.distinctBy { it.id }
-                    AppState.saveLikedSongs()
+                    PlayerState.likedSongs = songs.distinctBy { it.id }
+                    PlayerState.saveLikedSongs()
                 }
             } catch (_: Exception) {
                 ytmSongs = null
@@ -124,7 +126,7 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
         }
     }
 
-    val songs = ytmSongs ?: AppState.likedSongs
+    val songs = ytmSongs ?: PlayerState.likedSongs
 
     if (isLoading) {
         LoadingScreen()
@@ -396,7 +398,7 @@ private fun PlaylistTrackRowDesktop(
     colorScheme: ColorScheme,
     totalCount: Int,
 ) {
-    val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val isCurrentTrack = PlayerState.currentTrack?.id == song.id
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -449,7 +451,7 @@ private fun PlaylistTrackRowDesktop(
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
-                            AppState.isPlaying,
+                            PlayerState.isPlaying,
                             Color.White,
                             Modifier.size(24.dp),
                         )
@@ -503,7 +505,7 @@ private fun PlaylistTrackRowCompact(
     colorScheme: ColorScheme,
     totalCount: Int,
 ) {
-    val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val isCurrentTrack = PlayerState.currentTrack?.id == song.id
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -556,7 +558,7 @@ private fun PlaylistTrackRowCompact(
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
-                            AppState.isPlaying,
+                            PlayerState.isPlaying,
                             Color.White,
                             Modifier.size(24.dp),
                         )
@@ -642,7 +644,7 @@ private fun formatFileSize(bytes: Long?): String =
 
 @Composable
 private fun TopPlaylistScreen(colorScheme: ColorScheme) {
-    val stats = AppState.topSongs
+    val stats = PlayerState.topSongs
     val songs =
         stats.map { stat ->
             SongItem(
@@ -1168,7 +1170,7 @@ private fun DownloadedSongRow(
     totalCount: Int,
     index: Int,
 ) {
-    val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val isCurrentTrack = PlayerState.currentTrack?.id == song.id
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -1228,7 +1230,7 @@ private fun DownloadedSongRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
-                            AppState.isPlaying,
+                            PlayerState.isPlaying,
                             Color.White,
                             Modifier.size(20.dp),
                         )
@@ -1607,7 +1609,7 @@ private fun CachedSongRow(
     totalCount: Int,
     index: Int,
 ) {
-    val isCurrentTrack = AppState.currentTrack?.id == song.id
+    val isCurrentTrack = PlayerState.currentTrack?.id == song.id
 
     // Determine card position for connected layout
     val isFirst = index == 0
@@ -1674,7 +1676,7 @@ private fun CachedSongRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         com.metrolist.composeApp.ui.components.NowPlayingBars(
-                            AppState.isPlaying,
+                            PlayerState.isPlaying,
                             Color.White,
                             Modifier.size(20.dp),
                         )

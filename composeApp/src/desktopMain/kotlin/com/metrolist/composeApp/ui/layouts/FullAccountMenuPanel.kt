@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.layouts
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,7 +194,7 @@ fun FullAccountMenuPanel(
                                     AppState.showSignIn = true
                                     AppState.showSettings = false
                                     AppState.showIntegrations = false
-                                    AppState.isExpanded = false
+                                    PlayerState.isExpanded = false
                                 },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -329,7 +331,7 @@ fun FullAccountMenuPanel(
                                         AppState.showSettings =
                                             false
                                         AppState.showSignIn = false
-                                        AppState.isExpanded = false
+                                        PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -363,7 +365,7 @@ fun FullAccountMenuPanel(
                                         AppState.showSignIn =
                                             false
                                         AppState.showIntegrations = false
-                                        AppState.isExpanded = false
+                                        PlayerState.isExpanded = false
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

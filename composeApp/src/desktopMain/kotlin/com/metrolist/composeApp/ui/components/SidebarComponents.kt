@@ -7,6 +7,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -225,7 +227,7 @@ private fun SidebarSearchField(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions =
                             KeyboardActions(onSearch = {
-                                AppState.isExpanded = false
+                                PlayerState.isExpanded = false
                                 AppState.addSearchQuery(searchText)
                                 AppState.search(searchText)
                                 focusManager.clearFocus()
@@ -257,7 +259,7 @@ private fun SidebarSearchField(
                 DropdownMenuItem(
                     text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
                     onClick = {
-                        AppState.isExpanded = false
+                        PlayerState.isExpanded = false
                         onSearchChange(query)
                         AppState.addSearchQuery(query)
                         AppState.search(query)

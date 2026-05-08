@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.components
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -178,7 +180,7 @@ fun YTGridItem(
         }
     }
 
-    val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
+    val isCurrentTrack = item is SongItem && PlayerState.currentTrack?.id == item.id
 
     val thumbnail =
         if (item is ArtistItem) {
@@ -230,7 +232,7 @@ fun YTGridItem(
                         modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NowPlayingBars(AppState.isPlaying, Color.White)
+                        NowPlayingBars(PlayerState.isPlaying, Color.White)
                     }
                 }
 
@@ -443,7 +445,7 @@ fun YTGridItem(
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (AppState.isLiked(item.id)) {
+                    if (PlayerState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Filled.Favorite,
                             contentDescription = "Liked",
@@ -465,7 +467,7 @@ fun YTGridItem(
                         )
                     }
 
-                    if (AppState.isLiked(item.id)) {
+                    if (PlayerState.isLiked(item.id)) {
                         Icon(
                             imageVector = Icons.Outlined.LibraryAddCheck,
                             contentDescription = "In Library",
@@ -520,7 +522,7 @@ fun YTListItem(
         }
     }
 
-    val isCurrentTrack = item is SongItem && AppState.currentTrack?.id == item.id
+    val isCurrentTrack = item is SongItem && PlayerState.currentTrack?.id == item.id
 
     val thumbnail =
         if (item is ArtistItem) {
@@ -567,7 +569,7 @@ fun YTListItem(
                         modifier = Modifier.matchParentSize().clip(shape).background(Color.Black.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NowPlayingBars(AppState.isPlaying, Color.White, Modifier.size(ListThumbnailSize.times(0.5f)))
+                        NowPlayingBars(PlayerState.isPlaying, Color.White, Modifier.size(ListThumbnailSize.times(0.5f)))
                     }
                 }
 
@@ -709,7 +711,7 @@ fun YTListItem(
                         modifier = Modifier.padding(top = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (AppState.isLiked(item.id)) {
+                        if (PlayerState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
                                 contentDescription = "Liked",
@@ -731,7 +733,7 @@ fun YTListItem(
                             )
                         }
 
-                        if (AppState.isLiked(item.id)) {
+                        if (PlayerState.isLiked(item.id)) {
                             Icon(
                                 imageVector = Icons.Outlined.LibraryAddCheck,
                                 contentDescription = "In Library",

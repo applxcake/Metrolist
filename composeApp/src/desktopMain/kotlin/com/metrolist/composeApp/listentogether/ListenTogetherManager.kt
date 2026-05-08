@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.listentogether
 
+import com.metrolist.composeApp.state.PlayerState
+
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.listentogether.network.*
 import com.metrolist.shared.model.AlbumTiny
@@ -235,9 +237,9 @@ class ListenTogetherManager(
         if (isSyncing) return
         if (!isHost.value || !isInRoom.value) return
 
-        val currentTrack = AppState.currentTrack
+        val currentTrack = PlayerState.currentTrack
         val currentTrackId = currentTrack?.id
-        val isPlaying = AppState.isPlaying
+        val isPlaying = PlayerState.isPlaying
 
         if (currentTrackId != null && currentTrackId != lastSyncedTrackId) {
             sendTrackChangeInternal(currentTrack)
@@ -246,7 +248,7 @@ class ListenTogetherManager(
             if (isPlaying) {
                 scope.launch {
                     delay(300)
-                    val position = AppState.player.currentPosition.value
+                    val position = PlayerState.player.currentPosition.value
                     client.sendPlaybackAction(PlaybackActions.PLAY, trackId = currentTrackId, position = position)
                     lastSyncedIsPlaying = true
                 }
@@ -258,9 +260,9 @@ class ListenTogetherManager(
     }
 
     private fun sendPlayState(isPlaying: Boolean) {
-        val position = AppState.player.currentPosition.value
+        val position = PlayerState.player.currentPosition.value
         val now = System.currentTimeMillis()
-        val trackId = AppState.currentTrack?.id
+        val trackId = PlayerState.currentTrack?.id
 
         if (isPlaying) {
             client.sendPlaybackAction(PlaybackActions.PLAY, trackId = trackId, position = position)
@@ -283,13 +285,13 @@ class ListenTogetherManager(
                 lastSyncedIsPlaying = null
                 lastSyncedTrackId = null
 
-                AppState.currentTrack?.let { track ->
+                PlayerState.currentTrack?.let { track ->
                     sendTrackChangeInternal(track)
                     lastSyncedTrackId = track.id
-                    if (AppState.isPlaying) {
+                    if (PlayerState.isPlaying) {
                         scope.launch {
                             delay(300)
-                            val position = AppState.player.currentPosition.value
+                            val position = PlayerState.player.currentPosition.value
                             client.sendPlaybackAction(PlaybackActions.PLAY, trackId = track.id, position = position)
                             lastSyncedIsPlaying = true
                         }
@@ -324,19 +326,19 @@ class ListenTogetherManager(
             is ListenTogetherEvent.UserJoined -> {
                 println("[$TAG] User joined: ${event.username}")
                 if (isHost.value) {
-                    AppState.currentTrack?.let { track ->
+                    PlayerState.currentTrack?.let { track ->
                         sendTrackChangeInternal(track)
                         lastSyncedTrackId = track.id
-                        if (AppState.isPlaying) {
+                        if (PlayerState.isPlaying) {
                             scope.launch {
                                 delay(300)
-                                val pos = AppState.player.currentPosition.value
+                                val pos = PlayerState.player.currentPosition.value
                                 client.sendPlaybackAction(PlaybackActions.PLAY, trackId = track.id, position = pos)
                             }
                         }
                     }
                     // Also sync the queue to the new user
-                    val queueItems = AppState.queue.items.value
+                    val queueItems = PlayerState.queue.items.value
                     if (queueItems.isNotEmpty()) {
                         scope.launch {
                             delay(500)
@@ -381,10 +383,10 @@ class ListenTogetherManager(
             is ListenTogetherEvent.Reconnected -> {
                 println("[$TAG] Reconnected to room: ${event.roomCode}, isHost: ${event.isHost}")
                 if (event.isHost) {
-                    lastSyncedIsPlaying = AppState.isPlaying
-                    lastSyncedTrackId = AppState.currentTrack?.id
+                    lastSyncedIsPlaying = PlayerState.isPlaying
+                    lastSyncedTrackId = PlayerState.currentTrack?.id
 
-                    val currentTrack = AppState.currentTrack
+                    val currentTrack = PlayerState.currentTrack
                     if (currentTrack != null) {
                         val serverTrackId = event.state.currentTrack?.id
                         if (serverTrackId != currentTrack.id) {
@@ -393,8 +395,8 @@ class ListenTogetherManager(
 
                         scope.launch {
                             delay(500)
-                            if (AppState.isPlaying) {
-                                val pos = AppState.player.currentPosition.value
+                            if (PlayerState.isPlaying) {
+                                val pos = PlayerState.player.currentPosition.value
                                 client.sendPlaybackAction(
                                     PlaybackActions.PLAY,
                                     trackId = currentTrack.id,
@@ -439,10 +441,10 @@ class ListenTogetherManager(
                     stopHeartbeat()
                 } else if (!wasHost && nowIsHost) {
                     startHeartbeat()
-                    AppState.currentTrack?.let { track ->
+                    PlayerState.currentTrack?.let { track ->
                         sendTrackChangeInternal(track)
-                        if (AppState.isPlaying) {
-                            val position = AppState.player.currentPosition.value
+                        if (PlayerState.isPlaying) {
+                            val position = PlayerState.player.currentPosition.value
                             client.sendPlaybackAction(PlaybackActions.PLAY, trackId = track.id, position = position)
                         }
                     }
@@ -556,9 +558,9 @@ class ListenTogetherManager(
                         return
                     }
 
-                    val currentPos = AppState.player.currentPosition.value
+                    val currentPos = PlayerState.player.currentPosition.value
                     val posDiff = kotlin.math.abs(currentPos - adjustedPos)
-                    val alreadyPlaying = AppState.isPlaying
+                    val alreadyPlaying = PlayerState.isPlaying
 
                     if (alreadyPlaying && posDiff < POSITION_TOLERANCE_MS && (now - lastSyncActionTime) < SYNC_DEBOUNCE_THRESHOLD_MS) {
                         return
@@ -567,14 +569,14 @@ class ListenTogetherManager(
                     if (alreadyPlaying) {
                         if (posDiff > PLAYBACK_POSITION_TOLERANCE_MS) {
                             val duration =
-                                AppState.player.duration.value
+                                PlayerState.player.duration.value
                                     .coerceAtLeast(1)
                             AppState.seekToInternal(adjustedPos.toFloat() / duration)
                         }
                     } else {
                         if (posDiff > POSITION_TOLERANCE_MS) {
                             val duration =
-                                AppState.player.duration.value
+                                PlayerState.player.duration.value
                                     .coerceAtLeast(1)
                             AppState.seekToInternal(adjustedPos.toFloat() / duration)
                         }
@@ -604,16 +606,16 @@ class ListenTogetherManager(
                         return
                     }
 
-                    val currentPos = AppState.player.currentPosition.value
+                    val currentPos = PlayerState.player.currentPosition.value
                     val posDiff = kotlin.math.abs(currentPos - pos)
 
-                    if (AppState.isPlaying) {
+                    if (PlayerState.isPlaying) {
                         AppState.togglePlayInternal()
                     }
 
                     if (posDiff > POSITION_TOLERANCE_MS) {
                         val duration =
-                            AppState.player.duration.value
+                            PlayerState.player.duration.value
                                 .coerceAtLeast(1)
                         AppState.seekToInternal(pos.toFloat() / duration)
                     }
@@ -628,13 +630,13 @@ class ListenTogetherManager(
                         return
                     }
 
-                    val currentPos = AppState.player.currentPosition.value
+                    val currentPos = PlayerState.player.currentPosition.value
                     val posDiff = kotlin.math.abs(currentPos - pos)
 
                     // Always apply seek if difference is significant
                     if (posDiff > 500) { // Lower tolerance for seeks
                         val duration =
-                            AppState.player.duration.value
+                            PlayerState.player.duration.value
                                 .coerceAtLeast(1)
                         val fraction = pos.toFloat() / duration
                         AppState.seekToInternal(fraction)
@@ -702,7 +704,7 @@ class ListenTogetherManager(
                                 val queueSongs = queueList.map { it.toSongItem() }
                                 withContext(Dispatchers.Main) {
                                     // Find current track index in the new queue
-                                    val currentTrackId = AppState.currentTrack?.id
+                                    val currentTrackId = PlayerState.currentTrack?.id
                                     val currentIndex =
                                         if (currentTrackId != null) {
                                             queueList.indexOfFirst { it.id == currentTrackId }
@@ -710,7 +712,7 @@ class ListenTogetherManager(
                                             0
                                         }
                                     val indexToUse = if (currentIndex >= 0) currentIndex else 0
-                                    AppState.queue.setQueue(queueSongs, indexToUse)
+                                    PlayerState.queue.setQueue(queueSongs, indexToUse)
                                 }
                             }
                         }
@@ -765,7 +767,7 @@ class ListenTogetherManager(
                     // Find the index of the current track in the queue
                     val currentIndex = queueSongs.indexOfFirst { it.id == currentTrack.id }
                     val indexToUse = if (currentIndex >= 0) currentIndex else 0
-                    AppState.queue.setQueue(queueSongs, indexToUse)
+                    PlayerState.queue.setQueue(queueSongs, indexToUse)
                 }
 
                 // Then play the current track
@@ -774,19 +776,19 @@ class ListenTogetherManager(
                 if (bypassBuffer) {
                     delay(500)
                     val duration =
-                        AppState.player.duration.value
+                        PlayerState.player.duration.value
                             .coerceAtLeast(1)
                     AppState.seekToInternal(position.toFloat() / duration)
-                    if (isPlaying && !AppState.isPlaying) {
+                    if (isPlaying && !PlayerState.isPlaying) {
                         AppState.togglePlayInternal()
-                    } else if (!isPlaying && AppState.isPlaying) {
+                    } else if (!isPlaying && PlayerState.isPlaying) {
                         AppState.togglePlayInternal()
                     }
                     pendingSyncState = null
                     bufferingTrackId = null
                     bufferCompleteReceivedForTrack = null
                 } else {
-                    AppState.player.pause()
+                    PlayerState.player.pause()
                     pendingSyncState =
                         SyncStatePayload(
                             currentTrack = currentTrack,
@@ -828,7 +830,7 @@ class ListenTogetherManager(
 
                     try {
                         AppState.playTrackInternalSuspend(song)
-                        AppState.player.pause()
+                        PlayerState.player.pause()
 
                         pendingSyncState =
                             SyncStatePayload(
@@ -864,22 +866,22 @@ class ListenTogetherManager(
         isSyncing = true
 
         val targetPos = pending.position
-        val currentPos = AppState.player.currentPosition.value
+        val currentPos = PlayerState.player.currentPosition.value
         val posDiff = kotlin.math.abs(currentPos - targetPos)
         val willPlay = pending.isPlaying
 
-        val tolerance = if (willPlay && AppState.isPlaying) PLAYBACK_POSITION_TOLERANCE_MS else POSITION_TOLERANCE_MS
+        val tolerance = if (willPlay && PlayerState.isPlaying) PLAYBACK_POSITION_TOLERANCE_MS else POSITION_TOLERANCE_MS
 
         if (posDiff > tolerance) {
             val duration =
-                AppState.player.duration.value
+                PlayerState.player.duration.value
                     .coerceAtLeast(1)
             AppState.seekToInternal(targetPos.toFloat() / duration)
         }
 
-        if (willPlay && !AppState.isPlaying) {
+        if (willPlay && !PlayerState.isPlaying) {
             AppState.togglePlayInternal()
-        } else if (!willPlay && AppState.isPlaying) {
+        } else if (!willPlay && PlayerState.isPlaying) {
             AppState.togglePlayInternal()
         }
 
@@ -896,7 +898,7 @@ class ListenTogetherManager(
     private fun applyHostVolumeIfNeeded(volume: Float?) {
         if (!syncHostVolumeEnabled.value || isHost.value || !isInRoom.value) return
         val target = volume?.coerceIn(0f, 1f) ?: return
-        AppState.player.setVolume((target * 100).toInt())
+        PlayerState.player.setVolume((target * 100).toInt())
     }
 
     private fun cleanup() {
@@ -917,9 +919,9 @@ class ListenTogetherManager(
             scope.launch {
                 while (heartbeatJob?.isActive == true && isInRoom.value && isHost.value) {
                     delay(15000L)
-                    if (AppState.isPlaying) {
-                        val pos = AppState.player.currentPosition.value
-                        val trackId = AppState.currentTrack?.id
+                    if (PlayerState.isPlaying) {
+                        val pos = PlayerState.player.currentPosition.value
+                        val trackId = PlayerState.currentTrack?.id
                         client.sendPlaybackAction(PlaybackActions.PLAY, trackId = trackId, position = pos)
                     }
                 }
@@ -1040,7 +1042,7 @@ class ListenTogetherManager(
      */
     fun sendSeek(positionMs: Long) {
         if (!isHost.value || !isInRoom.value || isSyncing) return
-        val trackId = AppState.currentTrack?.id ?: return
+        val trackId = PlayerState.currentTrack?.id ?: return
 
         println("[$TAG] Sending seek: $positionMs")
         client.sendPlaybackAction(

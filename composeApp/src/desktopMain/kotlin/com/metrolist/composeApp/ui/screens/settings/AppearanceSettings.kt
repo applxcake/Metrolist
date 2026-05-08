@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.ui.screens.settings
 
+import com.metrolist.composeApp.state.PlayerState
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -189,8 +191,8 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
-                checked = AppState.swapPlayerControls,
-                onCheckedChange = { AppState.toggleSwapPlayerControls(it) },
+                checked = PlayerState.swapPlayerControls,
+                onCheckedChange = { PlayerState.toggleSwapPlayerControls(it) },
                 colorScheme = colorScheme,
             )
         }
