@@ -10,6 +10,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import com.metrolist.music.di.appModule
 import com.metrolist.music.utils.CrashHandler
+import com.metrolist.music.utils.dataStore
+import com.metrolist.shared.settings.initializeAndroidSettings
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
@@ -26,6 +28,8 @@ class App : Application() {
         Timber.plant(Timber.DebugTree())
 
         AndroidContextProvider.applicationContext = applicationContext
+
+        initializeAndroidSettings(dataStore)
 
         startKoin {
             androidContext(this@App)

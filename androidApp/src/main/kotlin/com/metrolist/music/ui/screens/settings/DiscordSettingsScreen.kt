@@ -146,13 +146,13 @@ fun DiscordSettingsScreen(
 
         // Warning banner
         AnimatedVisibility(
-            visible = prefs.enableDiscordIntegration.value && !prefs.warnedAboutDiscordIntegration.value,
+            visible = prefs.enableDiscordIntegration.value,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
             WarningBanner(
                 text = stringResource(R.string.discord_information_warning),
-                onDismiss = { prefs.warnedAboutDiscordIntegration.value = true },
+                onDismiss = { /* Warning shown every time */ },
             )
         }
 

@@ -53,6 +53,9 @@ kotlin {
 
                 // Koin DI
                 implementation(libs.koin.core)
+
+                // Multiplatform Settings (KMP preferences)
+                api(libs.multiplatform.settings)
             }
         }
         val androidMain by getting {
@@ -70,6 +73,9 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.jna)
+
+                // No-arg Settings for Desktop (uses java.util.prefs)
+                implementation(libs.multiplatform.settings.no.arg)
             }
         }
     }

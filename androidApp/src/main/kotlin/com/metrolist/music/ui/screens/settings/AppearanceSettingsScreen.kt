@@ -7,6 +7,7 @@ package com.metrolist.music.ui.screens.settings
 
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.metrolist.music.R
 import com.metrolist.music.constants.DefaultLibraryChip
@@ -151,34 +152,62 @@ fun AppearanceSettingsScreen(
                     ),
                 ),
         )
+        val visiblePlaylists =
+            remember(prefs.visibleAutoPlaylists.value) {
+                prefs.visibleAutoPlaylists.value
+                    .split(",")
+                    .filter { it.isNotBlank() }
+                    .toSet()
+            }
+
         SettingsSubScreenGroup(
             title = stringResource(R.string.appearance_auto_playlists),
             items =
                 listOf(
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_liked_playlist),
-                        checked = prefs.showLikedPlaylist.value,
-                        onCheckedChange = { prefs.showLikedPlaylist.value = it },
+                        checked = "liked" in visiblePlaylists,
+                        onCheckedChange = { isChecked ->
+                            val updated =
+                                if (isChecked) visiblePlaylists + "liked" else visiblePlaylists - "liked"
+                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_downloaded_playlist),
-                        checked = prefs.showDownloadedPlaylist.value,
-                        onCheckedChange = { prefs.showDownloadedPlaylist.value = it },
+                        checked = "downloaded" in visiblePlaylists,
+                        onCheckedChange = { isChecked ->
+                            val updated =
+                                if (isChecked) visiblePlaylists + "downloaded" else visiblePlaylists - "downloaded"
+                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_top_playlist),
-                        checked = prefs.showTopPlaylist.value,
-                        onCheckedChange = { prefs.showTopPlaylist.value = it },
+                        checked = "top" in visiblePlaylists,
+                        onCheckedChange = { isChecked ->
+                            val updated =
+                                if (isChecked) visiblePlaylists + "top" else visiblePlaylists - "top"
+                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_uploaded_playlist),
-                        checked = prefs.showUploadedPlaylist.value,
-                        onCheckedChange = { prefs.showUploadedPlaylist.value = it },
+                        checked = "uploaded" in visiblePlaylists,
+                        onCheckedChange = { isChecked ->
+                            val updated =
+                                if (isChecked) visiblePlaylists + "uploaded" else visiblePlaylists - "uploaded"
+                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                        },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_cached_playlist),
-                        checked = prefs.showCachedPlaylist.value,
-                        onCheckedChange = { prefs.showCachedPlaylist.value = it },
+                        checked = "cached" in visiblePlaylists,
+                        onCheckedChange = { isChecked ->
+                            val updated =
+                                if (isChecked) visiblePlaylists + "cached" else visiblePlaylists - "cached"
+                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                        },
                     ),
                 ),
         )

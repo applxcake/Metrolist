@@ -60,7 +60,6 @@ kotlin {
                 implementation(compose.material3)
                 implementation(compose.ui)
                 implementation(compose.components.resources)
-                implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
             }
         }
 
