@@ -55,7 +55,7 @@ const val DATABASE_VERSION = 37
         PlayCountEntity::class,
         RecognitionHistory::class,
         SpeedDialItem::class,
-        PodcastEntity::class
+        PodcastEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
@@ -63,7 +63,7 @@ const val DATABASE_VERSION = 37
         PlaylistSongMapPreview::class,
     ],
     version = DATABASE_VERSION,
-    exportSchema = true
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(MusicDatabaseConstructor::class)

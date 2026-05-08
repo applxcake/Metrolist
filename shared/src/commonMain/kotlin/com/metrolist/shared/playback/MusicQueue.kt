@@ -26,7 +26,9 @@ class MusicQueue {
         return if (nextIdx < _items.value.size) {
             _currentIndex.value = nextIdx
             _items.value[nextIdx]
-        } else null
+        } else {
+            null
+        }
     }
 
     fun getPrevious(): SongItem? {
@@ -34,7 +36,9 @@ class MusicQueue {
         return if (prevIdx >= 0) {
             _currentIndex.value = prevIdx
             _items.value[prevIdx]
-        } else null
+        } else {
+            null
+        }
     }
 
     fun currentItem(): SongItem? {

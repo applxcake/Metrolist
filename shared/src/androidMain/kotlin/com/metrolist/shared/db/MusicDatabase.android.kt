@@ -97,7 +97,7 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
                         uploadEntityId TEXT DEFAULT NULL,
                         isCached INTEGER NOT NULL DEFAULT false
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL("INSERT INTO song_new SELECT * FROM song")
                 db.execSQL("DROP TABLE song")
@@ -126,7 +126,7 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
                         isLocal INTEGER NOT NULL DEFAULT false,
                         isUploaded INTEGER NOT NULL DEFAULT false
                     )
-                    """.trimIndent()
+                    """.trimIndent(),
                 )
                 db.execSQL("INSERT INTO album_new SELECT * FROM album")
                 db.execSQL("DROP TABLE album")
@@ -143,6 +143,6 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     val dbFile = appContext.getDatabasePath("song.db")
     return Room.databaseBuilder<MusicDatabase>(
         context = appContext,
-        name = dbFile.absolutePath
+        name = dbFile.absolutePath,
     ).addMigrations(MIGRATION_36_37)
 }

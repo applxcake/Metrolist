@@ -24,8 +24,8 @@ private data class LyricsMetadata(
 
 @Serializable
 private data class LyricWord(
-    val time: Long = 0,       // milliseconds
-    val duration: Long = 0,   // milliseconds
+    val time: Long = 0, // milliseconds
+    val duration: Long = 0, // milliseconds
     val text: String = "",
     val isBackground: Boolean = false,
 )
@@ -33,13 +33,13 @@ private data class LyricWord(
 @Serializable
 private data class LineElement(
     val key: String? = null,
-    val singer: String? = null,       // already-resolved alias, e.g. "v1"
+    val singer: String? = null, // already-resolved alias, e.g. "v1"
 )
 
 @Serializable
 private data class LyricLine(
-    val time: Long = 0,               // milliseconds
-    val duration: Long = 0,           // milliseconds
+    val time: Long = 0, // milliseconds
+    val duration: Long = 0, // milliseconds
     val text: String = "",
     val syllabus: List<LyricWord>? = null,
     val element: LineElement? = null,
@@ -77,7 +77,7 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
         title: String,
         artist: String,
         duration: Long?,
-        videoId: String?
+        videoId: String?,
     ): String? = try {
         val response = httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
             parameter("title", title)
@@ -89,7 +89,9 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
         if (response.status == HttpStatusCode.OK) {
             val data = response.body<LyricsPlusResponse>()
             convertToLrc(data)
-        } else null
+        } else {
+            null
+        }
     } catch (_: Exception) {
         null
     }
@@ -123,21 +125,21 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
 
         for (line in lyrics) {
             val mainWords = line.syllabus?.filter { !it.isBackground } ?: emptyList()
-            val bgWords   = line.syllabus?.filter {  it.isBackground } ?: emptyList()
+            val bgWords = line.syllabus?.filter { it.isBackground } ?: emptyList()
 
             val isFullBgLine = line.syllabus != null &&
                 mainWords.isEmpty() && bgWords.isNotEmpty()
 
             val mainText = when {
                 isWordSync && mainWords.isNotEmpty() -> buildText(mainWords)
-                isFullBgLine                         -> ""
-                else                                 -> line.text.trim()
+                isFullBgLine -> ""
+                else -> line.text.trim()
             }
 
             // main line
             if (mainText.isNotBlank()) {
                 lastWasBg = false
-                val agentId  = agentMap[line.element?.singer?.lowercase()]
+                val agentId = agentMap[line.element?.singer?.lowercase()]
                 val agentTag = if (isMultiAgent && agentId != null) "{agent:$agentId}" else ""
                 sb.appendLrcLine(line.time, line.duration, agentTag, mainText)
                 if (isWordSync && mainWords.isNotEmpty()) sb.appendWordBlock(mainWords)
@@ -146,14 +148,14 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
             // background vocals
             val bgToEmit = when {
                 bgWords.isNotEmpty() -> bgWords
-                else                 -> emptyList()
+                else -> emptyList()
             }
             if (bgToEmit.isNotEmpty()) {
                 val bgText = if (isWordSync) buildText(bgToEmit) else line.text.trim()
                 if (bgText.isNotBlank()) {
                     val bgTime = bgWords.minOf { it.time }
                     val bgDuration = bgWords.maxOf { it.time + it.duration } - bgTime
-                    val bgTag  = if (lastWasBg) "" else "{bg}"
+                    val bgTag = if (lastWasBg) "" else "{bg}"
                     sb.appendLrcLine(bgTime, bgDuration, bgTag, bgText)
                     lastWasBg = true
                     if (isWordSync) sb.appendWordBlock(bgWords)
@@ -164,8 +166,7 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
         return sb.toString().trimEnd().ifBlank { null }
     }
 
-    private fun buildText(words: List<LyricWord>): String =
-        words.joinToString("") { it.text }.trim()
+    private fun buildText(words: List<LyricWord>): String = words.joinToString("") { it.text }.trim()
 
     private fun StringBuilder.appendLrcLine(timeMs: Long, durationMs: Long, tag: String, text: String) {
         append(formatLrcTime(timeMs))
@@ -183,7 +184,7 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
         append('<')
         valid.forEachIndexed { i, w ->
             val startSec = w.time / 1000.0
-            val endSec   = (w.time + w.duration) / 1000.0
+            val endSec = (w.time + w.duration) / 1000.0
             append(w.text.trim())
             append(':').append(startSec)
             append(':').append(endSec)
@@ -215,8 +216,10 @@ class LyricsPlusProvider(private val httpClient: HttpClient) {
             "https://lyricsplus-seven.vercel.app",
         )
         val last = lastWorkingBackend
-        return if (last != null && backends.contains(last))
+        return if (last != null && backends.contains(last)) {
             listOf(last) + backends.filter { it != last }
-        else backends
+        } else {
+            backends
+        }
     }
 }

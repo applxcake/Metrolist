@@ -34,15 +34,12 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun MetrolistTheme(
-    useDarkTheme: Boolean = false,
-    content: @Composable () -> Unit
-) {
+fun MetrolistTheme(useDarkTheme: Boolean = false, content: @Composable () -> Unit) {
     val colors = if (useDarkTheme) DarkColors else LightColors
 
     MaterialTheme(
         colorScheme = colors,
         typography = Typography(),
-        content = content
+        content = content,
     )
 }

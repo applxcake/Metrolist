@@ -7,8 +7,5 @@ interface YtConfigParser {
      * @param useLoginCookies When true and a login cookie is configured, sends it on the watch-page request.
      * Anonymous fetch is faster for typical SFW playback; retry with cookies when cipher/age-gate needs the signed-in HTML.
      */
-    suspend fun fetchConfig(
-        videoId: String,
-        useLoginCookies: Boolean = false,
-    ): PlayerConfig
+    suspend fun fetchConfig(videoId: String, useLoginCookies: Boolean = false): PlayerConfig
 }

@@ -4,13 +4,12 @@ import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 
 class ContentAwareFallbackStrategy : ClientFallbackStrategy {
-    override fun resolveClients(hints: ContentHints): List<YouTubeClient> =
-        when {
-            hints.isLive == true -> liveClients()
-            hints.isKidsContent == true -> kidsClients()
-            hints.isExplicit == true -> explicitClients()
-            else -> defaultClients()
-        }
+    override fun resolveClients(hints: ContentHints): List<YouTubeClient> = when {
+        hints.isLive == true -> liveClients()
+        hints.isKidsContent == true -> kidsClients()
+        hints.isExplicit == true -> explicitClients()
+        else -> defaultClients()
+    }
 
     private fun defaultClients(): List<YouTubeClient> = listOf(
         YouTubeClient.ANDROID_VR_1_43_32,

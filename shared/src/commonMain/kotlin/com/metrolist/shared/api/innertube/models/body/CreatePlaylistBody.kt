@@ -8,5 +8,5 @@ data class CreatePlaylistBody(
     val context: Context,
     val title: String,
     val privacyStatus: String = "PRIVATE",
-    val videoIds: List<String>? = null
+    val videoIds: List<String>? = null,
 )

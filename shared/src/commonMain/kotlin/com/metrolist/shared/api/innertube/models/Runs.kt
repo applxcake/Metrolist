@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class Runs(
-    val runs: List<Run>? = null
+    val runs: List<Run>? = null,
 )
 
 @Serializable
@@ -12,20 +12,20 @@ data class Run(
     val text: String,
     val navigationEndpoint: NavigationEndpoint? = null,
     val bold: Boolean? = null,
-    val italics: Boolean? = null
+    val italics: Boolean? = null,
 )
 
 @Serializable
 data class NavigationEndpoint(
     val browseEndpoint: BrowseEndpoint? = null,
     val watchEndpoint: WatchEndpoint? = null,
-    val watchPlaylistEndpoint: WatchPlaylistEndpoint? = null
+    val watchPlaylistEndpoint: WatchPlaylistEndpoint? = null,
 )
 
 @Serializable
 data class BrowseEndpoint(
     val browseId: String,
-    val params: String? = null
+    val params: String? = null,
 )
 
 @Serializable
@@ -33,13 +33,13 @@ data class WatchEndpoint(
     val videoId: String,
     val playlistId: String? = null,
     val index: Int? = null,
-    val params: String? = null
+    val params: String? = null,
 )
 
 @Serializable
 data class WatchPlaylistEndpoint(
     val playlistId: String,
-    val params: String? = null
+    val params: String? = null,
 )
 
 fun List<Run>.splitBySeparator(): List<List<Run>> {
@@ -57,16 +57,14 @@ fun List<Run>.splitBySeparator(): List<List<Run>> {
     return res
 }
 
-fun List<List<Run>>.clean(): List<List<Run>> =
-    if (getOrNull(0)?.getOrNull(0)?.navigationEndpoint != null ||
-        (getOrNull(0)?.getOrNull(0)?.text?.contains(Regex("[&,]"))) == true
-    ) {
-        this
-    } else {
-        this.drop(1)
-    }
+fun List<List<Run>>.clean(): List<List<Run>> = if (getOrNull(0)?.getOrNull(0)?.navigationEndpoint != null ||
+    (getOrNull(0)?.getOrNull(0)?.text?.contains(Regex("[&,]"))) == true
+) {
+    this
+} else {
+    this.drop(1)
+}
 
-fun List<Run>.oddElements() =
-    filterIndexed { index, _ ->
-        index % 2 == 0
-    }
+fun List<Run>.oddElements() = filterIndexed { index, _ ->
+    index % 2 == 0
+}

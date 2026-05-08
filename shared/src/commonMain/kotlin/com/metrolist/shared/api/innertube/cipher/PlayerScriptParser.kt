@@ -27,8 +27,7 @@ object PlayerScriptParser {
     /**
      * N-parameter transform: first split/join-style function in the player is often (not always) the n-function.
      */
-    fun extractNFunction(playerCode: String): Pair<String?, String?> =
-        extractSplitJoinByIndex(playerCode, index = 0)
+    fun extractNFunction(playerCode: String): Pair<String?, String?> = extractSplitJoinByIndex(playerCode, index = 0)
 
     /**
      * Signature decipher: next split/join function after the n-transform that has distinct body.
@@ -59,10 +58,7 @@ object PlayerScriptParser {
         return null to null
     }
 
-    private fun extractSplitJoinByIndex(
-        playerCode: String,
-        index: Int,
-    ): Pair<String?, String?> {
+    private fun extractSplitJoinByIndex(playerCode: String, index: Int): Pair<String?, String?> {
         val matches = splitJoinFuncPattern.findAll(playerCode).toList()
         if (matches.size <= index) return null to null
         val functionName = matches[index].groupValues[1]
@@ -74,9 +70,15 @@ object PlayerScriptParser {
         val helpers = mutableMapOf<String, String>()
         val helperPatterns =
             listOf(
-                Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*reverse[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
+                Regex(
+                    """var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*reverse[^}]*\}""",
+                    RegexOption.DOT_MATCHES_ALL,
+                ),
                 Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*slice[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
-                Regex("""var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*splice[^}]*\}""", RegexOption.DOT_MATCHES_ALL),
+                Regex(
+                    """var\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=\s*\{\s*[^}]*splice[^}]*\}""",
+                    RegexOption.DOT_MATCHES_ALL,
+                ),
             )
         for (pattern in helperPatterns) {
             pattern.findAll(playerCode).forEach { match ->
@@ -104,13 +106,13 @@ object PlayerScriptParser {
         )
     }
 
-    private fun extractFunctionByName(
-        playerCode: String,
-        functionName: String,
-    ): String? {
+    private fun extractFunctionByName(playerCode: String, functionName: String): String? {
         val patterns =
             listOf(
-                Regex("""var\s+${Regex.escape(functionName)}\s*=\s*function\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
+                Regex(
+                    """var\s+${Regex.escape(functionName)}\s*=\s*function\s*\([^)]*\)\s*\{""",
+                    RegexOption.DOT_MATCHES_ALL,
+                ),
                 Regex("""function\s+${Regex.escape(functionName)}\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
                 Regex("""${Regex.escape(functionName)}\s*=\s*function\s*\([^)]*\)\s*\{""", RegexOption.DOT_MATCHES_ALL),
             )
@@ -127,10 +129,7 @@ object PlayerScriptParser {
         return null
     }
 
-    private fun findFunctionEnd(
-        code: String,
-        startIdx: Int,
-    ): Int {
+    private fun findFunctionEnd(code: String, startIdx: Int): Int {
         var braceCount = 0
         var inString = false
         var stringChar: Char? = null

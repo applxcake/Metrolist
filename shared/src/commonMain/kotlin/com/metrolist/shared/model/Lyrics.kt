@@ -7,7 +7,7 @@ data class WordTimestamp(
     val text: String,
     val startTime: Double,
     val endTime: Double,
-    val hasTrailingSpace: Boolean = true
+    val hasTrailingSpace: Boolean = true,
 )
 
 @Serializable
@@ -17,7 +17,7 @@ data class LyricsEntry(
     val words: List<WordTimestamp>? = null,
     val agent: String? = null,
     val isBackground: Boolean = false,
-    val endTime: Long? = null
+    val endTime: Long? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
@@ -28,10 +28,10 @@ data class LyricsEntry(
 
 data class LyricsWithProvider(
     val lyrics: String,
-    val provider: String
+    val provider: String,
 )
 
 data class LyricsResult(
     val providerName: String,
-    val lyrics: String
+    val lyrics: String,
 )

@@ -44,12 +44,12 @@ actual class MusicPlayer actual constructor() {
                 // Update position even if paused to catch seek changes
                 val pos = mpvPlayer.getPosition() // returns seconds as Double
                 _currentPosition.value = (pos * 1000.0).toLong()
-                
+
                 val dur = mpvPlayer.getDuration() // returns seconds as Double
                 if (dur > 0) {
                     _duration.value = (dur * 1000.0).toLong()
                 }
-                
+
                 delay(50) // Poll faster for smoother UI progress
             }
         }

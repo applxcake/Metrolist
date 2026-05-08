@@ -14,7 +14,10 @@ import kotlin.math.abs
 
 class SimpMusicLyricsProvider(private val httpClient: HttpClient) {
     private val baseUrl = "https://api-lyrics.simpmusic.org/v1"
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     suspend fun getLyrics(videoId: String, duration: Long? = null): String? {
         return try {

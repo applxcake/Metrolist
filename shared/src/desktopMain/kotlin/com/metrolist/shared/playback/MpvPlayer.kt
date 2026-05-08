@@ -5,6 +5,7 @@
 
 @file:OptIn(InternalCoroutinesApi::class)
 @file:Suppress("FunctionName")
+
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -103,7 +104,7 @@ interface MpvLib : Library {
                     "libmpv.so.2.5.0",
                     "mpv",
                     "mpv.so.2",
-                    "mpv.so.1"
+                    "mpv.so.1",
                 )
 
                 else -> listOf("mpv")

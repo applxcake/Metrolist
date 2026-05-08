@@ -5,5 +5,5 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class AccountMenuBody(
-    val context: Context
+    val context: Context,
 )

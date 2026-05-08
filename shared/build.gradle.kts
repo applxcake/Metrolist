@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.compose.multiplatform)
@@ -79,6 +81,66 @@ kotlin {
                     freeCompilerArgs.add("-Xexpect-actual-classes")
                 }
             }
+        }
+    }
+}
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+
+// Generate a Config file for Last.FM API keys
+val generateBuildConfig by tasks.registering {
+    val outputDir =
+        layout.buildDirectory
+            .dir("generated/source/config/main/kotlin")
+            .get()
+            .asFile
+
+    val lastFmKeyProvider =
+        providers
+            .gradleProperty("LASTFM_API_KEY")
+            .filter { it.isNotEmpty() }
+            .orElse(providers.environmentVariable("LASTFM_API_KEY").filter { it.isNotEmpty() })
+            .orElse(localProperties.getProperty("LASTFM_API_KEY").orEmpty())
+    val lastFmSecretProvider =
+        providers
+            .gradleProperty("LASTFM_SECRET")
+            .filter { it.isNotEmpty() }
+            .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
+            .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
+
+    inputs.property("lastFmKey", lastFmKeyProvider)
+    inputs.property("lastFmSecret", lastFmSecretProvider)
+    outputs.dir(outputDir)
+    outputs.cacheIf { false }
+
+    doLast {
+        val lastFmKey = lastFmKeyProvider.get().trim()
+        val lastFmSecret = lastFmSecretProvider.get().trim()
+
+        val configFile = outputDir.resolve("com/metrolist/shared/BuildConfig.kt")
+        configFile.parentFile.mkdirs()
+        configFile.writeText(
+            """
+            package com.metrolist.shared
+
+            object BuildConfig {
+                const val LASTFM_API_KEY = "$lastFmKey"
+                const val LASTFM_SECRET = "$lastFmSecret"
+                const val APP_VERSION = "14.0.0-a1"
+            }
+            """.trimIndent(),
+        )
+    }
+}
+
+kotlin {
+    sourceSets {
+        val commonMain by getting {
+            kotlin.srcDir(generateBuildConfig)
         }
     }
 }

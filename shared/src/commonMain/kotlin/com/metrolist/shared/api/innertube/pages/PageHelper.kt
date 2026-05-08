@@ -10,7 +10,7 @@ object PageHelper {
 
     data class LibraryFeedbackTokens(
         val addToken: String?,
-        val removeToken: String?
+        val removeToken: String?,
     )
 
     fun isLibraryIcon(iconType: String?): Boolean {
@@ -34,7 +34,7 @@ object PageHelper {
                 ?: continue
 
             for (run in runs) {
-                // For KMP migration, we access endpoints directly. 
+                // For KMP migration, we access endpoints directly.
                 // Note: More complex matching logic from original app may need to be added later.
                 val browseId = run.navigationEndpoint?.browseEndpoint?.browseId
                 val videoId = run.navigationEndpoint?.watchEndpoint?.videoId

@@ -18,7 +18,10 @@ class YouTubeLyricsProvider(private val innerTube: InnerTube) {
             val lyricsEndpointId = extractLyricsEndpointId(nextResponse) ?: return null
 
             // Step 2: browse lyrics endpoint
-            val browseResponse = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = lyricsEndpointId).body<JsonObject>()
+            val browseResponse = innerTube.browse(
+                YouTubeClient.WEB_REMIX,
+                browseId = lyricsEndpointId,
+            ).body<JsonObject>()
             extractLyricsText(browseResponse)
         } catch (_: Exception) {
             null

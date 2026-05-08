@@ -26,10 +26,7 @@ class DesktopTokenProvider : TokenProvider {
         }
     }
 
-    override suspend fun getPoToken(
-        videoId: String,
-        cookie: String?,
-    ): String? = withContext(Dispatchers.IO) {
+    override suspend fun getPoToken(videoId: String, cookie: String?): String? = withContext(Dispatchers.IO) {
         val startTime = kotlin.time.Clock.System.now().toEpochMilliseconds()
         ensureServerRunning()
         try {

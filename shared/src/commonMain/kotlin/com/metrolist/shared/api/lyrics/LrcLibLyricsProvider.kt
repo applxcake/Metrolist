@@ -15,7 +15,7 @@ data class LrcLibResponse(
     val duration: Float,
     val instrumental: Boolean,
     val plainLyrics: String? = null,
-    val syncedLyrics: String? = null
+    val syncedLyrics: String? = null,
 )
 
 class LrcLibLyricsProvider(private val httpClient: HttpClient) {

@@ -14,24 +14,19 @@ import androidx.compose.ui.graphics.*
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ContainedLoadingIndicator(
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-) {
+fun ContainedLoadingIndicator(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     LinearWavyProgressIndicator(
         modifier = modifier,
-        color = color
+        color = color,
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LoadingScreen(
-    modifier: Modifier = Modifier,
-) {
+fun LoadingScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         LoadingIndicator()
     }
@@ -47,7 +42,7 @@ fun WavyLinearProgressIndicator(
     androidx.compose.material3.LinearWavyProgressIndicator(
         modifier = modifier,
         color = color,
-        trackColor = trackColor
+        trackColor = trackColor,
     )
 }
 
@@ -63,6 +58,6 @@ fun WavyCircularProgressIndicator(
         progress = progress,
         modifier = modifier,
         color = color,
-        trackColor = trackColor
+        trackColor = trackColor,
     )
 }

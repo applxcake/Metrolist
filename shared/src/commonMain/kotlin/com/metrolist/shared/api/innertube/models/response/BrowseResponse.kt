@@ -11,7 +11,7 @@ data class BrowseResponse(
     val header: Header? = null,
     val microformat: JsonObject? = null,
     val onResponseReceivedActions: JsonArray? = null,
-    val background: JsonObject? = null
+    val background: JsonObject? = null,
 ) {
     @Serializable
     data class Contents(
@@ -25,7 +25,7 @@ data class BrowseResponse(
         val sectionListContinuation: JsonObject? = null,
         val musicPlaylistShelfContinuation: JsonObject? = null,
         val gridContinuation: JsonObject? = null,
-        val musicShelfContinuation: JsonObject? = null
+        val musicShelfContinuation: JsonObject? = null,
     )
 
     @Serializable

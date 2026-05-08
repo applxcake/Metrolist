@@ -2,7 +2,6 @@ package com.metrolist.shared.youtube.di
 
 import com.metrolist.shared.api.innertube.InnerTube
 import com.metrolist.shared.api.innertube.cipher.YouTubeCipherService
-import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.youtube.extraction.*
 import com.metrolist.shared.youtube.playback.*
 import com.metrolist.shared.youtube.strategy.ClientFallbackStrategy

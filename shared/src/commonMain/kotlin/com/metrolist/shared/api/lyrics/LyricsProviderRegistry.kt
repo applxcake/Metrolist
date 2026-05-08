@@ -1,7 +1,5 @@
 package com.metrolist.shared.api.lyrics
 
-import com.metrolist.shared.model.LyricsProvider
-
 /**
  * Registry for managing lyrics providers.
  * Maps provider names to their implementations and provides

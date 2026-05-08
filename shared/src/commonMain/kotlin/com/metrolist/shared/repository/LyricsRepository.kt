@@ -5,7 +5,6 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.model.LyricsResult
 import kotlinx.coroutines.flow.firstOrNull
 import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
@@ -14,7 +13,7 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
  */
 class LyricsRepository(
     private val youtubeRepository: YouTubeRepository,
-    private val databaseDao: DatabaseDao? = null
+    private val databaseDao: DatabaseDao? = null,
 ) {
     suspend fun getLyrics(
         videoId: String,
@@ -22,7 +21,7 @@ class LyricsRepository(
         artist: String,
         duration: Long?,
         album: String? = null,
-        preferredProviders: List<LyricsProvider> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO }
+        preferredProviders: List<LyricsProvider> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO },
     ): LyricsWithProviderModel? {
         // 1. Try to load from database first
         databaseDao?.lyrics(videoId)?.firstOrNull()?.let { entity ->
@@ -41,7 +40,7 @@ class LyricsRepository(
                     duration = duration,
                     album = album,
                     videoId = videoId,
-                    provider = provider
+                    provider = provider,
                 )
 
                 if (result.lyrics != null) {
@@ -68,8 +67,8 @@ class LyricsRepository(
                 LyricsEntity(
                     id = videoId,
                     lyrics = finalResult.lyrics,
-                    provider = finalResult.provider
-                )
+                    provider = finalResult.provider,
+                ),
             )
         }
 

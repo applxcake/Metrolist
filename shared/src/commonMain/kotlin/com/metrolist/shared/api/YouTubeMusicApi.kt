@@ -22,19 +22,25 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
     private val baseUrl = "https://music.youtube.com/youtubei/v1"
     private val clientName = "WEB_REMIX"
     private val clientVersion = "1.20240101.01.00"
-    
+
     var cookieString: String? = null
 
     private fun buildContext() = buildJsonObject {
-        put("context", buildJsonObject {
-            put("client", buildJsonObject {
-                put("clientName", clientName)
-                put("clientVersion", clientVersion)
-                // Set language and region to US to avoid localized recommendations
-                put("hl", "en")
-                put("gl", "US")
-            })
-        })
+        put(
+            "context",
+            buildJsonObject {
+                put(
+                    "client",
+                    buildJsonObject {
+                        put("clientName", clientName)
+                        put("clientVersion", clientVersion)
+                        // Set language and region to US to avoid localized recommendations
+                        put("hl", "en")
+                        put("gl", "US")
+                    },
+                )
+            },
+        )
     }
 
     private fun HttpRequestBuilder.applyAuth() {
@@ -45,11 +51,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/browse") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("browseId", "FEmusic_home")
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("browseId", "FEmusic_home")
+                },
+            )
         }
         return response.body()
     }
@@ -58,11 +66,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/browse") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("browseId", "FEmusic_library_landing")
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("browseId", "FEmusic_library_landing")
+                },
+            )
         }
         return response.body()
     }
@@ -71,11 +81,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/search") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("query", query)
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("query", query)
+                },
+            )
         }
         return response.body()
     }
@@ -97,11 +109,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/browse") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("browseId", channelId)
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("browseId", channelId)
+                },
+            )
         }
         return response.body()
     }
@@ -110,11 +124,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/browse") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("browseId", browseId)
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("browseId", browseId)
+                },
+            )
         }
         return response.body()
     }
@@ -123,12 +139,14 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
         val response: HttpResponse = httpClient.post("$baseUrl/next") {
             applyAuth()
             contentType(ContentType.Application.Json)
-            setBody(buildJsonObject {
-                val context = buildContext()
-                context.forEach { (key, value) -> put(key, value) }
-                put("videoId", videoId)
-                if (playlistId != null) put("playlistId", playlistId)
-            })
+            setBody(
+                buildJsonObject {
+                    val context = buildContext()
+                    context.forEach { (key, value) -> put(key, value) }
+                    put("videoId", videoId)
+                    if (playlistId != null) put("playlistId", playlistId)
+                },
+            )
         }
         return response.body()
     }
@@ -138,11 +156,13 @@ class YouTubeMusicApi(private val httpClient: HttpClient) {
             val response: HttpResponse = httpClient.post("$baseUrl/player") {
                 applyAuth()
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject {
-                    val context = buildContext()
-                    context.forEach { (key, value) -> put(key, value) }
-                    put("videoId", videoId)
-                })
+                setBody(
+                    buildJsonObject {
+                        val context = buildContext()
+                        context.forEach { (key, value) -> put(key, value) }
+                        put("videoId", videoId)
+                    },
+                )
             }
             val json: JsonObject = response.body()
             json["streamingData"]?.jsonObject?.get("adaptiveFormats")?.jsonArray

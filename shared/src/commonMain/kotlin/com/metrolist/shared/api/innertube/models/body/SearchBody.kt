@@ -7,5 +7,5 @@ import kotlinx.serialization.Serializable
 data class SearchBody(
     val context: Context,
     val query: String? = null,
-    val params: String? = null
+    val params: String? = null,
 )

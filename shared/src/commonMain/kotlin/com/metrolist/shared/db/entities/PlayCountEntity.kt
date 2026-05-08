@@ -9,7 +9,7 @@ import androidx.room.Entity
 
 @Entity(
     tableName = "playCount",
-    primaryKeys = ["song", "year", "month"]
+    primaryKeys = ["song", "year", "month"],
 )
 data class PlayCountEntity(
     val song: String, // song id

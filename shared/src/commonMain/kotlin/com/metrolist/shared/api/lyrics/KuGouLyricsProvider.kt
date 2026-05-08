@@ -5,38 +5,34 @@ import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.http.encodeURLParameter
-import kotlin.math.abs
 
 /**
  * KuGou Lyrics Provider
  * Fetches lyrics from KuGou's lyrics API
  */
 class KuGouLyricsProvider(private val httpClient: HttpClient) {
-    
+
     companion object {
         private const val DURATION_TOLERANCE = 8
         private const val PAGE_SIZE = 8
     }
-    
-    suspend fun getLyrics(
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String? = null,
-    ): String? = try {
+
+    suspend fun getLyrics(title: String, artist: String, duration: Int, album: String? = null): String? = try {
         val keyword = generateKeyword(title, artist, album)
-        
+
         // Search for songs first
         val searchResult = searchSongs(keyword, duration)
         if (searchResult != null) {
             val content = downloadLyrics(searchResult.first, searchResult.second)
             content?.normalize()
-        } else null
+        } else {
+            null
+        }
     } catch (e: Exception) {
         println("KuGou lyrics error: ${e.message}")
         null
     }
-    
+
     private suspend fun searchSongs(keyword: Keyword, duration: Int): Pair<Long, String>? {
         return try {
             val response = httpClient.get("https://mobileservice.kugou.com/api/v3/search/song") {
@@ -47,7 +43,7 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
                 val searchQuery = "${keyword.title} - ${keyword.artist}${keyword.album?.let { " $it" } ?: ""}"
                 url.encodedParameters.append("keyword", searchQuery.encodeURLParameter(spaceToPlus = false))
             }.body<String>()
-            
+
             // Simple parsing to get hash - in production use proper JSON parsing
             // For now return null as this is simplified
             null
@@ -55,7 +51,7 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             null
         }
     }
-    
+
     private suspend fun downloadLyrics(id: Long, accessKey: String): String? {
         return try {
             val response = httpClient.get("https://lyrics.kugou.com/download") {
@@ -71,15 +67,15 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             null
         }
     }
-    
+
     private fun generateKeyword(title: String, artist: String, album: String? = null): Keyword {
         return Keyword(
             title = normalizeTitle(title),
             artist = normalizeArtist(artist),
-            album = album
+            album = album,
         )
     }
-    
+
     private fun normalizeTitle(title: String): String {
         return title
             .replace(Regex("\\(.*\\)"), "")
@@ -92,7 +88,7 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             .replace(Regex("＜.*＞"), "")
             .trim()
     }
-    
+
     private fun normalizeArtist(artist: String): String {
         return artist
             .replace(", ", "、")
@@ -103,11 +99,11 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
             .replace(Regex("（.*）"), "")
             .trim()
     }
-    
+
     private fun String.normalize(): String {
         val acceptedRegex = Regex("""\[(\d\d):(\d\d)\.(\d{2,3})\].*""")
         val bannedRegex = Regex(".+].+[:：].+")
-        
+
         return lines()
             .filter { it.matches(acceptedRegex) }
             .let { lines ->
@@ -120,7 +116,7 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
                     }
                 }
                 val filteredLines = lines.drop(headCutLine)
-                
+
                 // Remove useless footer info
                 var tailCutLine = 0
                 for (i in minOf(lines.size - 30, lines.lastIndex) downTo 0) {
@@ -130,7 +126,7 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
                     }
                 }
                 val finalLines = filteredLines.dropLast(tailCutLine)
-                
+
                 finalLines.joinToString("\n")
             }
     }
@@ -139,5 +135,5 @@ class KuGouLyricsProvider(private val httpClient: HttpClient) {
 data class Keyword(
     val title: String,
     val artist: String,
-    val album: String? = null
+    val album: String? = null,
 )

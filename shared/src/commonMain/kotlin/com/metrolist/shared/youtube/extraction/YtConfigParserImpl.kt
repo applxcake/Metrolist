@@ -19,15 +19,15 @@ class YtConfigParserImpl(
         private const val TAG = "YtConfigParser"
     }
 
-    override suspend fun fetchConfig(
-        videoId: String,
-        useLoginCookies: Boolean,
-    ): PlayerConfig {
+    override suspend fun fetchConfig(videoId: String, useLoginCookies: Boolean): PlayerConfig {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val watchUrl = "https://www.youtube.com/watch?v=$videoId&bpctr=9999999999&has_verified=1"
         val c = innerTube.cookie?.trim().orEmpty()
         val attachCookie = useLoginCookies && c.isNotEmpty()
-        YtLogger.d(TAG, "fetchConfig start videoId=$videoId useLoginCookies=$useLoginCookies attachCookie=$attachCookie")
+        YtLogger.d(
+            TAG,
+            "fetchConfig start videoId=$videoId useLoginCookies=$useLoginCookies attachCookie=$attachCookie",
+        )
         val html =
             httpClient.get(watchUrl) {
                 header(HttpHeaders.UserAgent, YouTubeClient.USER_AGENT_WEB)

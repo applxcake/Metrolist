@@ -18,8 +18,8 @@ data class SongWithStats(
         associateBy = Junction(
             value = SortedSongArtistMap::class,
             parentColumn = "songId",
-            entityColumn = "artistId"
-        )
+            entityColumn = "artistId",
+        ),
     )
     val artists: List<ArtistEntity>,
     val thumbnailUrl: String?,

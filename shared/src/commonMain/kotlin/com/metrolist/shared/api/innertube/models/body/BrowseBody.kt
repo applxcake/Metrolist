@@ -8,5 +8,5 @@ data class BrowseBody(
     val context: Context,
     val browseId: String? = null,
     val params: String? = null,
-    val continuation: String? = null
+    val continuation: String? = null,
 )

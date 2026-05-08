@@ -5,5 +5,5 @@ import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class GetSearchSuggestionsResponse(
-    val contents: List<JsonObject>? = null
+    val contents: List<JsonObject>? = null,
 )

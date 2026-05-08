@@ -1,0 +1,301 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Properties
+
+val platformClassifier =
+    org.gradle.internal.os.OperatingSystem.current().let { os ->
+        val arch = System.getProperty("os.arch").lowercase()
+        val classifier =
+            when {
+                os.isWindows -> "win"
+                os.isMacOsX -> if (arch.contains("aarch64") || arch.contains("arm64")) "mac-aarch64" else "mac"
+                os.isLinux -> if (arch.contains("aarch64") || arch.contains("arm64")) "linux-aarch64" else "linux"
+                else -> error("Unknown OS")
+            }
+        classifier
+    }
+
+val platform =
+    org.gradle.internal.os.OperatingSystem.current().let {
+        when {
+            it.isWindows -> "win"
+            it.isMacOsX -> "mac"
+            it.isLinux -> "linux"
+            else -> error("Unknown OS")
+        }
+    }
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(localPropertiesFile.inputStream())
+}
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    id("org.jetbrains.compose")
+    kotlin("plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+group = "com.metrolist"
+version = "14.0.0-a1"
+
+kotlin {
+    jvm("desktop") {
+    }
+
+    jvmToolchain(21)
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.RequiresOptIn")
+            languageSettings.optIn("kotlin.ExperimentalStdlibApi")
+        }
+
+        val commonMain by getting {
+            dependencies {
+                implementation(project(":shared"))
+                implementation(compose.runtime)
+                implementation(compose.foundation)
+                implementation(compose.material3)
+                implementation(compose.ui)
+                implementation(compose.components.resources)
+            }
+        }
+
+        val desktopMain by getting {
+            dependencies {
+                implementation(project(":shared"))
+                implementation(compose.desktop.currentOs)
+                api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
+
+                implementation(libs.material.icons.extended.desktop)
+                implementation(libs.material3.desktop)
+                implementation(libs.ui.desktop)
+                implementation(libs.foundation.desktop)
+                implementation(libs.runtime.desktop)
+
+                implementation(libs.materialKolor)
+
+                implementation(libs.compose.reorderable)
+                implementation(libs.sqlite.jdbc)
+                implementation(libs.jna)
+                implementation(libs.jna.platform)
+                implementation(libs.discord.rpc)
+                implementation(libs.gson)
+
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.cio)
+                implementation(libs.ktor.client.websockets)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.serialization.json)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.koin.core)
+
+                implementation(libs.protobuf.java)
+
+                // Add proto bytecode for compilation
+                implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
+            }
+        }
+    }
+
+    targets.all {
+        compilations.all {
+            compileTaskProvider.configure {
+                compilerOptions {
+                    freeCompilerArgs.add("-Xexpect-actual-classes")
+                }
+            }
+        }
+    }
+}
+
+val generateProtobufClasses by tasks.registering(Exec::class) {
+    val protoSourceDir = rootProject.file("metroproto")
+    val outputDir = layout.buildDirectory.dir("generated/proto").get().asFile
+
+    inputs.file(protoSourceDir.resolve("listentogether.proto"))
+    outputs.dir(outputDir)
+
+    commandLine(
+        "protoc",
+        "--java_out=$outputDir",
+        "--proto_path=$protoSourceDir",
+        "$protoSourceDir/listentogether.proto",
+    )
+
+    doFirst {
+        outputDir.mkdirs()
+    }
+}
+
+// Compile generated proto Java files to bytecode
+val compileProtobufClasses by tasks.registering(JavaCompile::class) {
+    dependsOn(generateProtobufClasses)
+
+    val protoSourceDir = layout.buildDirectory.dir("generated/proto").get().asFile
+    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
+
+    source(
+        fileTree(protoSourceDir) {
+            include("**/*.java")
+        },
+    )
+    classpath = files(configurations.getByName("desktopRuntimeClasspath"))
+    destinationDirectory.set(protoBytecodeDir)
+
+    doFirst {
+        protoBytecodeDir.mkdirs()
+    }
+}
+
+// Copy compiled proto classes into Kotlin output so they're packaged in the JAR
+val copyProtoClasses by tasks.registering(Copy::class) {
+    dependsOn(compileProtobufClasses)
+    dependsOn("compileKotlinDesktop")
+
+    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
+    val kotlinOutputDir = layout.buildDirectory.dir("classes/kotlin/desktop/main").get().asFile
+
+    from(protoBytecodeDir)
+    into(kotlinOutputDir)
+}
+
+tasks.getByName("compileKotlinDesktop") {
+    dependsOn(compileProtobufClasses)
+}
+
+tasks.getByName("desktopJar") {
+    dependsOn(copyProtoClasses)
+}
+
+tasks.getByName("desktopMainClasses") {
+    dependsOn(copyProtoClasses)
+}
+
+val syncExternalResources by tasks.registering(Sync::class) {
+    val destination = layout.buildDirectory.dir("native-resources")
+    into(destination)
+
+    from(rootProject.file("external")) {
+        include("*.dll")
+        into("windows")
+    }
+    from(rootProject.file("external")) {
+        include("*.so")
+        into("linux")
+    }
+    from(rootProject.file("external")) {
+        include("*.dylib")
+        into("macos")
+    }
+}
+
+tasks.withType<JavaExec>().configureEach {
+    if (platform == "linux") {
+        environment("LC_NUMERIC", "C")
+        environment("GDK_BACKEND", "wayland")
+        environment("_JAVA_AWT_WM_NONREPARENTING", "1")
+        // Use OpenGL rendering to fix lag in focused/expanded player
+        environment("SKIKO_RENDER_API", "OPENGL")
+        // Enable Wayland support in Skiko
+        environment("SKIKO_WAYLAND", "1")
+    }
+
+    jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
+    jvmArgs("--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED")
+
+    if (System.getProperty("os.name").contains("Mac")) {
+        jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
+        jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
+        jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
+    }
+}
+
+compose.desktop {
+    application {
+        // im feeling magical
+        buildTypes.release.proguard.isEnabled.set(false)
+
+        mainClass = "com.metrolist.composeApp.MainKt"
+        jvmArgs += "--enable-native-access=ALL-UNNAMED"
+
+        nativeDistributions {
+            val formats =
+                when (platform) {
+                    "win" -> arrayOf(TargetFormat.Msi, TargetFormat.Exe)
+                    "mac" -> arrayOf(TargetFormat.Dmg)
+                    else -> arrayOf(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+                }
+            targetFormats(*formats)
+            packageName = "Metrolist"
+            packageVersion = "14.0.0"
+            description = "Metrolist Music Player"
+            copyright = "© 2026 Metrolist"
+            vendor = "MetrolistGroup"
+
+            modules(
+                "java.base",
+                "java.desktop",
+                "java.logging",
+                "java.management",
+                "java.naming",
+                "java.net.http",
+                "java.prefs",
+                "java.sql",
+                "java.xml",
+                "jdk.crypto.ec",
+                "jdk.jsobject",
+                "jdk.unsupported",
+                "jdk.attach",
+            )
+
+            jvmArgs +=
+                listOf(
+                    "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                    "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
+                    "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
+                    "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+                )
+
+            appResourcesRootDir.set(
+                syncExternalResources.map {
+                    project.layout.projectDirectory.dir(it.destinationDir.absolutePath)
+                },
+            )
+
+            windows {
+                menu = true
+                shortcut = true
+                iconFile.set(project.file("src/jvmMain/resources/logo.ico"))
+                upgradeUuid = "a2e1b3c4-5d6f-4789-8abc-0d1e2f3a4b5c" // unchanged
+            }
+            linux {
+                iconFile.set(project.file("src/jvmMain/resources/logo.png"))
+                jvmArgs += listOf("-Djava.locale.providers=COMPAT,SPI")
+            }
+            macOS {
+                bundleID = "com.metrolist.composeApp"
+                iconFile.set(project.file("src/jvmMain/resources/logo.icns"))
+            }
+        }
+    }
+}
+
+tasks.register<Sync>("copyKotlinToDesktop") {
+    from("src/commonMain/kotlin") {
+        include("**/*.kt")
+    }
+    into("src/desktopMain/kotlin")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+kotlin {
+    sourceSets {
+        val desktopMain by getting {
+            // BuildConfig is now generated in shared module
+        }
+    }
+}

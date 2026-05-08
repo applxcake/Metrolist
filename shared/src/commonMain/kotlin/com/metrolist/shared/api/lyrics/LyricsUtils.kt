@@ -1,8 +1,8 @@
 package com.metrolist.shared.api.lyrics
 
+import androidx.compose.ui.text.style.TextAlign
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
-import androidx.compose.ui.text.style.TextAlign
 
 /**
  * Utility object for parsing lyrics in various formats.
@@ -50,7 +50,7 @@ object LyricsUtils {
     fun filterLyricsCreditLines(lyrics: String): String {
         return lyrics.lines().filter { line ->
             var textContent = line.trim()
-            
+
             var stripping = true
             while (stripping) {
                 val prevLength = textContent.length
@@ -65,13 +65,13 @@ object LyricsUtils {
             }
 
             val lowerText = textContent.lowercase()
-            
+
             val isCredit = lowerText.startsWith("synced by") ||
-                    lowerText.startsWith("lyrics by") ||
-                    lowerText.startsWith("music by") ||
-                    lowerText.startsWith("arranged by") ||
-                    (lowerText.startsWith("[") && lowerText.endsWith("]") && lowerText.length < 40 && lowerText.contains("synced by"))
-            
+                lowerText.startsWith("lyrics by") ||
+                lowerText.startsWith("music by") ||
+                lowerText.startsWith("arranged by") ||
+                (lowerText.startsWith("[") && lowerText.endsWith("]") && lowerText.length < 40 && lowerText.contains("synced by"))
+
             !isCredit
         }.joinToString("\n")
     }
@@ -104,12 +104,14 @@ object LyricsUtils {
                 }
             }
             sb.toString()
-        } else lyrics
+        } else {
+            lyrics
+        }
 
         val decodedLyrics = decodeHtmlEntities(unescapedLyrics)
 
         val lines = decodedLyrics.lines()
-            .filter { 
+            .filter {
                 it.isNotBlank() || it.trim().startsWith("[") || it.trim().startsWith("<")
             }
             .filter { !it.trim().startsWith("[offset:") }
@@ -173,7 +175,7 @@ object LyricsUtils {
     }
 
     private fun isValidCodePoint(codePoint: Int): Boolean = codePoint in 0..0x10FFFF
-    
+
     private fun codePointToChars(codePoint: Int): CharArray {
         return if (codePoint < 0x10000) {
             charArrayOf(codePoint.toChar())
@@ -181,7 +183,7 @@ object LyricsUtils {
             val cp = codePoint - 0x10000
             charArrayOf(
                 ((cp ushr 10) or 0xD800).toChar(),
-                ((cp and 0x3FF) or 0xDC00).toChar()
+                ((cp and 0x3FF) or 0xDC00).toChar(),
             )
         }
     }
@@ -195,13 +197,13 @@ object LyricsUtils {
 
         lines.forEachIndexed { index, line ->
             val trimmedLine = line.trim()
-            
+
             // Try Paxsenix bg format first: [bg: <02:18.078>Yeah<02:19.341>]
             val bgMatch = PAXSENIX_BG_LINE_REGEX.find(trimmedLine)
             if (bgMatch != null) {
                 val content = bgMatch.groupValues[1]
                 val wordTimings = parseRichSyncWords(content, index, lines)
-                
+
                 val endTimeMatch = TRAILING_TIME_REGEX.find(content)
                 val lineEndTimeMs = endTimeMatch?.let { match ->
                     val min = match.groupValues[1].toLong()
@@ -211,14 +213,30 @@ object LyricsUtils {
                     if (milString.length == 2) mil *= 10
                     min * 60000 + sec * 1000 + mil
                 }
-                val contentToClean = if (endTimeMatch != null) content.replaceFirst(TRAILING_TIME_REGEX, "") else content
+                val contentToClean = if (endTimeMatch != null) {
+                    content.replaceFirst(
+                        TRAILING_TIME_REGEX,
+                        "",
+                    )
+                } else {
+                    content
+                }
                 val plainText = contentToClean.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>\\s*"), "").trim()
-                
+
                 val lineTimeMs = wordTimings?.firstOrNull()?.startTime?.let { (it * 1000).toLong() } ?: 0L
-                result.add(LyricsEntry(lineTimeMs, plainText, wordTimings, agent = lastNonBgAgent ?: "bg", isBackground = true, endTime = lineEndTimeMs))
+                result.add(
+                    LyricsEntry(
+                        lineTimeMs,
+                        plainText,
+                        wordTimings,
+                        agent = lastNonBgAgent ?: "bg",
+                        isBackground = true,
+                        endTime = lineEndTimeMs,
+                    ),
+                )
                 return@forEachIndexed
             }
-            
+
             // Try Paxsenix agent format: [00:00.000]v1: <00:00.000>I <00:00.154>promise...
             val agentMatch = PAXSENIX_AGENT_LINE_REGEX.find(trimmedLine)
             if (agentMatch != null) {
@@ -227,12 +245,12 @@ object LyricsUtils {
                 val centiseconds = agentMatch.groupValues[3].toLongOrNull() ?: 0L
                 val agent = agentMatch.groupValues[4]
                 val content = agentMatch.groupValues[5]
-                
+
                 val millisPart = if (agentMatch.groupValues[3].length == 3) centiseconds else centiseconds * 10
                 val lineTimeMs = minutes * 60000 + seconds * 1000 + millisPart
-                
+
                 val wordTimings = parseRichSyncWords(content, index, lines)
-                
+
                 val endTimeMatch = TRAILING_TIME_REGEX.find(content)
                 val lineEndTimeMs = endTimeMatch?.let { match ->
                     val min = match.groupValues[1].toLong()
@@ -242,14 +260,30 @@ object LyricsUtils {
                     if (milString.length == 2) mil *= 10
                     min * 60000 + sec * 1000 + mil
                 }
-                val contentToClean = if (endTimeMatch != null) content.replaceFirst(TRAILING_TIME_REGEX, "") else content
+                val contentToClean = if (endTimeMatch != null) {
+                    content.replaceFirst(
+                        TRAILING_TIME_REGEX,
+                        "",
+                    )
+                } else {
+                    content
+                }
                 val plainText = contentToClean.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>\\s*"), "").trim()
-                
+
                 if (agent.isNotBlank()) lastNonBgAgent = agent
-                result.add(LyricsEntry(lineTimeMs, plainText, wordTimings, agent = agent, isBackground = false, endTime = lineEndTimeMs))
+                result.add(
+                    LyricsEntry(
+                        lineTimeMs,
+                        plainText,
+                        wordTimings,
+                        agent = agent,
+                        isBackground = false,
+                        endTime = lineEndTimeMs,
+                    ),
+                )
                 return@forEachIndexed
             }
-            
+
             // Try existing format: [MM:SS.mm]{agent:v1}... or [MM:SS.mm]{bg}...
             val matchResult = RICH_SYNC_LINE_REGEX.matchEntire(trimmedLine)
             if (matchResult != null) {
@@ -268,7 +302,7 @@ object LyricsUtils {
                 if (isBackground) content = content.replaceFirst(BACKGROUND_REGEX, "")
 
                 val wordTimings = parseRichSyncWords(content, index, lines)
-                
+
                 val endTimeMatch = TRAILING_TIME_REGEX.find(content)
                 val lineEndTimeMs = endTimeMatch?.let { match ->
                     val min = match.groupValues[1].toLong()
@@ -278,11 +312,27 @@ object LyricsUtils {
                     if (milString.length == 2) mil *= 10
                     min * 60000 + sec * 1000 + mil
                 }
-                val contentToClean = if (endTimeMatch != null) content.replaceFirst(TRAILING_TIME_REGEX, "") else content
+                val contentToClean = if (endTimeMatch != null) {
+                    content.replaceFirst(
+                        TRAILING_TIME_REGEX,
+                        "",
+                    )
+                } else {
+                    content
+                }
                 val plainText = contentToClean.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>\\s*"), "").trim()
 
                 if (!isBackground && !agent.isNullOrBlank()) lastNonBgAgent = agent
-                result.add(LyricsEntry(lineTimeMs, plainText, wordTimings, agent = if (isBackground) lastNonBgAgent ?: "bg" else agent, isBackground = isBackground, endTime = lineEndTimeMs))
+                result.add(
+                    LyricsEntry(
+                        lineTimeMs,
+                        plainText,
+                        wordTimings,
+                        agent = if (isBackground) lastNonBgAgent ?: "bg" else agent,
+                        isBackground = isBackground,
+                        endTime = lineEndTimeMs,
+                    ),
+                )
             }
         }
 
@@ -291,7 +341,7 @@ object LyricsUtils {
 
     private fun parseRichSyncWords(content: String, currentIndex: Int, allLines: List<String>): List<WordTimestamp>? {
         val wordMatches = RICH_SYNC_WORD_REGEX.findAll(content).toList()
-        
+
         if (wordMatches.isEmpty()) return null
 
         val lastMatchEnd = wordMatches.last().range.last
@@ -299,14 +349,16 @@ object LyricsUtils {
         val angleTrailingMatch = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>".toRegex().find(trailingContent)
         val squareTrailingMatch = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\]".toRegex().find(trailingContent)
         val trailingTimeMatch = angleTrailingMatch ?: squareTrailingMatch
-        
+
         val trailingEndTime: Double? = if (trailingTimeMatch != null && trailingContent.substring(trailingTimeMatch.range.last + 1).removeSuffix("]").isBlank()) {
             val tMin = trailingTimeMatch.groupValues[1].toLongOrNull() ?: 0L
             val tSec = trailingTimeMatch.groupValues[2].toLongOrNull() ?: 0L
             val tFrac = trailingTimeMatch.groupValues[3].toLongOrNull() ?: 0L
             val tFracPart = if (trailingTimeMatch.groupValues[3].length == 3) tFrac / 1000.0 else tFrac / 100.0
             tMin * 60.0 + tSec + tFracPart
-        } else null
+        } else {
+            null
+        }
 
         val wordTimings = mutableListOf<WordTimestamp>()
 
@@ -350,10 +402,19 @@ object LyricsUtils {
                     trailingEndTime ?: nextLineTime ?: (startTimeSeconds + 0.5)
                 }
 
-                val wordHasTrailingSpace = if (!isLastWordInGroup) true
-                else if (!isLastWordOverall) hasTrailingSpace
-                else {
-                    val textAfterMatch = if (trailingTimeMatch != null) trailingContent.substring(0, trailingTimeMatch.range.first) else trailingContent
+                val wordHasTrailingSpace = if (!isLastWordInGroup) {
+                    true
+                } else if (!isLastWordOverall) {
+                    hasTrailingSpace
+                } else {
+                    val textAfterMatch = if (trailingTimeMatch != null) {
+                        trailingContent.substring(
+                            0,
+                            trailingTimeMatch.range.first,
+                        )
+                    } else {
+                        trailingContent
+                    }
                     textAfterMatch.isNotBlank()
                 }
 
@@ -368,7 +429,7 @@ object LyricsUtils {
     private fun getNextLineStartTime(currentIndex: Int, allLines: List<String>): Double? {
         if (currentIndex + 1 >= allLines.size) return null
         val nextLine = allLines[currentIndex + 1].trim()
-        
+
         RICH_SYNC_LINE_REGEX.matchEntire(nextLine)?.let { match ->
             val min = match.groupValues[1].toLongOrNull() ?: return@let
             val sec = match.groupValues[2].toLongOrNull() ?: return@let
@@ -376,7 +437,7 @@ object LyricsUtils {
             val fracPart = if (match.groupValues[3].length == 3) frac / 1000.0 else frac / 100.0
             return min * 60.0 + sec + fracPart
         }
-        
+
         PAXSENIX_BG_LINE_REGEX.matchEntire(nextLine)?.let { match ->
             val content = match.groupValues[1]
             val wordMatch = RICH_SYNC_WORD_REGEX.find(content) ?: return@let
@@ -402,13 +463,25 @@ object LyricsUtils {
                         val nextLine = lines[i + 1]
                         if (nextLine.trim().startsWith("<") && nextLine.trim().endsWith(">")) {
                             parseWordTimestamps(nextLine.trim().removeSurrounding("<", ">"))
-                        } else null
-                    } else null
+                        } else {
+                            null
+                        }
+                    } else {
+                        null
+                    }
 
                     if (wordTimestamps != null) {
-                        result.addAll(entries.map { entry ->
-                            LyricsEntry(entry.time, entry.text, wordTimestamps, agent = entry.agent, isBackground = entry.isBackground)
-                        })
+                        result.addAll(
+                            entries.map { entry ->
+                                LyricsEntry(
+                                    entry.time,
+                                    entry.text,
+                                    wordTimestamps,
+                                    agent = entry.agent,
+                                    isBackground = entry.isBackground,
+                                )
+                            },
+                        )
                     } else {
                         result.addAll(entries)
                     }
@@ -430,9 +503,13 @@ object LyricsUtils {
                     val endTime = parts[parts.size - 1].toDoubleOrNull() ?: 0.0
                     val isLast = wordData == data.split("|").last()
                     WordTimestamp(text, startTime, endTime, !isLast)
-                } else null
+                } else {
+                    null
+                }
             }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun parseLine(line: String, words: List<WordTimestamp>? = null): List<LyricsEntry>? {
@@ -494,16 +571,16 @@ object LyricsUtils {
     fun findActiveLineIndices(lines: List<LyricsEntry>, position: Long): Set<Int> {
         val active = mutableSetOf<Int>()
         val hasExplicitDurations = lines.any { !it.words.isNullOrEmpty() || it.endTime != null }
-        
+
         for (index in lines.indices) {
             val line = lines[index]
             if (line.time > position) break
-            
+
             val lineEndMs = getLineEndTime(line, lines.getOrNull(index + 1))
-            
+
             if (position <= lineEndMs) active.add(index)
         }
-        
+
         if (!hasExplicitDurations && active.size > 1) {
             val mainActive = active.filter { lines[it].isBackground == false }
             if (mainActive.size > 1) {
@@ -528,11 +605,7 @@ object LyricsUtils {
         return result
     }
 
-    fun findPredictiveLineIndex(
-        lines: List<LyricsEntry>,
-        currentPosition: Long,
-        lastActiveIndex: Int
-    ): Int {
+    fun findPredictiveLineIndex(lines: List<LyricsEntry>, currentPosition: Long, lastActiveIndex: Int): Int {
         if (lines.isEmpty()) return -1
 
         var scrollLookAheadMs = 350L
@@ -592,7 +665,7 @@ object LyricsUtils {
             val candidateLine = lines[primaryIndex]
             val currentEndTime = getLineEndTime(currentPrimaryLine, lines.getOrNull(lastActiveIndex + 1))
             val candidateEndTime = getLineEndTime(candidateLine, lines.getOrNull(primaryIndex + 1))
-            
+
             if (candidateEndTime == currentEndTime && activeAtPredictive.size <= 3) {
                 primaryIndex = lastActiveIndex
             }
@@ -655,4 +728,3 @@ object LyricsUtils {
         return assignments
     }
 }
-

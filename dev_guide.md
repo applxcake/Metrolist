@@ -1,0 +1,438 @@
+# Metrolist Developer Guide
+
+This guide provides comprehensive information for developers contributing to Metrolist, a Kotlin Multiplatform YouTube Music client.
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Architecture](#architecture)
+- [Development Setup](#development-setup)
+- [Building and Running](#building-and-running)
+- [Project Structure](#project-structure)
+- [Key Features](#key-features)
+- [Resource Management](#resource-management)
+- [Common Tasks](#common-tasks)
+- [Troubleshooting](#troubleshooting)
+
+## Project Overview
+
+Metrolist is a third-party YouTube Music client built with Kotlin Multiplatform (KMP). It supports:
+- **Android**: Native Android app using Jetpack Compose
+- **Desktop**: Cross-platform desktop app using Compose for Desktop
+
+The project follows Material 3 design guidelines and emphasizes performance, battery efficiency, and maintainability.
+
+## Architecture
+
+### Kotlin Multiplatform Structure
+
+```
+Metrolist-KMP/
+├── androidApp/              # Android application module
+│   ├── src/main/            # Android-specific sources
+│   │   ├── kotlin/          # Kotlin source files
+│   │   └── res/             # Android resources
+│   └── build.gradle.kts     # Android build configuration
+│
+├── composeApp/              # Desktop application module
+│   ├── src/desktopMain/     # Desktop-specific sources (KMP)
+│   │   ├── kotlin/          # Desktop Kotlin sources
+│   │   └── resources/       # Desktop resources
+│   └── build.gradle.kts     # Desktop build configuration
+│
+├── shared/                  # Common multiplatform module
+│   └── src/commonMain/      # Shared Kotlin code
+│       └── kotlin/          # Shared business logic, models, etc.
+│
+└── metroproto/              # Protobuf definitions
+    └── listentogether.proto # ListenTogether protocol definitions
+```
+
+### Module Responsibilities
+
+- **androidApp**: Android UI, platform-specific features, Android lifecycle management
+- **composeApp**: Desktop UI, desktop-specific features, window management
+- **shared**: Business logic, data models, API clients, database (shared between platforms)
+- **metroproto**: Protocol Buffer definitions for network communication
+
+## Development Setup
+
+### Prerequisites
+
+- **JDK**: Version 21
+- **Android SDK**: For Android development (if building Android)
+- **protoc**: For protobuf compilation (used by ListenTogether feature)
+
+### IDE Configuration
+
+Recommended IDEs:
+- **Android Studio**: For Android-focused development
+- **IntelliJ IDEA**: For desktop or multiplatform development
+
+## Building and Running
+
+### Build Commands
+
+```bash
+# Android debug build
+./gradlew :androidApp:assembleDebug
+
+# Desktop build
+./gradlew :composeApp:build
+
+# Run desktop app
+./gradlew :composeApp:run
+```
+
+### Build Outputs
+
+- **Android APK**: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
+- **Desktop JAR**: `composeApp/build/libs/`
+
+### Clean Build
+
+```bash
+./gradlew clean
+```
+
+### Checking All Modules
+
+```bash
+./gradlew check
+```
+
+## Project Structure
+
+### Source Set Organization
+
+#### Android (`androidApp/src/main/`)
+
+```
+androidApp/src/main/
+├── kotlin/com/metrolist/music/
+│   ├── MainActivity.kt
+│   ├── ui/                    # UI components and screens
+│   │   ├── components/
+│   │   ├── screens/
+│   │   └── theme/
+│   ├── data/                  # Data layer
+│   │   ├── database/
+│   │   ├── repository/
+│   │   └── models/
+│   ├── playback/              # Music playback logic
+│   └── utils/                 # Utility functions
+│
+└── res/                       # Android resources
+    ├── values/
+    │   ├── strings.xml        # All English strings
+    │   ├── colors.xml
+    │   └── themes.xml
+    ├── drawable/
+    ├── mipmap/
+    └── layout/
+```
+
+#### Desktop (`composeApp/src/desktopMain/`)
+
+```
+composeApp/src/desktopMain/
+├── kotlin/com/metrolist/composeApp/
+│   ├── Main.kt                # Application entry point
+│   ├── ui/
+│   │   ├── components/
+│   │   ├── screens/
+│   │   └── theme/
+│   ├── listentogether/        # ListenTogether feature
+│   │   ├── Protocol.kt        # Protocol data classes
+│   │   ├── ListenTogetherClient.kt
+│   │   ├── ListenTogetherManager.kt
+│   │   ├── ListenTogetherServers.kt
+│   │   └── MessageCodec.kt
+│   └── state/                 # App state management
+│
+└── resources/                 # Desktop resources
+    ├── logo.svg
+    ├── logo.png
+    ├── logo.ico
+    ├── logo.icns
+    ├── font/
+    └── darwin-aarch64/
+```
+
+#### Shared (`shared/src/commonMain/`)
+
+```
+shared/src/commonMain/
+└── kotlin/com/metrolist/shared/
+    ├── listentogether/         # Shared ListenTogether code
+    │   └── network/
+    │       └── Protocol.kt     # Shared protocol definitions
+    ├── data/                   # Shared data layer
+    ├── models/                 # Shared data models
+    ├── utils/                  # Shared utilities
+    └── ...
+```
+
+### Dependency Graph
+
+```
+androidApp ──depends on──► shared
+composeApp   ──depends on──► shared
+```
+
+Both platform modules depend on the shared module for common business logic and data models.
+
+## Key Features
+
+### ListenTogether
+
+Collaborative music playback feature allowing multiple users to listen together in real-time.
+
+#### Architecture
+
+- **Protocol Buffers**: Used for efficient network message serialization
+- **WebSocket**: Real-time communication protocol
+- **Client-Server Model**: One host, multiple guests
+
+#### Protocol Files
+
+```
+metroproto/
+└── listentogether.proto       # Protocol Buffer definitions
+```
+
+The proto file defines:
+- Message types for all client-server communication
+- Data structures for room state, user info, track info
+- Playback action types
+
+#### Generated Code
+
+The composeApp module includes custom Gradle tasks for protobuf compilation:
+
+1. **generateProtobufClasses**: Runs `protoc` to generate Java classes from `.proto` files
+2. **compileProtobufClasses**: Compiles generated Java files to bytecode
+
+Generated files are placed in:
+```
+composeApp/build/generated/proto/
+```
+
+#### Protocol Classes (Kotlin)
+
+ComposeApp maintains local Kotlin data classes in:
+```
+composeApp/src/desktopMain/kotlin/com/metrolist/composeApp/listentogether/Protocol.kt
+```
+
+These include:
+- `TrackInfo`: Song metadata
+- `UserInfo`: User in a room
+- `RoomState`: Current state of a listening room
+- Various payload classes for messages
+- `MessageTypes` and `PlaybackActions` constants
+
+**Important**: When modifying the proto definitions, update the corresponding Kotlin data classes to maintain consistency.
+
+### Music Playback
+
+- **Android**: Uses ExoPlayer for media playback
+- **Desktop**: Uses mpv for media playback
+
+## Resource Management
+
+### Desktop Resources
+
+All desktop resources **must** be placed in:
+
+```
+composeApp/src/desktopMain/resources/
+```
+
+**Do NOT use** `src/jvmMain/resources/` - the desktop target uses the `desktopMain` source set.
+
+#### Supported Resource Types
+
+- **Images**: `.png`, `.svg`, `.ico`, `.icns`
+- **Fonts**: `.ttf`, `.otf`
+- **Native libraries**: Platform-specific `.dll`, `.so`, `.dylib` files
+
+#### Resource Access in Compose Desktop
+
+Use Compose resource APIs:
+```kotlin
+// For images
+val painter = painterResource("logo.svg")
+
+// For icons
+Icon(painter = painterResource("icon.png"), contentDescription = "Icon")
+```
+
+### Android Resources
+
+Follow standard Android resource organization:
+
+```
+androidApp/src/main/res/
+├── values/
+│   ├── strings.xml          # All English strings
+│   ├── colors.xml
+│   └── themes.xml
+├── drawable/
+├── mipmap-xxxhdpi/
+└── ...
+```
+
+### Shared Resources
+
+Shared resources (for commonMain) are placed in:
+```
+shared/src/commonMain/composeResources/
+```
+
+## Common Tasks
+
+### Adding a New Preference
+
+1. **Define the key** in `PreferenceKeys.kt`:
+```kotlin
+val myPreferenceKey = booleanPreferencesKey("myPreference")
+```
+
+2. **Add to Preferences class** in `Preferences.kt`:
+```kotlin
+var myPreference by rememberPreference(myPreferenceKey, defaultValue = true)
+```
+
+3. **Use in UI**:
+```kotlin
+val prefs = getPreferences()
+Switch(
+    checked = prefs.myPreference,
+    onCheckedChange = { prefs.myPreference = it }
+)
+```
+
+### Adding a New String
+
+Add all strings to:
+```
+androidApp/src/main/res/values/strings.xml
+```
+
+**Do not** modify other language files (translations are managed separately).
+
+### Adding Desktop-Specific Code
+
+Place desktop-specific code in:
+```
+composeApp/src/desktopMain/kotlin/
+```
+
+Use the package:
+```kotlin
+package com.metrolist.composeApp
+```
+
+### Adding Shared Code
+
+Place shared code in:
+```
+shared/src/commonMain/kotlin/
+```
+
+This code must be platform-agnostic and compile for both Android and Desktop targets.
+
+### Working with Protocol Buffers
+
+1. **Update proto file** in `metroproto/listentogether.proto`
+2. **Regenerate classes**: The build will automatically regenerate Java classes
+3. **Update Kotlin data classes** in `composeApp/.../listentogether/Protocol.kt`
+4. **Update MessageCodec** if message format changes
+
+## Troubleshooting
+
+### Common Issues
+
+#### "Resource not found" errors
+
+- Ensure resources are in `composeApp/src/desktopMain/resources/` (not `jvmMain`)
+- Verify resource paths match exactly (case-sensitive)
+
+#### Protobuf compilation errors
+
+- Ensure `protoc` is installed on your system
+- Check that proto file syntax is valid
+- Verify generated Java classes are being compiled by the `compileProtobufClasses` task
+
+#### Import resolution issues
+
+- Use composeApp's local Protocol classes: `com.metrolist.composeApp.listentogether.*`
+- For shared classes: `com.metrolist.shared.*`
+- Avoid mixing imports from different modules for the same types
+
+#### Build cache issues
+
+```bash
+# Clean and rebuild
+./gradlew clean build
+
+# Or invalidate configuration cache
+./gradlew clean build --no-configuration-cache
+```
+
+#### Desktop app won't start
+
+- Check that resources are in `desktopMain/resources/`
+- Verify the main class is set correctly in `composeApp/build.gradle.kts`:
+  ```kotlin
+  mainClass = "com.metrolist.composeApp.MainKt"
+  ```
+- Use `./gradlew :composeApp:run` (not `desktopRun`)
+
+#### ktlint formatting issues
+
+```bash
+# Check what's wrong
+./gradlew ktlintCheck
+
+# Auto-fix
+./gradlew ktlintFormat
+```
+
+### Getting Help
+
+- Review existing code patterns before implementing new features
+- Check the project's git history for similar implementations
+- Ask human contributors for clarification on requirements
+
+## Version Control
+
+### Branch Naming
+
+- `feat/description` - New features
+- `fix/description` - Bug fixes
+- `ref/description` - Refactoring
+- `docs/description` - Documentation
+- `chore/description` - Maintenance tasks
+
+### Commit Messages
+
+Format: `type(scope): description`
+
+Examples:
+- `feat(ui): add dark mode support`
+- `fix(player): resolve playback stuttering`
+- `ref(network): simplify API client`
+
+### Before Submitting
+
+1. Build succeeds: `./gradlew build`
+2. Code is formatted: `./gradlew ktlintFormat`
+3. No lint errors: `./gradlew :androidApp:lintDebug`
+4. Tested on target platform
+5. Version is NOT bumped (done by core team)
+
+## License
+
+Metrolist is licensed under GPL-3.0. See the project repository for full license details.

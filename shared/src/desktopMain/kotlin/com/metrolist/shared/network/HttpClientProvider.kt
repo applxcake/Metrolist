@@ -8,10 +8,12 @@ import kotlinx.serialization.json.Json
 
 actual fun createHttpClient(): HttpClient = HttpClient(CIO) {
     install(ContentNegotiation) {
-        json(Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-        })
+        json(
+            Json {
+                ignoreUnknownKeys = true
+                explicitNulls = false
+            },
+        )
     }
     expectSuccess = false
 }
