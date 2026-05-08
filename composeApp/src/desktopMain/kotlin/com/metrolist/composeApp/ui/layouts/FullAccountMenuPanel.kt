@@ -238,9 +238,9 @@ fun FullAccountMenuPanel(
                         }
 
                         if (showTokenEditor && AppState.isSignedIn) {
-                            val currentCookie = AppSettings.settings.getString("COOKIES", "") ?: ""
-                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "") ?: ""
-                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "") ?: ""
+                            val currentCookie = AppSettings.settings.getString("COOKIES", "")
+                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,

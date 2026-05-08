@@ -75,6 +75,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.composeApp.state.NavigationState
 
 enum class LibraryFilter {
     LIBRARY,
@@ -334,7 +335,7 @@ private fun LibraryMixContent(
                         playlist = playlist,
                         colorScheme = colorScheme,
                     ) {
-                        AppState.navigateTo(localPlaylist = playlist.type)
+                        NavigationState.navigateTo(localPlaylist = playlist.type)
                         AppState.selectedLocalPlaylist = playlist.type
                     }
                 }
@@ -372,7 +373,7 @@ private fun LibraryMixContent(
                         playlist = playlist,
                         colorScheme = colorScheme,
                     ) {
-                        AppState.navigateTo(localPlaylist = playlist.type)
+                        NavigationState.navigateTo(localPlaylist = playlist.type)
                         AppState.selectedLocalPlaylist = playlist.type
                     }
                 }
@@ -432,7 +433,7 @@ private fun LibraryPlaylistsContent(
         ) {
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistListItem(playlist, colorScheme) {
-                    AppState.navigateTo(localPlaylist = playlist.type)
+                    NavigationState.navigateTo(localPlaylist = playlist.type)
                     AppState.selectedLocalPlaylist = playlist.type
                 }
             }

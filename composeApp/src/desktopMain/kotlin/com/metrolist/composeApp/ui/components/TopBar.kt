@@ -126,6 +126,7 @@ import com.metrolist.composeApp.ui.layouts.TokenEditDialog
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.AppSettings
+import com.metrolist.composeApp.state.NavigationState
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -324,7 +325,7 @@ fun WindowScope.CustomTitleBar(
 
                     IconButton(
                         onClick = {
-                            AppState.goBack()?.let { entry ->
+                            NavigationState.goBack()?.let { entry ->
 
                                 PlayerState.isExpanded = false
                                 AppState.showSignIn = false
@@ -337,14 +338,14 @@ fun WindowScope.CustomTitleBar(
                                 AppState.selectedAlbumId = entry.albumId
                             }
                         },
-                        enabled = AppState.canGoBack,
+                        enabled = NavigationState.canGoBack,
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Go back",
                             tint =
-                                if (AppState.canGoBack) {
+                                if (NavigationState.canGoBack) {
                                     colorScheme.onSurfaceVariant
                                 } else {
                                     colorScheme.onSurfaceVariant.copy(
@@ -357,7 +358,7 @@ fun WindowScope.CustomTitleBar(
 
                     IconButton(
                         onClick = {
-                            AppState.goForward()?.let { entry ->
+                            NavigationState.goForward()?.let { entry ->
 
                                 PlayerState.isExpanded = false
                                 AppState.showSignIn = false
@@ -370,14 +371,14 @@ fun WindowScope.CustomTitleBar(
                                 AppState.selectedAlbumId = entry.albumId
                             }
                         },
-                        enabled = AppState.canGoForward,
+                        enabled = NavigationState.canGoForward,
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Go forward",
                             tint =
-                                if (AppState.canGoForward) {
+                                if (NavigationState.canGoForward) {
                                     colorScheme.onSurfaceVariant
                                 } else {
                                     colorScheme.onSurfaceVariant.copy(
@@ -717,9 +718,9 @@ private fun AccountMenuPanel(
                         }
 
                         if (showTokenEditor && AppState.isSignedIn) {
-                            val currentCookie = AppSettings.settings.getString("COOKIES", "") ?: ""
-                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "") ?: ""
-                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "") ?: ""
+                            val currentCookie = AppSettings.settings.getString("COOKIES", "")
+                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,
@@ -1045,7 +1046,7 @@ fun WindowScope.TopBarWithPlayer(
 
                     IconButton(
                         onClick = {
-                            AppState.goBack()?.let { entry ->
+                            NavigationState.goBack()?.let { entry ->
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
@@ -1053,14 +1054,14 @@ fun WindowScope.TopBarWithPlayer(
                                 AppState.selectedAlbumId = entry.albumId
                             }
                         },
-                        enabled = AppState.canGoBack,
+                        enabled = NavigationState.canGoBack,
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Back",
                             tint =
-                                if (AppState.canGoBack) {
+                                if (NavigationState.canGoBack) {
                                     colorScheme.onSurfaceVariant
                                 } else {
                                     colorScheme.onSurfaceVariant.copy(
@@ -1073,7 +1074,7 @@ fun WindowScope.TopBarWithPlayer(
 
                     IconButton(
                         onClick = {
-                            AppState.goForward()?.let { entry ->
+                            NavigationState.goForward()?.let { entry ->
                                 PlayerState.isExpanded = false
                                 AppState.selectedLocalPlaylist = entry.localPlaylist
                                 AppState.selectedArtistId = entry.artistId
@@ -1081,14 +1082,14 @@ fun WindowScope.TopBarWithPlayer(
                                 AppState.selectedAlbumId = entry.albumId
                             }
                         },
-                        enabled = AppState.canGoForward,
+                        enabled = NavigationState.canGoForward,
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Forward",
                             tint =
-                                if (AppState.canGoForward) {
+                                if (NavigationState.canGoForward) {
                                     colorScheme.onSurfaceVariant
                                 } else {
                                     colorScheme.onSurfaceVariant.copy(

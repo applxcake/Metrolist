@@ -94,53 +94,6 @@ object AppState {
         AppSettings.settings.putString("LIBRARY_VIEW_TYPE", type.name)
     }
 
-    // Navigation history for back/forward buttons
-    private val navigationHistory = mutableListOf<NavEntry>()
-    private var historyIndex = -1
-
-    data class NavEntry(
-        val localPlaylist: String? = null,
-        val artistId: String? = null,
-        val playlistId: String? = null,
-        val albumId: String? = null,
-        val mainTabIndex: Int? = null, // Track main sidebar tab selection
-    )
-
-    val canGoBack: Boolean get() = historyIndex > 0
-    val canGoForward: Boolean get() = historyIndex < navigationHistory.size - 1
-
-    fun navigateTo(
-        localPlaylist: String? = null,
-        artistId: String? = null,
-        playlistId: String? = null,
-        albumId: String? = null,
-        mainTabIndex: Int? = null,
-    ) {
-        // Remove any forward history when navigating to new page
-        while (navigationHistory.size > historyIndex + 1) {
-            navigationHistory.removeAt(navigationHistory.size - 1)
-        }
-        navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, mainTabIndex))
-        historyIndex = navigationHistory.size - 1
-    }
-
-    fun goBack(): NavEntry? {
-        if (canGoBack) {
-            historyIndex--
-            return navigationHistory[historyIndex]
-        }
-        return null
-    }
-
-    fun goForward(): NavEntry? {
-        if (canGoForward) {
-            historyIndex++
-            return navigationHistory[historyIndex]
-        }
-        return null
-    }
-
-
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
@@ -2280,7 +2233,7 @@ object AppState {
     }
 
     fun fetchArtistData(id: String) {
-        navigateTo(artistId = id)
+        NavigationState.navigateTo(artistId = id)
         PlayerState.isExpanded = false
         selectedArtistId = id
         selectedPlaylistId = null
@@ -2587,7 +2540,7 @@ object AppState {
         id: String,
         thumbnailHint: String? = null,
     ) {
-        navigateTo(playlistId = id)
+        NavigationState.navigateTo(playlistId = id)
         PlayerState.isExpanded = false
         selectedPlaylistId = id
         selectedArtistId = null
@@ -2605,7 +2558,7 @@ object AppState {
     }
 
     fun fetchAlbumData(id: String) {
-        navigateTo(albumId = id)
+        NavigationState.navigateTo(albumId = id)
         PlayerState.isExpanded = false
         selectedAlbumId = id
         selectedArtistId = null

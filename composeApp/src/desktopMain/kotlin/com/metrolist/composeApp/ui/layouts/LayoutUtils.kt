@@ -35,6 +35,7 @@ import com.metrolist.composeApp.constants.SideRailWidth
 import com.metrolist.composeApp.state.AppState
 import java.awt.Cursor
 import kotlin.math.abs
+import com.metrolist.composeApp.state.NavigationState
 
 object LayoutUtils {
     @Composable
@@ -155,7 +156,7 @@ object LayoutUtils {
         AppState.searchResultPage = null
         clearSearch()
         clearFocus()
-        mainTabIndex?.let { AppState.navigateTo(mainTabIndex = it) }
+        mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }
     }
 }
 
