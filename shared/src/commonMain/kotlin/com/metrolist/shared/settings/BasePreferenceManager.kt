@@ -98,11 +98,7 @@ abstract class BasePreferenceManager(val settings: Settings) {
             setter = { k, v -> putString(k, v.name) }
         )
 
-    /**
-     * Wipes all settings managed by this instance from persistent storage.
-     */
-    fun clear() = settings.clear()
-
+    
     fun remove(key: String) = settings.remove(key)
 
     fun getString(key: String, defaultValue: String): String = settings.get(key, defaultValue)
