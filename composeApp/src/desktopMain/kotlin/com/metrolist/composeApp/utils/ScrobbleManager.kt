@@ -35,7 +35,7 @@ class ScrobbleManager(
         songStartedAt = System.currentTimeMillis()
         songStarted = true
         startScrobbleTimer(song)
-        if (useNowPlaying && Settings.shared.getBoolean("LASTFM_ENABLED", true) && LastFM.sessionKey != null) {
+        if (useNowPlaying && Settings.shared.lastFmEnabled && LastFM.sessionKey != null) {
             updateNowPlaying(song)
         }
     }
@@ -104,7 +104,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(song: SongItem) {
-        if (!Settings.shared.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.scrobble(
@@ -118,7 +118,7 @@ class ScrobbleManager(
     }
 
     private fun updateNowPlaying(song: SongItem) {
-        if (!Settings.shared.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.updateNowPlaying(

@@ -27,7 +27,7 @@ object SearchState {
     var searchHistory by mutableStateOf(loadSearchHistory())
 
     private fun loadSearchHistory(): List<String> {
-        val saved = Settings.shared.getString("SEARCH_HISTORY", "")
+        val saved = Settings.shared.settings.getStringOrNull("SEARCH_HISTORY") ?: ""
         if (saved.isEmpty()) return emptyList()
         return saved.split("|")
     }
@@ -39,19 +39,19 @@ object SearchState {
         current.add(0, query)
         val limited = current.take(10)
         searchHistory = limited
-        Settings.shared.putString("SEARCH_HISTORY", limited.joinToString("|"))
+        Settings.shared.settings.putString("SEARCH_HISTORY", limited.joinToString("|"))
     }
 
     fun removeSearchQuery(query: String) {
         val current = searchHistory.toMutableList()
         current.remove(query)
         searchHistory = current
-        Settings.shared.putString("SEARCH_HISTORY", current.joinToString("|"))
+        Settings.shared.settings.putString("SEARCH_HISTORY", current.joinToString("|"))
     }
 
     fun clearSearchHistory() {
         searchHistory = emptyList()
-        Settings.shared.putString("SEARCH_HISTORY", "")
+        Settings.shared.settings.putString("SEARCH_HISTORY", "")
     }
 
     fun search(query: String) {

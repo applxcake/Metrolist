@@ -163,7 +163,9 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState =
         rememberReorderableLazyListState(lazyListState) { from, to ->
-            val newOrder = LyricsState.lyricsProviderOrder.toMutableList()
+            val currentOrder = LyricsState.lyricsProviderOrder
+            val newOrder = mutableListOf<LyricsProvider>()
+            newOrder.addAll(currentOrder)
             val item = newOrder.removeAt(from.index)
             newOrder.add(to.index, item)
             LyricsState.updateLyricsProviderOrder(newOrder)
@@ -173,37 +175,33 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
         state = lazyListState,
         modifier = Modifier.height(300.dp),
     ) {
-        items(LyricsState.lyricsProviderOrder, { it }) { provider ->
-            ReorderableItem(reorderableLazyListState, key = provider) { isDragging ->
-                val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = if (isDragging) colorScheme.surfaceVariant else colorScheme.surface,
-                        ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = elevation),
+        items(LyricsState.lyricsProviderOrder, { provider: LyricsProvider -> provider.toString() }) { provider: LyricsProvider ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = colorScheme.surface,
+                    ),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.DragIndicator,
-                            contentDescription = "Drag to reorder",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    Icon(
+                        Icons.Filled.DragIndicator,
+                        contentDescription = "Drag to reorder",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
 
                         Spacer(Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                provider.name,
+                                provider.toString(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colorScheme.onSurface,
                             )
@@ -241,7 +239,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
             }
         }
     }
-}
+
 
 @Composable
 fun AppearanceSettingsWrapper(colorScheme: ColorScheme) {

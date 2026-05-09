@@ -286,22 +286,14 @@ fun WindowScope.App(
 }
 
 private fun saveWindowState(state: WindowState) {
-    Settings.shared.putString("WINDOW_PLACEMENT", state.placement.name)
+    Settings.shared.settings.putString("WINDOW_PLACEMENT", state.placement.name)
     val position = state.position
     if (position is WindowPosition.Absolute) {
-        Settings.shared.putInt("WINDOW_X", position.x.value.toInt())
-        Settings.shared.putInt("WINDOW_Y", position.y.value.toInt())
+        Settings.shared.settings.putString("WINDOW_X", position.x.value.toInt().toString())
+        Settings.shared.settings.putString("WINDOW_Y", position.y.value.toInt().toString())
     }
-    Settings.shared.putInt(
-        "WINDOW_WIDTH",
-        state.size.width.value
-            .toInt(),
-    )
-    Settings.shared.putInt(
-        "WINDOW_HEIGHT",
-        state.size.height.value
-            .toInt(),
-    )
+    Settings.shared.settings.putString("WINDOW_WIDTH", state.size.width.value.toInt().toString())
+    Settings.shared.settings.putString("WINDOW_HEIGHT", state.size.height.value.toInt().toString())
 }
 
 fun main() {
@@ -356,7 +348,7 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey =     Settings.shared.getStringOrNull("LASTFM_SESSION")
+    LastFM.sessionKey = Settings.shared.settings.getStringOrNull("LASTFM_SESSION")
 
     // Set up AuthState callbacks
     AuthState.callbacks = object : AuthCallbacks {
@@ -427,10 +419,10 @@ fun main() {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
         val screens = ge.screenDevices
 
-        val savedX = Settings.shared.getInt("WINDOW_X", 100)
-        val savedY = Settings.shared.getInt("WINDOW_Y", 100)
-        val savedWidth = Settings.shared.getInt("WINDOW_WIDTH", 1280)
-        val savedHeight = Settings.shared.getInt("WINDOW_HEIGHT", 800)
+        val savedX = Settings.shared.settings.getStringOrNull("WINDOW_X")?.toInt() ?: 100
+        val savedY = Settings.shared.settings.getStringOrNull("WINDOW_Y")?.toInt() ?: 100
+        val savedWidth = Settings.shared.settings.getStringOrNull("WINDOW_WIDTH")?.toInt() ?: 1280
+        val savedHeight = Settings.shared.settings.getStringOrNull("WINDOW_HEIGHT")?.toInt() ?: 800
 
         var targetScreenBounds: Rectangle? = null
         for (screen in screens) {
@@ -446,7 +438,7 @@ fun main() {
 
         val windowPlacement =
             try {
-                WindowPlacement.valueOf(Settings.shared.getString("WINDOW_PLACEMENT", WindowPlacement.Maximized.name))
+                WindowPlacement.valueOf(Settings.shared.settings.getStringOrNull("WINDOW_PLACEMENT") ?: WindowPlacement.Maximized.name)
             } catch (_: Exception) {
                 WindowPlacement.Maximized
             }

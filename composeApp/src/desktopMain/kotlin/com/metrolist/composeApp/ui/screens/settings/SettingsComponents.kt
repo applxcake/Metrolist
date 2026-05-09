@@ -327,7 +327,7 @@ fun LyricsProviderPriorityDialog(
 ) {
     val listState = rememberLazyListState()
 
-    var localOrder by remember { mutableStateOf(LyricsState.lyricsProviderOrder) }
+    var localOrder by remember { mutableStateOf<List<LyricsProvider>>(LyricsState.lyricsProviderOrder) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -360,7 +360,10 @@ fun LyricsProviderPriorityDialog(
 
                 val reorderableState =
                     rememberReorderableLazyListState(listState) { from, to ->
-                        localOrder = localOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+                        val newMutableList = localOrder.toMutableList()
+                        val item = newMutableList.removeAt(from.index)
+                        newMutableList.add(to.index, item)
+                        localOrder = newMutableList
                     }
 
                 LazyColumn(
@@ -371,8 +374,8 @@ fun LyricsProviderPriorityDialog(
                             .height(300.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    items(localOrder, key = { it.name }) { provider ->
-                        ReorderableItem(reorderableState, key = provider.name) { isDragging ->
+                    items(localOrder, key = { it.toString() }) { provider ->
+                        ReorderableItem(reorderableState, key = provider.toString()) { isDragging ->
                             val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),

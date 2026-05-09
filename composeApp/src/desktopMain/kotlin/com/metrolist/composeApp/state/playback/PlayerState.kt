@@ -248,15 +248,15 @@ import kotlinx.serialization.json.Json
     }
 
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = Settings.shared.getString("LIKED_SONGS_JSON", "[]")
+        val jsonString = Settings.shared.settings.getStringOrNull("LIKED_SONGS_JSON") ?: "[]"
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
-            val oldIds =
-                Settings.shared.getString("LIKED_SONG_IDS", "")
+            val oldIds: List<String> =
+                (Settings.shared.settings.getStringOrNull("LIKED_SONG_IDS") ?: "")
                     .split(",")
                     .filter { it.isNotBlank() }
-            oldIds.map { id ->
+            oldIds.map { id: String ->
                 SongItem(
                     id = id,
                     title = "Liked Song",
@@ -272,10 +272,10 @@ import kotlinx.serialization.json.Json
     fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
-            Settings.shared.putString("LIKED_SONGS_JSON", jsonString)
+            Settings.shared.settings.putString("LIKED_SONGS_JSON", jsonString)
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
-            Settings.shared.putString("LIKED_SONG_IDS", ids)
+            Settings.shared.settings.putString("LIKED_SONG_IDS", ids)
         }
     }
 

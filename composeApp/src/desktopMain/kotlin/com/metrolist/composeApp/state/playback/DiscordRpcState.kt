@@ -13,31 +13,21 @@ import com.metrolist.composeApp.utils.DiscordRPCManager
 
 object DiscordRpcState {
     // Discord RPC Preferences
-    var discordRpcEnabled by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_ENABLED", false))
-    var discordRpcShowIdle by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_SHOW_IDLE", true))
-    var discordRpcUseDetails by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_USE_DETAILS", true))
-    var discordRpcShowButtons by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_SHOW_BUTTONS", true))
-    var discordRpcAppId by mutableStateOf(Settings.shared.getString("DISCORD_RPC_APP_ID", ""))
-    var discordRpcActivityType by mutableStateOf(Settings.shared.getString("DISCORD_RPC_ACTIVITY_TYPE", "LISTENING"))
-    var discordRpcButton1Text by mutableStateOf(Settings.shared.getString("DISCORD_RPC_BUTTON1_TEXT", "Listen on YouTube Music"))
-    var discordRpcButton2Text by mutableStateOf(Settings.shared.getString("DISCORD_RPC_BUTTON2_TEXT", "Visit Metrolist"))
-    var discordRpcAppIdPref by mutableStateOf(Settings.shared.getString("DISCORD_RPC_APP_ID", "")) // duplicate appId workaround
-    var discordRpcButton1Url by mutableStateOf(
-        Settings.shared.getString(
-            "DISCORD_RPC_BUTTON1_URL",
-            "https://music.youtube.com/watch?v={video_id}",
-        ),
-    )
-    var discordRpcButton2Url by mutableStateOf(
-        Settings.shared.getString(
-            "DISCORD_RPC_BUTTON2_URL",
-            "https://github.com/MetrolistGroup/Metrolist",
-        ),
-    )
-    var discordRpcShowArtistIcon by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", true))
+    var discordRpcEnabled by mutableStateOf(Settings.shared.enableDiscordIntegration)
+    var discordRpcShowIdle by mutableStateOf(Settings.shared.discordRpcShowIdle)
+    var discordRpcUseDetails by mutableStateOf(Settings.shared.discordRpcUseDetails)
+    var discordRpcShowButtons by mutableStateOf(Settings.shared.discordRpcShowButtons)
+    var discordRpcAppId by mutableStateOf(Settings.shared.discordRpcAppId)
+    var discordRpcActivityType by mutableStateOf(Settings.shared.discordRpcActivityType)
+    var discordRpcButton1Text by mutableStateOf(Settings.shared.discordRpcButton1Text)
+    var discordRpcButton2Text by mutableStateOf(Settings.shared.discordRpcButton2Text)
+    var discordRpcAppIdPref by mutableStateOf(Settings.shared.discordRpcAppId) // duplicate appId workaround
+    var discordRpcButton1Url by mutableStateOf(Settings.shared.discordRpcButton1Url)
+    var discordRpcButton2Url by mutableStateOf(Settings.shared.discordRpcButton2Url)
+    var discordRpcShowArtistIcon by mutableStateOf(Settings.shared.discordRpcShowArtistIcon)
 
-    var discordRpcButton1Visible by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_BUTTON1_VISIBLE", true))
-    var discordRpcButton2Visible by mutableStateOf(Settings.shared.getBoolean("DISCORD_RPC_BUTTON2_VISIBLE", true))
+    var discordRpcButton1Visible by mutableStateOf(Settings.shared.discordRpcButton1Visible)
+    var discordRpcButton2Visible by mutableStateOf(Settings.shared.discordRpcButton2Visible)
 
     // Discord RPC - cached artist icon
     var cachedArtistIcon by mutableStateOf<String?>(null)
@@ -45,60 +35,60 @@ object DiscordRpcState {
 
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_SHOW_ARTIST_ICON", enabled)
+        Settings.shared.discordRpcShowArtistIcon = enabled
     }
 
     fun toggleDiscordRpc(enabled: Boolean) {
         discordRpcEnabled = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_ENABLED", enabled)
+        Settings.shared.enableDiscordIntegration = enabled
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowIdle(enabled: Boolean) {
         discordRpcShowIdle = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_SHOW_IDLE", enabled)
+        Settings.shared.discordRpcShowIdle = enabled
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcUseDetails(enabled: Boolean) {
         discordRpcUseDetails = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_USE_DETAILS", enabled)
+        Settings.shared.discordRpcUseDetails = enabled
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcShowButtons(enabled: Boolean) {
         discordRpcShowButtons = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_SHOW_BUTTONS", enabled)
+        Settings.shared.discordRpcShowButtons = enabled
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Text(text: String) {
         discordRpcButton1Text = text
-        Settings.shared.putString("DISCORD_RPC_BUTTON1_TEXT", text)
+        Settings.shared.discordRpcButton1Text = text
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Text(text: String) {
         discordRpcButton2Text = text
-        Settings.shared.putString("DISCORD_RPC_BUTTON2_TEXT", text)
+        Settings.shared.discordRpcButton2Text = text
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton1Visible(enabled: Boolean) {
         discordRpcButton1Visible = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_BUTTON1_VISIBLE", enabled)
+        Settings.shared.discordRpcButton1Visible = enabled
         updateDiscordRpc()
     }
 
     fun toggleDiscordRpcButton2Visible(enabled: Boolean) {
         discordRpcButton2Visible = enabled
-        Settings.shared.putBoolean("DISCORD_RPC_BUTTON2_VISIBLE", enabled)
+        Settings.shared.discordRpcButton2Visible = enabled
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcAppId(id: String) {
         discordRpcAppId = id
-        Settings.shared.putString("DISCORD_RPC_APP_ID", id)
+        Settings.shared.discordRpcAppId = id
     }
 
     fun applyDiscordRpcAppId() {
@@ -108,19 +98,19 @@ object DiscordRpcState {
 
     fun updateDiscordRpcActivityType(type: String) {
         discordRpcActivityType = type
-        Settings.shared.putString("DISCORD_RPC_ACTIVITY_TYPE", type)
+        Settings.shared.discordRpcActivityType = type
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton1Url(url: String) {
         discordRpcButton1Url = url
-        Settings.shared.putString("DISCORD_RPC_BUTTON1_URL", url)
+        Settings.shared.discordRpcButton1Url = url
         updateDiscordRpc()
     }
 
     fun updateDiscordRpcButton2Url(url: String) {
         discordRpcButton2Url = url
-        Settings.shared.putString("DISCORD_RPC_BUTTON2_URL", url)
+        Settings.shared.discordRpcButton2Url = url
         updateDiscordRpc()
     }
 

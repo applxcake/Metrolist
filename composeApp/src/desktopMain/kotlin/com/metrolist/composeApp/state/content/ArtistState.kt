@@ -38,17 +38,17 @@ object ArtistState {
         imageUrl: String,
     ) {
         customBanners[artistId] = imageUrl
-        Settings.shared.putString("CUSTOM_BANNER_$artistId", imageUrl)
+        Settings.shared.settings.putString("CUSTOM_BANNER_$artistId", imageUrl)
         artistBannerCache[artistId] = imageUrl
     }
 
     fun removeCustomArtistBanner(artistId: String) {
         customBanners.remove(artistId)
-        Settings.shared.remove("CUSTOM_BANNER_$artistId")
+        Settings.shared.settings.remove("CUSTOM_BANNER_$artistId")
         artistBannerCache.remove(artistId)
     }
 
-    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: Settings.shared.getStringOrNull("CUSTOM_BANNER_$artistId")
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: Settings.shared.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
 
     // Banner cache to prevent YouTube banner flash when using Last.fm
     val artistBannerCache = mutableMapOf<String, String>()
@@ -66,19 +66,19 @@ object ArtistState {
     var isArtistPhotosLoading by mutableStateOf(false)
     var artistBannerSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(Settings.shared.getString("ARTIST_BANNER_SOURCE", ArtistSource.YOUTUBE.name))
+            ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_BANNER_SOURCE") ?: ArtistSource.YOUTUBE.name)
         }.getOrDefault(ArtistSource.YOUTUBE),
     )
     var artistIconSource by mutableStateOf(
         runCatching {
-            ArtistSource.valueOf(Settings.shared.getString("ARTIST_ICON_SOURCE", ArtistSource.YOUTUBE.name))
+            ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_ICON_SOURCE") ?: ArtistSource.YOUTUBE.name)
         }.getOrDefault(ArtistSource.YOUTUBE),
     )
 
     // Last.fm photo management
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
-    var lastFmPhotoAutoCycle by mutableStateOf(Settings.shared.getBoolean("LASTFM_PHOTO_AUTO_CYCLE", false))
-    var lastFmPhotoCycleInterval by mutableStateOf(Settings.shared.getFloat("LASTFM_PHOTO_CYCLE_INTERVAL", 6f))
+    var lastFmPhotoAutoCycle by mutableStateOf(Settings.shared.lastFmPhotoAutoCycle)
+    var lastFmPhotoCycleInterval by mutableStateOf(Settings.shared.lastFmPhotoCycleInterval)
     private var autoCycleJob: Job? = null
 
     // Checkmark display control: show briefly when manually selected, hide during auto-cycle
@@ -213,7 +213,7 @@ object ArtistState {
 
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
-        Settings.shared.putString("ARTIST_BANNER_SOURCE", source.name)
+        Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", source.name)
         // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
             val bannerUrl =
@@ -262,17 +262,17 @@ object ArtistState {
 
     fun updateArtistIconSource(source: ArtistSource) {
         artistIconSource = source
-        Settings.shared.putString("ARTIST_ICON_SOURCE", source.name)
+        Settings.shared.settings.putString("ARTIST_ICON_SOURCE", source.name)
     }
 
     // Persistent manual photo selection: saves and restores last selected photo per artist
-    private fun getSavedLastFmPhotoUrl(artistId: String): String? = Settings.shared.getStringOrNull("LASTFM_MANUAL_PHOTO_$artistId")
+    private fun getSavedLastFmPhotoUrl(artistId: String): String? = Settings.shared.settings.getStringOrNull("LASTFM_MANUAL_PHOTO_$artistId")
 
     private fun saveLastFmPhotoUrl(
         artistId: String,
         url: String,
     ) {
-        Settings.shared.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
+        Settings.shared.settings.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
     }
 
     fun selectLastFmPhoto(url: String) {
@@ -298,13 +298,13 @@ object ArtistState {
         }
         if (artistBannerSource != ArtistSource.LASTFM) {
             artistBannerSource = ArtistSource.LASTFM
-            Settings.shared.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+            Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
         }
     }
 
     fun toggleLastFmAutoCycle() {
         lastFmPhotoAutoCycle = !lastFmPhotoAutoCycle
-        Settings.shared.putBoolean("LASTFM_PHOTO_AUTO_CYCLE", lastFmPhotoAutoCycle)
+        Settings.shared.lastFmPhotoAutoCycle = lastFmPhotoAutoCycle
         if (lastFmPhotoAutoCycle) {
             // Clear checkmarks when entering auto-cycle mode
             recentlySelectedPhotoUrl = null
@@ -315,7 +315,7 @@ object ArtistState {
                 // Switch to LASTFM source if we have Last.fm photos
                 if (artistBannerSource != ArtistSource.LASTFM) {
                     artistBannerSource = ArtistSource.LASTFM
-                    Settings.shared.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+                    Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
                 }
                 // Auto-select first Last.fm photo if none selected yet
                 if (selectedLastFmPhotoUrl == null) {
@@ -333,7 +333,7 @@ object ArtistState {
 
     fun updateLastFmPhotoCycleInterval(seconds: Float) {
         lastFmPhotoCycleInterval = seconds
-        Settings.shared.putFloat("LASTFM_PHOTO_CYCLE_INTERVAL", seconds)
+        Settings.shared.lastFmPhotoCycleInterval = seconds
         // Restart auto-cycle with new interval if it's currently running
         if (lastFmPhotoAutoCycle && artistPhotos.filter { it.source == "Last.fm" }.size > 1) {
             startLastFmAutoCycle()

@@ -36,18 +36,18 @@ object LyricsState {
         )
 
     var lyricsProviderOrder by mutableStateOf(
-        Settings.shared.getStringOrNull("LYRICS_PROVIDER_ORDER")
+        Settings.shared.settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
             ?.split(",")
-            ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
+            ?.mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
             ?.filter { it != LyricsProvider.AUTO }
             ?.takeIf { it.isNotEmpty() }
             ?: defaultLyricsOrder,
     )
 
     var lyricsEnabledProviders by mutableStateOf(
-        Settings.shared.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
+        Settings.shared.settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
             ?.split(",")
-            ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
+            ?.mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
             ?.toSet()
             ?: defaultLyricsOrder.toSet(),
     )
@@ -87,7 +87,7 @@ object LyricsState {
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
-        Settings.shared.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
+        Settings.shared.settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.toString() })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -96,7 +96,7 @@ object LyricsState {
         enabled: Boolean,
     ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        Settings.shared.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
+        Settings.shared.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.toString() })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 }
