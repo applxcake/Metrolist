@@ -506,21 +506,23 @@ fun WindowScope.CustomTitleBar(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable {
-                                                PlayerState.isExpanded = false
-                                                onSearchChange(query)
-                                                SearchState.addSearchQuery(query)
-                                                SearchState.search(query)
-                                                isSearchFocused = false
-                                            }
-                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            modifier = Modifier.weight(1f),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable {
+                                                    PlayerState.isExpanded = false
+                                                    onSearchChange(query)
+                                                    SearchState.addSearchQuery(query)
+                                                    SearchState.search(query)
+                                                    isSearchFocused = false
+                                                }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
                                         ) {
                                             Icon(
                                                 Icons.Default.History,
@@ -528,15 +530,15 @@ fun WindowScope.CustomTitleBar(
                                                 modifier = Modifier.size(18.dp),
                                                 tint = colorScheme.onSurfaceVariant,
                                             )
-                                            Text(query, style = MaterialTheme.typography.bodyMedium)
+                                            Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                         }
                                         IconButton(
                                             onClick = { 
                                                 SearchState.removeSearchQuery(query)
                                             },
-                                            modifier = Modifier.size(24.dp),
+                                            modifier = Modifier.size(32.dp),
                                         ) {
-                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp), tint = colorScheme.onSurfaceVariant)
+                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
