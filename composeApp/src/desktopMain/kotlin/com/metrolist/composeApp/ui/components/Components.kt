@@ -93,10 +93,9 @@ fun MetrolistVolumeSlider(
 
     val iconColor = if (accentColor.luminance() > 0.5f) Color.Black else Color.White
 
-    // Reset interaction state after a delay
     LaunchedEffect(isInteracting) {
         if (isInteracting) {
-            kotlinx.coroutines.delay(2000) // Show percentage for 2 seconds
+            kotlinx.coroutines.delay(2000) 
             isInteracting = false
         }
     }
@@ -109,8 +108,6 @@ fun MetrolistVolumeSlider(
                 onValueChange(it)
             },
             onValueChangeFinished = {
-                // Keep showing for a moment after user finishes
-                // Will be reset by LaunchedEffect
             },
             modifier = modifier.height(40.dp),
             enabled = enabled,
@@ -183,8 +180,14 @@ fun MetrolistVolumeSlider(
     }
 }
 
-// Simple memory cache for images to prevent re-loading on scroll
 private val imageMemoryCache = mutableMapOf<String, ImageBitmap>()
+
+private data class ArtworkThemeData(
+    val seedColor: Color,
+    val isBright: Boolean,
+)
+
+private val artworkThemeCache = mutableMapOf<String, ArtworkThemeData>()
 
 @Composable
 fun AsyncImage(
@@ -202,9 +205,22 @@ fun AsyncImage(
     var bitmap by remember(url) { mutableStateOf(imageMemoryCache[url]) }
     var isLoading by remember(url) { mutableStateOf(bitmap == null) }
 
-    LaunchedEffect(url) {
-        if (bitmap != null) return@LaunchedEffect
-        isLoading = true
+    LaunchedEffect(url, extractColor) {
+        if (extractColor) {
+            artworkThemeCache[url]?.let { cachedTheme ->
+                UiState.seedColor = cachedTheme.seedColor
+                SettingsState.applyAutoNightMode(cachedTheme.isBright)
+                if (bitmap != null) return@LaunchedEffect
+            }
+        } else if (bitmap != null) {
+            return@LaunchedEffect
+        }
+
+        val needsBitmap = bitmap == null
+        val needsTheme = extractColor && artworkThemeCache[url] == null
+        if (!needsBitmap && !needsTheme) return@LaunchedEffect
+
+        isLoading = needsBitmap
         withContext(Dispatchers.IO) {
             try {
                 fun fetchBytes(requestUrl: String): ByteArray {
@@ -237,12 +253,15 @@ fun AsyncImage(
                 }
 
                 val skiaImage = SkiaImage.makeFromEncoded(bytes)
-                val loaded = skiaImage.toComposeImageBitmap()
-                bitmap = loaded
-                imageMemoryCache[url] = loaded
-                if (extractColor) {
+                if (needsBitmap) {
+                    val loaded = skiaImage.toComposeImageBitmap()
+                    bitmap = loaded
+                    imageMemoryCache[url] = loaded
+                }
+                if (needsTheme) {
                     val sampledColor = PlayerColorExtractor.extractSeedColor(skiaImage)
                     val bright = PlayerColorExtractor.isArtworkBright(skiaImage)
+                    artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
                     withContext(Dispatchers.Main) {
                         UiState.seedColor = sampledColor
                         SettingsState.applyAutoNightMode(bright)
