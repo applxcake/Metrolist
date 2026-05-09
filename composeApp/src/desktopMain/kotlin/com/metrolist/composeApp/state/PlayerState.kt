@@ -9,27 +9,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.composeApp.constants.RepeatMode
+import com.metrolist.composeApp.listentogether.ListenTogetherClient
+import com.metrolist.composeApp.listentogether.ListenTogetherManager
+import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.HistoryEntry
+import com.metrolist.composeApp.utils.HistoryRepository
 import com.metrolist.composeApp.utils.HistoryStat
 import com.metrolist.composeApp.utils.ScrobbleManager
+import com.metrolist.composeApp.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import kotlinx.serialization.json.Json
 import com.metrolist.shared.playback.MusicPlayer
 import com.metrolist.shared.playback.MusicQueue
+import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
-object PlayerState {
+    object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     val player = MusicPlayer()
     val queue = MusicQueue()
-    internal val scrobbleManager = ScrobbleManager(scope)
-
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
@@ -55,6 +65,177 @@ object PlayerState {
     var likedSongs by mutableStateOf(loadLikedSongs())
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
+
+    internal val scrobbleManager = ScrobbleManager(scope)
+
+    init {
+        // Apply initial volume to player
+        player.setVolume((volume * 100).toInt())
+
+        // Initialize Listen Together manager
+        AppState.listenTogetherManager.initialize()
+
+        // Sync UI state with shared player state
+        scope.launch {
+            player.isPlaying.collectLatest {
+                isPlaying = it
+                if (it) {
+                    isCurrentlyPlaying = true
+                    playbackStartTimeMs = System.currentTimeMillis()
+                    startYouTubeSyncMonitor()
+                } else {
+                    if (isCurrentlyPlaying) {
+                        val elapsed = System.currentTimeMillis() - playbackStartTimeMs
+                        accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
+                        isCurrentlyPlaying = false
+                        stopYouTubeSyncMonitor()
+                    }
+                }
+                DiscordRpcState.updateDiscordRpc()
+            }
+        }
+
+        // Listen Together queue sync with debouncing
+        scope.launch {
+            queue.items.collectLatest { queueItems ->
+                // Only sync if we're the host
+                if (AppState.listenTogetherManager.isHost.value && AppState.listenTogetherManager.isInRoom.value) {
+                    // Debounce: wait 500ms for rapid queue changes to settle
+                    delay(500)
+                    AppState.listenTogetherManager.sendQueueSync(queueItems)
+                }
+            }
+        }
+
+        scope.launch {
+            player.currentSong.collectLatest { song ->
+                currentTrack = song
+                AppState.listenTogetherManager.onPlayerStateChanged()
+                if (song != null) {
+                    // Reset cached icon then try to resolve it
+                    DiscordRpcState.cachedArtistIcon = null
+                    val firstArtist = song.artists.firstOrNull()
+                    if (firstArtist != null) {
+                        val existingThumb = firstArtist.thumbnail
+
+                        // Icon Resolution Priority: Source Preference -> Explicit Selection -> Default Thumbnail
+                        scope.launch {
+                            val artistId = firstArtist.id
+                            val cacheKey = artistId ?: firstArtist.name
+
+                            val icon =
+                                when (ArtistState.artistIconSource) {
+                                    ArtistSource.YOUTUBE -> {
+                                        existingThumb
+                                            ?: (
+                                                if (!artistId.isNullOrEmpty()) {
+                                                    GlobalYouTubeRepository.instance.fetchArtistThumbnail(
+                                                        artistId,
+                                                    )
+                                                } else {
+                                                    null
+                                                }
+                                            )
+                                    }
+
+                                    ArtistSource.LASTFM -> {
+                                        ArtistState.fetchLastFmIcon(firstArtist.name)
+                                    }
+
+                                    // Fallback to Last.fm only, not YouTube
+                                    ArtistSource.CUSTOM -> {
+                                        ArtistState.getCustomArtistBanner(artistId ?: firstArtist.name)
+                                            ?: ArtistState.fetchLastFmIcon(firstArtist.name)
+                                    } // Fallback to Last.fm if no custom banner set
+
+                                    else -> null
+                                }
+
+                            DiscordRpcState.cachedArtistIcon = icon ?: when (ArtistState.artistIconSource) {
+                                ArtistSource.YOUTUBE -> existingThumb
+
+                                // Only fallback to YouTube thumbnail if YouTube is the selected source
+                                else -> null // For non-YouTube sources, don't fallback to YouTube thumbnail
+                            }
+                            DiscordRpcState.updateDiscordRpc()
+                        }
+                    }
+                    LyricsState.fetchLyrics(song)
+                    // If the song has no album (common for homepage/artist page carousels),
+                    // fetch it in the background via /next and patch currentTrack.
+                    if (song.album == null) {
+                        scope.launch {
+                            val album = GlobalYouTubeRepository.instance.getSongAlbum(song.id)
+                            if (album != null && currentTrack?.id == song.id) {
+                                currentTrack = currentTrack?.copy(album = album)
+                                DiscordRpcState.updateDiscordRpc()
+                            }
+                        }
+                    }
+                    // Record play in persistent history
+                    if (!SettingsState.pauseListenHistory) {
+                        withContext(Dispatchers.IO) { HistoryRepository.recordPlay(song) }
+                    }
+                    refreshHistory()
+                    resetPlaybackTracking(song.id)
+                } else {
+                    LyricsState.currentLyrics = null
+                    LyricsState.currentLyricsProvider = null
+                    DiscordRpcState.cachedArtistIcon = null
+                }
+                DiscordRpcState.updateDiscordRpc()
+            }
+        }
+        scope.launch {
+            player.currentPosition.collectLatest {
+                DiscordRpcState.updateDiscordRpc()
+            }
+        }
+        scope.launch {
+            combine(player.isPlaying, player.currentSong) { playing, song ->
+                playing to song
+            }.collectLatest { (playing, song) ->
+                scrobbleManager.onPlayerStateChanged(playing, song)
+                AppState.listenTogetherManager.onPlayerStateChanged()
+            }
+        }
+        scope.launch {
+            combine(player.currentPosition, player.duration) { pos, dur ->
+                if (dur > 0) pos.toFloat() / dur.toFloat() else 0f
+            }.collectLatest {
+                progress = it
+            }
+        }
+
+        // Auto-play next song
+        scope.launch {
+            player.onEOF.collect {
+                skipNext(fromEOF = true)
+            }
+        }
+
+        // Crossfade: detect when track is near end and trigger fade-out
+        scope.launch {
+            combine(player.currentPosition, player.duration) { pos, dur -> pos to dur }
+                .collectLatest { (pos, dur) ->
+                    if (!crossfadeEnabled || dur <= 0L) return@collectLatest
+                    val remaining = dur - pos
+                    val threshold = (crossfadeDuration * 1000f).toLong()
+                    if (remaining in 1L..threshold && !crossfadeOutTriggered) {
+                        crossfadeOutTriggered = true
+                        triggerCrossfadeOut(remaining)
+                    }
+                }
+        }
+
+        // Periodic Discord RPC update for when nothing is playing (keep Paused state alive)
+        scope.launch {
+            while (true) {
+                delay(30000)
+                if (!isPlaying || currentTrack == null) DiscordRpcState.updateDiscordRpc()
+            }
+        }
+    }
 
     private fun loadLikedSongs(): List<SongItem> {
         val jsonString = AppSettings.settings.getString("LIKED_SONGS_JSON", "[]")
@@ -200,5 +381,609 @@ object PlayerState {
     fun toggleAnimatedGradient(enabled: Boolean) {
         animatedGradient = enabled
         SettingsState.toggleAnimatedGradient(enabled)
+    }
+
+    /**
+     * Check if user is a guest in a Listen Together room (not the host).
+     * Guests should not be able to control playback via UI, but sync operations should work.
+     */
+    internal fun isListenTogetherGuest(): Boolean =
+        AppState.listenTogetherManager.isInRoom.value && !AppState.listenTogetherManager.isHost.value && !AppState.listenTogetherManager.isSyncing
+
+    fun playTrack(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
+        // Guests in Listen Together cannot control playback (except during sync)
+        if (isListenTogetherGuest()) return
+
+        playTrackInternal(track, list)
+    }
+
+    internal suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? =
+        fetchPlaybackResource(song.id, song.toContentHints())
+
+    internal suspend fun fetchPlaybackResource(videoId: String): com.metrolist.shared.youtube.playback.PlaybackResource? {
+        val queuedSong = queue.items.value.firstOrNull { it.id == videoId }
+        val hints =
+            queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models
+                .ContentHints()
+        return fetchPlaybackResource(videoId, hints)
+    }
+
+    internal suspend fun fetchPlaybackResource(
+        videoId: String,
+        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
+    ): com.metrolist.shared.youtube.playback.PlaybackResource? =
+        try {
+            val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+            if (resolver != null) {
+                val quality =
+                    try {
+                        com.metrolist.shared.youtube.playback.AudioQuality
+                            .valueOf(SettingsState.audioQuality)
+                    } catch (e: Exception) {
+                        com.metrolist.shared.youtube.playback.AudioQuality.AUTO
+                    }
+                resolver.resolve(videoId, hints, quality)
+            } else {
+                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
+                url?.let {
+                    com.metrolist.shared.youtube.playback.PlaybackResource(
+                        videoId = videoId,
+                        url = it,
+                        headers = emptyMap(),
+                        loudnessDb = null,
+                        expiresAt = null,
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+    /**
+     * Internal method to play a track without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
+    internal fun playTrackInternal(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
+        scope.launch {
+            // Set up queue if list is provided (like Android app)
+            if (list != null && list.isNotEmpty()) {
+                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
+                queue.setQueue(list, startIndex)
+                queuedSongIds.clear()
+                queuedSongIds.addAll(list.map { it.id })
+                recommendationPool = emptyList()
+                recommendationCursor = 0
+                println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex")
+            } else if (list == null) {
+                // Playing a single song - set up a queue with just that song
+                queue.setQueue(listOf(track), 0)
+                queuedSongIds.clear()
+                queuedSongIds.add(track.id)
+                recommendationPool = emptyList()
+                recommendationCursor = 0
+                println("[PlayerState] Set up single-song queue for: ${track.title}")
+            }
+
+            val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
+            if (localPath != null) {
+                player.play(track, localPath)
+                println("[PlayerState] Started playing local file: ${track.title}")
+            } else if (cachedPath != null) {
+                player.play(track, cachedPath)
+                println("[PlayerState] Started playing cached file: ${track.title}")
+            } else {
+                val resource = fetchPlaybackResource(track)
+                if (resource != null) {
+                    player.play(track, resource)
+                    println("[PlayerState] Started playing: ${track.title}")
+
+                    if (SettingsState.songCacheEnabled) {
+                        SongCacheManager.cacheSong(track)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Suspend version of playTrackInternal for sync operations.
+     * Fetches URL on IO dispatcher, then plays on Main.
+     * Blocks until the player has actually started playing.
+     */
+    internal suspend fun playTrackInternalSuspend(
+        track: SongItem,
+        list: List<SongItem>? = null,
+    ) {
+        withContext(Dispatchers.IO) {
+            // Set up queue if list is provided (like Android app)
+            if (list != null && list.isNotEmpty()) {
+                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
+                withContext(Dispatchers.Main) {
+                    queue.setQueue(list, startIndex)
+                    queuedSongIds.clear()
+                    queuedSongIds.addAll(list.map { it.id })
+                    recommendationPool = emptyList()
+                    recommendationCursor = 0
+                    println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
+                }
+            } else if (list == null) {
+                // Playing a single song - set up a queue with just that song
+                withContext(Dispatchers.Main) {
+                    queue.setQueue(listOf(track), 0)
+                    queuedSongIds.clear()
+                    queuedSongIds.add(track.id)
+                    recommendationPool = emptyList()
+                    recommendationCursor = 0
+                    println("[PlayerState] Set up single-song queue for: ${track.title} (suspend)")
+                }
+            }
+
+            val localPath = DownloadManager.getLocalAudioPath(track.id)
+            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
+            if (localPath != null) {
+                withContext(Dispatchers.Main) {
+                    player.play(track, localPath)
+                    println("[PlayerState] Started playing local file: ${track.title} (suspend)")
+                }
+            } else if (cachedPath != null) {
+                withContext(Dispatchers.Main) {
+                    player.play(track, cachedPath)
+                    println("[PlayerState] Started playing cached file: ${track.title} (suspend)")
+                }
+            } else {
+                val resource = fetchPlaybackResource(track)
+                if (resource != null) {
+                    withContext(Dispatchers.Main) {
+                        player.play(track, resource)
+                        println("[PlayerState] Started playing: ${track.title} (suspend)")
+
+                        if (SettingsState.songCacheEnabled) {
+                            SongCacheManager.cacheSong(track)
+                        }
+                    }
+                }
+            }
+
+            // Wait for the player to actually report the track as current
+            var waited = 0L
+            while (currentTrack?.id != track.id && waited < 5000L) {
+                delay(50)
+                waited += 50
+            }
+        }
+    }
+
+    fun skipNext(fromEOF: Boolean = false) {
+        // Guests in Listen Together cannot control playback
+        if (!fromEOF && isListenTogetherGuest()) return
+
+        // Sleep timer: stop after current song ends
+        if (sleepTimerStopAfterCurrentSong) {
+            player.pause()
+            clearSleepTimer()
+            return
+        }
+        // On manual skip, cancel crossfade and restore full volume immediately
+        if (!fromEOF) {
+            crossfadeOutJob?.cancel()
+            crossfadeInJob?.cancel()
+            crossfadeOutTriggered = false
+            player.setVolume((volume * 100).toInt())
+        }
+        scope.launch {
+            crossfadeOutTriggered = false // reset for incoming track
+
+            // Prefetch recommendations if queue is running low
+            if (fromEOF && repeatMode != RepeatMode.ALL) {
+                val remainingInQueue = queue.items.value.size - (queue.currentIndex.value + 1)
+                if (remainingInQueue < 1) {
+                    tryLoadAndQueueRecommendationsAsync()
+                }
+            }
+
+            // Handle repeat one mode: replay current song when it ends naturally
+            if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
+                val resource = fetchPlaybackResource(currentTrack!!)
+                if (resource != null) {
+                    if (crossfadeEnabled) player.setVolume(0)
+                    player.play(currentTrack!!, resource)
+                    if (crossfadeEnabled) triggerCrossfadeIn()
+                }
+                return@launch
+            }
+
+            val next = queue.getNext()
+            if (next != null) {
+                val resource = fetchPlaybackResource(next)
+                if (resource != null) {
+                    if (crossfadeEnabled && fromEOF) player.setVolume(0)
+                    player.play(next, resource)
+                    if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
+                }
+            } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
+                queue.setQueue(queue.items.value, 0)
+                val first = queue.currentItem()
+                if (first != null) {
+                    val resource = fetchPlaybackResource(first)
+                    if (resource != null) {
+                        if (crossfadeEnabled && fromEOF) player.setVolume(0)
+                        player.play(first, resource)
+                        if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
+                    }
+                }
+            } else if (fromEOF) {
+                tryLoadAndQueueRecommendations()
+            }
+        }
+    }
+
+    private suspend fun tryLoadAndQueueRecommendations() {
+        val seedSong = currentTrack ?: return
+        if (seedSong.id.isBlank()) return
+
+        try {
+            val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
+            val candidates =
+                radioSongs
+                    .asSequence()
+                    .filter { it.id.isNotBlank() }
+                    .filterNot { queuedSongIds.contains(it.id) }
+                    .distinctBy { it.id }
+                    .take(4)
+                    .toList()
+
+            if (candidates.isEmpty()) return
+
+            for (song in candidates) {
+                val resource = fetchPlaybackResource(song)
+                if (resource != null) {
+                    queue.addToQueue(song)
+                    queuedSongIds.add(song.id)
+                }
+            }
+
+            val firstRecommended = queue.getNext()
+            if (firstRecommended != null) {
+                val resource = fetchPlaybackResource(firstRecommended)
+                if (resource != null) {
+                    if (crossfadeEnabled) player.setVolume(0)
+                    player.play(firstRecommended, resource)
+                    if (crossfadeEnabled) triggerCrossfadeIn()
+                }
+            }
+        } catch (e: Exception) {
+            println("[PlayerState] Failed to load recommendations: ${e.message}")
+        }
+    }
+
+    private fun tryLoadAndQueueRecommendationsAsync() {
+        scope.launch {
+            val seedSong = currentTrack ?: return@launch
+            if (seedSong.id.isBlank()) return@launch
+
+            try {
+                val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
+                val candidates =
+                    radioSongs
+                        .asSequence()
+                        .filter { it.id.isNotBlank() }
+                        .filterNot { queuedSongIds.contains(it.id) }
+                        .distinctBy { it.id }
+                        .take(6)
+                        .toList()
+
+                if (candidates.isEmpty()) return@launch
+
+                for (song in candidates) {
+                    val resource = fetchPlaybackResource(song)
+                    if (resource != null) {
+                        queue.addToQueue(song)
+                        queuedSongIds.add(song.id)
+                    }
+                }
+            } catch (e: Exception) {
+                println("[PlayerState] Failed to prefetch recommendations: ${e.message}")
+            }
+        }
+    }
+
+    fun skipPrevious() {
+        // Guests in Listen Together cannot control playback
+        if (isListenTogetherGuest()) return
+
+        crossfadeOutJob?.cancel()
+        crossfadeInJob?.cancel()
+        crossfadeOutTriggered = false
+        player.setVolume((volume * 100).toInt())
+        scope.launch {
+            val currentPos = player.currentPosition.value
+            if (currentPos > 3000) {
+                player.seekTo(0)
+            } else {
+                val prev = queue.getPrevious()
+                if (prev != null) {
+                    val resource = fetchPlaybackResource(prev)
+                    if (resource != null) {
+                        player.play(prev, resource)
+                    }
+                } else {
+                    player.seekTo(0)
+                }
+            }
+        }
+    }
+
+    fun addToQueue(songs: List<SongItem>) {
+        // Guests in Listen Together cannot modify queue
+        if (isListenTogetherGuest()) return
+
+        queue.addToQueue(songs)
+        // Update tracked song IDs to prevent duplicates in recommendation fetching
+        for (song in songs) {
+            if (song.id.isNotBlank()) {
+                queuedSongIds.add(song.id)
+            }
+        }
+    }
+
+    fun addToQueue(song: SongItem) = addToQueue(listOf(song))
+
+    fun startSleepTimer(
+        minutes: Int,
+        stopAfterCurrentSong: Boolean,
+        fadeOut: Boolean,
+    ) {
+        sleepTimerJob?.cancel()
+        sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
+        sleepTimerEnabled = true
+        if (stopAfterCurrentSong) {
+            sleepTimerTimeLeftMs = 0L
+            return
+        }
+        preSleepVolume = volume
+        val totalMs = minutes * 60 * 1000L
+        sleepTimerTimeLeftMs = totalMs
+        sleepTimerJob =
+            scope.launch {
+                while (sleepTimerTimeLeftMs > 0) {
+                    delay(500L)
+                    sleepTimerTimeLeftMs = (sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
+                    // Fade out in last 60 seconds
+                    if (fadeOut && sleepTimerTimeLeftMs in 1L..60_000L) {
+                        val fadeFraction = sleepTimerTimeLeftMs.toFloat() / 60_000f
+                        player.setVolume((preSleepVolume * 100f * fadeFraction).toInt().coerceAtLeast(0))
+                    }
+                }
+                player.pause()
+                if (fadeOut) player.setVolume((preSleepVolume * 100f).toInt())
+                clearSleepTimer()
+            }
+    }
+
+    fun clearSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        sleepTimerEnabled = false
+        sleepTimerTimeLeftMs = 0L
+        sleepTimerStopAfterCurrentSong = false
+        player.setVolume((volume * 100f).toInt())
+    }
+
+    fun refreshHistory() {
+        scope.launch(Dispatchers.IO) {
+            val recent = HistoryRepository.getRecentHistory(50)
+            val top = HistoryRepository.getMostPlayed(50)
+            withContext(Dispatchers.Main) {
+                historyEntries = recent
+                topSongs = top
+            }
+        }
+    }
+
+    fun fetchRelated(videoId: String) {
+        if (isRelatedLoading || lastRelatedFetchId == videoId) return
+        isRelatedLoading = true
+        lastRelatedFetchId = videoId
+        scope.launch {
+            try {
+                val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
+                relatedSongs = songs.drop(1).take(25) // skip current song itself
+            } catch (_: Exception) {
+                relatedSongs = emptyList()
+            } finally {
+                isRelatedLoading = false
+            }
+        }
+    }
+
+    fun playNext(songs: List<SongItem>) {
+        // Guests in Listen Together cannot modify queue
+        if (isListenTogetherGuest()) return
+
+        queue.playNext(songs)
+    }
+
+    fun playNext(song: SongItem) = playNext(listOf(song))
+
+    fun toggleLike(song: SongItem) {
+        scope.launch {
+            var addToken = song.libraryAddToken
+            var removeToken = song.libraryRemoveToken
+
+            // If tokens are missing (common for songs not fetched from library context),
+            // fetch them dynamically from the /next endpoint.
+            if (addToken == null && removeToken == null && AppState.isSignedIn) {
+                val tokens = GlobalYouTubeRepository.instance.getSongLibraryTokens(song.id)
+                addToken = tokens.first
+                removeToken = tokens.second
+            }
+
+            val isCurrentlyLiked = isLiked(song.id)
+            val token = if (isCurrentlyLiked) removeToken else addToken
+            if (token != null) {
+                GlobalYouTubeRepository.instance.sendFeedback(listOf(token))
+            }
+
+            // Update local liked songs list
+            val newLikedSongs = likedSongs.toMutableList()
+            if (isCurrentlyLiked) {
+                newLikedSongs.removeAll { it.id == song.id }
+            } else {
+                // Add the song with complete metadata
+                newLikedSongs.add(song)
+            }
+            likedSongs = newLikedSongs
+
+            // Persist the updated list
+            saveLikedSongs()
+        }
+    }
+
+    fun startRadio(song: SongItem) {
+        // Guests in Listen Together cannot start radio
+        if (isListenTogetherGuest()) return
+
+        scope.launch {
+            val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
+            if (radioSongs.isNotEmpty()) {
+                queue.setQueue(radioSongs, 0)
+                val resource = fetchPlaybackResource(radioSongs[0])
+                if (resource != null) player.play(radioSongs[0], resource)
+            }
+        }
+    }
+
+    fun playFromId(videoId: String) {
+        scope.launch {
+            try {
+                val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
+                if (songs.isNotEmpty()) {
+                    queue.setQueue(songs, 0)
+                    val resource = fetchPlaybackResource(songs[0])
+                    if (resource != null) player.play(songs[0], resource)
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun fetchUserPlaylists() {
+        scope.launch {
+            userPlaylists = GlobalYouTubeRepository.instance.getUserPlaylists()
+        }
+    }
+
+    fun addToPlaylist(
+        playlistId: String,
+        song: SongItem,
+    ) {
+        scope.launch {
+            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
+        }
+    }
+
+    fun togglePlay() {
+        // Guests in Listen Together cannot control playback
+        if (isListenTogetherGuest()) return
+
+        if (isPlaying) player.pause() else player.resume()
+    }
+
+    internal fun togglePlayInternal() {
+        if (isPlaying) player.pause() else player.resume()
+    }
+
+    fun seekTo(fraction: Float) {
+        // Guests in Listen Together cannot control playback (except during sync)
+        if (isListenTogetherGuest()) return
+
+        val dur = player.duration.value
+        if (dur > 0) {
+            val positionMs = (fraction * dur).toLong()
+            // Send seek to guests if we're the host
+            AppState.listenTogetherManager.sendSeek(positionMs)
+        }
+        seekToInternal(fraction)
+    }
+
+    /**
+     * Internal method to seek without guest checks.
+     * Used by ListenTogetherManager for sync operations.
+     */
+    internal fun seekToInternal(fraction: Float) {
+        val dur = player.duration.value
+        if (dur > 0) {
+            player.seekTo((fraction * dur).toLong())
+        }
+    }
+
+    fun resetPlaybackTracking(songId: String) {
+        currentPlaybackSongId = songId
+        playbackStartTimeMs = 0L
+        accumulatedPlayTimeMs = 0L
+        isCurrentlyPlaying = false
+        hasSyncedCurrentSongToYouTube = false
+        stopYouTubeSyncMonitor()
+    }
+
+    fun startYouTubeSyncMonitor() {
+        if (youtubeSyncJob?.isActive == true) return
+        youtubeSyncJob =
+            scope.launch {
+                while (isActive) {
+                    if (isCurrentlyPlaying && !hasSyncedCurrentSongToYouTube) {
+                        trySyncCurrentSongToYouTube()
+                    }
+                    delay(YOUTUBE_SYNC_INTERVAL_MS)
+                }
+            }
+    }
+
+    fun stopYouTubeSyncMonitor() {
+        youtubeSyncJob?.cancel()
+        youtubeSyncJob = null
+    }
+
+    fun trySyncCurrentSongToYouTube() {
+        val songId = currentPlaybackSongId ?: return
+        val minDurationMs = (SettingsState.historyDuration * 1000).toLong()
+
+        var totalPlayTime = accumulatedPlayTimeMs
+        if (isCurrentlyPlaying) {
+            val elapsed = System.currentTimeMillis() - playbackStartTimeMs
+            totalPlayTime += elapsed.coerceAtLeast(0L)
+        }
+        if (totalPlayTime < minDurationMs) return
+        if (!SettingsState.syncHistoryToYouTube) return
+
+        scope.launch {
+            try {
+                val trackingUrl =
+                    player.currentPlaybackResource?.playbackTrackingUrl
+                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                if (!trackingUrl.isNullOrBlank()) {
+                    GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
+                }
+            } catch (_: Exception) {
+            }
+        }
+        hasSyncedCurrentSongToYouTube = true
+    }
+
+    fun clearListenHistory() {
+        scope.launch(Dispatchers.IO) {
+            HistoryRepository.clearHistory()
+            withContext(Dispatchers.Main) {
+                historyEntries = emptyList()
+                topSongs = emptyList()
+            }
+        }
     }
 }

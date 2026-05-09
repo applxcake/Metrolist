@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.SongCacheManager
 import java.io.File
@@ -74,7 +76,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 Spacer(Modifier.padding(8.dp))
                 androidx.compose.material3.TextButton(onClick = {
                     DownloadManager.clearAllDownloads()
-                    AppState.downloadedFiles = DownloadManager.getDownloadedFiles()
+                    LibraryState.downloadedFiles = DownloadManager.getDownloadedFiles()
                 }) {
                     Text("Clear all downloads")
                 }
@@ -89,8 +91,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Enable Song Cache",
                 subtitle = "Automatically cache songs during playback",
-                checked = AppState.songCacheEnabled,
-                onCheckedChange = { AppState.toggleSongCache(it) },
+                checked = SettingsState.songCacheEnabled,
+                onCheckedChange = { SettingsState.toggleSongCache(it) },
                 colorScheme = colorScheme,
             )
 

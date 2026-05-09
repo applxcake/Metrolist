@@ -12,7 +12,7 @@
 package com.metrolist.composeApp
 
 import com.metrolist.composeApp.state.PlayerState
-
+import com.metrolist.composeApp.state.AppState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -57,7 +57,8 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.metrolist.composeApp.state.AppLayout
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SettingsState
+
 import com.metrolist.composeApp.ui.components.ExpandedPlayerView
 import com.metrolist.composeApp.ui.components.MiniplayerWindow
 import com.metrolist.composeApp.ui.layouts.ComfortableLayout
@@ -220,7 +221,7 @@ fun WindowScope.App(
                                     RoundedCornerShape(windowCornerRadius),
                                 ),
                     ) {
-                        when (AppState.appLayout) {
+                        when (SettingsState.appLayout) {
                             AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
                             AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
                             AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)

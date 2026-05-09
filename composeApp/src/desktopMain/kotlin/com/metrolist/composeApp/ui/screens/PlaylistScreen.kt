@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.AutoPlaylistThumbnail
 import com.metrolist.composeApp.ui.components.YTListItem
@@ -51,14 +52,14 @@ import com.metrolist.shared.ui.components.LoadingScreen
 
 @Composable
 fun PlaylistScreen(colorScheme: ColorScheme) {
-    if (AppState.isPlaylistLoading) {
+    if (PlaylistAlbumState.isPlaylistLoading) {
         LoadingScreen()
         return
     }
 
-    val playlistInfo = AppState.playlistData["header"]?.firstOrNull() as? PlaylistItem
+    val playlistInfo = PlaylistAlbumState.playlistData["header"]?.firstOrNull() as? PlaylistItem
     val songs =
-        AppState.playlistData.values
+        PlaylistAlbumState.playlistData.values
             .flatten()
             .filterIsInstance<SongItem>()
 
@@ -85,14 +86,14 @@ private fun PlaylistWideLayout(
             modifier = Modifier.width(320.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            IconButton(onClick = { AppState.selectedPlaylistIdSetter = null }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { PlaylistAlbumState.selectedPlaylistIdSetter = null }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
 
             Spacer(Modifier.height(24.dp))
 
             val thumbnailUrl =
-                playlistInfo?.thumbnail?.takeIf { it.isNotEmpty() } ?: AppState.pendingPlaylistThumbnail ?: ""
+                playlistInfo?.thumbnail?.takeIf { it.isNotEmpty() } ?: PlaylistAlbumState.pendingPlaylistThumbnail ?: ""
             if (thumbnailUrl.startsWith("auto_playlist_icon_")) {
                 AutoPlaylistThumbnail(
                     iconIdentifier = thumbnailUrl,
@@ -234,14 +235,14 @@ private fun PlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item(key = "compact_header") {
-            IconButton(onClick = { AppState.selectedPlaylistIdSetter = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedPlaylistIdSetter = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(16.dp))
 
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalAlignment = Alignment.Bottom) {
                 val thumbnailUrl =
-                    playlistInfo?.thumbnail?.takeIf { it.isNotEmpty() } ?: AppState.pendingPlaylistThumbnail ?: ""
+                    playlistInfo?.thumbnail?.takeIf { it.isNotEmpty() } ?: PlaylistAlbumState.pendingPlaylistThumbnail ?: ""
                 if (thumbnailUrl.startsWith("auto_playlist_icon_")) {
                     AutoPlaylistThumbnail(
                         iconIdentifier = thumbnailUrl,

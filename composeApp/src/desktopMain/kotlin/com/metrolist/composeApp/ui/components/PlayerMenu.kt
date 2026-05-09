@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.animateColorAsState
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LibraryState
 
 @Composable
 fun PlayerMenuPanel(
@@ -161,7 +163,7 @@ fun PlayerMenuPanel(
                                     subtitle = album.name,
                                     colorScheme = colorScheme,
                                 ) {
-                                    AppState.fetchAlbumData(album.id ?: "")
+                                    PlaylistAlbumState.fetchAlbumData(album.id ?: "")
                                     onDismiss()
                                 }
                             }
@@ -245,10 +247,10 @@ fun PlayerMenuPanel(
                             ) {
                                 com.metrolist.composeApp.utils.DownloadManager
                                     .removeDownloadMetadata(currentTrack.id)
-                                AppState.downloadedFiles =
+                                LibraryState.downloadedFiles =
                                     com.metrolist.composeApp.utils.DownloadManager
                                         .getDownloadedFiles()
-                                AppState.downloadStates =
+                                LibraryState.downloadStates =
                                     com.metrolist.composeApp.utils.DownloadManager.downloadStates.value
                                 onDismiss()
                             }

@@ -8,96 +8,28 @@ package com.metrolist.composeApp.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.model.AlbumItem
+import com.metrolist.composeApp.utils.DiscordRPCManager
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 object PlaylistAlbumState {
+    // Playlist state
     var selectedPlaylistId by mutableStateOf<String?>(null)
     var playlistData by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
     var isPlaylistLoading by mutableStateOf(false)
     var pendingPlaylistThumbnail by mutableStateOf<String?>(null)
+    var selectedPlaylistIdSetter: String? = null
 
+    // Album state
     var selectedAlbumId by mutableStateOf<String?>(null)
     var albumPageData by mutableStateOf<AlbumPage?>(null)
     var isAlbumLoading by mutableStateOf(false)
-
-    // Album like functionality
-    private var likedAlbumIds by mutableStateOf<Set<String>>(
-        AppSettings.settings.getString("LIKED_ALBUMS", "")
-            .split(",")
-            .filter { it.isNotBlank() }
-            .toSet(),
-    )
-
-    // Cache for liked album data
-    var likedAlbumsCache by mutableStateOf<List<AlbumItem>>(emptyList())
-        private set
-
-    fun isAlbumLiked(albumId: String): Boolean = albumId in likedAlbumIds
-
-    fun toggleAlbumLike(album: AlbumItem) {
-        val albumId = album.id
-        likedAlbumIds =
-            if (albumId in likedAlbumIds) {
-                // Remove from cache when unliked
-                likedAlbumsCache = likedAlbumsCache.filter { it.id != albumId }
-                likedAlbumIds - albumId
-            } else {
-                // Add to cache when liked
-                likedAlbumsCache = listOf(album) + likedAlbumsCache.filter { it.id != albumId }
-                likedAlbumIds + albumId
-            }
-
-        // Persist to preferences
-        AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-    }
-
-    fun getLikedAlbums(): List<AlbumItem> {
-        // Refresh cache if needed
-        if (likedAlbumIds.isNotEmpty() && likedAlbumsCache.isEmpty()) {
-            refreshLikedAlbumsCache()
-        }
-        return likedAlbumsCache
-    }
-
-    // Fetch album data for liked albums that aren't cached
-    private fun refreshLikedAlbumsCache() {
-        AppState.scope.launch {
-            val missingIds =
-                likedAlbumIds.filter { id ->
-                    likedAlbumsCache.none { it.id == id }
-                }
-
-            val fetchedAlbums = mutableListOf<AlbumItem>()
-            for (albumId in missingIds) {
-                try {
-                    val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
-                    albumPage?.let { fetchedAlbums.add(it.album) }
-                } catch (_: Exception) {
-                    // Remove from liked list if album no longer exists
-                    likedAlbumIds = likedAlbumIds - albumId
-                }
-            }
-
-            if (fetchedAlbums.isNotEmpty()) {
-                likedAlbumsCache =
-                    (likedAlbumsCache + fetchedAlbums)
-                        .distinctBy { it.id }
-                        .sortedBy { album ->
-                            // Keep order based on when they were liked (not perfect but reasonable)
-                            likedAlbumIds.indexOf(album.id)
-                        }
-            }
-
-            // Persist any changes to liked IDs
-            AppSettings.settings.putString("LIKED_ALBUMS", likedAlbumIds.joinToString(","))
-        }
-    }
+    var selectedAlbumIdSetter: String? = null
 
     fun fetchPlaylistData(
         id: String,
@@ -110,7 +42,7 @@ object PlaylistAlbumState {
         selectedAlbumId = null
         pendingPlaylistThumbnail = thumbnailHint
         isPlaylistLoading = true
-        AppState.scope.launch {
+        AppState.scope.launch(Dispatchers.IO) {
             try {
                 playlistData = GlobalYouTubeRepository.instance.getPlaylist(id)
             } catch (_: Exception) {
@@ -127,7 +59,7 @@ object PlaylistAlbumState {
         ArtistState.selectedArtistId = null
         selectedPlaylistId = null
         isAlbumLoading = true
-        AppState.scope.launch {
+        AppState.scope.launch(Dispatchers.IO) {
             try {
                 albumPageData = GlobalYouTubeRepository.instance.getAlbum(id)
             } catch (_: Exception) {
@@ -137,7 +69,6 @@ object PlaylistAlbumState {
         }
     }
 
-    // Album playback method
     fun playAlbum(albumId: String) {
         AppState.scope.launch(Dispatchers.IO) {
             try {

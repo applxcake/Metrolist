@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.screens.AlbumScreen
 import com.metrolist.composeApp.ui.screens.ArtistScreen
@@ -65,7 +66,7 @@ fun AppContentHost(
                 }
 
                 "playlist" -> {
-                    if (AppState.selectedPlaylistId != null) {
+                    if (PlaylistAlbumState.selectedPlaylistId != null) {
                         PlaylistScreen(
                             colorScheme,
                         )
@@ -75,9 +76,9 @@ fun AppContentHost(
                 }
 
                 "album" -> {
-                    if (AppState.selectedAlbumId != null) {
+                    if (PlaylistAlbumState.selectedAlbumId != null) {
                         AlbumScreen(
-                            AppState.selectedAlbumId!!,
+                            PlaylistAlbumState.selectedAlbumId!!,
                             colorScheme,
                         )
                     } else {

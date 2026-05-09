@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.utils
 
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import io.ktor.client.HttpClient
@@ -267,8 +268,8 @@ object DownloadManager {
                         updateState(song.id, DownloadState.DOWNLOADED)
 
                         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                            com.metrolist.composeApp.state.AppState.downloadedFiles = getDownloadedFiles()
-                            com.metrolist.composeApp.state.AppState.downloadStates = downloadStates.value
+                            LibraryState.downloadedFiles = getDownloadedFiles()
+                            LibraryState.downloadStates = downloadStates.value
                         }
                     }
                 } catch (e: Exception) {
@@ -308,7 +309,7 @@ object DownloadManager {
             downloaded.forEach { df -> deleteDownload(df.songId) }
             // Refresh AppState cache listing
             withContext(Dispatchers.Main) {
-                AppState.downloadedFiles = getDownloadedFiles()
+                LibraryState.downloadedFiles = getDownloadedFiles()
                 _downloadStates.value = emptyMap()
                 _downloadProgress.value = emptyMap()
             }

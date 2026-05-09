@@ -9,9 +9,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.composeApp.ui.screens.LibraryViewType
+import com.metrolist.composeApp.utils.DownloadManager
+import com.metrolist.composeApp.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 object LibraryState {
+    // Download manager state
+    var downloadStates by mutableStateOf(DownloadManager.downloadStates.value)
+    var downloadProgress by mutableStateOf(DownloadManager.downloadProgress.value)
+    var downloadedFiles by mutableStateOf<List<DownloadedFile>>(emptyList())
+    var isDownloadManagerLoaded by mutableStateOf(false)
+
+    init {
+        // Collect DownloadManager states
+        AppState.scope.launch {
+            DownloadManager.downloadStates.collectLatest { states ->
+                downloadStates = states
+            }
+        }
+        AppState.scope.launch {
+            DownloadManager.downloadProgress.collectLatest { progress ->
+                downloadProgress = progress
+            }
+        }
+        AppState.scope.launch {
+            downloadedFiles = DownloadManager.getDownloadedFiles()
+            isDownloadManagerLoaded = true
+        }
+    }
+
     private var libraryViewTypeInternal by mutableStateOf(
         try {
             AppSettings.settings.getStringOrNull("LIBRARY_VIEW_TYPE")?.let { LibraryViewType.valueOf(it) }

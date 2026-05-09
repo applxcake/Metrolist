@@ -24,7 +24,13 @@ object SettingsState {
     )
     var useRoundedRectPlayButton by mutableStateOf(AppSettings.settings.getBoolean("ROUNDED_RECT_PLAY_BUTTON", false))
 
+    var useFrostedGlassChrome by mutableStateOf(AppSettings.settings.getBoolean("USE_FROSTED_GLASS_CHROME", false))
     var songCacheEnabled by mutableStateOf(AppSettings.settings.getBoolean("SONG_CACHE_ENABLED", true))
+
+    fun toggleFrostedGlassChrome(enabled: Boolean) {
+        useFrostedGlassChrome = enabled
+        AppSettings.settings.putBoolean("USE_FROSTED_GLASS_CHROME", enabled)
+    }
 
     fun toggleSongCache(enabled: Boolean) {
         songCacheEnabled = enabled

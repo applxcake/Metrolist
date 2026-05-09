@@ -5,6 +5,8 @@
 
 package com.metrolist.composeApp.state
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +23,14 @@ object HomeState {
     var selectedChip by mutableStateOf<Chip?>(null)
     private var previousHomePageData: HomePageData? = null
     var librarySections by mutableStateOf<Map<String, List<YTItem>>>(emptyMap())
+
+    // Scroll state cache for HomeScreen sections to prevent reset on scroll
+    private val homeLazyListStates = mutableMapOf<String, LazyListState>()
+    private val homeLazyGridStates = mutableMapOf<String, LazyGridState>()
+
+    fun getLazyListState(key: String): LazyListState = homeLazyListStates.getOrPut(key) { LazyListState() }
+
+    fun getLazyGridState(key: String): LazyGridState = homeLazyGridStates.getOrPut(key) { LazyGridState() }
 
     fun fetchHomeData(params: String? = null) {
         if (isHomeLoading) return

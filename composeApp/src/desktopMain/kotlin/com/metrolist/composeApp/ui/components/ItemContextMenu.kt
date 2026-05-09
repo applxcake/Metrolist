@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.material.icons.Icons
@@ -86,10 +87,10 @@ fun SongContextMenu(
             MenuItem("Remove Download", leadingIcon = Icons.Outlined.Download) {
                 com.metrolist.composeApp.utils.DownloadManager
                     .removeDownloadMetadata(song.id)
-                com.metrolist.composeApp.state.AppState.downloadedFiles =
+                com.metrolist.composeApp.state.LibraryState.downloadedFiles =
                     com.metrolist.composeApp.utils.DownloadManager
                         .getDownloadedFiles()
-                com.metrolist.composeApp.state.AppState.downloadStates =
+                com.metrolist.composeApp.state.LibraryState.downloadStates =
                     com.metrolist.composeApp.utils.DownloadManager.downloadStates.value
                 onDismiss()
             }
@@ -130,7 +131,7 @@ fun SongContextMenu(
             }
             if (albumId != null) {
                 MenuItem("Go to Album") {
-                    AppState.fetchAlbumData(albumId)
+                    PlaylistAlbumState.fetchAlbumData(albumId)
                     onDismiss()
                 }
             }

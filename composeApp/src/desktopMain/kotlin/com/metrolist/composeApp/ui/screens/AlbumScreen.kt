@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.screens
 
 import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,15 +73,15 @@ fun AlbumScreen(
     albumId: String,
     colorScheme: ColorScheme,
 ) {
-    LaunchedEffect(albumId) { AppState.fetchAlbumData(albumId) }
+    LaunchedEffect(albumId) { PlaylistAlbumState.fetchAlbumData(albumId) }
 
-    if (AppState.isAlbumLoading || AppState.albumPageData == null) {
+    if (PlaylistAlbumState.isAlbumLoading || PlaylistAlbumState.albumPageData == null) {
         LoadingScreen()
         return
     }
 
-    val album = AppState.albumPageData!!.album
-    val songs = AppState.albumPageData!!.songs
+    val album = PlaylistAlbumState.albumPageData!!.album
+    val songs = PlaylistAlbumState.albumPageData!!.songs
     val listState = AppState.getLazyListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -112,7 +113,7 @@ private fun AlbumDesktopLayout(
                 horizontalAlignment = Alignment.Start,
             ) {
                 // Back Button
-                IconButton(onClick = { AppState.selectedAlbumIdSetter = null }, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = { PlaylistAlbumState.selectedAlbumIdSetter = null }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
 
@@ -351,7 +352,7 @@ private fun AlbumCompactLayout(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { AppState.selectedAlbumIdSetter = null }) {
+                    IconButton(onClick = { PlaylistAlbumState.selectedAlbumIdSetter = null }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
 

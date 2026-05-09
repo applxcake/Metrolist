@@ -8,6 +8,7 @@
 package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -344,7 +345,7 @@ private fun StandardSidebarNavigation(
             val selected =
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
                     !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
-                    AppState.selectedPlaylistId == null && AppState.selectedAlbumId == null
+                    PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 
             if (isSidebarExpanded) {

@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.screens
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.foundation.background
@@ -442,7 +443,7 @@ private fun LibraryPlaylistsContent(
 
             items(filteredPlaylists) { playlist ->
                 YTListItem(playlist, colorScheme) {
-                    AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
+                    PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
             }
         }
@@ -462,7 +463,7 @@ private fun LibraryPlaylistsContent(
 
             items(filteredPlaylists) { playlist ->
                 YTGridItem(playlist, colorScheme) {
-                    AppState.fetchPlaylistData(playlist.id, playlist.thumbnail)
+                    PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
             }
         }
@@ -590,8 +591,8 @@ private fun LibraryAlbumsContent(
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id
-                    AppState.selectedAlbumIdSetter = browseId
-                    AppState.fetchAlbumData(browseId)
+                    PlaylistAlbumState.selectedAlbumIdSetter = browseId
+                    PlaylistAlbumState.fetchAlbumData(browseId)
                 }
             }
         }
@@ -610,8 +611,8 @@ private fun LibraryAlbumsContent(
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id
-                    AppState.selectedAlbumIdSetter = browseId
-                    AppState.fetchAlbumData(browseId)
+                    PlaylistAlbumState.selectedAlbumIdSetter = browseId
+                    PlaylistAlbumState.fetchAlbumData(browseId)
                 }
             }
         }

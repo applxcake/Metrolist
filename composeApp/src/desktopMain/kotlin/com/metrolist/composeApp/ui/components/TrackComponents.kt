@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -176,8 +177,8 @@ fun YTGridItem(
     val finalOnClick = {
         when (item) {
             is ArtistItem -> ArtistState.fetchArtistData(item.id)
-            is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
-            is AlbumItem -> AppState.fetchAlbumData(item.id)
+            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
             else -> onClick()
         }
     }
@@ -259,11 +260,11 @@ fun YTGridItem(
                                         }
 
                                         is AlbumItem -> {
-                                            AppState.playAlbum(item.id)
+                                            PlaylistAlbumState.playAlbum(item.id)
                                         }
 
                                         is PlaylistItem -> {
-                                            AppState.fetchPlaylistData(item.id, item.thumbnail)
+                                            PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
                                         }
 
                                         is PodcastItem -> {}
@@ -437,7 +438,7 @@ fun YTGridItem(
                     subtitle
                         .getStringAnnotations("ALBUM", offset, offset)
                         .firstOrNull()
-                        ?.let { AppState.fetchAlbumData(it.item) }
+                        ?.let { PlaylistAlbumState.fetchAlbumData(it.item) }
                 },
             )
 
@@ -518,8 +519,8 @@ fun YTListItem(
     val finalOnClick = {
         when (item) {
             is ArtistItem -> ArtistState.fetchArtistData(item.id)
-            is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
-            is AlbumItem -> AppState.fetchAlbumData(item.id)
+            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
             else -> onClick()
         }
     }
@@ -589,7 +590,7 @@ fun YTListItem(
                             onClick = {
                                 when (item) {
                                     is SongItem -> AppState.playTrack(item)
-                                    is AlbumItem -> AppState.playAlbum(item.id)
+                                    is AlbumItem -> PlaylistAlbumState.playAlbum(item.id)
                                 }
                             },
                             shape = CircleShape,
@@ -704,7 +705,7 @@ fun YTListItem(
                         subtitle
                             .getStringAnnotations("ALBUM", offset, offset)
                             .firstOrNull()
-                            ?.let { AppState.fetchAlbumData(it.item) }
+                            ?.let { PlaylistAlbumState.fetchAlbumData(it.item) }
                     },
                 )
 
@@ -797,8 +798,8 @@ fun SpeedDialGridItem(
     val finalOnClick = {
         when (item) {
             is ArtistItem -> ArtistState.fetchArtistData(item.id)
-            is PlaylistItem -> AppState.fetchPlaylistData(item.id, item.thumbnail)
-            is AlbumItem -> AppState.fetchAlbumData(item.id)
+            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
+            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
             else -> onClick()
         }
     }

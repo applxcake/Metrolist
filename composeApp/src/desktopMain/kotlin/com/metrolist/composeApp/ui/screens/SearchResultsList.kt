@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
@@ -99,11 +100,11 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                         if (item is SongItem) {
                                             AppState.playTrack(item, sectionSongs)
                                         } else if (item is AlbumItem) {
-                                            AppState.fetchAlbumData(item.id)
+                                            PlaylistAlbumState.fetchAlbumData(item.id)
                                         } else if (item is ArtistItem) {
                                             ArtistState.fetchArtistData(item.id)
                                         } else if (item is PlaylistItem) {
-                                            AppState.fetchPlaylistData(item.id)
+                                            PlaylistAlbumState.fetchPlaylistData(item.id)
                                         }
                                     }
                                 }
@@ -135,11 +136,11 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                     if (item is SongItem) {
                                         AppState.playTrack(item, sectionSongs)
                                     } else if (item is AlbumItem) {
-                                        AppState.fetchAlbumData(item.id)
+                                        PlaylistAlbumState.fetchAlbumData(item.id)
                                     } else if (item is ArtistItem) {
                                         ArtistState.fetchArtistData(item.id)
                                     } else if (item is PlaylistItem) {
-                                        AppState.fetchPlaylistData(item.id)
+                                        PlaylistAlbumState.fetchPlaylistData(item.id)
                                     }
                                 }
                             }

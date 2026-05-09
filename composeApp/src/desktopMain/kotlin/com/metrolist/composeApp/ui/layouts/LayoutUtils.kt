@@ -6,6 +6,7 @@
 package com.metrolist.composeApp.ui.layouts
 
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -77,8 +78,8 @@ object LayoutUtils {
             UiState.showIntegrations,
             AppState.selectedLocalPlaylist,
             ArtistState.selectedArtistId,
-            AppState.selectedPlaylistId,
-            AppState.selectedAlbumId,
+            PlaylistAlbumState.selectedPlaylistId,
+            PlaylistAlbumState.selectedAlbumId,
             AppState.searchSummaryPage,
             AppState.searchResultPage,
             visibleItems,
@@ -94,9 +95,9 @@ object LayoutUtils {
 
                     ArtistState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
 
-                    AppState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
+                    PlaylistAlbumState.selectedPlaylistId != null -> LayoutConstants.PageKeys.PLAYLIST
 
-                    AppState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
+                    PlaylistAlbumState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
 
                     searchText.isNotEmpty() || AppState.searchSummaryPage != null ||
                         AppState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
@@ -152,8 +153,8 @@ object LayoutUtils {
         UiState.showIntegrations = false
         AppState.selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
-        AppState.selectedPlaylistIdSetter = null
-        AppState.selectedAlbumIdSetter = null
+        PlaylistAlbumState.selectedPlaylistIdSetter = null
+        PlaylistAlbumState.selectedAlbumIdSetter = null
         AppState.searchSummaryPageSetter = null
         AppState.searchResultPageSetter = null
         clearSearch()

@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.composeApp.state.ArtistState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.YTGridItem
@@ -506,11 +507,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 }
 
                                                 is AlbumItem -> {
-                                                    AppState.fetchAlbumData(item.id)
+                                                    PlaylistAlbumState.fetchAlbumData(item.id)
                                                 }
 
                                                 is PlaylistItem -> {
-                                                    AppState.fetchPlaylistData(item.id)
+                                                    PlaylistAlbumState.fetchPlaylistData(item.id)
                                                 }
 
                                                 else -> {}
@@ -706,11 +707,11 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
                             }
 
                             is AlbumItem -> {
-                                AppState.fetchAlbumData(item.id)
+                                PlaylistAlbumState.fetchAlbumData(item.id)
                             }
 
                             is PlaylistItem -> {
-                                AppState.fetchPlaylistData(item.id)
+                                PlaylistAlbumState.fetchPlaylistData(item.id)
                             }
 
                             else -> {}

@@ -10,6 +10,7 @@ package com.metrolist.composeApp.ui.components
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
+import com.metrolist.composeApp.state.SettingsState
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -160,7 +161,7 @@ fun WindowScope.CustomTitleBar(
     )
 
     WindowDraggableArea {
-        val frosted = AppState.useFrostedGlassChrome
+        val frosted = SettingsState.useFrostedGlassChrome
         val topColor = colorScheme.surface.copy(alpha = 0.88f)
         val midColor = colorScheme.surface.copy(alpha = 0.78f)
         val bgColor =
@@ -756,12 +757,12 @@ private fun AccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = AppState.useLoginForBrowse,
-                                onCheckedChange = { if (AppState.isSignedIn) AppState.toggleUseLoginForBrowse(it) },
+                                checked = SettingsState.useLoginForBrowse,
+                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.toggleUseLoginForBrowse(it) },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (AppState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -788,12 +789,12 @@ private fun AccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = AppState.ytmSync,
-                                onCheckedChange = { if (AppState.isSignedIn) AppState.toggleYtmSync(it) },
+                                checked = SettingsState.ytmSync,
+                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.toggleYtmSync(it) },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (AppState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )

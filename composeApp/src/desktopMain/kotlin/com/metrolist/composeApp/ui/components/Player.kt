@@ -9,6 +9,7 @@ package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.composeApp.state.SettingsState
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -1189,7 +1190,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             AppState.seekTo(dragValue)
                             isDragging = false
                         },
-                        style = AppState.sliderStyleState,
+                        style = SettingsState.sliderStyleState,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
@@ -1369,7 +1370,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                     // Play/Pause - pill button with weight animation
                     val playButtonShape =
-                        if (AppState.useRoundedRectPlayButton) {
+                        if (SettingsState.useRoundedRectPlayButton) {
                             RoundedCornerShape(16.dp)
                         } else {
                             RoundedCornerShape(28.dp)
