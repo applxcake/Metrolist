@@ -50,8 +50,13 @@ class MusicQueue {
     }
 
     fun addToQueue(songs: List<SongItem>) {
-        _items.value = _items.value + songs
-        if (originalItems.isNotEmpty()) originalItems = originalItems + songs
+        // Filter out songs that are already in the queue to avoid duplicates
+        val existingIds = _items.value.map { it.id }.toSet()
+        val newSongs = songs.filter { it.id !in existingIds }
+        if (newSongs.isNotEmpty()) {
+            _items.value = _items.value + newSongs
+            if (originalItems.isNotEmpty()) originalItems = originalItems + newSongs
+        }
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
