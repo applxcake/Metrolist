@@ -218,7 +218,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             if (artistInfo?.subscribers != null) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = artistInfo.subscribers!!,
+                                    text = "${artistInfo.subscribers!!} subscribers",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
