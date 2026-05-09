@@ -139,20 +139,17 @@ Issue id: LocalContextGetResourceValueCall
 If you want to make a preference when it's needed, you can edit PreferenceKeys.kt and add a preference, something like this:
 ```kotlin
 // this is an example of the key being defined
-val dynamicThemeKey = booleanPreferencesKey("dynamicTheme")
+var visitorData by preference("")
 ```
 
-Then, on Preferences.kt in the same directory, you may put your preference on the Preferences class as a `MutableState<type of preferences key>` and then add the following code to the getPreferences function, which should look something like this:
+Then you can use it anywhere else including on viewmodels, like this:
 ```kotlin
-// this is an example of rememberPreference being used
-rememberPreference(DynamicThemeKey, true)
+Settings.shared.visitorData
 ```
 
 You may then access the Preferences using `getPreferences()` on a file, then you can use the preference however you want it.
 This example shows a preference being used as well as it being used on a switch.
 ```kotlin
-    val prefs = getPreferences()
-
     SettingsSubScreen(
         title = "Storage",
         onNavigateBack = onNavigateBack
@@ -165,12 +162,12 @@ This example shows a preference being used as well as it being used on a switch.
                     description = { Text("Cache songs locally for faster playback and offline use") },
                     trailingContent = {
                         Switch(
-                            // Use prefs.<insert preference name>.value in order to access it.
-                            checked = prefs.enableSongCache.value,
-                            onCheckedChange = { prefs.enableSongCache.value = it }
+                            // Use Settings.shared.<insert preference name> in order to access it.
+                            checked = Settings.shared.enableSongCache,
+                            onCheckedChange = { Settings.shared.enableSongCache = it }
                         )
                     },
-                    onClick = { prefs.enableSongCache.value = !prefs.enableSongCache.value }
+                    onClick = { Settings.shared.enableSongCache = !Settings.shared.enableSongCache }
                 ),
             )
         )

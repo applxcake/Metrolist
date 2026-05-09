@@ -317,6 +317,10 @@ Rebranded distributions that closely mirror Metrolist’s codebase are discourag
       <td><a href="https://github.com/aleksey-saenko/MusicRecognizer"><strong>MusicRecognizer</strong></a></td>
       <td>Music recognition feature & Shazam API integration</td>
     </tr>
+    <tr>
+      <td><a href="https://github.com/russhwolf/multiplatform-settings"><strong>multiplatform-settings</strong></a></td>
+      <td>Settings API, code also used from <a href="https://github.com/paigely/Navic">Navic</a> and the <a href="https://github.com/zt64/tau">tau file manager</a></td>
+    </tr>
   </tbody>
 </table>
 
