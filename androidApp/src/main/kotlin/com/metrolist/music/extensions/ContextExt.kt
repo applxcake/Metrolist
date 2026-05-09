@@ -8,10 +8,7 @@ package com.metrolist.music.extensions
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.metrolist.android.constants.InnerTubeCookieKey
-import com.metrolist.music.constants.YtmSyncKey
-import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.get
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.runBlocking
 
 private fun parseCookieString(cookie: String): Map<String, String> =
@@ -22,14 +19,11 @@ private fun parseCookieString(cookie: String): Map<String, String> =
             if (parts.size == 2) parts[0] to parts[1] else null
         }.toMap()
 
-fun Context.isSyncEnabled(): Boolean =
-    runBlocking {
-        dataStore.get(YtmSyncKey, true) && isUserLoggedIn()
-    }
+fun Context.isSyncEnabled(): Boolean = Settings.shared.syncHistoryToYouTube && isUserLoggedIn()
 
 fun Context.isUserLoggedIn(): Boolean =
     runBlocking {
-        val cookie = dataStore[InnerTubeCookieKey] ?: ""
+        val cookie = Settings.shared.innerTubeCookie
         "SAPISID" in parseCookieString(cookie) && isInternetConnected()
     }
 

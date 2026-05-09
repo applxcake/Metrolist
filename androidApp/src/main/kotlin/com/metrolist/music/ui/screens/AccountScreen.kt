@@ -77,11 +77,11 @@ fun AccountScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
 
-    val accountName by authManager.accountName.collectAsState(initial = "")
-    val accountEmail by authManager.accountEmail.collectAsState(initial = "")
-    val accountChannelHandle by authManager.accountChannelHandle.collectAsState(initial = "")
-    val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
-    val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
+    val accountName = authManager.accountName
+    val accountEmail = authManager.accountEmail
+    val accountChannelHandle = authManager.accountChannelHandle
+    val accountThumbnail = authManager.accountThumbnail
+    val isLoggedIn = authManager.isLoggedIn
 
     Scaffold(
         topBar = {

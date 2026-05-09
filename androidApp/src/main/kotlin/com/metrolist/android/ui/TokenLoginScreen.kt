@@ -150,9 +150,9 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        val savedCookie = authManager.innerTubeCookie.first()
-        var savedVisitorData = authManager.visitorData.first()
-        val savedDataSyncId = authManager.dataSyncId.first()
+        val savedCookie = authManager.innerTubeCookie
+        var savedVisitorData = authManager.visitorData
+        val savedDataSyncId = authManager.dataSyncId
 
         // Ensure visitor data exists - generate if missing
         if (savedVisitorData.isBlank()) {

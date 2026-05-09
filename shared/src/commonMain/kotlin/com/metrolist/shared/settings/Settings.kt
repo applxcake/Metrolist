@@ -4,19 +4,26 @@
 
 package com.metrolist.shared.settings
 
-import android.os.Build
 import com.russhwolf.settings.Settings as KmpSettings
 
 class Settings(
     settings: KmpSettings
 ) : BasePreferenceManager(settings) {
+    var visitorData by preference("")
+    var dataSyncId by preference("")
+    var accountName by preference("")
+    var accountEmail by preference("")
+    var accountChannelHandle by preference("")
+    var accountThumbnail by preference("")
+    var useLoginForBrowse by preference(false)
+
     var contentLanguage by preference("en")
     var contentCountry by preference("US")
     var hideExplicit by preference(false)
     var hideVideoSongs by preference(false)
     var randomizeHomeOrder by preference(false)
     var enableHighRefreshRate by preference(false)
-    var dynamicTheme by preference(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    var dynamicTheme by preference(false)
     var pureBlack by preference(false)
     var pureBlackMiniPlayer by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")

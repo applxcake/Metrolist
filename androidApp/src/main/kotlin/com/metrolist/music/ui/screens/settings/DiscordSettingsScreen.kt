@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.metrolist.music.R
-import com.metrolist.music.constants.enableDiscordIntegration
 import com.metrolist.music.discord.DiscordLoginDialog
 import com.metrolist.music.discord.DiscordTokenManager
 import com.metrolist.music.discord.DiscordUser

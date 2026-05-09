@@ -57,6 +57,8 @@ import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.ui.component.rememberSettingsIconTones
+import io.ktor.util.collections.getValue
+import io.ktor.utils.io.InternalAPI
 
 @Composable
 fun AccountPanel(
@@ -72,8 +74,8 @@ fun AccountPanel(
 ) {
     val context = LocalContext.current
     val authManager = remember(context) { AuthManager(context) }
-    val accountName by authManager.accountName.collectAsState(initial = "")
-    val accountImageUrl by authManager.accountThumbnail.collectAsState(initial = "")
+    val accountName = authManager.accountName
+    val accountImageUrl = authManager.accountThumbnail
     val coroutineScope = rememberCoroutineScope()
     val iconTones = rememberSettingsIconTones()
 

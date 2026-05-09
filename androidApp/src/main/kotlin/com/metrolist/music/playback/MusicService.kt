@@ -21,7 +21,6 @@ import com.metrolist.android.MainActivity
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
 import com.metrolist.music.discord.DiscordTokenManager
-import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.model.SongItem
@@ -44,7 +43,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -313,17 +311,10 @@ class MusicService :
         discordPreferenceJob?.cancel()
         discordPreferenceJob =
             discordScope.launch {
-                dataStore.data
-                    .filterNotNull()
-                    .map { Settings.shared.enableDiscordIntegration }
-                    .distinctUntilChanged()
-                    .collectLatest { enabled ->
-                        if (enabled && discordClient == null) {
-                            waitForTokenAndConnect()
-                        } else if (!enabled) {
-                            disconnectDiscordClient()
-                        }
-                    }
+                when {
+                    Settings.shared.enableDiscordIntegration -> waitForTokenAndConnect()
+                    else -> disconnectDiscordClient()
+                }
             }
     }
 
@@ -737,13 +728,13 @@ class MusicService :
 
         if (totalPlayTime <= 0L) return
 
-        val historyDurationMs = Settings.shared.historyDuration.times(1000f) ?: 30000f
+        val historyDurationMs = Settings.shared.historyDuration.times(1000f)
         if (totalPlayTime < historyDurationMs) return
 
         val pauseHistory = Settings.shared.pauseListenHistory
         if (pauseHistory) return
 
-        val syncToYouTube = Settings.shared.syncHistoryToYouTube ?: false
+        val syncToYouTube = Settings.shared.syncHistoryToYouTube
 
         serviceScope.launch(Dispatchers.IO) {
             try {

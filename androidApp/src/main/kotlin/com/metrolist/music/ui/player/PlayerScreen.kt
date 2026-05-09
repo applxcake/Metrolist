@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -107,6 +108,7 @@ import com.metrolist.music.ui.component.rememberBottomSheetState
 import com.metrolist.music.ui.components.lyrics.LyricsView
 import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.viewmodels.PlayerViewModel
+import com.metrolist.shared.settings.Settings
 import org.koin.compose.viewmodel.koinViewModel
 
 enum class PlayerBackgroundStyle {
@@ -179,10 +181,6 @@ fun PlayerScreen(
         if (!isDraggingSlider) sliderValue = progress
     }
 
-    val prefs =
-        com.metrolist.music.constants
-            .getPreferences()
-
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(currentSong?.id, isLyricsVisible) {
@@ -195,8 +193,8 @@ fun PlayerScreen(
                     artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
                     duration = currentSong.duration,
                     album = currentSong.album,
-                    providerOrder = prefs.lyricsProviderOrder.value,
-                    enabledProviders = prefs.lyricsEnabledProviders.value,
+                    providerOrder = Settings.shared.lyricsProviderOrder,
+                    enabledProviders = Settings.shared.lyricsEnabledProviders,
                 )
             }
         }
@@ -678,7 +676,7 @@ private fun BottomControlButtons(
                         ),
                 ) {
                     Icon(
-                        Icons.Rounded.QueueMusic,
+                        Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = "Queue",
                         modifier = Modifier.size(20.dp),
                     )

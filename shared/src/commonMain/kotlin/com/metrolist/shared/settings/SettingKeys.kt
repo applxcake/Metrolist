@@ -5,10 +5,7 @@
 
 package com.metrolist.shared.settings
 
-/**
- * Shared setting keys and defaults
- * These can be used by both desktop and Android platforms
- */
+/* TODO: migrate this to use new settings api */
 object SettingKeys {
     // Player & Layout Settings
     const val FLOATING_PLAYER = "FLOATING_PLAYER"

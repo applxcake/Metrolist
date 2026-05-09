@@ -46,7 +46,6 @@ import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.NavigationBarHeight
-import com.metrolist.music.constants.getPreferences
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.component.BottomSheet
 import com.metrolist.music.ui.component.dismissedAnchor
@@ -69,6 +68,7 @@ import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -81,10 +81,9 @@ fun MetrolistApp() {
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager(context) }
-    val prefs = getPreferences()
 
-    val pureBlack by prefs.pureBlack
-    val dynamicThemeEnabled by prefs.dynamicTheme
+    val pureBlack = Settings.shared.pureBlack
+    val dynamicThemeEnabled = Settings.shared.dynamicTheme
 
     LaunchedEffect(Unit) {
         authManager.restoreSession()
@@ -92,12 +91,12 @@ fun MetrolistApp() {
 
     GlobalYouTube.updateLocale(
         YouTubeLocale(
-            gl = prefs.contentCountry.value,
-            hl = prefs.contentLanguage.value,
+            gl = Settings.shared.contentCountry,
+            hl = Settings.shared.contentLanguage,
         ),
     )
 
-    GlobalYouTube.updateCookie(prefs.innerTubeCookie.value)
+    GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
 
     var hasExtractedThemeColor by remember { mutableStateOf(false) }
 
@@ -129,7 +128,7 @@ fun MetrolistApp() {
 
         val playerConnection = playbackViewModel.playerConnection
 
-        val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
+        val isLoggedIn = authManager.isLoggedIn
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
@@ -375,7 +374,7 @@ fun getEntryProvider(
         }
 
         entry<Screen.Account>(metadata = navTabMetadata) {
-            val isLoggedIn by authManager.isLoggedIn.collectAsState(initial = false)
+            val isLoggedIn = authManager.isLoggedIn
             AccountPanel(
                 isLoggedIn = isLoggedIn,
                 onDismiss = { navigator.goBack() },

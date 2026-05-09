@@ -95,8 +95,8 @@ fun HomeScreen(
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val authManager = AuthManager(LocalContext.current)
-    val accountName by authManager.accountName.collectAsState(initial = "")
-    val accountThumbnail by authManager.accountThumbnail.collectAsState(initial = "")
+    val accountName = authManager.accountName
+    val accountThumbnail = authManager.accountThumbnail
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -105,7 +105,7 @@ fun HomeScreen(
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val isLoggedIn = AuthManager(LocalContext.current).isLoggedIn.collectAsState(false).value
+    val isLoggedIn = AuthManager(LocalContext.current).isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
 
     val greeting =

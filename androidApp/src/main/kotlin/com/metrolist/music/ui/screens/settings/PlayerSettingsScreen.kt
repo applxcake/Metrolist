@@ -8,7 +8,6 @@ package com.metrolist.music.ui.screens.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.music.R
-import com.metrolist.music.constants.AudioQuality
 import com.metrolist.shared.settings.Settings
 
 enum class AudioQuality {

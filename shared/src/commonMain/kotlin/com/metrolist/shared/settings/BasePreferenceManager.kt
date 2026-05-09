@@ -1,4 +1,4 @@
-// Taken from https://github.com/paigely/Navic/blob/master/composeApp/src/commonMain/kotlin/paige/navic/data/models/settings/BasePreferenceManager.kt
+// Adapted from https://github.com/paigely/Navic/blob/master/composeApp/src/commonMain/kotlin/paige/navic/data/models/settings/BasePreferenceManager.kt
 // Copyright 2026 paige and contributors
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -7,6 +7,7 @@ package com.metrolist.shared.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
 import kotlin.enums.enumEntries
@@ -22,7 +23,7 @@ private typealias Setter<T> = (key: String, newValue: T) -> Unit
  */
 @Suppress("SameParameterValue", "MemberVisibilityCanBePrivate", "unused")
 abstract class BasePreferenceManager(
-    protected val settings: com.russhwolf.settings.Settings
+    protected val settings: Settings
 ) {
     protected fun preference(
         key: String?,
@@ -146,7 +147,7 @@ abstract class BasePreferenceManager(
 }
 
 @PublishedApi
-internal inline fun <reified E : Enum<E>> com.russhwolf.settings.Settings.getEnum(
+internal inline fun <reified E : Enum<E>> Settings.getEnum(
     key: String,
     defaultValue: E
 ): E {
@@ -154,7 +155,7 @@ internal inline fun <reified E : Enum<E>> com.russhwolf.settings.Settings.getEnu
 }
 
 @PublishedApi
-internal inline fun <reified E : Enum<E>> com.russhwolf.settings.Settings.putEnum(
+internal inline fun <reified E : Enum<E>> Settings.putEnum(
     key: String,
     value: E
 ) {
