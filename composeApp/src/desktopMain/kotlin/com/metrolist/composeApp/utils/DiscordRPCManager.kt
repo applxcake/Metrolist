@@ -138,7 +138,7 @@ object DiscordRPCManager {
                     .largeImageText(albumName ?: song.title)
                     .activityType(actType)
 
-            if (firstArtist != null) {
+            if (firstArtist != null && DiscordRpcState.discordRpcShowArtistIcon) {
                 val artistIconUrl = artistIconOverride ?: firstArtist.thumbnail
                 if (isPlaying) {
                     if (artistIconUrl != null) {

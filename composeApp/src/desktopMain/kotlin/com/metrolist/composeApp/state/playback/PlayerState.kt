@@ -156,11 +156,16 @@ import kotlinx.serialization.json.Json
                                     else -> null
                                 }
 
-                            DiscordRpcState.cachedArtistIcon = icon ?: when (ArtistState.artistIconSource) {
-                                ArtistSource.YOUTUBE -> existingThumb
-
-                                // Only fallback to YouTube thumbnail if YouTube is the selected source
-                                else -> null // For non-YouTube sources, don't fallback to YouTube thumbnail
+                            val artistIconUrl = (icon ?: existingThumb)?.let { url ->
+                                // Remove YouTube's image parameters (=w...) for Discord compatibility
+                                val idx = url.indexOf("=w")
+                                if (idx != -1) url.substring(0, idx) else url
+                            }
+                            DiscordRpcState.cachedArtistIcon = artistIconUrl
+                            if (DiscordRpcState.cachedArtistIcon != null) {
+                                println("Discord RPC artist icon set: ${DiscordRpcState.cachedArtistIcon}")
+                            } else {
+                                println("Discord RPC artist icon is null for artist: ${firstArtist.name}")
                             }
                             DiscordRpcState.updateDiscordRpc()
                         }
