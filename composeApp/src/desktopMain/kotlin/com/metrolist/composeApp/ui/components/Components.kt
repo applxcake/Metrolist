@@ -207,9 +207,35 @@ fun AsyncImage(
         isLoading = true
         withContext(Dispatchers.IO) {
             try {
-                val connection = URI(url).toURL().openConnection()
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0")
-                val bytes = connection.getInputStream().readAllBytes()
+                fun fetchBytes(requestUrl: String): ByteArray {
+                    val conn = URI(requestUrl).toURL().openConnection() as java.net.HttpURLConnection
+                    try {
+                        conn.instanceFollowRedirects = true
+                        conn.requestMethod = "GET"
+                        conn.connectTimeout = 10_000
+                        conn.readTimeout = 10_000
+                        conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                        conn.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                        conn.setRequestProperty("Referer", "https://www.youtube.com/")
+                        conn.connect()
+                        val code = conn.responseCode
+                        if (code >= 400) throw java.io.IOException("HTTP $code")
+                        return conn.inputStream.readAllBytes()
+                    } finally {
+                        try { conn.disconnect() } catch (_: Exception) {}
+                    }
+                }
+
+                val bytes = try {
+                    fetchBytes(url)
+                } catch (e: Exception) {
+                    val idx = url.indexOf("=w")
+                    if (idx != -1) {
+                        val alt = url.substring(0, idx)
+                        try { fetchBytes(alt) } catch (_: Exception) { throw e }
+                    } else throw e
+                }
+
                 val skiaImage = SkiaImage.makeFromEncoded(bytes)
                 val loaded = skiaImage.toComposeImageBitmap()
                 bitmap = loaded
