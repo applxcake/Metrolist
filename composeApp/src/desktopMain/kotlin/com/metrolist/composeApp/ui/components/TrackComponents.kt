@@ -82,7 +82,7 @@ import com.metrolist.composeApp.constants.ListItemHeight
 import com.metrolist.composeApp.constants.ListThumbnailSize
 import com.metrolist.composeApp.constants.ThumbnailCornerRadius
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.ui.theme.MetrolistShareIcon
+import androidx.compose.material.icons.filled.Share
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -311,7 +311,7 @@ fun YTGridItem(
                                     onClick = { },
                                     modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(MetrolistShareIcon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(
                                     onClick = { showContextMenu = true },

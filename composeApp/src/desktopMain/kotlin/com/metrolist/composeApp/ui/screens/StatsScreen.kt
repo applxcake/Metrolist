@@ -40,7 +40,8 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.ChipsRow
-import com.metrolist.composeApp.ui.theme.MetrolistStatsIcon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import com.metrolist.composeApp.utils.ArtistStat
 import com.metrolist.composeApp.utils.HistoryRepository
 import com.metrolist.composeApp.utils.HistoryStat
@@ -91,7 +92,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            MetrolistStatsIcon,
+                            Icons.Default.BarChart,
                             null,
                             modifier = Modifier.size(64.dp),
                             tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),

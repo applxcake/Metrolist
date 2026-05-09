@@ -149,11 +149,11 @@ import com.metrolist.composeApp.constants.BottomPlayerHeight
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.ui.theme.MetrolistShareIcon
-import com.metrolist.composeApp.ui.theme.MetrolistVolumeDownIcon
-import com.metrolist.composeApp.ui.theme.MetrolistVolumeMuteIcon
-import com.metrolist.composeApp.ui.theme.MetrolistVolumeOffIcon
-import com.metrolist.composeApp.ui.theme.MetrolistVolumeUpIcon
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VolumeDown
+import androidx.compose.material.icons.filled.VolumeMute
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import com.metrolist.composeApp.ui.theme.toHsv
 import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -1487,17 +1487,17 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                             if (PlayerState.volume >
                                                 0.66f
                                             ) {
-                                                MetrolistVolumeUpIcon
+                                                Icons.Default.VolumeUp
                                             } else if (PlayerState.volume >
                                                 0.33f
                                             ) {
-                                                MetrolistVolumeDownIcon
+                                                Icons.Default.VolumeDown
                                             } else if (PlayerState.volume >
                                                 0f
                                             ) {
-                                                MetrolistVolumeMuteIcon
+                                                Icons.Default.VolumeMute
                                             } else {
-                                                MetrolistVolumeOffIcon
+                                                Icons.Default.VolumeOff
                                             },
                                             contentDescription = "Volume",
                                             tint = if (isVolumeHovered) colorScheme.primary else colorScheme.onSurfaceVariant,
