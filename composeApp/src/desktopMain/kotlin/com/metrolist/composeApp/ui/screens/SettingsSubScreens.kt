@@ -98,7 +98,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                                 androidx.compose.ui.graphics
                                     .Color(color),
                                 CircleShape,
-                            ).clickable { Settings.shared.updateThemeColor(color) }
+                            ).clickable { Settings.shared.selectedThemeColor = color }
                             .then(
                                 if (isSelected) {
                                     Modifier.border(3.dp, colorScheme.primary, CircleShape)
@@ -141,7 +141,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                     customColor = newValue
                     try {
                         val colorInt = java.lang.Long.parseLong(newValue.removePrefix("#"), 16)
-                        Settings.shared.updateThemeColor(colorInt)
+                        Settings.shared.selectedThemeColor = colorInt
                     } catch (_: Exception) {
                     }
                 },

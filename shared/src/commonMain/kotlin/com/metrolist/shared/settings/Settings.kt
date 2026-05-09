@@ -21,13 +21,10 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var accountChannelHandle by preference("")
     var accountThumbnail by preference("")
     var useLoginForBrowse by preference(false)
-    var cookies by preference("")
-    var pfpUrl by preference("")
 
     // --- Localization & Content ---
     var contentLanguage by preference("en")
     var contentCountry by preference("US")
-    var appLanguage by preference("SYSTEM_DEFAULT")
     var hideExplicit by preference(false)
     var hideVideoSongs by preference(false)
     var randomizeHomeOrder by preference(false)
@@ -50,14 +47,12 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)
     var newPlayerDesign by preference(true)
-    var newMiniPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
     var miniplayerNightMode by preference(false)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.BLURRED_ARTWORK)
     var sliderStyle by preference(SliderStyle.DEFAULT)
-    var squigglySlider by preference(false)
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)
     var cropAlbumArt by preference(false)
@@ -68,7 +63,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var persistentSideDrawer by preference(false)
     var slimNavBar by preference(false)
 
-    // --- Playback Engine ---
+    // --- Playback ---
     var audioQuality by preference("AUTO")
     var audioNormalization by preference(false)
     var loudnessLevel by preference("BALANCED")
@@ -189,7 +184,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
 
     // --- Complex Logic & Helpers ---
-
     var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
 
@@ -221,19 +215,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
             ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
             ThemeMode.AUTO -> systemInDarkTheme
         }
-
-    fun togglePureBlack(enabled: Boolean) {
-        pureBlack = enabled
-        if (enabled) {
-            themeMode = ThemeMode.PURE_BLACK
-        } else if (themeMode == ThemeMode.PURE_BLACK) {
-            themeMode = ThemeMode.DARK
-        }
-    }
-
-    fun updateThemeColor(color: Long) {
-        selectedThemeColor = color
-    }
 
     fun applyAutoNightMode(isBright: Boolean, r: Float, g: Float, b: Float) {
         autoNightModeIsBright = isBright

@@ -290,7 +290,7 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                     onClick = {
                         Settings.shared.themeMode = ThemeMode.DARK
-                        Settings.shared.togglePureBlack(false)
+                        Settings.shared.pureBlack = false
                     },
                 )
                 ThemeModeButton(
@@ -299,7 +299,7 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                     onClick = {
                         Settings.shared.themeMode = ThemeMode.DARK
-                        Settings.shared.togglePureBlack(true)
+                        Settings.shared.pureBlack = true
                     },
                 )
             }

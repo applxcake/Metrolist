@@ -13,12 +13,11 @@ import kotlin.enums.enumEntries
 import kotlin.reflect.KProperty
 
 abstract class BasePreferenceManager(val settings: Settings) {
-
     protected class PreferenceDelegate<T>(
         private val settings: Settings,
         private val key: String,
-        private val defaultValue: T,
-        private val getter: Settings.(String, T) -> T,
+        defaultValue: T,
+        getter: Settings.(String, T) -> T,
         private val setter: Settings.(String, T) -> Unit
     ) {
         private val state = mutableStateOf(settings.getter(key, defaultValue))
