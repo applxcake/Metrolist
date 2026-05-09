@@ -38,14 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.metrolist.music.R
-import com.metrolist.music.constants.Preferences
-import com.metrolist.music.constants.getPreferences
+import com.metrolist.shared.settings.Settings
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
-    val prefs = getPreferences()
     var showPriorityDialog by remember { mutableStateOf(false) }
 
     val allProviders =
@@ -55,8 +53,8 @@ fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
         }
 
     val enabledProviders =
-        remember(prefs.lyricsEnabledProviders.value) {
-            prefs.lyricsEnabledProviders.value
+        remember(Settings.shared.lyricsEnabledProviders) {
+            Settings.shared.lyricsEnabledProviders
                 .split(",")
                 .filter { it.isNotBlank() }
                 .toSet()
@@ -64,7 +62,6 @@ fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
 
     if (showPriorityDialog) {
         LyricsProviderPriorityDialog(
-            prefs = prefs,
             onDismiss = { showPriorityDialog = false },
         )
     }
@@ -89,7 +86,7 @@ fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
                                 } else {
                                     enabledProviders - providerName
                                 }
-                            prefs.lyricsEnabledProviders.value = newEnabled.joinToString(",")
+                            Settings.shared.lyricsEnabledProviders = newEnabled.joinToString(",")
                         },
                     )
                 }
@@ -125,8 +122,8 @@ fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
                 listOf(
                     SwitchSettingsItem(
                         title = stringResource(R.string.lyrics_show_source),
-                        checked = prefs.showLyrics.value,
-                        onCheckedChange = { prefs.showLyrics.value = it },
+                        checked = Settings.shared.showLyrics,
+                        onCheckedChange = { Settings.shared.showLyrics = it },
                     ),
                 ),
         )
@@ -135,12 +132,11 @@ fun LyricsSettingsScreen(onNavigateBack: () -> Unit) {
 
 @Composable
 private fun LyricsProviderPriorityDialog(
-    prefs: Preferences,
     onDismiss: () -> Unit,
 ) {
     val providerOrder =
-        remember(prefs.lyricsProviderOrder.value) {
-            prefs.lyricsProviderOrder.value
+        remember(Settings.shared.lyricsProviderOrder) {
+            Settings.shared.lyricsProviderOrder
                 .split(",")
                 .filter { it.isNotBlank() }
         }
@@ -213,7 +209,7 @@ private fun LyricsProviderPriorityDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    prefs.lyricsProviderOrder.value = localOrder.joinToString(",")
+                    Settings.shared.lyricsProviderOrder = localOrder.joinToString(",")
                     onDismiss()
                 },
             ) {

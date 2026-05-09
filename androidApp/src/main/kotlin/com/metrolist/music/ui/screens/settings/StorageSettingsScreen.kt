@@ -53,10 +53,8 @@ import coil3.annotation.DelicateCoilApi
 import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.metrolist.music.R
-import com.metrolist.music.constants.MaxImageCacheSizeKey
-import com.metrolist.music.constants.MaxSongCacheSizeKey
 import com.metrolist.music.ui.utils.formatFileSize
-import com.metrolist.music.utils.rememberPreference
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -69,9 +67,6 @@ import kotlin.math.roundToInt
 fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-
-    val maxImageCacheSize = rememberPreference(MaxImageCacheSizeKey, 512)
-    val maxSongCacheSize = rememberPreference(MaxSongCacheSizeKey, 1024)
 
     // Pre-compute strings for use in non-composable callbacks
     val songCacheTypeString = stringResource(R.string.song_cache).lowercase()
@@ -96,13 +91,13 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
     val totalCacheSize = songCacheSize + imageCacheSize + downloadSize
     val totalLimitBytes =
-        if (maxSongCacheSize.value == -1) {
+        if (Settings.shared.maxSongCacheSize == -1) {
             0L
         } else {
-            (maxSongCacheSize.value + maxImageCacheSize.value) * 1024 * 1024L
+            (Settings.shared.maxSongCacheSize + Settings.shared.maxImageCacheSize) * 1024 * 1024L
         }
     val totalLimitLabel =
-        if (maxSongCacheSize.value == -1) {
+        if (Settings.shared.maxSongCacheSize == -1) {
             stringResource(R.string.unlimited)
         } else {
             formatFileSize(totalLimitBytes)
@@ -131,8 +126,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
     val songCacheProgress by animateFloatAsState(
         targetValue =
-            if (maxSongCacheSize.value > 0 && songCacheSize > 0) {
-                (songCacheSize.toFloat() / (maxSongCacheSize.value * 1024 * 1024L)).coerceIn(0f, 1f)
+            if (Settings.shared.maxSongCacheSize > 0 && songCacheSize > 0) {
+                (songCacheSize.toFloat() / (Settings.shared.maxSongCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
             } else {
                 0f
             },
@@ -141,8 +136,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
     val imageCacheProgress by animateFloatAsState(
         targetValue =
-            if (maxImageCacheSize.value > 0 && imageCacheSize > 0) {
-                (imageCacheSize.toFloat() / (maxImageCacheSize.value * 1024 * 1024L)).coerceIn(0f, 1f)
+            if (Settings.shared.maxImageCacheSize > 0 && imageCacheSize > 0) {
+                (imageCacheSize.toFloat() / (Settings.shared.maxImageCacheSize * 1024 * 1024L)).coerceIn(0f, 1f)
             } else {
                 0f
             },
@@ -432,14 +427,14 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     CacheSliderCard(
                         title = stringResource(R.string.max_song_cache_size),
                         subtitle =
-                            when (maxSongCacheSize.value) {
+                            when (Settings.shared.maxSongCacheSize) {
                                 0 -> "${formatFileSize(songCacheSize)}/${stringResource(R.string.disable)}"
                                 -1 -> "${formatFileSize(songCacheSize)}/${stringResource(R.string.unlimited)}"
-                                else -> "${formatFileSize(songCacheSize)}/${formatFileSize(maxSongCacheSize.value * 1024 * 1024L)}"
+                                else -> "${formatFileSize(songCacheSize)}/${formatFileSize(Settings.shared.maxSongCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             songCacheValues
-                                .indexOf(maxSongCacheSize.value)
+                                .indexOf(Settings.shared.maxSongCacheSize)
                                 .toFloat()
                                 .coerceIn(0f, (songCacheValues.size - 1).toFloat()),
                         onValueChange = {
@@ -454,10 +449,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             if (newLimitInBytes < songCacheSize && newValue != -1) {
                                 cacheWarningUsage = songCacheSize
                                 cacheWarningType = songCacheTypeString
-                                onCacheWarningConfirm = { maxSongCacheSize.value = newValue }
+                                onCacheWarningConfirm = { Settings.shared.maxSongCacheSize = newValue }
                                 showCacheWarningDialog = true
                             } else {
-                                maxSongCacheSize.value = newValue
+                                Settings.shared.maxSongCacheSize = newValue
                             }
                         },
                         steps = songCacheValues.size - 1,
@@ -490,13 +485,13 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                     CacheSliderCard(
                         title = stringResource(R.string.max_image_cache_size),
                         subtitle =
-                            when (maxImageCacheSize.value) {
+                            when (Settings.shared.maxImageCacheSize) {
                                 0 -> "${formatFileSize(imageCacheSize)}/${stringResource(R.string.disable)}"
-                                else -> "${formatFileSize(imageCacheSize)}/${formatFileSize(maxImageCacheSize.value * 1024 * 1024L)}"
+                                else -> "${formatFileSize(imageCacheSize)}/${formatFileSize(Settings.shared.maxImageCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             imageCacheValues
-                                .indexOf(maxImageCacheSize.value)
+                                .indexOf(Settings.shared.maxImageCacheSize)
                                 .toFloat()
                                 .coerceIn(0f, (imageCacheValues.size - 1).toFloat()),
                         onValueChange = {
@@ -506,10 +501,10 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                             if (newLimitInBytes < imageCacheSize) {
                                 cacheWarningUsage = imageCacheSize
                                 cacheWarningType = imageCacheTypeString
-                                onCacheWarningConfirm = { maxImageCacheSize.value = newValue }
+                                onCacheWarningConfirm = { Settings.shared.maxImageCacheSize = newValue }
                                 showCacheWarningDialog = true
                             } else {
-                                maxImageCacheSize.value = newValue
+                                Settings.shared.maxImageCacheSize = newValue
                             }
                         },
                         steps = imageCacheValues.size - 1,

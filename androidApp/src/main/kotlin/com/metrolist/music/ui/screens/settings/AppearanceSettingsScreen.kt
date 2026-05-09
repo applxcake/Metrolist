@@ -10,17 +10,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.metrolist.music.R
-import com.metrolist.music.constants.DefaultLibraryChip
-import com.metrolist.music.constants.DefaultOpenTab
-import com.metrolist.music.constants.getPreferences
+import com.metrolist.shared.settings.Settings
+
+enum class DefaultOpenTab(
+    val displayName: String,
+) {
+    HOME("Home"),
+    SONGS("Songs"),
+    ARTISTS("Artists"),
+    ALBUMS("Albums"),
+    PLAYLISTS("Playlists"),
+}
+
+enum class DefaultLibraryChip(
+    val displayName: String,
+) {
+    LIBRARY("Library"),
+    LIKED("Liked"),
+    DOWNLOADED("Downloaded"),
+    CACHED("Cached"),
+}
 
 @Composable
 fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit = {},
 ) {
-    val prefs = getPreferences()
-
     SettingsSubScreen(
         title = stringResource(R.string.appearance_title),
         onNavigateBack = onNavigateBack,
@@ -36,13 +51,13 @@ fun AppearanceSettingsScreen(
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_enable_dynamic_icon),
-                        checked = prefs.enableDynamicIcon.value,
-                        onCheckedChange = { prefs.enableDynamicIcon.value = it },
+                        checked = Settings.shared.enableDynamicIcon,
+                        onCheckedChange = { Settings.shared.enableDynamicIcon = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.enable_dynamic_theme),
-                        checked = prefs.dynamicTheme.value,
-                        onCheckedChange = { prefs.dynamicTheme.value = it },
+                        checked = Settings.shared.dynamicTheme,
+                        onCheckedChange = { Settings.shared.dynamicTheme = it },
                         enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                         description =
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
@@ -60,8 +75,8 @@ fun AppearanceSettingsScreen(
                 listOf(
                     SwitchSettingsItem(
                         title = stringResource(R.string.use_google_sans),
-                        checked = prefs.useGoogleSans.value,
-                        onCheckedChange = { prefs.useGoogleSans.value = it },
+                        checked = Settings.shared.useGoogleSans,
+                        onCheckedChange = { Settings.shared.useGoogleSans = it },
                     ),
                 ),
         )
@@ -72,8 +87,8 @@ fun AppearanceSettingsScreen(
                 listOf(
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_pure_black_mini_player),
-                        checked = prefs.pureBlackMiniPlayer.value,
-                        onCheckedChange = { prefs.pureBlackMiniPlayer.value = it },
+                        checked = Settings.shared.pureBlackMiniPlayer,
+                        onCheckedChange = { Settings.shared.pureBlackMiniPlayer = it },
                     ),
                 ),
         )
@@ -89,21 +104,21 @@ fun AppearanceSettingsScreen(
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_hide_player_thumbnail),
-                        checked = prefs.hidePlayerThumbnail.value,
-                        onCheckedChange = { prefs.hidePlayerThumbnail.value = it },
+                        checked = Settings.shared.hidePlayerThumbnail,
+                        onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_enable_swipe_to_change_track),
-                        checked = prefs.swipeThumbnail.value,
-                        onCheckedChange = { prefs.swipeThumbnail.value = it },
+                        checked = Settings.shared.swipeThumbnail,
+                        onCheckedChange = { Settings.shared.swipeThumbnail = it },
                     ),
                     IntegerChooserSettingsItem(
                         title = stringResource(R.string.appearance_mini_player_swipe_sensitivity),
-                        value = prefs.swipeSensitivity.value.toInt(),
+                        value = Settings.shared.swipeSensitivity.toInt(),
                         valueRange = 0f..100f,
                         steps = 99,
                         isPercentage = true,
-                        onValueChange = { prefs.swipeSensitivity.value = it.toFloat() },
+                        onValueChange = { Settings.shared.swipeSensitivity = it.toFloat() },
                     ),
                 ),
         )
@@ -115,46 +130,46 @@ fun AppearanceSettingsScreen(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_default_open_tab),
                         options = DefaultOpenTab.entries,
-                        selectedOption = DefaultOpenTab.valueOf(prefs.defaultOpenTab.value),
+                        selectedOption = DefaultOpenTab.valueOf(Settings.shared.defaultOpenTab),
                         optionToString = { it.displayName },
-                        onOptionSelected = { prefs.defaultOpenTab.value = it.name },
+                        onOptionSelected = { Settings.shared.defaultOpenTab = it.name },
                     ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.appearance_change_default_library_chip),
                         options = DefaultLibraryChip.entries,
-                        selectedOption = DefaultLibraryChip.valueOf(prefs.defaultLibraryChip.value),
+                        selectedOption = DefaultLibraryChip.valueOf(Settings.shared.defaultLibraryChip),
                         optionToString = { it.displayName },
-                        onOptionSelected = { prefs.defaultLibraryChip.value = it.name },
+                        onOptionSelected = { Settings.shared.defaultLibraryChip = it.name },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_slim_bottom_nav),
                         description = stringResource(R.string.appearance_slim_bottom_nav_description),
-                        checked = prefs.slimNavBar.value,
-                        onCheckedChange = { prefs.slimNavBar.value = it },
+                        checked = Settings.shared.slimNavBar,
+                        onCheckedChange = { Settings.shared.slimNavBar = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_swipe_song_gesture),
                         description = stringResource(R.string.appearance_swipe_song_gesture_description),
-                        checked = prefs.swipeToSong.value,
-                        onCheckedChange = { prefs.swipeToSong.value = it },
+                        checked = Settings.shared.swipeToSong,
+                        onCheckedChange = { Settings.shared.swipeToSong = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_swipe_song_gesture_playlists),
                         description = stringResource(R.string.appearance_swipe_song_gesture_playlists_description),
-                        checked = prefs.swipeToRemoveSong.value,
-                        onCheckedChange = { prefs.swipeToRemoveSong.value = it },
+                        checked = Settings.shared.swipeToRemoveSong,
+                        onCheckedChange = { Settings.shared.swipeToRemoveSong = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_enable_high_refresh_rate),
                         description = stringResource(R.string.appearance_enable_high_refresh_rate_description),
-                        checked = prefs.enableHighRefreshRate.value,
-                        onCheckedChange = { prefs.enableHighRefreshRate.value = it },
+                        checked = Settings.shared.enableHighRefreshRate,
+                        onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
                     ),
                 ),
         )
         val visiblePlaylists =
-            remember(prefs.visibleAutoPlaylists.value) {
-                prefs.visibleAutoPlaylists.value
+            remember(Settings.shared.visibleAutoPlaylists) {
+                Settings.shared.visibleAutoPlaylists
                     .split(",")
                     .filter { it.isNotBlank() }
                     .toSet()
@@ -170,7 +185,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { isChecked ->
                             val updated =
                                 if (isChecked) visiblePlaylists + "liked" else visiblePlaylists - "liked"
-                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
                         },
                     ),
                     SwitchSettingsItem(
@@ -179,7 +194,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { isChecked ->
                             val updated =
                                 if (isChecked) visiblePlaylists + "downloaded" else visiblePlaylists - "downloaded"
-                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
                         },
                     ),
                     SwitchSettingsItem(
@@ -188,7 +203,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { isChecked ->
                             val updated =
                                 if (isChecked) visiblePlaylists + "top" else visiblePlaylists - "top"
-                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
                         },
                     ),
                     SwitchSettingsItem(
@@ -197,7 +212,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { isChecked ->
                             val updated =
                                 if (isChecked) visiblePlaylists + "uploaded" else visiblePlaylists - "uploaded"
-                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
                         },
                     ),
                     SwitchSettingsItem(
@@ -206,7 +221,7 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { isChecked ->
                             val updated =
                                 if (isChecked) visiblePlaylists + "cached" else visiblePlaylists - "cached"
-                            prefs.visibleAutoPlaylists.value = updated.joinToString(",")
+                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
                         },
                     ),
                 ),

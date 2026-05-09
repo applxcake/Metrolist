@@ -56,6 +56,8 @@ kotlin {
 
                 // Multiplatform Settings (KMP preferences)
                 api(libs.multiplatform.settings)
+                implementation(libs.multiplatform.settings.datastore)
+                implementation(libs.multiplatform.settings.no.arg)
             }
         }
         val androidMain by getting {

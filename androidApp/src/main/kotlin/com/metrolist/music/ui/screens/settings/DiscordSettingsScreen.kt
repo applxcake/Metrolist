@@ -61,13 +61,14 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.metrolist.music.R
-import com.metrolist.music.constants.getPreferences
+import com.metrolist.music.constants.enableDiscordIntegration
 import com.metrolist.music.discord.DiscordLoginDialog
 import com.metrolist.music.discord.DiscordTokenManager
 import com.metrolist.music.discord.DiscordUser
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.viewmodels.PlayerViewModel
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,9 +82,6 @@ fun DiscordSettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playerUiState by playerViewModel.uiState.collectAsState()
-
-    // Preferences
-    val prefs = getPreferences()
 
     // State
     var showLoginDialog by remember { mutableStateOf(false) }
@@ -108,9 +106,9 @@ fun DiscordSettingsScreen(
         }
     }
 
-    LaunchedEffect(prefs.enableDiscordIntegration.value, tokenManager) {
+    LaunchedEffect(Settings.shared.enableDiscordIntegration, tokenManager) {
         tokenConfigured =
-            if (prefs.enableDiscordIntegration.value) {
+            if (Settings.shared.enableDiscordIntegration) {
                 tokenManager.hasToken()
             } else {
                 false
@@ -140,13 +138,13 @@ fun DiscordSettingsScreen(
         // Enable Discord Rich Presence toggle with rounded colored button
         RoundedToggleButton(
             title = stringResource(R.string.discord_rpc_enable),
-            checked = prefs.enableDiscordIntegration.value,
-            onCheckedChange = { prefs.enableDiscordIntegration.value = it },
+            checked = Settings.shared.enableDiscordIntegration,
+            onCheckedChange = { Settings.shared.enableDiscordIntegration = it },
         )
 
         // Warning banner
         AnimatedVisibility(
-            visible = prefs.enableDiscordIntegration.value,
+            visible = Settings.shared.enableDiscordIntegration,
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
@@ -156,7 +154,7 @@ fun DiscordSettingsScreen(
             )
         }
 
-        if (prefs.enableDiscordIntegration.value) {
+        if (Settings.shared.enableDiscordIntegration) {
             Spacer(modifier = Modifier.height(8.dp))
             // Account section - profile when logged in, login options when not
             Material3SettingsGroup(

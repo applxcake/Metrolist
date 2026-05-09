@@ -18,22 +18,14 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
-import com.metrolist.music.constants.AudioQualityKey
-import com.metrolist.music.constants.AutoLoadMoreKey
-import com.metrolist.music.constants.DisableLoadMoreWhenRepeatAllKey
-import com.metrolist.music.constants.EnableDiscordRPCKey
-import com.metrolist.music.constants.HistoryDuration
-import com.metrolist.music.constants.PauseListenHistoryKey
-import com.metrolist.music.constants.SimilarContent
-import com.metrolist.music.constants.SyncHistoryToYouTubeKey
 import com.metrolist.music.discord.DiscordGatewayClient
 import com.metrolist.music.discord.DiscordPresenceMapper
 import com.metrolist.music.discord.DiscordTokenManager
 import com.metrolist.music.utils.dataStore
-import com.metrolist.music.utils.get
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -323,7 +315,7 @@ class MusicService :
             discordScope.launch {
                 dataStore.data
                     .filterNotNull()
-                    .map { it[EnableDiscordRPCKey] ?: false }
+                    .map { Settings.shared.enableDiscordIntegration }
                     .distinctUntilChanged()
                     .collectLatest { enabled ->
                         if (enabled && discordClient == null) {
@@ -382,7 +374,7 @@ class MusicService :
     private fun scheduleReconnect() {
         discordScope.launch {
             delay(10_000)
-            if (discordClient == null && (dataStore[EnableDiscordRPCKey] ?: false)) {
+            if (discordClient == null && Settings.shared.enableDiscordIntegration) {
                 connectDiscordClient()
             }
         }
@@ -405,7 +397,7 @@ class MusicService :
     private fun initializeDiscord() {
         discordScope.launch {
             try {
-                val enabled = dataStore[EnableDiscordRPCKey] ?: false
+                val enabled = Settings.shared.enableDiscordIntegration
                 if (enabled) {
                     val tokenManager = DiscordTokenManager(this@MusicService)
                     if (tokenManager.hasToken()) {
@@ -745,13 +737,13 @@ class MusicService :
 
         if (totalPlayTime <= 0L) return
 
-        val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
+        val historyDurationMs = Settings.shared.historyDuration.times(1000f) ?: 30000f
         if (totalPlayTime < historyDurationMs) return
 
-        val pauseHistory = dataStore[PauseListenHistoryKey] ?: false
+        val pauseHistory = Settings.shared.pauseListenHistory
         if (pauseHistory) return
 
-        val syncToYouTube = dataStore[SyncHistoryToYouTubeKey] ?: false
+        val syncToYouTube = Settings.shared.syncHistoryToYouTube ?: false
 
         serviceScope.launch(Dispatchers.IO) {
             try {
@@ -806,10 +798,10 @@ class MusicService :
         playbackHistoryJob = null
     }
 
-    private suspend fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =
+    private fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =
         try {
             com.metrolist.shared.youtube.playback.AudioQuality.valueOf(
-                dataStore.data.first()[AudioQualityKey] ?: "AUTO",
+                Settings.shared.audioQuality,
             )
         } catch (_: Exception) {
             com.metrolist.shared.youtube.playback.AudioQuality.AUTO
@@ -1031,18 +1023,16 @@ class MusicService :
         }
     }
 
-    private suspend fun shouldAutoLoadMore(exoPlayer: Player): Boolean {
-        val preferences = withContext(Dispatchers.IO) { dataStore.data.first() }
-        val autoLoadMoreEnabled = preferences[AutoLoadMoreKey] ?: true
+    private fun shouldAutoLoadMore(exoPlayer: Player): Boolean {
+        val autoLoadMoreEnabled = Settings.shared.autoLoadMore
         if (!autoLoadMoreEnabled) return false
 
-        val disableWhenRepeatAll = preferences[DisableLoadMoreWhenRepeatAllKey] ?: false
+        val disableWhenRepeatAll = Settings.shared.disableLoadMoreWhenRepeatAll
         return !(disableWhenRepeatAll && exoPlayer.repeatMode == Player.REPEAT_MODE_ALL)
     }
 
-    private suspend fun isSimilarContentEnabled(): Boolean {
-        val preferences = withContext(Dispatchers.IO) { dataStore.data.first() }
-        return preferences[SimilarContent] ?: true
+    private fun isSimilarContentEnabled(): Boolean {
+        return Settings.shared.similarContent
     }
 
     private fun buildStreamMediaItem(

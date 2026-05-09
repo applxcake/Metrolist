@@ -21,6 +21,7 @@ import com.metrolist.music.utils.dataStore
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,9 +42,8 @@ val appModule =
         }
 
         single<SimpleCache> {
-            val cacheSize = runBlocking { androidContext().dataStore.data.first()[MaxSongCacheSizeKey] ?: 1024 }
             val evictor =
-                when (cacheSize) {
+                when (val cacheSize = Settings.shared.maxSongCacheSize) {
                     0 -> NoOpCacheEvictor()
                     -1 -> NoOpCacheEvictor()
                     else -> LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L)
@@ -66,10 +66,8 @@ val appModule =
         // TODO: add downloading once its actually implemented
 
         single<ImageLoader> {
-            val maxImageCacheSize =
-                runBlocking {
-                    androidContext().dataStore.data.first()[MaxImageCacheSizeKey] ?: 512
-                }
+            val maxImageCacheSize = Settings.shared.maxImageCacheSize
+
             ImageLoader
                 .Builder(androidContext())
                 .memoryCache {
