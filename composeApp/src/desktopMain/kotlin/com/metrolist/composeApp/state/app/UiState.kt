@@ -35,6 +35,7 @@ object UiState {
     var showStorageSettings by mutableStateOf(false)
     var showAboutSettings by mutableStateOf(false)
     var showListenTogetherSettings by mutableStateOf(false)
+    var showLogViewer by mutableStateOf(false)
 
     var showIntegrationsSettings by mutableStateOf(false)
     var showLastFmSettings by mutableStateOf(false)

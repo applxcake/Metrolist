@@ -44,8 +44,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
@@ -69,6 +72,7 @@ import com.metrolist.composeApp.ui.layouts.ComfortableLayout
 import com.metrolist.composeApp.ui.layouts.DynamicLayout
 import com.metrolist.composeApp.ui.layouts.ExpressLayout
 import com.metrolist.composeApp.ui.layouts.FocusedLayout
+import com.metrolist.composeApp.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.composeApp.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
 import com.metrolist.composeApp.utils.TrayManager
@@ -133,12 +137,19 @@ fun WindowScope.App(
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
             }
+            if (UiState.showLogViewer) {
+                ApplicationLogsDialog(onDismiss = { UiState.showLogViewer = false })
+            }
             Surface(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .onKeyEvent { event ->
+                        .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
+                                if ((event.isCtrlPressed || event.isMetaPressed) && event.isShiftPressed && event.key == Key.L) {
+                                    UiState.showLogViewer = true
+                                    true
+                                } else
                                 if (UiState.isSearchFocused) {
                                     false
                                 } else {

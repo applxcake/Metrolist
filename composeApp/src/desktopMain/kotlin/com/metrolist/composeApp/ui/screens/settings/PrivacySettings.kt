@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -31,18 +30,13 @@ import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.SearchState
 import com.metrolist.composeApp.utils.AppLogger
-import kotlinx.coroutines.launch
+import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
     var showClearListenConfirm by remember { mutableStateOf(false) }
     var showClearSearchConfirm by remember { mutableStateOf(false) }
     var showDurationPicker by remember { mutableStateOf(false) }
-    var showLogsDialog by remember { mutableStateOf(false) }
-    var logContent by remember { mutableStateOf("") }
-    var isExportingLogs by remember { mutableStateOf(false) }
-    var exportMessage by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
 
     if (showClearListenConfirm) {
         AlertDialog(
@@ -106,87 +100,6 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             },
             confirmButton = {
                 TextButton(onClick = { showDurationPicker = false }) { Text("Cancel") }
-            },
-        )
-    }
-
-    if (showLogsDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogsDialog = false },
-            title = { Text("Application Logs") },
-            text = {
-                Column {
-                    if (logContent.isBlank()) {
-                        Text("No logs available")
-                    } else {
-                        androidx.compose.foundation.layout.Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .height(400.dp)
-                                    .padding(8.dp),
-                        ) {
-                            androidx.compose.foundation.lazy.LazyColumn {
-                                items(logContent.lines().size) { index ->
-                                    Text(
-                                        logContent.lines()[index],
-                                        style =
-                                            MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                            ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLogsDialog = false }) { Text("Close") }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            isExportingLogs = true
-                            try {
-                                val logDir = AppLogger.getLogDirectory()
-                                val timestamp =
-                                    java.time.LocalDateTime
-                                        .now()
-                                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
-                                val zipFile = java.io.File(logDir, "metrolist-logs-$timestamp.zip")
-
-                                val success = AppLogger.exportLogs(zipFile)
-                                if (success) {
-                                    exportMessage = "Logs exported to: ${zipFile.absolutePath}"
-                                    try {
-                                        java.awt.Desktop.getDesktop().open(logDir)
-                                    } catch (e: Exception) {
-                                        AppLogger.warning("PrivacySettings", "Could not open log directory", e)
-                                    }
-                                } else {
-                                    exportMessage = "Failed to export logs"
-                                }
-                            } catch (e: Exception) {
-                                exportMessage = "Error: ${e.message}"
-                                AppLogger.error("PrivacySettings", "Failed to export logs", e)
-                            } finally {
-                                isExportingLogs = false
-                            }
-                        }
-                    },
-                    enabled = !isExportingLogs,
-                ) {
-                    if (isExportingLogs) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            modifier = androidx.compose.ui.Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text("Export Logs")
-                    }
-                }
             },
         )
     }
@@ -273,21 +186,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                 subtitle = "View and export app logs for debugging",
                 colorScheme = colorScheme,
                 onClick = {
-                    scope.launch {
-                        try {
-                            val logFiles = AppLogger.getLogFiles()
-                            logContent =
-                                logFiles
-                                    .take(3)
-                                    .joinToString("\n\n---\n\n") { file ->
-                                        "--- ${file.name} ---\n${file.readText().takeLast(10000)}"
-                                    }
-                            showLogsDialog = true
-                        } catch (e: Exception) {
-                            logContent = "Failed to load logs: ${e.message}"
-                            showLogsDialog = true
-                        }
-                    }
+                    UiState.showLogViewer = true
                 },
             )
 
