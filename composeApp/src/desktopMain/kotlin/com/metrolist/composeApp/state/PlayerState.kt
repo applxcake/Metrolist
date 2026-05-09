@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
+import com.metrolist.shared.settings.settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -238,12 +239,12 @@ import kotlinx.serialization.json.Json
     }
 
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = AppSettings.settings.getString("LIKED_SONGS_JSON", "[]")
+        val jsonString = settings.getString("LIKED_SONGS_JSON", "[]")
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             val oldIds =
-                AppSettings.settings.getString("LIKED_SONG_IDS", "")
+                settings.getString("LIKED_SONG_IDS", "")
                     .split(",")
                     .filter { it.isNotBlank() }
             oldIds.map { id ->
@@ -262,10 +263,10 @@ import kotlinx.serialization.json.Json
     fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
-            AppSettings.settings.putString("LIKED_SONGS_JSON", jsonString)
+            settings.putString("LIKED_SONGS_JSON", jsonString)
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
-            AppSettings.settings.putString("LIKED_SONG_IDS", ids)
+            settings.putString("LIKED_SONG_IDS", ids)
         }
     }
 
@@ -304,7 +305,6 @@ import kotlinx.serialization.json.Json
     fun toggleShuffle() {
         shuffleEnabled = !shuffleEnabled
         queue.toggleShuffle()
-        SettingsState.toggleShuffle(shuffleEnabled)
     }
 
     fun cycleRepeatMode() {
@@ -319,12 +319,10 @@ import kotlinx.serialization.json.Json
     fun setVolumeLevel(level: Float) {
         volume = level
         player.setVolume((level * 100).toInt())
-        SettingsState.updateVolume(level)
     }
 
     fun toggleCrossfade(enabled: Boolean) {
         crossfadeEnabled = enabled
-        SettingsState.updateCrossfade(enabled)
         if (!enabled) {
             crossfadeOutJob?.cancel()
             crossfadeInJob?.cancel()
@@ -335,7 +333,6 @@ import kotlinx.serialization.json.Json
 
     fun updateCrossfadeDuration(seconds: Float) {
         crossfadeDuration = seconds
-        SettingsState.updateCrossfadeDuration(seconds)
     }
 
     internal fun triggerCrossfadeOut(remainingMs: Long) {
@@ -375,12 +372,10 @@ import kotlinx.serialization.json.Json
 
     fun toggleSwapPlayerControls(enabled: Boolean) {
         swapPlayerControls = enabled
-        SettingsState.toggleSwapPlayerControls(enabled)
     }
 
     fun toggleAnimatedGradient(enabled: Boolean) {
         animatedGradient = enabled
-        SettingsState.toggleAnimatedGradient(enabled)
     }
 
     /**

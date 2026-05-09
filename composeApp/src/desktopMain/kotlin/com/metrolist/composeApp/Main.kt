@@ -10,6 +10,7 @@
 )
 
 package com.metrolist.composeApp
+import com.metrolist.shared.settings.settings
 
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.AppState
@@ -75,7 +76,6 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
 
 @Composable
@@ -259,18 +259,18 @@ fun WindowScope.App(
 }
 
 private fun saveWindowState(state: WindowState) {
-    AppSettings.settings.putString("WINDOW_PLACEMENT", state.placement.name)
+    settings.putString("WINDOW_PLACEMENT", state.placement.name)
     val position = state.position
     if (position is WindowPosition.Absolute) {
-        AppSettings.settings.putInt("WINDOW_X", position.x.value.toInt())
-        AppSettings.settings.putInt("WINDOW_Y", position.y.value.toInt())
+        settings.putInt("WINDOW_X", position.x.value.toInt())
+        settings.putInt("WINDOW_Y", position.y.value.toInt())
     }
-    AppSettings.settings.putInt(
+    settings.putInt(
         "WINDOW_WIDTH",
         state.size.width.value
             .toInt(),
     )
-    AppSettings.settings.putInt(
+    settings.putInt(
         "WINDOW_HEIGHT",
         state.size.height.value
             .toInt(),
@@ -304,17 +304,17 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey =     AppSettings.settings.getStringOrNull("LASTFM_SESSION")
+    LastFM.sessionKey =     settings.getStringOrNull("LASTFM_SESSION")
     AppState.loadSession()
 
     application {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
         val screens = ge.screenDevices
 
-        val savedX = AppSettings.settings.getInt("WINDOW_X", 100)
-        val savedY = AppSettings.settings.getInt("WINDOW_Y", 100)
-        val savedWidth = AppSettings.settings.getInt("WINDOW_WIDTH", 1280)
-        val savedHeight = AppSettings.settings.getInt("WINDOW_HEIGHT", 800)
+        val savedX = settings.getInt("WINDOW_X", 100)
+        val savedY = settings.getInt("WINDOW_Y", 100)
+        val savedWidth = settings.getInt("WINDOW_WIDTH", 1280)
+        val savedHeight = settings.getInt("WINDOW_HEIGHT", 800)
 
         var targetScreenBounds: Rectangle? = null
         for (screen in screens) {
@@ -330,7 +330,7 @@ fun main() {
 
         val windowPlacement =
             try {
-                WindowPlacement.valueOf(AppSettings.settings.getString("WINDOW_PLACEMENT", WindowPlacement.Maximized.name))
+                WindowPlacement.valueOf(settings.getString("WINDOW_PLACEMENT", WindowPlacement.Maximized.name))
             } catch (_: Exception) {
                 WindowPlacement.Maximized
             }

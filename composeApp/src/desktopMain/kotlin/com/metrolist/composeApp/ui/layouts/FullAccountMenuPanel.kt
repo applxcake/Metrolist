@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.ui.layouts
+import com.metrolist.shared.settings.settings
 
 import com.metrolist.composeApp.state.PlayerState
 
@@ -68,7 +69,6 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.SettingsState
 
@@ -240,9 +240,9 @@ fun FullAccountMenuPanel(
                         }
 
                         if (showTokenEditor && AppState.isSignedIn) {
-                            val currentCookie = AppSettings.settings.getString("COOKIES", "")
-                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "")
-                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "")
+                            val currentCookie = settings.getString("COOKIES", "")
+                            val currentVisitorData = settings.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = settings.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,

@@ -92,7 +92,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 title = "Enable Song Cache",
                 subtitle = "Automatically cache songs during playback",
                 checked = SettingsState.songCacheEnabled,
-                onCheckedChange = { SettingsState.toggleSongCache(it) },
+                onCheckedChange = { SettingsState.songCacheEnabled = it },
                 colorScheme = colorScheme,
             )
 

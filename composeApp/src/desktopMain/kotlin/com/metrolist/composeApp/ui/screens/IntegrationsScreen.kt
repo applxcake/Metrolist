@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.ui.screens
+import com.metrolist.shared.settings.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,7 +64,6 @@ import com.metrolist.shared.api.lastfm.LastFM
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.DiscordRpcState
 
@@ -312,8 +312,8 @@ private fun DiscordButtonConfig(
 fun LastFmSection(colorScheme: ColorScheme) {
     val scope = rememberCoroutineScope()
     var showLoginDialog by remember { mutableStateOf(false) }
-    var lastfmUsername by remember { mutableStateOf(AppSettings.settings.getString("LASTFM_USERNAME", "")) }
-    var lastfmSession by remember { mutableStateOf(AppSettings.settings.getString("LASTFM_SESSION", "")) }
+    var lastfmUsername by remember { mutableStateOf(settings.getString("LASTFM_USERNAME", "")) }
+    var lastfmSession by remember { mutableStateOf(settings.getString("LASTFM_SESSION", "")) }
     val isLoggedIn = lastfmSession.isNotEmpty()
 
     SettingsGroup(title = "Last.fm", colorScheme = colorScheme) {
@@ -339,8 +339,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
                 OutlinedButton(onClick = {
                     lastfmSession = ""
                     lastfmUsername = ""
-                    AppSettings.settings.remove("LASTFM_SESSION")
-                    AppSettings.settings.remove("LASTFM_USERNAME")
+                    settings.remove("LASTFM_SESSION")
+                    settings.remove("LASTFM_USERNAME")
                     LastFM.sessionKey = null
                 }) {
                     Text("Logout")
@@ -353,18 +353,18 @@ fun LastFmSection(colorScheme: ColorScheme) {
         }
 
         if (isLoggedIn) {
-            var scrobblingEnabled by remember { mutableStateOf(AppSettings.settings.getBoolean("LASTFM_ENABLED", true)) }
-            var useNowPlaying by remember { mutableStateOf(AppSettings.settings.getBoolean("LASTFM_USE_NOW_PLAYING", true)) }
+            var scrobblingEnabled by remember { mutableStateOf(settings.getBoolean("LASTFM_ENABLED", true)) }
+            var useNowPlaying by remember { mutableStateOf(settings.getBoolean("LASTFM_USE_NOW_PLAYING", true)) }
             var scrobbleDelayPercent by remember {
                 mutableStateOf(
-                    AppSettings.settings.getFloat(
+                    settings.getFloat(
                         "LASTFM_DELAY_PERCENT",
                         0.5f,
                     ),
                 )
             }
-            var scrobbleMinDuration by remember { mutableStateOf(AppSettings.settings.getInt("LASTFM_MIN_DURATION", 30)) }
-            var scrobbleMaxDelay by remember { mutableStateOf(AppSettings.settings.getInt("LASTFM_MAX_DELAY", 180)) }
+            var scrobbleMinDuration by remember { mutableStateOf(settings.getInt("LASTFM_MIN_DURATION", 30)) }
+            var scrobbleMaxDelay by remember { mutableStateOf(settings.getInt("LASTFM_MAX_DELAY", 180)) }
 
             SettingsToggle(
                 title = "Enable Scrobbling",
@@ -372,7 +372,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                 checked = scrobblingEnabled,
                 onCheckedChange = {
                     scrobblingEnabled = it
-                    AppSettings.settings.putBoolean("LASTFM_ENABLED", it)
+                    settings.putBoolean("LASTFM_ENABLED", it)
                 },
                 colorScheme = colorScheme,
             )
@@ -383,7 +383,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                 checked = useNowPlaying,
                 onCheckedChange = {
                     useNowPlaying = it
-                    AppSettings.settings.putBoolean("LASTFM_USE_NOW_PLAYING", it)
+                    settings.putBoolean("LASTFM_USE_NOW_PLAYING", it)
                 },
                 colorScheme = colorScheme,
             )
@@ -405,7 +405,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                     value = scrobbleDelayPercent,
                     onValueChange = {
                         scrobbleDelayPercent = it
-                        AppSettings.settings.putFloat("LASTFM_DELAY_PERCENT", it)
+                        settings.putFloat("LASTFM_DELAY_PERCENT", it)
                     },
                     valueRange = 0.3f..0.95f,
                     modifier = Modifier.fillMaxWidth(),
@@ -416,7 +416,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                     value = scrobbleMinDuration.toFloat(),
                     onValueChange = {
                         scrobbleMinDuration = it.toInt()
-                        AppSettings.settings.putInt("LASTFM_MIN_DURATION", it.toInt())
+                        settings.putInt("LASTFM_MIN_DURATION", it.toInt())
                     },
                     valueRange = 10f..60f,
                     modifier = Modifier.fillMaxWidth(),
@@ -427,7 +427,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                     value = scrobbleMaxDelay.toFloat(),
                     onValueChange = {
                         scrobbleMaxDelay = it.toInt()
-                        AppSettings.settings.putInt("LASTFM_MAX_DELAY", it.toInt())
+                        settings.putInt("LASTFM_MAX_DELAY", it.toInt())
                     },
                     valueRange = 30f..360f,
                     modifier = Modifier.fillMaxWidth(),
@@ -500,8 +500,8 @@ fun LastFmSection(colorScheme: ColorScheme) {
                                     if (session != null) {
                                         lastfmSession = session.key
                                         lastfmUsername = session.name
-                                        AppSettings.settings.putString("LASTFM_SESSION", lastfmSession)
-                                        AppSettings.settings.putString("LASTFM_USERNAME", lastfmUsername)
+                                        settings.putString("LASTFM_SESSION", lastfmSession)
+                                        settings.putString("LASTFM_USERNAME", lastfmUsername)
                                         LastFM.sessionKey = lastfmSession
                                         scope.launch(Dispatchers.Main) {
                                             showLoginDialog = false

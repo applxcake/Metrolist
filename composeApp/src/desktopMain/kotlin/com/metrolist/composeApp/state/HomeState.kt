@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
+import com.metrolist.shared.settings.settings
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -40,7 +41,7 @@ object HomeState {
                 if (GlobalInnerTube.instance.visitorData == null) {
                     val data = GlobalInnerTube.instance.fetchFreshVisitorData()
                     if (data != null) {
-                        AppSettings.settings.putString("VISITOR_DATA", data)
+                        settings.putString("VISITOR_DATA", data)
                     }
                 }
 

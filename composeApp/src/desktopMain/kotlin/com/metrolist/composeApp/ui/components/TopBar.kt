@@ -6,6 +6,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.composeApp.ui.components
+import com.metrolist.shared.settings.settings
 
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
@@ -128,7 +129,6 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.layouts.TokenEditDialog
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.SearchState
@@ -723,9 +723,9 @@ private fun AccountMenuPanel(
                         }
 
                         if (showTokenEditor && AppState.isSignedIn) {
-                            val currentCookie = AppSettings.settings.getString("COOKIES", "")
-                            val currentVisitorData = AppSettings.settings.getString("VISITOR_DATA", "")
-                            val currentDataSyncId = AppSettings.settings.getString("DATASYNC_ID", "")
+                            val currentCookie = settings.getString("COOKIES", "")
+                            val currentVisitorData = settings.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = settings.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,
@@ -759,7 +759,7 @@ private fun AccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.useLoginForBrowse,
-                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.toggleUseLoginForBrowse(it) },
+                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.useLoginForBrowse = it },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(
@@ -791,7 +791,7 @@ private fun AccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.ytmSync,
-                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.toggleYtmSync(it) },
+                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.ytmSync = it },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(

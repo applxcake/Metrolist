@@ -46,12 +46,7 @@ object AppState {
     var profilePicUrl by AuthState::profilePicUrl
 
     val useAnimatedAlbumGradient: Boolean = false
-
     fun mainShellContentAlpha(): Float = 1f
-
-    fun togglePersistentSideDrawer(enabled: Boolean) {
-        SettingsState.togglePersistentSideDrawer(enabled)
-    }
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -82,10 +77,7 @@ object AppState {
         refreshHistory()
     }
 
-    private fun isNewerVersion(
-        latest: String,
-        current: String,
-    ): Boolean {
+    private fun isNewerVersion(latest: String, current: String): Boolean {
         val l = latest.split(".").mapNotNull { it.toIntOrNull() }
         val c = current.split(".").mapNotNull { it.toIntOrNull() }
         for (i in 0 until maxOf(l.size, c.size)) {
@@ -98,38 +90,21 @@ object AppState {
     }
 
     fun addSearchQuery(query: String) = SearchState.addSearchQuery(query)
-
     fun removeSearchQuery(query: String) = SearchState.removeSearchQuery(query)
-
     fun search(query: String) = SearchState.search(query)
-
     fun updateSearchFilter(filter: SearchFilter?) = SearchState.updateSearchFilter(filter)
-
     fun clearSearchHistory() = SearchState.clearSearchHistory()
 
     fun shouldShowHomeSection(section: HomeSection): Boolean =
         SettingsState.shouldShowHomeSection(section)
 
-    fun toggleHomeSectionVisibility(
-        sectionTitle: String,
-        visible: Boolean,
-    ) = SettingsState.toggleHomeSectionVisibility(sectionTitle, visible)
+    fun toggleHomeSectionVisibility(sectionTitle: String, visible: Boolean) =
+        SettingsState.toggleHomeSectionVisibility(sectionTitle, visible)
 
-    fun updateLyricsAnimationStyle(style: String) {
-        SettingsState.updateLyricsAnimationStyle(style)
-    }
-
-    fun updateLyricsGlowEffect(enabled: Boolean) {
-        SettingsState.updateLyricsGlowEffect(enabled)
-    }
-
-    fun updateLyricsTextSize(size: Float) {
-        SettingsState.updateLyricsTextSize(size)
-    }
-
-    fun updateLyricsLineSpacing(spacing: Float) {
-        SettingsState.updateLyricsLineSpacing(spacing)
-    }
+    fun updateLyricsAnimationStyle(style: String) { SettingsState.lyricsAnimationStyle = style }
+    fun updateLyricsGlowEffect(enabled: Boolean) { SettingsState.lyricsGlowEffect = enabled }
+    fun updateLyricsTextSize(size: Float) { SettingsState.lyricsTextSize = size }
+    fun updateLyricsLineSpacing(spacing: Float) { SettingsState.lyricsLineSpacing = spacing }
 
     var selectedLocalPlaylist: String?
         get() = PlaylistAlbumState.selectedLocalPlaylist
@@ -137,389 +112,128 @@ object AppState {
 
     internal fun isListenTogetherGuest(): Boolean = PlayerState.isListenTogetherGuest()
 
-    fun playTrack(
-        track: SongItem,
-        list: List<SongItem>? = null,
-    ) = PlayerState.playTrack(track, list)
-
+    fun playTrack(track: SongItem, list: List<SongItem>? = null) = PlayerState.playTrack(track, list)
     internal suspend fun fetchPlaybackResource(song: SongItem) = PlayerState.fetchPlaybackResource(song)
-
     internal suspend fun fetchPlaybackResource(videoId: String) = PlayerState.fetchPlaybackResource(videoId)
-
-    internal suspend fun fetchPlaybackResource(
-        videoId: String,
-        hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
-    ) = PlayerState.fetchPlaybackResource(videoId, hints)
-
-    internal fun playTrackInternal(
-        track: SongItem,
-        list: List<SongItem>? = null,
-    ) = PlayerState.playTrackInternal(track, list)
-
-    internal suspend fun playTrackInternalSuspend(
-        track: SongItem,
-        list: List<SongItem>? = null,
-    ) = PlayerState.playTrackInternalSuspend(track, list)
-
+    internal suspend fun fetchPlaybackResource(videoId: String, hints: com.metrolist.shared.youtube.extraction.models.ContentHints) = PlayerState.fetchPlaybackResource(videoId, hints)
+    internal fun playTrackInternal(track: SongItem, list: List<SongItem>? = null) = PlayerState.playTrackInternal(track, list)
+    internal suspend fun playTrackInternalSuspend(track: SongItem, list: List<SongItem>? = null) = PlayerState.playTrackInternalSuspend(track, list)
     fun skipNext(fromEOF: Boolean = false) = PlayerState.skipNext(fromEOF)
-
     fun skipPrevious() = PlayerState.skipPrevious()
-
     fun addToQueue(songs: List<SongItem>) = PlayerState.addToQueue(songs)
-
     fun addToQueue(song: SongItem) = PlayerState.addToQueue(song)
-
-    fun startSleepTimer(
-        minutes: Int,
-        stopAfterCurrentSong: Boolean,
-        fadeOut: Boolean,
-    ) = PlayerState.startSleepTimer(minutes, stopAfterCurrentSong, fadeOut)
-
+    fun startSleepTimer(minutes: Int, stopAfterCurrentSong: Boolean, fadeOut: Boolean) = PlayerState.startSleepTimer(minutes, stopAfterCurrentSong, fadeOut)
     fun clearSleepTimer() = PlayerState.clearSleepTimer()
-
     fun refreshHistory() = PlayerState.refreshHistory()
-
     fun fetchRelated(videoId: String) = PlayerState.fetchRelated(videoId)
-
     fun playNext(songs: List<SongItem>) = PlayerState.playNext(songs)
-
     fun playNext(song: SongItem) = PlayerState.playNext(song)
-
     fun toggleLike(song: SongItem) = PlayerState.toggleLike(song)
-
     fun startRadio(song: SongItem) = PlayerState.startRadio(song)
-
     fun playFromId(videoId: String) = PlayerState.playFromId(videoId)
-
     fun fetchUserPlaylists() = PlayerState.fetchUserPlaylists()
-
-    fun addToPlaylist(
-        playlistId: String,
-        song: SongItem,
-    ) = PlayerState.addToPlaylist(playlistId, song)
+    fun addToPlaylist(playlistId: String, song: SongItem) = PlayerState.addToPlaylist(playlistId, song)
+    fun togglePlay() = PlayerState.togglePlay()
+    internal fun togglePlayInternal() = PlayerState.togglePlayInternal()
+    fun seekTo(fraction: Float) = PlayerState.seekTo(fraction)
+    internal fun seekToInternal(fraction: Float) = PlayerState.seekToInternal(fraction)
 
     fun copyToClipboard(text: String) {
         try {
             val sel = StringSelection(text)
             Toolkit.getDefaultToolkit().systemClipboard.setContents(sel, sel)
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) { }
     }
 
-    fun togglePlay() = PlayerState.togglePlay()
-
-    internal fun togglePlayInternal() = PlayerState.togglePlayInternal()
-
-    fun seekTo(fraction: Float) = PlayerState.seekTo(fraction)
-
-    internal fun seekToInternal(fraction: Float) = PlayerState.seekToInternal(fraction)
-
-    fun updateFloatingPlayerMode(enabled: Boolean) {
-        SettingsState.updateFloatingPlayerMode(enabled)
-    }
-
-    fun updateSliderStyle(style: SliderStyle) {
-        SettingsState.updateSliderStyle(style)
-    }
-
-    fun toggleRoundedRectPlayButton(enabled: Boolean) {
-        SettingsState.toggleRoundedRectPlayButton(enabled)
-    }
-
-    fun togglePureBlack(enabled: Boolean) {
-        SettingsState.togglePureBlack(enabled)
-    }
-
-    fun toggleAutoNightMode(enabled: Boolean) {
-        SettingsState.toggleAutoNightMode(enabled)
-    }
-
-    fun applyAutoNightMode(isBright: Boolean) {
-        SettingsState.applyAutoNightMode(isBright)
-    }
-
-    fun toggleDynamicTheme(enabled: Boolean) {
-        SettingsState.toggleDynamicTheme(enabled)
-    }
-
-    fun toggleFrostedGlassChrome(enabled: Boolean) {
-        SettingsState.toggleFrostedGlassChrome(enabled)
-    }
-
-    fun toggleHighRefreshRate(enabled: Boolean) {
-        SettingsState.toggleHighRefreshRate(enabled)
-    }
-
-    fun toggleNewMiniPlayerDesign(enabled: Boolean) {
-        SettingsState.toggleNewMiniPlayerDesign(enabled)
-    }
-
-    fun toggleNewPlayerDesign(enabled: Boolean) {
-        SettingsState.toggleNewPlayerDesign(enabled)
-    }
-
-    fun toggleHidePlayerThumbnail(enabled: Boolean) {
-        SettingsState.toggleHidePlayerThumbnail(enabled)
-    }
-
-    fun toggleCropAlbumArt(enabled: Boolean) {
-        SettingsState.toggleCropAlbumArt(enabled)
-    }
-
-    fun toggleUseLoginForBrowse(enabled: Boolean) {
-        SettingsState.toggleUseLoginForBrowse(enabled)
-    }
-
-    fun toggleYtmSync(enabled: Boolean) {
-        SettingsState.toggleYtmSync(enabled)
-    }
-
-    fun setSelectedThemeColor(color: ULong) {
-        SettingsState.setSelectedThemeColor(color)
-    }
-
-    fun updateThemeMode(mode: ThemeMode) {
-        SettingsState.updateThemeMode(mode)
-    }
-
-    fun updateThemeColor(color: Long) {
-        SettingsState.updateThemeColor(color)
-    }
-
+    // -- Settings wrappers --
+    fun togglePersistentSideDrawer(enabled: Boolean) { SettingsState.persistentSideDrawer = enabled }
+    fun updateFloatingPlayerMode(enabled: Boolean) { SettingsState.isFloatingPlayer = enabled }
+    fun updateSliderStyle(style: SliderStyle) { SettingsState.sliderStyle = style.name }
+    fun toggleRoundedRectPlayButton(enabled: Boolean) { SettingsState.useRoundedRectPlayButton = enabled }
+    fun togglePureBlack(enabled: Boolean) { SettingsState.togglePureBlack(enabled) }
+    fun toggleAutoNightMode(enabled: Boolean) { SettingsState.toggleAutoNightMode(enabled) }
+    fun applyAutoNightMode(isBright: Boolean) { SettingsState.applyAutoNightMode(isBright) }
+    fun toggleDynamicTheme(enabled: Boolean) { SettingsState.dynamicTheme = enabled }
+    fun toggleFrostedGlassChrome(enabled: Boolean) { SettingsState.useFrostedGlassChrome = enabled }
+    fun toggleHighRefreshRate(enabled: Boolean) { SettingsState.enableHighRefreshRate = enabled }
+    fun toggleNewMiniPlayerDesign(enabled: Boolean) { SettingsState.newMiniPlayerDesign = enabled }
+    fun toggleNewPlayerDesign(enabled: Boolean) { SettingsState.newPlayerDesign = enabled }
+    fun toggleHidePlayerThumbnail(enabled: Boolean) { SettingsState.hidePlayerThumbnail = enabled }
+    fun toggleCropAlbumArt(enabled: Boolean) { SettingsState.cropAlbumArt = enabled }
+    fun toggleUseLoginForBrowse(enabled: Boolean) { SettingsState.useLoginForBrowse = enabled }
+    fun toggleYtmSync(enabled: Boolean) { SettingsState.ytmSync = enabled }
+    fun setSelectedThemeColor(color: ULong) { SettingsState.setSelectedThemeColor(color) }
+    fun updateThemeMode(mode: ThemeMode) { SettingsState.themeMode = mode }
+    fun updateThemeColor(color: Long) { SettingsState.updateThemeColor(color) }
     fun getCurrentThemeIsDark(): Boolean = SettingsState.getCurrentThemeIsDark()
-
-    fun toggleHideExplicit(enabled: Boolean) {
-        SettingsState.toggleHideExplicit(enabled)
-    }
-
-    fun toggleHideVideoSongs(enabled: Boolean) {
-        SettingsState.toggleHideVideoSongs(enabled)
-    }
-
-    fun toggleShowArtistPhotos(enabled: Boolean) {
-        SettingsState.toggleShowArtistPhotos(enabled)
-    }
-
-    fun updateContentLanguage(language: String) {
-        SettingsState.updateContentLanguage(language)
-    }
-
-    fun updateContentCountry(country: String) {
-        SettingsState.updateContentCountry(country)
-    }
-
-    fun updateAppLanguage(language: String) {
-        SettingsState.updateAppLanguage(language)
-    }
-
-    fun toggleShowArtistDescription(enabled: Boolean) {
-        SettingsState.toggleShowArtistDescription(enabled)
-    }
-
-    fun toggleShowArtistSubscriberCount(enabled: Boolean) {
-        SettingsState.toggleShowArtistSubscriberCount(enabled)
-    }
-
-    fun toggleShowMonthlyListeners(enabled: Boolean) {
-        SettingsState.toggleShowMonthlyListeners(enabled)
-    }
-
-    fun toggleRandomizeHomeOrder(enabled: Boolean) {
-        SettingsState.toggleRandomizeHomeOrder(enabled)
-    }
-
-    fun updateTopListLength(size: Float) {
-        SettingsState.updateTopListLength(size)
-    }
-
-    fun updateQuickPicksMode(mode: String) {
-        SettingsState.updateQuickPicksMode(mode)
-    }
-
-    fun togglePauseListenHistory(enabled: Boolean) {
-        SettingsState.togglePauseListenHistory(enabled)
-    }
-
-    fun togglePauseSearchHistory(enabled: Boolean) {
-        SettingsState.togglePauseSearchHistory(enabled)
-    }
-
-    fun toggleSyncHistoryToYouTube(enabled: Boolean) {
-        SettingsState.toggleSyncHistoryToYouTube(enabled)
-    }
-
-    fun updateHistoryDuration(duration: Float) {
-        SettingsState.updateHistoryDuration(duration)
-    }
-
-    fun resetPlaybackTracking(songId: String) {
-        PlayerState.resetPlaybackTracking(songId)
-    }
-
-    fun startYouTubeSyncMonitor() {
-        PlayerState.startYouTubeSyncMonitor()
-    }
-
-    fun stopYouTubeSyncMonitor() {
-        PlayerState.stopYouTubeSyncMonitor()
-    }
-
-    fun trySyncCurrentSongToYouTube() {
-        PlayerState.trySyncCurrentSongToYouTube()
-    }
-
-    fun updateAudioQuality(quality: String) {
-        SettingsState.updateAudioQuality(quality)
-    }
-
-    fun toggleAudioOffload(enabled: Boolean) {
-        SettingsState.toggleAudioOffload(enabled)
-    }
-
-    fun togglePersistentQueue(enabled: Boolean) {
-        SettingsState.togglePersistentQueue(enabled)
-    }
-
-    fun togglePersistentShuffleAcrossQueues(enabled: Boolean) {
-        SettingsState.togglePersistentShuffleAcrossQueues(enabled)
-    }
-
-    fun toggleRememberShuffleAndRepeat(enabled: Boolean) {
-        SettingsState.toggleRememberShuffleAndRepeat(enabled)
-    }
-
-    fun toggleSwipeToSong(enabled: Boolean) {
-        SettingsState.toggleSwipeToSong(enabled)
-    }
-
-    fun toggleSwipeToRemoveSong(enabled: Boolean) {
-        SettingsState.toggleSwipeToRemoveSong(enabled)
-    }
-
-    fun toggleShowLyrics(enabled: Boolean) {
-        SettingsState.toggleShowLyrics(enabled)
-    }
-
-    fun toggleSeekExtraSeconds(enabled: Boolean) {
-        SettingsState.toggleSeekExtraSeconds(enabled)
-    }
-
-    fun togglePauseOnMute(enabled: Boolean) {
-        SettingsState.togglePauseOnMute(enabled)
-    }
-
-    fun toggleResumeOnBluetoothConnect(enabled: Boolean) {
-        SettingsState.toggleResumeOnBluetoothConnect(enabled)
-    }
-
-    fun toggleKeepScreenOn(enabled: Boolean) {
-        SettingsState.toggleKeepScreenOn(enabled)
-    }
-
-    fun toggleDeveloperMode(enabled: Boolean) {
-        SettingsState.toggleDeveloperMode(enabled)
-    }
-
-    fun toggleCheckForUpdates(enabled: Boolean) {
-        SettingsState.toggleCheckForUpdates(enabled)
-    }
-
+    fun toggleHideExplicit(enabled: Boolean) { SettingsState.hideExplicit = enabled }
+    fun toggleHideVideoSongs(enabled: Boolean) { SettingsState.hideVideoSongs = enabled }
+    fun toggleShowArtistPhotos(enabled: Boolean) { SettingsState.showArtistPhotos = enabled }
+    fun updateContentLanguage(language: String) { SettingsState.contentLanguage = language }
+    fun updateContentCountry(country: String) { SettingsState.contentCountry = country }
+    fun updateAppLanguage(language: String) { SettingsState.appLanguage = language }
+    fun toggleShowArtistDescription(enabled: Boolean) { SettingsState.showArtistDescription = enabled }
+    fun toggleShowArtistSubscriberCount(enabled: Boolean) { SettingsState.showArtistSubscriberCount = enabled }
+    fun toggleShowMonthlyListeners(enabled: Boolean) { SettingsState.showMonthlyListeners = enabled }
+    fun toggleRandomizeHomeOrder(enabled: Boolean) { SettingsState.randomizeHomeOrder = enabled }
+    fun updateTopListLength(size: Float) { SettingsState.topListLength = size }
+    fun updateQuickPicksMode(mode: String) { SettingsState.quickPicksMode = mode }
+    fun togglePauseListenHistory(enabled: Boolean) { SettingsState.pauseListenHistory = enabled }
+    fun togglePauseSearchHistory(enabled: Boolean) { SettingsState.pauseSearchHistory = enabled }
+    fun toggleSyncHistoryToYouTube(enabled: Boolean) { SettingsState.syncHistoryToYouTube = enabled }
+    fun updateHistoryDuration(duration: Float) { SettingsState.historyDuration = duration }
+    fun resetPlaybackTracking(songId: String) { PlayerState.resetPlaybackTracking(songId) }
+    fun startYouTubeSyncMonitor() { PlayerState.startYouTubeSyncMonitor() }
+    fun stopYouTubeSyncMonitor() { PlayerState.stopYouTubeSyncMonitor() }
+    fun trySyncCurrentSongToYouTube() { PlayerState.trySyncCurrentSongToYouTube() }
+    fun updateAudioQuality(quality: String) { SettingsState.audioQuality = quality }
+    fun toggleAudioOffload(enabled: Boolean) { SettingsState.audioOffload = enabled }
+    fun togglePersistentQueue(enabled: Boolean) { SettingsState.persistentQueue = enabled }
+    fun togglePersistentShuffleAcrossQueues(enabled: Boolean) { SettingsState.persistentShuffleAcrossQueues = enabled }
+    fun toggleRememberShuffleAndRepeat(enabled: Boolean) { SettingsState.rememberShuffleAndRepeat = enabled }
+    fun toggleSwipeToSong(enabled: Boolean) { SettingsState.swipeToSong = enabled }
+    fun toggleSwipeToRemoveSong(enabled: Boolean) { SettingsState.swipeToRemoveSong = enabled }
+    fun toggleShowLyrics(enabled: Boolean) { SettingsState.showLyrics = enabled }
+    fun toggleSeekExtraSeconds(enabled: Boolean) { SettingsState.seekExtraSeconds = enabled }
+    fun togglePauseOnMute(enabled: Boolean) { SettingsState.pauseOnMute = enabled }
+    fun toggleResumeOnBluetoothConnect(enabled: Boolean) { SettingsState.resumeOnBluetoothConnect = enabled }
+    fun toggleKeepScreenOn(enabled: Boolean) { SettingsState.keepScreenOn = enabled }
+    fun toggleDeveloperMode(enabled: Boolean) { SettingsState.developerMode = enabled }
+    fun toggleCheckForUpdates(enabled: Boolean) { SettingsState.checkForUpdates = enabled }
     fun openUpdatePage() {
         try {
             Desktop.getDesktop().browse(URI("https://github.com/LampDelivery/Metrolist-Desktop/releases/latest"))
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) { }
     }
+    fun clearListenHistory() { PlayerState.clearListenHistory() }
+    fun updateDefaultOpenTab(tabId: String) { SettingsState.defaultOpenTab = tabId }
+    fun toggleMiniplayerFocusMode() { SettingsState.miniplayerFocusMode = !SettingsState.miniplayerFocusMode }
 
-    fun clearListenHistory() {
-        PlayerState.clearListenHistory()
-    }
-
-    fun updateDefaultOpenTab(tabId: String) {
-        SettingsState.updateDefaultOpenTab(tabId)
-    }
-
-    fun toggleMiniplayerFocusMode() {
-        SettingsState.updateMiniplayerFocusMode(!SettingsState.miniplayerFocusMode)
-    }
-
-    fun updateAuth(
-        cookie: String,
-        visitorData: String,
-        dataSyncId: String,
-    ) = AuthState.updateAuth(cookie, visitorData, dataSyncId)
-
+    fun updateAuth(cookie: String, visitorData: String, dataSyncId: String) = AuthState.updateAuth(cookie, visitorData, dataSyncId)
     fun loadSession() = AuthState.loadSession()
-
     fun fetchAccountInfo() = AuthState.fetchAccountInfo()
-
     fun signOut() = AuthState.signOut()
 
     fun updateHomeSectionOrder(order: List<Int>) {
-        SettingsState.updateHomeSectionOrder(order)
+        SettingsState.homeSectionOrder = order
     }
-
-    fun toggleShowMixedForYou(enabled: Boolean) {
-        SettingsState.toggleShowMixedForYou(enabled)
-    }
-
-    fun toggleShowListenAgain(enabled: Boolean) {
-        SettingsState.toggleShowListenAgain(enabled)
-    }
-
-    fun toggleShowRecentlyPlayed(enabled: Boolean) {
-        SettingsState.toggleShowRecentlyPlayed(enabled)
-    }
-
-    fun toggleShowQuickPicks(enabled: Boolean) {
-        SettingsState.toggleShowQuickPicks(enabled)
-    }
-
-    fun toggleShowCharts(enabled: Boolean) {
-        SettingsState.toggleShowCharts(enabled)
-    }
-
-    fun toggleShowNewReleases(enabled: Boolean) {
-        SettingsState.toggleShowNewReleases(enabled)
-    }
-
-    fun toggleShowMadeForYou(enabled: Boolean) {
-        SettingsState.toggleShowMadeForYou(enabled)
-    }
-
-    fun toggleShowSimilarTo(enabled: Boolean) {
-        SettingsState.toggleShowSimilarTo(enabled)
-    }
-
-    fun toggleShowTrendingMusic(enabled: Boolean) {
-        SettingsState.toggleShowTrendingMusic(enabled)
-    }
-
-    fun toggleShowLikedPlaylist(enabled: Boolean) {
-        SettingsState.toggleShowLikedPlaylist(enabled)
-    }
-
-    fun toggleShowDownloadedPlaylist(enabled: Boolean) {
-        SettingsState.toggleShowDownloadedPlaylist(enabled)
-    }
-
-    fun toggleShowTopPlaylist(enabled: Boolean) {
-        SettingsState.toggleShowTopPlaylist(enabled)
-    }
-
-    fun toggleShowUploadedPlaylist(enabled: Boolean) {
-        SettingsState.toggleShowUploadedPlaylist(enabled)
-    }
-
-    fun toggleShowCachedPlaylist(enabled: Boolean) {
-        SettingsState.toggleShowCachedPlaylist(enabled)
-    }
+    fun toggleShowMixedForYou(enabled: Boolean) { SettingsState.showMixedForYou = enabled }
+    fun toggleShowListenAgain(enabled: Boolean) { SettingsState.showListenAgain = enabled }
+    fun toggleShowRecentlyPlayed(enabled: Boolean) { SettingsState.showRecentlyPlayed = enabled }
+    fun toggleShowQuickPicks(enabled: Boolean) { SettingsState.showQuickPicks = enabled }
+    fun toggleShowCharts(enabled: Boolean) { SettingsState.showCharts = enabled }
+    fun toggleShowNewReleases(enabled: Boolean) { SettingsState.showNewReleases = enabled }
+    fun toggleShowMadeForYou(enabled: Boolean) { SettingsState.showMadeForYou = enabled }
+    fun toggleShowSimilarTo(enabled: Boolean) { SettingsState.showSimilarTo = enabled }
+    fun toggleShowTrendingMusic(enabled: Boolean) { SettingsState.showTrendingMusic = enabled }
+    fun toggleShowLikedPlaylist(enabled: Boolean) { SettingsState.showLikedPlaylist = enabled }
+    fun toggleShowDownloadedPlaylist(enabled: Boolean) { SettingsState.showDownloadedPlaylist = enabled }
+    fun toggleShowTopPlaylist(enabled: Boolean) { SettingsState.showTopPlaylist = enabled }
+    fun toggleShowUploadedPlaylist(enabled: Boolean) { SettingsState.showUploadedPlaylist = enabled }
+    fun toggleShowCachedPlaylist(enabled: Boolean) { SettingsState.showCachedPlaylist = enabled }
 
     var likedAlbumsCache by AlbumLikeState::likedAlbumsCache
-
     fun isAlbumLiked(albumId: String): Boolean = AlbumLikeState.isAlbumLiked(albumId)
-
     fun toggleAlbumLike(album: AlbumItem) = AlbumLikeState.toggleAlbumLike(album)
-
     fun getLikedAlbums(): List<AlbumItem> = AlbumLikeState.getLikedAlbums()
 }

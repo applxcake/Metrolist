@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.utils
+import com.metrolist.shared.settings.settings
 
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
@@ -14,7 +15,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
-import com.metrolist.composeApp.state.AppSettings
 
 class ScrobbleManager(
     private val scope: CoroutineScope,
@@ -34,7 +34,7 @@ class ScrobbleManager(
         songStartedAt = System.currentTimeMillis()
         songStarted = true
         startScrobbleTimer(song)
-        if (useNowPlaying && AppSettings.settings.getBoolean("LASTFM_ENABLED", true) && LastFM.sessionKey != null) {
+        if (useNowPlaying && settings.getBoolean("LASTFM_ENABLED", true) && LastFM.sessionKey != null) {
             updateNowPlaying(song)
         }
     }
@@ -103,7 +103,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(song: SongItem) {
-        if (!AppSettings.settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.scrobble(
@@ -117,7 +117,7 @@ class ScrobbleManager(
     }
 
     private fun updateNowPlaying(song: SongItem) {
-        if (!AppSettings.settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.updateNowPlaying(

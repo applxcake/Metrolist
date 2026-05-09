@@ -92,7 +92,7 @@ fun AppearanceSettingsScreen(
                 title = "Enable high refresh rate",
                 subtitle = "Higher refresh rates provide smoother visual experience",
                 checked = SettingsState.enableHighRefreshRate,
-                onCheckedChange = { SettingsState.toggleHighRefreshRate(it) },
+                onCheckedChange = { SettingsState.enableHighRefreshRate = it },
                 colorScheme = colorScheme,
             )
 
@@ -104,7 +104,7 @@ fun AppearanceSettingsScreen(
                     title = "Enable dynamic theme",
                     subtitle = "Uses colors from album artwork and system accent color",
                     checked = SettingsState.dynamicTheme,
-                    onCheckedChange = { SettingsState.toggleDynamicTheme(it) },
+                    onCheckedChange = { SettingsState.dynamicTheme = it },
                     colorScheme = colorScheme,
                 )
             }
@@ -158,7 +158,7 @@ fun AppearanceSettingsScreen(
                 title = "Hide player thumbnail",
                 subtitle = "Hide album artwork in the player interface",
                 checked = SettingsState.hidePlayerThumbnail,
-                onCheckedChange = { SettingsState.toggleHidePlayerThumbnail(it) },
+                onCheckedChange = { SettingsState.hidePlayerThumbnail = it },
                 colorScheme = colorScheme,
             )
 
@@ -166,7 +166,7 @@ fun AppearanceSettingsScreen(
                 title = "Crop album art",
                 subtitle = "Crop album artwork to fit player interface",
                 checked = SettingsState.cropAlbumArt,
-                onCheckedChange = { SettingsState.toggleCropAlbumArt(it) },
+                onCheckedChange = { SettingsState.cropAlbumArt = it },
                 colorScheme = colorScheme,
             )
 
@@ -193,7 +193,7 @@ fun AppearanceSettingsScreen(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
                 checked = SettingsState.swapPlayerControls,
-                onCheckedChange = { SettingsState.toggleSwapPlayerControls(it) },
+                onCheckedChange = { SettingsState.swapPlayerControls = it },
                 colorScheme = colorScheme,
             )
         }
@@ -204,7 +204,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showLayoutDialog = false },
                 onLayoutSelected = { layout ->
-                    SettingsState.updateAppLayout(layout)
+                    SettingsState.appLayout = layout
                     UiState.showLayoutDialog = false
                 },
             )
@@ -216,7 +216,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showSliderStyleDialog = false },
                 onStyleSelected = { style ->
-                    SettingsState.updateSliderStyle(style)
+                    SettingsState.sliderStyleState = style
                     UiState.showSliderStyleDialog = false
                 },
             )
@@ -274,20 +274,20 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                     mode = ThemeMode.AUTO,
                     isSelected = SettingsState.themeMode == ThemeMode.AUTO,
                     colorScheme = colorScheme,
-                    onClick = { SettingsState.updateThemeMode(ThemeMode.AUTO) },
+                    onClick = { SettingsState.themeMode = ThemeMode.AUTO },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.LIGHT,
                     isSelected = SettingsState.themeMode == ThemeMode.LIGHT,
                     colorScheme = colorScheme,
-                    onClick = { SettingsState.updateThemeMode(ThemeMode.LIGHT) },
+                    onClick = { SettingsState.themeMode = ThemeMode.LIGHT },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.DARK,
                     isSelected = SettingsState.themeMode == ThemeMode.DARK && !SettingsState.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        SettingsState.updateThemeMode(ThemeMode.DARK)
+                        SettingsState.themeMode = ThemeMode.DARK
                         SettingsState.togglePureBlack(false)
                     },
                 )
@@ -296,7 +296,7 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                     isSelected = SettingsState.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        SettingsState.updateThemeMode(ThemeMode.DARK)
+                        SettingsState.themeMode = ThemeMode.DARK
                         SettingsState.togglePureBlack(true)
                     },
                 )
@@ -357,10 +357,10 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                             onClick = {
                                 if (name == "Dynamic") {
                                     SettingsState.setSelectedThemeColor(DefaultThemeColor.value)
-                                    SettingsState.toggleDynamicTheme(true)
+                                    SettingsState.dynamicTheme = true
                                 } else {
                                     SettingsState.setSelectedThemeColor(color.value)
-                                    SettingsState.toggleDynamicTheme(false)
+                                    SettingsState.dynamicTheme = false
                                 }
                             },
                         )

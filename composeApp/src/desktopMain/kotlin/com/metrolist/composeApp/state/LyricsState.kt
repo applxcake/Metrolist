@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
+import com.metrolist.shared.settings.settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +36,7 @@ object LyricsState {
         )
 
     var lyricsProviderOrder by mutableStateOf(
-        AppSettings.settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
+        settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.filter { it != LyricsProvider.AUTO }
@@ -44,7 +45,7 @@ object LyricsState {
     )
 
     var lyricsEnabledProviders by mutableStateOf(
-        AppSettings.settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
+        settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
             ?.split(",")
             ?.mapNotNull { runCatching { LyricsProvider.valueOf(it.trim()) }.getOrNull() }
             ?.toSet()
@@ -86,7 +87,7 @@ object LyricsState {
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
-        AppSettings.settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
+        settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.name })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -95,7 +96,7 @@ object LyricsState {
         enabled: Boolean,
     ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        AppSettings.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
+        settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.name })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 }
