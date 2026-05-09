@@ -10,8 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.OutputStream
 import java.io.File
 import java.io.FileWriter
+import java.io.PrintStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -30,6 +32,8 @@ object AppLogger {
     private val logFile = File(logDir, "app.log")
     private val logBuffer = ConcurrentLinkedQueue<LogEntry>()
     private val isInitialized = AtomicBoolean(false)
+    private var originalOut: PrintStream? = null
+    private var originalErr: PrintStream? = null
     private var flushJob: Job? = null
     private var scope: CoroutineScope? = null
     private var isEnabled = AtomicBoolean(false)
@@ -55,6 +59,11 @@ object AppLogger {
 
         scope = coroutineScope
         logDir.mkdirs()
+        originalOut = System.out
+        originalErr = System.err
+
+        System.setOut(createTeePrintStream(originalOut, Level.INFO, "STDOUT"))
+        System.setErr(createTeePrintStream(originalErr, Level.WARNING, "STDERR"))
 
         // Start periodic flush
         flushJob = scope?.launch(Dispatchers.IO) {
@@ -136,12 +145,69 @@ object AppLogger {
         // Also print to console for debugging
         val formatted = formatEntry(entry)
         when (level) {
-            Level.VERBOSE, Level.DEBUG -> println(formatted)
-            Level.INFO -> println(formatted)
-            Level.WARNING -> System.err.println("WARNING: $formatted")
-            Level.ERROR -> System.err.println("ERROR: $formatted")
+            Level.VERBOSE, Level.DEBUG, Level.INFO -> originalOut?.println(formatted) ?: println(formatted)
+            Level.WARNING -> originalErr?.println("WARNING: $formatted") ?: System.err.println("WARNING: $formatted")
+            Level.ERROR -> originalErr?.println("ERROR: $formatted") ?: System.err.println("ERROR: $formatted")
         }
     }
+
+    private fun createTeePrintStream(
+        target: PrintStream?,
+        level: Level,
+        tag: String,
+    ): PrintStream =
+        PrintStream(
+            object : OutputStream() {
+                private val buffer = StringBuilder()
+
+                override fun write(b: Int) {
+                    target?.write(b)
+                    if (b == '\n'.code) {
+                        flushBuffer()
+                    } else if (b != '\r'.code) {
+                        buffer.append(b.toChar())
+                    }
+                }
+
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    target?.write(b, off, len)
+                    val text = String(b, off, len)
+                    text.forEach { ch ->
+                        when (ch) {
+                            '\n' -> flushBuffer()
+                            '\r' -> {}
+                            else -> buffer.append(ch)
+                        }
+                    }
+                }
+
+                override fun flush() {
+                    target?.flush()
+                    flushBuffer()
+                }
+
+                override fun close() {
+                    flushBuffer()
+                    target?.flush()
+                }
+
+                private fun flushBuffer() {
+                    if (buffer.isEmpty()) return
+                    val line = buffer.toString()
+                    buffer.setLength(0)
+                    if (line.isNotBlank()) {
+                        when (level) {
+                            Level.VERBOSE -> verbose(tag, line)
+                            Level.DEBUG -> debug(tag, line)
+                            Level.INFO -> info(tag, line)
+                            Level.WARNING -> warning(tag, line)
+                            Level.ERROR -> error(tag, line)
+                        }
+                    }
+                }
+            },
+            true,
+        )
 
     private fun formatEntry(entry: LogEntry): String {
         val timestamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(entry.timestamp))
@@ -183,7 +249,7 @@ object AppLogger {
                 rotateLogs()
             }
         } catch (e: Exception) {
-            System.err.println("Failed to flush logs: ${e.message}")
+            originalErr?.println("Failed to flush logs: ${e.message}") ?: System.err.println("Failed to flush logs: ${e.message}")
         }
     }
 
@@ -210,7 +276,7 @@ object AppLogger {
                 logFile.renameTo(rotated)
             }
         } catch (e: Exception) {
-            System.err.println("Failed to rotate logs: ${e.message}")
+            originalErr?.println("Failed to rotate logs: ${e.message}") ?: System.err.println("Failed to rotate logs: ${e.message}")
         }
     }
 

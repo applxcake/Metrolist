@@ -295,6 +295,7 @@ fun main() {
     // Initialize logging
     val appScope = CoroutineScope(Dispatchers.Main)
     AppLogger.initialize(appScope)
+    AppLogger.setEnabled(com.metrolist.composeApp.state.SettingsState.enableLogging)
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${System.getProperty("os.name")}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
@@ -344,9 +345,6 @@ fun main() {
     }
 
     AuthState.loadSession()
-
-    // Set logging enabled state from settings
-    AppLogger.setEnabled(com.metrolist.composeApp.state.SettingsState.enableLogging)
 
     application {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
