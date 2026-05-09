@@ -31,9 +31,9 @@ object AuthState {
         visitorData: String,
         dataSyncId: String,
     ) {
-        Settings.shared.settings.putString("COOKIES", cookie)
-        Settings.shared.settings.putString("VISITOR_DATA", visitorData)
-        Settings.shared.settings.putString("DATASYNC_ID", dataSyncId)
+        Settings.shared.innerTubeCookie = cookie
+        Settings.shared.visitorData = visitorData
+        Settings.shared.dataSyncId = dataSyncId
 
         GlobalYouTubeRepository.instance.setCookie(cookie)
         GlobalInnerTube.instance.visitorData = visitorData

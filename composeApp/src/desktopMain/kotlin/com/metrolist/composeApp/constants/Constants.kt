@@ -20,8 +20,3 @@ val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
 
 enum class RepeatMode { OFF, ALL, ONE }
-
-object Config {
-    const val LASTFM_API_KEY = "04cc18fe458e201fb0b56e07be18420b"
-    const val LASTFM_SECRET = "a091ad2db5df15d4f3901b6a94eb812a"
-}

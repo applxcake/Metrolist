@@ -1,9 +1,31 @@
 package com.metrolist.composeApp.utils
 
+import com.jthemedetecor.OsThemeDetector
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 
 object ThemeUtils {
+    private val detector = OsThemeDetector.getDetector()
+    
+    init {
+        // Initialize system theme detection
+        updateSystemTheme()
+        
+        // Register listener for theme changes
+        detector.registerListener { isDark ->
+            Settings.shared.systemInDarkTheme = isDark
+        }
+    }
+    
+    private fun updateSystemTheme() {
+        try {
+            val isDark = detector.isDark
+            Settings.shared.systemInDarkTheme = isDark
+        } catch (_: Exception) {
+            Settings.shared.systemInDarkTheme = false
+        }
+    }
+    
     fun getCurrentThemeIsDark(): Boolean =
         when (Settings.shared.themeMode) {
             ThemeMode.LIGHT -> false
@@ -11,32 +33,19 @@ object ThemeUtils {
             ThemeMode.PURE_BLACK -> true
             ThemeMode.AUTO -> {
                 try {
-                    val osName = System.getProperty("os.name").lowercase()
-                    when {
-                        osName.contains("windows") -> {
-                            val process = ProcessBuilder("reg", "query", "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            output.contains("0x0")
-                        }
-                        osName.contains("mac") -> {
-                            val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            output.trim().lowercase() == "dark"
-                        }
-                        osName.contains("linux") -> {
-                            val process = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            val theme = output.trim().lowercase()
-                            theme.contains("dark") || theme.contains("night")
-                        }
-                        else -> Settings.shared.pureBlack
-                    }
+                    val isDark = detector.isDark
+                    // Update setting to keep it in sync
+                    Settings.shared.systemInDarkTheme = isDark
+                    isDark
                 } catch (_: Exception) {
-                    Settings.shared.pureBlack
+                    false // Default to light theme on error
                 }
             }
         }
+    
+    fun registerThemeChangeListener(listener: (Boolean) -> Unit) {
+        detector.registerListener { isDark ->
+            listener(isDark)
+        }
+    }
 }

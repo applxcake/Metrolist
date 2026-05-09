@@ -78,10 +78,11 @@ import com.metrolist.composeApp.ui.layouts.FocusedLayout
 import com.metrolist.composeApp.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.composeApp.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
-import com.metrolist.composeApp.utils.TrayManager
+import com.metrolist.composeApp.utils.ComposeTrayManager
 import com.metrolist.composeApp.utils.WaylandScale
 import com.metrolist.composeApp.utils.AppLogger
 import com.metrolist.composeApp.utils.MemoryMonitor
+import com.metrolist.composeApp.utils.ThemeUtils
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import java.awt.GraphicsEnvironment
@@ -113,7 +114,7 @@ fun WindowScope.App(
                 val fg = colorScheme.onSurface.toArgb()
                 val border = colorScheme.outline.toArgb()
                 val dark = colorScheme.background.luminance() < 0.5f
-                TrayManager.setThemeColors(bg, fg, border, dark)
+                ComposeTrayManager.setThemeColors(bg, fg, border, dark)
             } catch (_: Exception) {
             }
         }
@@ -335,6 +336,9 @@ fun main() {
     // Initialize memory monitoring
     MemoryMonitor.initialize(appScope)
 
+    // Initialize theme detection
+    ThemeUtils
+
     org.koin.core.context.startKoin {
         modules(
             com.metrolist.shared.state.coreModule,
@@ -348,16 +352,14 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey = Settings.shared.lastFmSession
+    LastFM.sessionKey = Settings.shared.settings.getStringOrNull("LASTFM_SESSION")
 
-    // Set up AuthState callbacks
     AuthState.callbacks = object : AuthCallbacks {
         override fun onSignInRequested(show: Boolean) {
             UiState.showSignIn = show
         }
 
         override fun onAuthStateChanged(isAuthenticated: Boolean) {
-            // Handle auth state changes if needed
         }
 
         override fun onHomeDataRefreshNeeded() {
@@ -378,43 +380,6 @@ fun main() {
     AuthState.loadSession()
 
     application {
-        // Detect system dark mode
-        LaunchedEffect(Unit) {
-            while (true) {
-                val isDark = try {
-                    val osName = System.getProperty("os.name").lowercase()
-                    when {
-                        osName.contains("windows") -> {
-                            val process = ProcessBuilder("reg", "query", "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            output.contains("0x0")
-                        }
-                        osName.contains("mac") -> {
-                            val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            output.trim().lowercase() == "dark"
-                        }
-                        osName.contains("linux") -> {
-                            val process = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme").start()
-                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
-                            process.waitFor()
-                            val theme = output.trim().lowercase()
-                            theme.contains("dark") || theme.contains("night")
-                        }
-                        else -> false
-                    }
-                } catch (_: Exception) {
-                    false
-                }
-                Settings.shared.systemInDarkTheme = isDark
-                if (Settings.shared.autoNightMode) {
-                    Settings.shared.pureBlack = isDark
-                }
-                kotlinx.coroutines.delay(5000)
-            }
-        }
 
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
         val screens = ge.screenDevices
@@ -542,18 +507,11 @@ fun main() {
             }
 
             LaunchedEffect(window) {
-                TrayManager.initialize(window)
-                // Removed SMTC integration
-            }
-
-            LaunchedEffect(PlayerState.isPlaying, PlayerState.currentTrack) {
-                TrayManager.updateTrayIcon()
-                // Removed SMTC integration
+                ComposeTrayManager.initialize(windowState)
             }
 
             DisposableEffect(Unit) {
                 onDispose {
-                    // Removed SMTC integration
                 }
             }
 
@@ -610,7 +568,7 @@ fun main() {
                     AppLogger.info("Main", "Application shutting down")
                     saveWindowState(windowState)
                     PlayerState.release()
-                    TrayManager.cleanup()
+                    ComposeTrayManager.cleanup()
                     com.metrolist.composeApp.utils.SongCacheManager.release()
                     com.metrolist.composeApp.utils.DownloadManager.release()
                     org.koin.core.context.stopKoin()
@@ -633,6 +591,11 @@ fun main() {
             )
 
             MiniplayerWindow()
+        }
+        
+        // ComposeNativeTray is a composable that handles its own state
+        with(ComposeTrayManager) {
+            TrayIcon()
         }
     }
 }

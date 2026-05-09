@@ -249,15 +249,3 @@ fun UnifiedLyricsProviderDialog(
         modifier = Modifier.widthIn(max = 500.dp),
     )
 }
-
-// Helper function to get provider label (moved from SettingsComponents.kt)
-private fun lyricsProviderLabel(provider: LyricsProvider): String = when (provider) {
-    LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-    LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-    LyricsProvider.SIMPMUSIC -> "SimpMusic"
-    LyricsProvider.LRCLIB -> "LrcLib"
-    LyricsProvider.KUGOU -> "KuGou"
-    LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitles"
-    LyricsProvider.YOUTUBE -> "YouTube"
-    else -> provider.name
-}

@@ -54,8 +54,7 @@ kotlin {
 
         val commonMain by getting {
             dependencies {
-                implementation(project(":shared"))
-                implementation(compose.runtime)
+                                implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
@@ -95,7 +94,13 @@ kotlin {
                 implementation(libs.koin.compose)
 
                 implementation(libs.protobuf.java)
-
+                
+                // System theme detection
+                implementation("org.openani.jsystemthemedetector:jSystemThemeDetector:3.9")
+                
+                // Better Linux system tray support with ComposeNativeTray
+                implementation("io.github.kdroidfilter:composenativetray:1.3.0")
+                
                 // Add proto bytecode for compilation
                 implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
             }
