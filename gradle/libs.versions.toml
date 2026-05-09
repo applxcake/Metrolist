@@ -49,6 +49,7 @@ jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
+koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutinesGuava" }
 activity = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

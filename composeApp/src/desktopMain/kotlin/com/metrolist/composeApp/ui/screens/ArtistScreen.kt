@@ -69,7 +69,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.AuthState
+import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.components.AsyncImage
@@ -229,7 +230,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (AppState.isSignedIn) {
+                                if (AuthState.isSignedIn) {
                                     OutlinedButton(
                                         onClick = { ArtistState.toggleArtistSubscription() },
                                         colors =
@@ -491,7 +492,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     sectionItems.forEach { item ->
                                         YTListItem(item, colorScheme) {
-                                            if (item is SongItem) AppState.playTrack(item)
+                                            if (item is SongItem) PlayerState.playTrack(item)
                                         }
                                     }
                                 }
@@ -501,7 +502,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         YTGridItem(item, colorScheme) {
                                             when (item) {
                                                 is SongItem -> {
-                                                    AppState.playTrack(item)
+                                                    PlayerState.playTrack(item)
                                                 }
 
                                                 is ArtistItem -> {
@@ -700,7 +701,7 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
                     YTListItem(item, colorScheme) {
                         when (item) {
                             is SongItem -> {
-                                AppState.playTrack(item)
+                                PlayerState.playTrack(item)
                             }
 
                             is ArtistItem -> {

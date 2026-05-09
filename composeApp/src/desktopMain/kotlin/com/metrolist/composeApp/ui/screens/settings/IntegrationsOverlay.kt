@@ -82,6 +82,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -705,7 +706,7 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         errorMsg = null
                         scope.launch(Dispatchers.IO) {
                             LastFM
-                                .getMobileSession(AppState.client, username, password)
+                                .getMobileSession(GlobalInnerTube.client, username, password)
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {
@@ -763,7 +764,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 subtitle = "Automatically checks for new app versions",
                 icon = Icons.Outlined.Update,
                 checked = SettingsState.checkForUpdates,
-                onCheckedChange = { AppState.toggleCheckForUpdates(it) },
+                onCheckedChange = { SettingsState.checkForUpdates = it },
                 colorScheme = colorScheme,
             )
 

@@ -80,7 +80,7 @@ import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun ListenTogetherSettingsScreen() {
-    val manager = com.metrolist.composeApp.state.AppState.listenTogetherManager
+    val manager = com.metrolist.composeApp.state.ListenTogetherState.listenTogetherManager
     val autoApproveJoins by manager.autoApproveJoins.collectAsState()
     val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
     val syncVolume by manager.syncHostVolumeEnabled.collectAsState()

@@ -8,7 +8,7 @@ package com.metrolist.composeApp.ui.screens
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
-
+import com.metrolist.composeApp.state.AuthState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +77,8 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.shared.state.AlbumLikeState
+import com.metrolist.shared.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.composeApp.state.SettingsState
@@ -341,13 +342,13 @@ private fun LibraryMixContent(
                         colorScheme = colorScheme,
                     ) {
                         NavigationState.navigateTo(localPlaylist = playlist.type)
-                        AppState.selectedLocalPlaylist = playlist.type
+                        PlaylistAlbumState.selectedLocalPlaylist = playlist.type
                     }
                 }
 
                 if (sections.isEmpty()) {
                     item {
-                        if (AppState.isSignedIn) {
+                        if (AuthState.isSignedIn) {
                             LoadingItem(colorScheme)
                         } else {
                             SignInItem(colorScheme)
@@ -360,7 +361,7 @@ private fun LibraryMixContent(
                 } else {
                     items(filteredItems) { item ->
                         YTListItem(item, colorScheme) {
-                            if (item is SongItem) AppState.playTrack(item)
+                            if (item is SongItem) PlayerState.playTrack(item)
                         }
                     }
                 }
@@ -379,13 +380,13 @@ private fun LibraryMixContent(
                         colorScheme = colorScheme,
                     ) {
                         NavigationState.navigateTo(localPlaylist = playlist.type)
-                        AppState.selectedLocalPlaylist = playlist.type
+                        PlaylistAlbumState.selectedLocalPlaylist = playlist.type
                     }
                 }
 
                 if (sections.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        if (AppState.isSignedIn) {
+                        if (AuthState.isSignedIn) {
                             LoadingItem(colorScheme)
                         } else {
                             SignInItem(colorScheme)
@@ -398,7 +399,7 @@ private fun LibraryMixContent(
                 } else {
                     items(filteredItems) { item ->
                         YTGridItem(item, colorScheme) {
-                            if (item is SongItem) AppState.playTrack(item)
+                            if (item is SongItem) PlayerState.playTrack(item)
                         }
                     }
                 }
@@ -439,7 +440,7 @@ private fun LibraryPlaylistsContent(
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistListItem(playlist, colorScheme) {
                     NavigationState.navigateTo(localPlaylist = playlist.type)
-                    AppState.selectedLocalPlaylist = playlist.type
+                    PlaylistAlbumState.selectedLocalPlaylist = playlist.type
                 }
             }
 
@@ -459,7 +460,7 @@ private fun LibraryPlaylistsContent(
         ) {
             items(autoPlaylists, key = { it.type }) { playlist ->
                 AutoPlaylistGridItem(playlist, colorScheme) {
-                    AppState.selectedLocalPlaylist = playlist.type
+                    PlaylistAlbumState.selectedLocalPlaylist = playlist.type
                 }
             }
 
@@ -496,7 +497,7 @@ private fun LibrarySongsContent(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(filteredSongs) { song ->
-                YTListItem(song, colorScheme) { AppState.playTrack(song) }
+                YTListItem(song, colorScheme) { PlayerState.playTrack(song) }
             }
         }
     } else {
@@ -508,7 +509,7 @@ private fun LibrarySongsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(filteredSongs) { song ->
-                YTGridItem(song, colorScheme) { AppState.playTrack(song) }
+                YTGridItem(song, colorScheme) { PlayerState.playTrack(song) }
             }
         }
     }
@@ -568,7 +569,7 @@ private fun LibraryAlbumsContent(
     sections: Map<String, List<YTItem>>,
     colorScheme: ColorScheme,
 ) {
-    val likedAlbums = AppState.getLikedAlbums()
+    val likedAlbums = AlbumLikeState.getLikedAlbums()
     val albums = sections.values.flatten().filterIsInstance<AlbumItem>()
 
     val allAlbums = (likedAlbums + albums).distinctBy { it.id }
@@ -589,7 +590,7 @@ private fun LibraryAlbumsContent(
             items(filteredAlbums) { album ->
                 AlbumListItem(
                     album = album,
-                    isLiked = AppState.isAlbumLiked(album.id),
+                    isLiked = AlbumLikeState.isAlbumLiked(album.id),
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id
@@ -609,7 +610,7 @@ private fun LibraryAlbumsContent(
             items(filteredAlbums) { album ->
                 AlbumGridItem(
                     album = album,
-                    isLiked = AppState.isAlbumLiked(album.id),
+                    isLiked = AlbumLikeState.isAlbumLiked(album.id),
                     colorScheme = colorScheme,
                 ) {
                     val browseId = album.playlistId ?: album.id

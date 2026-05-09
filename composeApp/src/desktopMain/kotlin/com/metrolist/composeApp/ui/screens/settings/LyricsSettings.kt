@@ -98,7 +98,7 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
                 checked = SettingsState.showLyrics,
-                onCheckedChange = { AppState.toggleShowLyrics(it) },
+                onCheckedChange = { SettingsState.showLyrics = it },
                 colorScheme = colorScheme,
             )
         }

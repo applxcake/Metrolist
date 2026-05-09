@@ -214,7 +214,7 @@ private fun StandardMiniplayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(
-                    onClick = { AppState.toggleMiniplayerFocusMode() },
+                    onClick = { SettingsState.miniplayerFocusMode = !SettingsState.miniplayerFocusMode },
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
@@ -241,7 +241,7 @@ private fun StandardMiniplayer(
             Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp)) {
                 PlayerSlider(
                     value = PlayerState.progress,
-                    onValueChange = { AppState.seekTo(it) },
+                    onValueChange = { PlayerState.seekTo(it) },
                     style = SettingsState.sliderStyleState,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
@@ -304,7 +304,7 @@ private fun FocusModeMiniplayer(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         IconButton(
-                            onClick = { AppState.toggleMiniplayerFocusMode() },
+                            onClick = { SettingsState.miniplayerFocusMode = !SettingsState.miniplayerFocusMode },
                             modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
@@ -351,7 +351,7 @@ private fun FocusModeMiniplayer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
-                            IconButton(onClick = { AppState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = { PlayerState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     Icons.Rounded.SkipPrevious,
                                     null,
@@ -361,7 +361,7 @@ private fun FocusModeMiniplayer(
                             }
 
                             Surface(
-                                onClick = { AppState.togglePlay() },
+                                onClick = { PlayerState.togglePlay() },
                                 shape = CircleShape,
                                 color = Color.White.copy(alpha = 0.2f),
                                 modifier = Modifier.size(56.dp),
@@ -376,7 +376,7 @@ private fun FocusModeMiniplayer(
                                 }
                             }
 
-                            IconButton(onClick = { AppState.skipNext() }, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = { PlayerState.skipNext() }, modifier = Modifier.size(40.dp)) {
                                 Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
                             }
                         }
@@ -384,7 +384,7 @@ private fun FocusModeMiniplayer(
 
                     PlayerSlider(
                         value = PlayerState.progress,
-                        onValueChange = { AppState.seekTo(it) },
+                        onValueChange = { PlayerState.seekTo(it) },
                         style = SettingsState.sliderStyleState,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
@@ -446,7 +446,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilledIconButton(
-            onClick = { AppState.skipPrevious() },
+            onClick = { PlayerState.skipPrevious() },
             shape = RoundedCornerShape(50),
             interactionSource = backInteractionSource,
             colors =
@@ -464,7 +464,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
 
         MetrolistPlayPauseButton(
             isPlaying = PlayerState.isPlaying,
-            onClick = { AppState.togglePlay() },
+            onClick = { PlayerState.togglePlay() },
             colorScheme = colorScheme,
             isWide = false,
             interactionSource = playPauseInteractionSource,
@@ -474,7 +474,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
         Spacer(Modifier.width(8.dp))
 
         FilledIconButton(
-            onClick = { AppState.skipNext() },
+            onClick = { PlayerState.skipNext() },
             shape = RoundedCornerShape(50),
             interactionSource = nextInteractionSource,
             colors =

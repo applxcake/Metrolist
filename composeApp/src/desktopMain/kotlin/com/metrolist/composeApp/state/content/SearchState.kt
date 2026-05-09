@@ -69,7 +69,7 @@ object SearchState {
         UiState.showSettings = false
         UiState.showSignIn = false
         UiState.showIntegrations = false
-        AppState.selectedLocalPlaylist = null
+        PlaylistAlbumState.selectedLocalPlaylist = null
 
         AppState.scope.launch {
             try {

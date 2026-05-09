@@ -52,7 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.ThumbnailCornerRadius
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeDownIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeMuteIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeOffIcon
@@ -219,7 +219,7 @@ fun AsyncImage(
                     val bright = PlayerColorExtractor.isArtworkBright(skiaImage)
                     withContext(Dispatchers.Main) {
                         UiState.seedColor = sampledColor
-                        AppState.applyAutoNightMode(bright)
+                        SettingsState.applyAutoNightMode(bright)
                     }
                 }
             } catch (e: Exception) {

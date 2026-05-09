@@ -101,7 +101,7 @@ fun MetrolistTheme(
     pureBlack: Boolean = SettingsState.pureBlack,
     content: @Composable () -> Unit,
 ) {
-    val isDark = AppState.getCurrentThemeIsDark()
+    val isDark = SettingsState.getCurrentThemeIsDark()
 
     val baseColorScheme =
         rememberDynamicColorScheme(

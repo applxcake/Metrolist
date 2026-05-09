@@ -65,7 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.AsyncImage
@@ -158,7 +158,7 @@ private fun LikedPlaylistWideLayout(
             horizontalAlignment = Alignment.Start,
         ) {
             // Back Button
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(40.dp)) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }, modifier = Modifier.size(40.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
 
@@ -238,7 +238,7 @@ private fun LikedPlaylistWideLayout(
             ) {
                 // Play Button - Primary, larger
                 androidx.compose.material3.Surface(
-                    onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                    onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                     color = colorScheme.primary,
                     shape = CircleShape,
                     modifier = Modifier.size(72.dp),
@@ -261,7 +261,7 @@ private fun LikedPlaylistWideLayout(
                     onClick = {
                         if (songs.isNotEmpty()) {
                             val shuffled = songs.shuffled()
-                            AppState.playTrack(shuffled[0], shuffled)
+                            PlayerState.playTrack(shuffled[0], shuffled)
                         }
                     },
                     shape = CircleShape,
@@ -312,7 +312,7 @@ private fun LikedPlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         item(key = "compact_header") {
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(16.dp))
@@ -356,7 +356,7 @@ private fun LikedPlaylistNarrowLayout(
 
                     // Play button for compact view
                     androidx.compose.material3.Surface(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                         color = colorScheme.primary,
                         shape = CircleShape,
                         modifier = Modifier.size(48.dp),
@@ -421,7 +421,7 @@ private fun PlaylistTrackRowDesktop(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
-                .clickable { AppState.playTrack(song, songs) },
+                .clickable { PlayerState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -528,7 +528,7 @@ private fun PlaylistTrackRowCompact(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = if (isSingle) 2.dp else 0.dp)
-                .clickable { AppState.playTrack(song, songs) },
+                .clickable { PlayerState.playTrack(song, songs) },
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -697,7 +697,7 @@ private fun TopPlaylistWideLayout(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
             ) {
-                IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
                 Spacer(Modifier.height(20.dp))
@@ -750,7 +750,7 @@ private fun TopPlaylistWideLayout(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -763,7 +763,7 @@ private fun TopPlaylistWideLayout(
                         onClick = {
                             if (songs.isNotEmpty()) {
                                 val s = songs.shuffled()
-                                AppState.playTrack(s.first(), s)
+                                PlayerState.playTrack(s.first(), s)
                             }
                         },
                         modifier = Modifier.height(36.dp),
@@ -817,7 +817,7 @@ private fun TopPlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(12.dp))
@@ -859,7 +859,7 @@ private fun TopPlaylistNarrowLayout(
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                             modifier = Modifier.height(36.dp),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -872,7 +872,7 @@ private fun TopPlaylistNarrowLayout(
                             onClick = {
                                 if (songs.isNotEmpty()) {
                                     val s = songs.shuffled()
-                                    AppState.playTrack(s.first(), s)
+                                    PlayerState.playTrack(s.first(), s)
                                 }
                             },
                             modifier = Modifier.height(36.dp),
@@ -977,7 +977,7 @@ private fun DownloadedPlaylistWideLayout(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
             ) {
-                IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
                 Spacer(Modifier.height(20.dp))
@@ -1030,7 +1030,7 @@ private fun DownloadedPlaylistWideLayout(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -1043,7 +1043,7 @@ private fun DownloadedPlaylistWideLayout(
                         onClick = {
                             if (songs.isNotEmpty()) {
                                 val s = songs.shuffled()
-                                AppState.playTrack(s.first(), s)
+                                PlayerState.playTrack(s.first(), s)
                             }
                         },
                         modifier = Modifier.height(36.dp),
@@ -1078,7 +1078,7 @@ private fun DownloadedPlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(12.dp))
@@ -1120,7 +1120,7 @@ private fun DownloadedPlaylistNarrowLayout(
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                             modifier = Modifier.height(36.dp),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -1133,7 +1133,7 @@ private fun DownloadedPlaylistNarrowLayout(
                             onClick = {
                                 if (songs.isNotEmpty()) {
                                     val s = songs.shuffled()
-                                    AppState.playTrack(s.first(), s)
+                                    PlayerState.playTrack(s.first(), s)
                                 }
                             },
                             modifier = Modifier.height(36.dp),
@@ -1193,7 +1193,7 @@ private fun DownloadedSongRow(
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = if (isSingle) 2.dp else 0.dp)
-                .clickable { AppState.playTrack(song, LibraryState.downloadedFiles.map { it.toSongItem() }) },
+                .clickable { PlayerState.playTrack(song, LibraryState.downloadedFiles.map { it.toSongItem() }) },
         colors =
             CardDefaults.cardColors(
                 containerColor =
@@ -1426,7 +1426,7 @@ private fun CachedPlaylistWideLayout(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
             ) {
-                IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
                 Spacer(Modifier.height(20.dp))
@@ -1479,7 +1479,7 @@ private fun CachedPlaylistWideLayout(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                         modifier = Modifier.height(36.dp),
                         shape = CircleShape,
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -1492,7 +1492,7 @@ private fun CachedPlaylistWideLayout(
                         onClick = {
                             if (songs.isNotEmpty()) {
                                 val s = songs.shuffled()
-                                AppState.playTrack(s.first(), s)
+                                PlayerState.playTrack(s.first(), s)
                             }
                         },
                         modifier = Modifier.height(36.dp),
@@ -1527,7 +1527,7 @@ private fun CachedPlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(12.dp))
@@ -1569,7 +1569,7 @@ private fun CachedPlaylistNarrowLayout(
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs.first(), songs) },
+                            onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs.first(), songs) },
                             modifier = Modifier.height(36.dp),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -1582,7 +1582,7 @@ private fun CachedPlaylistNarrowLayout(
                             onClick = {
                                 if (songs.isNotEmpty()) {
                                     val s = songs.shuffled()
-                                    AppState.playTrack(s.first(), s)
+                                    PlayerState.playTrack(s.first(), s)
                                 }
                             },
                             modifier = Modifier.height(36.dp),
@@ -1643,7 +1643,7 @@ private fun CachedSongRow(
                                     null
                                 }
                             }
-                        AppState.playTrack(song, songItems)
+                        PlayerState.playTrack(song, songItems)
                     } catch (e: Exception) {
                         println("Error playing cached track: ${e.message}")
                     }
@@ -1782,7 +1782,7 @@ private fun EmptyPlaylistWideLayout(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
             ) {
-                IconButton(onClick = { AppState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                 }
                 Spacer(Modifier.height(20.dp))
@@ -1858,7 +1858,7 @@ private fun EmptyPlaylistNarrowLayout(
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp)) {
         item {
-            IconButton(onClick = { AppState.selectedLocalPlaylist = null }) {
+            IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.height(12.dp))
@@ -1975,7 +1975,7 @@ private fun TopSongRow(
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = if (isSingle) 2.dp else 0.dp)
-                .clickable { AppState.playTrack(songs[rank - 1], songs) },
+                .clickable { PlayerState.playTrack(songs[rank - 1], songs) },
         colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = cardShape,

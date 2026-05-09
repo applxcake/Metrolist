@@ -389,7 +389,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
     // Fetch related songs when drawer opens
     val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
-        if (videoId != null) AppState.fetchRelated(videoId)
+        if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
     LazyColumn(
@@ -431,7 +431,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
                     colorScheme = colorScheme,
                     index = index + 1,
                     isActive = false,
-                    onClick = { AppState.playTrack(song, queueItems) },
+                    onClick = { PlayerState.playTrack(song, queueItems) },
                 )
             }
 
@@ -488,7 +488,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
                         index = null,
                         isActive = false,
                         showAddIcon = true,
-                        onClick = { AppState.playTrack(song, PlayerState.relatedSongs) },
+                        onClick = { PlayerState.playTrack(song, PlayerState.relatedSongs) },
                     )
                 }
             }
@@ -646,7 +646,7 @@ private fun formatQueueTime(durationMs: Long): String {
 private fun PersistentRelatedContent(colorScheme: ColorScheme) {
     val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
-        if (videoId != null) AppState.fetchRelated(videoId)
+        if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
     when {
@@ -672,7 +672,7 @@ private fun PersistentRelatedContent(colorScheme: ColorScheme) {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { AppState.playTrack(song, PlayerState.relatedSongs) }
+                                .clickable { PlayerState.playTrack(song, PlayerState.relatedSongs) }
                                 .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -729,7 +729,7 @@ private fun UpNextContent() {
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { AppState.playTrack(song, queueItems) }
+                        .clickable { PlayerState.playTrack(song, queueItems) }
                         .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -761,7 +761,7 @@ private fun UpNextContent() {
 private fun RelatedContent() {
     val videoId = PlayerState.currentTrack?.id
     LaunchedEffect(videoId) {
-        if (videoId != null) AppState.fetchRelated(videoId)
+        if (videoId != null) PlayerState.fetchRelated(videoId)
     }
 
     when {
@@ -787,7 +787,7 @@ private fun RelatedContent() {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { AppState.playTrack(song, PlayerState.relatedSongs) }
+                                .clickable { PlayerState.playTrack(song, PlayerState.relatedSongs) }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -847,7 +847,7 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
                 )
                 OutlinedButton(
                     onClick = {
-                        AppState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = false)
+                        PlayerState.startSleepTimer(0, stopAfterCurrentSong = true, fadeOut = false)
                         onDismiss()
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -866,7 +866,7 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(onClick = {
-                AppState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
+                PlayerState.startSleepTimer(minutes, stopAfterCurrentSong = false, fadeOut = fadeOut)
                 onDismiss()
             }) { Text("Start") }
         },
@@ -1188,7 +1188,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             dragValue = it
                         },
                         onValueChangeFinished = {
-                            AppState.seekTo(dragValue)
+                            PlayerState.seekTo(dragValue)
                             isDragging = false
                         },
                         style = SettingsState.sliderStyleState,
@@ -1266,7 +1266,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         // Heart button - only color changes when pressed
                         val isCurrentLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true
                         IconButton(
-                            onClick = { PlayerState.currentTrack?.let { AppState.toggleLike(it) } },
+                            onClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
@@ -1350,7 +1350,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 ) {
                     // Previous button - weight animation
                     FilledTonalButton(
-                        onClick = { AppState.skipPrevious() },
+                        onClick = { PlayerState.skipPrevious() },
                         shape = RoundedCornerShape(28.dp),
                         interactionSource = backInteractionSource,
                         colors =
@@ -1378,7 +1378,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         }
 
                     FilledTonalButton(
-                        onClick = { AppState.togglePlay() },
+                        onClick = { PlayerState.togglePlay() },
                         shape = playButtonShape,
                         interactionSource = playPauseInteractionSource,
                         colors =
@@ -1415,7 +1415,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                     // Next button - weight animation
                     FilledTonalButton(
-                        onClick = { AppState.skipNext() },
+                        onClick = { PlayerState.skipNext() },
                         shape = RoundedCornerShape(28.dp),
                         interactionSource = nextInteractionSource,
                         colors =
@@ -1653,7 +1653,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             onShowAddToPlaylistDialog = {
                 PlayerState.currentTrack?.let { song ->
                     PlayerState.showAddToPlaylistSong = song
-                    AppState.fetchUserPlaylists()
+                    PlayerState.fetchUserPlaylists()
                 }
                 showPlayerMenu = false
             },

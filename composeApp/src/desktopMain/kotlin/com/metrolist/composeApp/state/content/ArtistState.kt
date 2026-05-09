@@ -16,7 +16,9 @@ import com.metrolist.shared.model.ArtistPhoto
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -151,7 +153,7 @@ object ArtistState {
                 val photos = mutableListOf<ArtistPhoto>()
 
                 // Fetch from Last.fm — deduplicate by URL to prevent the same image appearing twice
-                val lastfmPhotos = LastFM.getArtistPhotos(AppState.client, name)
+                val lastfmPhotos = LastFM.getArtistPhotos(GlobalInnerTube.client, name)
                 lastfmPhotos.filter { it.isNotBlank() }.distinctBy { it }.forEach {
                     photos.add(ArtistPhoto(it, "Last.fm"))
                 }
@@ -377,7 +379,7 @@ object ArtistState {
                 val radioSongs = GlobalYouTubeRepository.instance.startArtistRadio(artistInfo.id)
                 if (radioSongs.isNotEmpty()) {
                     PlayerState.queue.setQueue(radioSongs, 0)
-                    val resource = AppState.fetchPlaybackResource(radioSongs[0])
+                    val resource = PlayerState.fetchPlaybackResource(radioSongs[0])
                     if (resource != null) PlayerState.player.play(radioSongs[0], resource)
                 }
             } catch (_: Exception) {
@@ -387,7 +389,7 @@ object ArtistState {
 
     fun shuffleArtistSongs() {
         // Guests in Listen Together cannot control playback
-        if (AppState.isListenTogetherGuest()) return
+        if (PlayerState.isListenTogetherGuest()) return
 
         val songs =
             artistData.entries
@@ -398,7 +400,7 @@ object ArtistState {
         val shuffled = songs.shuffled()
         AppState.scope.launch {
             PlayerState.queue.setQueue(shuffled, 0)
-            val resource = AppState.fetchPlaybackResource(shuffled[0])
+            val resource = PlayerState.fetchPlaybackResource(shuffled[0])
             if (resource != null) PlayerState.player.play(shuffled[0], resource)
         }
     }
@@ -461,7 +463,7 @@ object ArtistState {
     internal suspend fun fetchLastFmIcon(name: String): String? {
         return try {
             // Use Last.fm API to get the highest quality artist image
-            val artistInfo = LastFM.getArtistInfo(AppState.client, name)
+            val artistInfo = LastFM.getArtistInfo(GlobalInnerTube.client, name)
 
             val images = artistInfo?.get("image")?.jsonArray
 

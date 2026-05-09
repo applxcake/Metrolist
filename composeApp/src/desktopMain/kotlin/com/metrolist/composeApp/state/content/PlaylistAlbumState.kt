@@ -12,6 +12,7 @@ import com.metrolist.composeApp.utils.DiscordRPCManager
 import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,7 +80,7 @@ object PlaylistAlbumState {
                 val songs = albumPage?.songs ?: emptyList()
                 if (songs.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
-                        AppState.playTrack(songs.first(), songs)
+                        PlayerState.playTrack(songs.first(), songs)
                     }
                 }
             } catch (e: Exception) {

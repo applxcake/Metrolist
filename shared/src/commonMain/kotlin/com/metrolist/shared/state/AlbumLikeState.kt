@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.composeApp.state
+package com.metrolist.shared.state
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

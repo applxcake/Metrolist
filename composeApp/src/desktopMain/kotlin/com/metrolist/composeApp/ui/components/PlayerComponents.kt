@@ -197,9 +197,9 @@ fun MiniTopBarPlayer(
 
         PlayerControls(
             isPlaying = PlayerState.isPlaying,
-            onPrevious = { AppState.skipPrevious() },
-            onPlayPause = { AppState.togglePlay() },
-            onNext = { AppState.skipNext() },
+            onPrevious = { PlayerState.skipPrevious() },
+            onPlayPause = { PlayerState.togglePlay() },
+            onNext = { PlayerState.skipNext() },
             modifier = Modifier,
         )
     }

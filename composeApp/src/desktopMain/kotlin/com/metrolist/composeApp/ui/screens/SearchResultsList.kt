@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.SearchState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
@@ -57,7 +57,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                     SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
                 ),
             currentValue = selectedFilter,
-            onValueUpdate = { AppState.updateSearchFilter(it) },
+            onValueUpdate = { SearchState.updateSearchFilter(it) },
         )
 
         Box(modifier = Modifier.weight(1f)) {
@@ -89,7 +89,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                                 "Featured playlists" -> SearchFilter.FEATURED_PLAYLIST
                                                 else -> null
                                             }
-                                        if (filter != null) AppState.updateSearchFilter(filter)
+                                        if (filter != null) SearchState.updateSearchFilter(filter)
                                     },
                                 )
                             }
@@ -99,7 +99,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                                 Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                     YTListItem(item, colorScheme) {
                                         if (item is SongItem) {
-                                            AppState.playTrack(item, sectionSongs)
+                                            PlayerState.playTrack(item, sectionSongs)
                                         } else if (item is AlbumItem) {
                                             PlaylistAlbumState.fetchAlbumData(item.id)
                                         } else if (item is ArtistItem) {
@@ -135,7 +135,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                             Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                 YTListItem(item, colorScheme) {
                                     if (item is SongItem) {
-                                        AppState.playTrack(item, sectionSongs)
+                                        PlayerState.playTrack(item, sectionSongs)
                                     } else if (item is AlbumItem) {
                                         PlaylistAlbumState.fetchAlbumData(item.id)
                                     } else if (item is ArtistItem) {

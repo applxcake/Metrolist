@@ -234,8 +234,8 @@ private fun SidebarSearchField(
                         keyboardActions =
                             KeyboardActions(onSearch = {
                                 PlayerState.isExpanded = false
-                                AppState.addSearchQuery(searchText)
-                                AppState.search(searchText)
+                                SearchState.addSearchQuery(searchText)
+                                SearchState.search(searchText)
                                 focusManager.clearFocus()
                             }),
                         decorationBox = { innerTextField -> innerTextField() },
@@ -267,13 +267,13 @@ private fun SidebarSearchField(
                     onClick = {
                         PlayerState.isExpanded = false
                         onSearchChange(query)
-                        AppState.addSearchQuery(query)
-                        AppState.search(query)
+                        SearchState.addSearchQuery(query)
+                        SearchState.search(query)
                         focusManager.clearFocus()
                     },
                     leadingIcon = { Icon(Icons.Default.History, null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
-                        IconButton(onClick = { AppState.removeSearchQuery(query) }, modifier = Modifier.size(24.dp)) {
+                        IconButton(onClick = { SearchState.removeSearchQuery(query) }, modifier = Modifier.size(24.dp)) {
                             Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
                         }
                     },

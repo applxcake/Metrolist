@@ -377,7 +377,7 @@ fun ExpandedPlayerView(
                         PlayerSlider(
                             value = extrapolatedProgress,
                             onValueChange = { newValue ->
-                                AppState.seekTo(newValue)
+                                PlayerState.seekTo(newValue)
                             },
                             onValueChangeFinished = {},
                             style = SettingsState.sliderStyleState,
@@ -461,7 +461,7 @@ fun ExpandedPlayerView(
                         ) {
                             // Previous button - weight animation
                             FilledTonalButton(
-                                onClick = { AppState.skipPrevious() },
+                                onClick = { PlayerState.skipPrevious() },
                                 shape = RoundedCornerShape(28.dp),
                                 interactionSource = expandedBackInteractionSource,
                                 colors =
@@ -489,7 +489,7 @@ fun ExpandedPlayerView(
                                 }
 
                             FilledTonalButton(
-                                onClick = { AppState.togglePlay() },
+                                onClick = { PlayerState.togglePlay() },
                                 shape = playButtonShape,
                                 interactionSource = expandedPlayPauseInteractionSource,
                                 colors =
@@ -527,7 +527,7 @@ fun ExpandedPlayerView(
 
                             // Next button - weight animation
                             FilledTonalButton(
-                                onClick = { AppState.skipNext() },
+                                onClick = { PlayerState.skipNext() },
                                 shape = RoundedCornerShape(28.dp),
                                 interactionSource = expandedNextInteractionSource,
                                 colors =
@@ -716,7 +716,7 @@ fun ExpandedPlayerView(
                         IconButton(onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled }) {
                             Icon(Icons.Outlined.Shuffle, "Shuffle", tint = Color.White.copy(alpha = 0.7f))
                         }
-                        IconButton(onClick = { AppState.skipPrevious() }) {
+                        IconButton(onClick = { PlayerState.skipPrevious() }) {
                             Icon(
                                 Icons.Rounded.SkipPrevious,
                                 "Previous",
@@ -725,7 +725,7 @@ fun ExpandedPlayerView(
                             )
                         }
                         FilledIconButton(
-                            onClick = { AppState.togglePlay() },
+                            onClick = { PlayerState.togglePlay() },
                             colors =
                                 IconButtonDefaults.filledIconButtonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -738,7 +738,7 @@ fun ExpandedPlayerView(
                                 modifier = Modifier.size(28.dp),
                             )
                         }
-                        IconButton(onClick = { AppState.skipNext() }) {
+                        IconButton(onClick = { PlayerState.skipNext() }) {
                             Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(28.dp))
                         }
                         IconButton(onClick = {
@@ -782,7 +782,7 @@ fun ExpandedPlayerView(
                     PlayerSlider(
                         value = extrapolatedProgress,
                         onValueChange = { newValue ->
-                            AppState.seekTo(newValue)
+                            PlayerState.seekTo(newValue)
                         },
                         onValueChangeFinished = {},
                         style = SettingsState.sliderStyleState,
@@ -888,7 +888,7 @@ fun ExpandedPlayerView(
                 onShowAddToPlaylistDialog = {
                     PlayerState.currentTrack?.let { song ->
                         PlayerState.showAddToPlaylistSong = song
-                        AppState.fetchUserPlaylists()
+                        PlayerState.fetchUserPlaylists()
                     }
                     showPlayerMenu = false
                 },

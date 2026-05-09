@@ -257,7 +257,7 @@ fun YTGridItem(
                                 onClick = {
                                     when (item) {
                                         is SongItem -> {
-                                            AppState.playTrack(item)
+                                            PlayerState.playTrack(item)
                                         }
 
                                         is AlbumItem -> {
@@ -297,7 +297,7 @@ fun YTGridItem(
                                         .padding(4.dp),
                             ) {
                                 IconButton(
-                                    onClick = { AppState.toggleLike(item) },
+                                    onClick = { PlayerState.toggleLike(item) },
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
@@ -590,7 +590,7 @@ fun YTListItem(
                         Surface(
                             onClick = {
                                 when (item) {
-                                    is SongItem -> AppState.playTrack(item)
+                                    is SongItem -> PlayerState.playTrack(item)
                                     is AlbumItem -> PlaylistAlbumState.playAlbum(item.id)
                                 }
                             },

@@ -12,7 +12,7 @@ import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.SettingsState
-
+import com.metrolist.composeApp.state.AuthState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -129,7 +129,7 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.layouts.TokenEditDialog
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.shared.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.SearchState
 
@@ -318,7 +318,7 @@ fun WindowScope.CustomTitleBar(
                                         errorText = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."
                                         return@Button
                                     }
-                                    AppState.updateAuth(parsedCookie, parsedVisitorData, parsedDataSyncId)
+                                    AuthState.updateAuth(parsedCookie, parsedVisitorData, parsedDataSyncId)
                                     showAuthDialog = false
                                 }) { Text("Login") }
                             },
@@ -337,7 +337,7 @@ fun WindowScope.CustomTitleBar(
                                 UiState.showSettings = false
                                 UiState.showIntegrations = false
 
-                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
                                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                                 PlaylistAlbumState.selectedAlbumId = entry.albumId
@@ -370,7 +370,7 @@ fun WindowScope.CustomTitleBar(
                                 UiState.showSettings = false
                                 UiState.showIntegrations = false
 
-                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
                                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                                 PlaylistAlbumState.selectedAlbumId = entry.albumId
@@ -442,8 +442,8 @@ fun WindowScope.CustomTitleBar(
                                         }.onKeyEvent {
                                             if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
                                                 PlayerState.isExpanded = false
-                                                AppState.addSearchQuery(searchText)
-                                                AppState.search(searchText)
+                                                SearchState.addSearchQuery(searchText)
+                                                SearchState.search(searchText)
                                                 focusManager.clearFocus()
                                                 false
                                             } else {
@@ -456,8 +456,8 @@ fun WindowScope.CustomTitleBar(
                                 keyboardActions =
                                     KeyboardActions(onSearch = {
                                         PlayerState.isExpanded = false
-                                        AppState.addSearchQuery(searchText)
-                                        AppState.search(searchText)
+                                        SearchState.addSearchQuery(searchText)
+                                        SearchState.search(searchText)
                                         focusManager.clearFocus()
                                     }),
                                 decorationBox = { innerTextField ->
@@ -508,8 +508,8 @@ fun WindowScope.CustomTitleBar(
                                         onClick = {
                                             PlayerState.isExpanded = false
                                             onSearchChange(query)
-                                            AppState.addSearchQuery(query)
-                                            AppState.search(query)
+                                            SearchState.addSearchQuery(query)
+                                            SearchState.search(query)
                                             focusManager.clearFocus()
                                         },
                                         leadingIcon = {
@@ -521,7 +521,7 @@ fun WindowScope.CustomTitleBar(
                                         },
                                         trailingIcon = {
                                             IconButton(
-                                                onClick = { AppState.removeSearchQuery(query) },
+                                                onClick = { SearchState.removeSearchQuery(query) },
                                                 modifier = Modifier.size(24.dp),
                                             ) {
                                                 Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
@@ -616,9 +616,9 @@ private fun AccountMenuPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (AppState.isSignedIn && AppState.profilePicUrl != null) {
+                        if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
                             AsyncImage(
-                                url = AppState.profilePicUrl ?: "",
+                                url = AuthState.profilePicUrl ?: "",
                                 modifier = Modifier.size(46.dp).clip(CircleShape),
                                 shape = CircleShape,
                             )
@@ -636,7 +636,7 @@ private fun AccountMenuPanel(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            if (AppState.isSignedIn) {
+                            if (AuthState.isSignedIn) {
                                 Text(
                                     text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
                                     style = MaterialTheme.typography.titleSmall,
@@ -662,11 +662,11 @@ private fun AccountMenuPanel(
                                 )
                             }
                         }
-                        if (AppState.isSignedIn) {
+                        if (AuthState.isSignedIn) {
                             OutlinedButton(
                                 onClick = {
                                     onDismiss()
-                                    AppState.signOut()
+                                    AuthState.signOut()
                                 },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -700,7 +700,7 @@ private fun AccountMenuPanel(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        if (!AppState.isSignedIn) {
+                                        if (!AuthState.isSignedIn) {
                                             onShowAuthDialog()
                                         } else {
                                             showTokenEditor = true
@@ -716,13 +716,13 @@ private fun AccountMenuPanel(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = if (!AppState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
+                                text = if (!AuthState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
-                        if (showTokenEditor && AppState.isSignedIn) {
+                        if (showTokenEditor && AuthState.isSignedIn) {
                             val currentCookie = settings.getString("COOKIES", "")
                             val currentVisitorData = settings.getString("VISITOR_DATA", "")
                             val currentDataSyncId = settings.getString("DATASYNC_ID", "")
@@ -733,7 +733,7 @@ private fun AccountMenuPanel(
                                 initialDataSyncId = currentDataSyncId,
                                 onDismiss = { showTokenEditor = false },
                                 onSave = { cookie, visitorData, dataSyncId ->
-                                    AppState.updateAuth(cookie, visitorData, dataSyncId)
+                                    AuthState.updateAuth(cookie, visitorData, dataSyncId)
                                     showTokenEditor = false
                                 },
                             )
@@ -744,7 +744,7 @@ private fun AccountMenuPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
+                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
                                 Icons.Outlined.Cached,
                                 null,
@@ -759,8 +759,8 @@ private fun AccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.useLoginForBrowse,
-                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.useLoginForBrowse = it },
-                                enabled = AppState.isSignedIn,
+                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.useLoginForBrowse = it },
+                                enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
@@ -776,7 +776,7 @@ private fun AccountMenuPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
+                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
                                 Icons.Outlined.Sync,
                                 null,
@@ -791,8 +791,8 @@ private fun AccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.ytmSync,
-                                onCheckedChange = { if (AppState.isSignedIn) SettingsState.ytmSync = it },
-                                enabled = AppState.isSignedIn,
+                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.ytmSync = it },
+                                enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
@@ -1053,7 +1053,7 @@ fun WindowScope.TopBarWithPlayer(
                         onClick = {
                             NavigationState.goBack()?.let { entry ->
                                 PlayerState.isExpanded = false
-                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
                                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                                 PlaylistAlbumState.selectedAlbumId = entry.albumId
@@ -1081,7 +1081,7 @@ fun WindowScope.TopBarWithPlayer(
                         onClick = {
                             NavigationState.goForward()?.let { entry ->
                                 PlayerState.isExpanded = false
-                                AppState.selectedLocalPlaylist = entry.localPlaylist
+                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                                 ArtistState.selectedArtistId = entry.artistId
                                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
                                 PlaylistAlbumState.selectedAlbumId = entry.albumId
@@ -1184,7 +1184,7 @@ fun WindowScope.TopBarWithPlayer(
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 FilledTonalButton(
-                                    onClick = { AppState.skipPrevious() },
+                                    onClick = { PlayerState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = backInteractionSource,
                                     colors =
@@ -1201,7 +1201,7 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 FilledTonalButton(
-                                    onClick = { AppState.togglePlay() },
+                                    onClick = { PlayerState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = playPauseInteractionSource,
                                     colors =
@@ -1234,7 +1234,7 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 FilledTonalButton(
-                                    onClick = { AppState.skipNext() },
+                                    onClick = { PlayerState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = nextInteractionSource,
                                     colors =
@@ -1269,7 +1269,7 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 FilledTonalButton(
-                                    onClick = { AppState.skipPrevious() },
+                                    onClick = { PlayerState.skipPrevious() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = backInteractionSource,
                                     colors =
@@ -1286,7 +1286,7 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 FilledTonalButton(
-                                    onClick = { AppState.togglePlay() },
+                                    onClick = { PlayerState.togglePlay() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = playPauseInteractionSource,
                                     colors =
@@ -1319,7 +1319,7 @@ fun WindowScope.TopBarWithPlayer(
                                 Spacer(Modifier.width(4.dp))
 
                                 FilledTonalButton(
-                                    onClick = { AppState.skipNext() },
+                                    onClick = { PlayerState.skipNext() },
                                     shape = RoundedCornerShape(18.dp),
                                     interactionSource = nextInteractionSource,
                                     colors =

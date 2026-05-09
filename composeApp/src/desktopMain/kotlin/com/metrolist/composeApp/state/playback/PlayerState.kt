@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.listentogether.ListenTogetherClient
-import com.metrolist.composeApp.listentogether.ListenTogetherManager
 import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.HistoryEntry
 import com.metrolist.composeApp.utils.HistoryRepository
@@ -28,6 +27,7 @@ import com.metrolist.shared.youtube.extraction.models.toContentHints
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -38,6 +38,10 @@ import kotlinx.serialization.json.Json
 
     object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+
+    fun release() {
+        scope.cancel()
+    }
 
     val player = MusicPlayer()
     val queue = MusicQueue()
@@ -74,7 +78,7 @@ import kotlinx.serialization.json.Json
         player.setVolume((volume * 100).toInt())
 
         // Initialize Listen Together manager
-        AppState.listenTogetherManager.initialize()
+        ListenTogetherState.listenTogetherManager.initialize()
 
         // Sync UI state with shared player state
         scope.launch {
@@ -100,10 +104,10 @@ import kotlinx.serialization.json.Json
         scope.launch {
             queue.items.collectLatest { queueItems ->
                 // Only sync if we're the host
-                if (AppState.listenTogetherManager.isHost.value && AppState.listenTogetherManager.isInRoom.value) {
+                if (ListenTogetherState.listenTogetherManager.isHost.value && ListenTogetherState.listenTogetherManager.isInRoom.value) {
                     // Debounce: wait 500ms for rapid queue changes to settle
                     delay(500)
-                    AppState.listenTogetherManager.sendQueueSync(queueItems)
+                    ListenTogetherState.listenTogetherManager.sendQueueSync(queueItems)
                 }
             }
         }
@@ -111,7 +115,7 @@ import kotlinx.serialization.json.Json
         scope.launch {
             player.currentSong.collectLatest { song ->
                 currentTrack = song
-                AppState.listenTogetherManager.onPlayerStateChanged()
+                ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
                     // Reset cached icon then try to resolve it
                     DiscordRpcState.cachedArtistIcon = null
@@ -197,7 +201,7 @@ import kotlinx.serialization.json.Json
                 playing to song
             }.collectLatest { (playing, song) ->
                 scrobbleManager.onPlayerStateChanged(playing, song)
-                AppState.listenTogetherManager.onPlayerStateChanged()
+                ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
             }
         }
         scope.launch {
@@ -383,7 +387,7 @@ import kotlinx.serialization.json.Json
      * Guests should not be able to control playback via UI, but sync operations should work.
      */
     internal fun isListenTogetherGuest(): Boolean =
-        AppState.listenTogetherManager.isInRoom.value && !AppState.listenTogetherManager.isHost.value && !AppState.listenTogetherManager.isSyncing
+        ListenTogetherState.listenTogetherManager.isInRoom.value && !ListenTogetherState.listenTogetherManager.isHost.value && !ListenTogetherState.listenTogetherManager.isSyncing
 
     fun playTrack(
         track: SongItem,
@@ -814,7 +818,7 @@ import kotlinx.serialization.json.Json
 
             // If tokens are missing (common for songs not fetched from library context),
             // fetch them dynamically from the /next endpoint.
-            if (addToken == null && removeToken == null && AppState.isSignedIn) {
+            if (addToken == null && removeToken == null && AuthState.isSignedIn) {
                 val tokens = GlobalYouTubeRepository.instance.getSongLibraryTokens(song.id)
                 addToken = tokens.first
                 removeToken = tokens.second
@@ -903,7 +907,7 @@ import kotlinx.serialization.json.Json
         if (dur > 0) {
             val positionMs = (fraction * dur).toLong()
             // Send seek to guests if we're the host
-            AppState.listenTogetherManager.sendSeek(positionMs)
+            ListenTogetherState.listenTogetherManager.sendSeek(positionMs)
         }
         seekToInternal(fraction)
     }

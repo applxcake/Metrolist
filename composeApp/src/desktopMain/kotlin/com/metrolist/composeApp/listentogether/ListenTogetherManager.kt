@@ -571,16 +571,16 @@ class ListenTogetherManager(
                             val duration =
                                 PlayerState.player.duration.value
                                     .coerceAtLeast(1)
-                            AppState.seekToInternal(adjustedPos.toFloat() / duration)
+                            PlayerState.seekToInternal(adjustedPos.toFloat() / duration)
                         }
                     } else {
                         if (posDiff > POSITION_TOLERANCE_MS) {
                             val duration =
                                 PlayerState.player.duration.value
                                     .coerceAtLeast(1)
-                            AppState.seekToInternal(adjustedPos.toFloat() / duration)
+                            PlayerState.seekToInternal(adjustedPos.toFloat() / duration)
                         }
-                        AppState.togglePlayInternal()
+                        PlayerState.togglePlayInternal()
                     }
                     lastSyncActionTime = now
                 }
@@ -610,14 +610,14 @@ class ListenTogetherManager(
                     val posDiff = kotlin.math.abs(currentPos - pos)
 
                     if (PlayerState.isPlaying) {
-                        AppState.togglePlayInternal()
+                        PlayerState.togglePlayInternal()
                     }
 
                     if (posDiff > POSITION_TOLERANCE_MS) {
                         val duration =
                             PlayerState.player.duration.value
                                 .coerceAtLeast(1)
-                        AppState.seekToInternal(pos.toFloat() / duration)
+                        PlayerState.seekToInternal(pos.toFloat() / duration)
                     }
                     lastSyncActionTime = now
                 }
@@ -639,7 +639,7 @@ class ListenTogetherManager(
                             PlayerState.player.duration.value
                                 .coerceAtLeast(1)
                         val fraction = pos.toFloat() / duration
-                        AppState.seekToInternal(fraction)
+                        PlayerState.seekToInternal(fraction)
                         lastSyncActionTime = now
                     }
                 }
@@ -666,11 +666,11 @@ class ListenTogetherManager(
                 }
 
                 PlaybackActions.SKIP_NEXT -> {
-                    AppState.skipNext()
+                    PlayerState.skipNext()
                 }
 
                 PlaybackActions.SKIP_PREV -> {
-                    AppState.skipPrevious()
+                    PlayerState.skipPrevious()
                 }
 
                 PlaybackActions.QUEUE_ADD -> {
@@ -678,7 +678,7 @@ class ListenTogetherManager(
                         scope.launch(Dispatchers.IO) {
                             val song = track.toSongItem()
                             withContext(Dispatchers.Main) {
-                                AppState.playNext(song)
+                                PlayerState.playNext(song)
                             }
                         }
                     }
@@ -771,18 +771,18 @@ class ListenTogetherManager(
                 }
 
                 // Then play the current track
-                AppState.playTrackInternalSuspend(song, queueSongs)
+                PlayerState.playTrackInternalSuspend(song, queueSongs)
 
                 if (bypassBuffer) {
                     delay(500)
                     val duration =
                         PlayerState.player.duration.value
                             .coerceAtLeast(1)
-                    AppState.seekToInternal(position.toFloat() / duration)
+                    PlayerState.seekToInternal(position.toFloat() / duration)
                     if (isPlaying && !PlayerState.isPlaying) {
-                        AppState.togglePlayInternal()
+                        PlayerState.togglePlayInternal()
                     } else if (!isPlaying && PlayerState.isPlaying) {
-                        AppState.togglePlayInternal()
+                        PlayerState.togglePlayInternal()
                     }
                     pendingSyncState = null
                     bufferingTrackId = null
@@ -829,7 +829,7 @@ class ListenTogetherManager(
                     if (currentTrackGeneration != generation) return@withContext
 
                     try {
-                        AppState.playTrackInternalSuspend(song)
+                        PlayerState.playTrackInternalSuspend(song)
                         PlayerState.player.pause()
 
                         pendingSyncState =
@@ -876,13 +876,13 @@ class ListenTogetherManager(
             val duration =
                 PlayerState.player.duration.value
                     .coerceAtLeast(1)
-            AppState.seekToInternal(targetPos.toFloat() / duration)
+            PlayerState.seekToInternal(targetPos.toFloat() / duration)
         }
 
         if (willPlay && !PlayerState.isPlaying) {
-            AppState.togglePlayInternal()
+            PlayerState.togglePlayInternal()
         } else if (!willPlay && PlayerState.isPlaying) {
-            AppState.togglePlayInternal()
+            PlayerState.togglePlayInternal()
         }
 
         scope.launch {

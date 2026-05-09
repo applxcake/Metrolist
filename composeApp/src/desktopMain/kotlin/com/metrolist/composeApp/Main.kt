@@ -11,7 +11,7 @@
 
 package com.metrolist.composeApp
 import com.metrolist.shared.settings.settings
-
+import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.AppState
 import androidx.compose.animation.animateColorAsState
@@ -59,6 +59,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.metrolist.composeApp.state.AppLayout
 import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.composeApp.state.AuthState
+import com.metrolist.composeApp.state.AuthCallbacks
+import com.metrolist.shared.model.HomePageData
 
 import com.metrolist.composeApp.ui.components.ExpandedPlayerView
 import com.metrolist.composeApp.ui.components.MiniplayerWindow
@@ -70,6 +73,8 @@ import com.metrolist.composeApp.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
 import com.metrolist.composeApp.utils.TrayManager
 import com.metrolist.composeApp.utils.WaylandScale
+import com.metrolist.composeApp.utils.AppLogger
+import com.metrolist.composeApp.utils.MemoryMonitor
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import java.awt.GraphicsEnvironment
@@ -77,6 +82,8 @@ import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import com.metrolist.composeApp.state.UiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 @Composable
 fun WindowScope.App(
@@ -137,17 +144,17 @@ fun WindowScope.App(
                                 } else {
                                     when (event.key) {
                                         Key.Spacebar -> {
-                                            AppState.togglePlay()
+                                            PlayerState.togglePlay()
                                             true
                                         }
 
                                         Key.DirectionRight, Key.MediaNext -> {
-                                            AppState.skipNext()
+                                            PlayerState.skipNext()
                                             true
                                         }
 
                                         Key.DirectionLeft, Key.MediaPrevious -> {
-                                            AppState.skipPrevious()
+                                            PlayerState.skipPrevious()
                                             true
                                         }
 
@@ -285,17 +292,22 @@ fun main() {
         WaylandScale.detectAndApply()
     }
 
-    val logDir = java.io.File(System.getProperty("user.home"), ".metrolist")
-    logDir.mkdirs()
-    val logFile = java.io.File(logDir, "crash.log")
-    Thread.setDefaultUncaughtExceptionHandler { t, e ->
-        logFile.appendText("[${java.time.Instant.now()}] Thread '${t.name}':\n${e.stackTraceToString()}\n\n")
-    }
+    // Initialize logging
+    val appScope = CoroutineScope(Dispatchers.Main)
+    AppLogger.initialize(appScope)
+    AppLogger.info("Main", "Metrolist starting up")
+    AppLogger.info("Main", "OS: ${System.getProperty("os.name")}")
+    AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
+    AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
+
+    // Initialize memory monitoring
+    MemoryMonitor.initialize(appScope)
 
     org.koin.core.context.startKoin {
         modules(
             com.metrolist.shared.state.coreModule,
             com.metrolist.shared.youtube.di.sharedModule,
+            com.metrolist.composeApp.di.composeStateModule,
         )
     }
 
@@ -305,7 +317,36 @@ fun main() {
     )
 
     LastFM.sessionKey =     settings.getStringOrNull("LASTFM_SESSION")
-    AppState.loadSession()
+
+    // Set up AuthState callbacks
+    AuthState.callbacks = object : AuthCallbacks {
+        override fun onSignInRequested(show: Boolean) {
+            UiState.showSignIn = show
+        }
+
+        override fun onAuthStateChanged(isAuthenticated: Boolean) {
+            // Handle auth state changes if needed
+        }
+
+        override fun onHomeDataRefreshNeeded() {
+            HomeState.fetchHomeData()
+        }
+
+        override fun onLibraryDataRefreshNeeded() {
+            HomeState.fetchLibraryData()
+        }
+
+        override fun onSignOut() {
+            HomeState.homePageData = com.metrolist.shared.model.HomePageData()
+            HomeState.librarySections = emptyMap()
+            HomeState.fetchHomeData()
+        }
+    }
+
+    AuthState.loadSession()
+
+    // Set logging enabled state from settings
+    AppLogger.setEnabled(com.metrolist.composeApp.state.SettingsState.enableLogging)
 
     application {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
@@ -499,8 +540,16 @@ fun main() {
             }
             App(
                 onClose = {
+                    AppLogger.info("Main", "Application shutting down")
                     saveWindowState(windowState)
+                    PlayerState.release()
+                    TrayManager.cleanup()
+                    com.metrolist.composeApp.utils.SongCacheManager.release()
+                    com.metrolist.composeApp.utils.DownloadManager.release()
+                    org.koin.core.context.stopKoin()
                     PlayerState.player.release()
+                    MemoryMonitor.shutdown()
+                    AppLogger.shutdown()
                     exitApplication()
                 },
                 onMinimize = { windowState.isMinimized = true },

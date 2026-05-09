@@ -41,7 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.AutoPlaylistThumbnail
@@ -172,7 +172,7 @@ private fun PlaylistWideLayout(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.Surface(
-                    onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                    onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                     color = colorScheme.primary,
                     shape = CircleShape,
                     modifier = Modifier.size(72.dp),
@@ -194,7 +194,7 @@ private fun PlaylistWideLayout(
                     onClick = {
                         if (songs.isNotEmpty()) {
                             val shuffled = songs.shuffled()
-                            AppState.playTrack(shuffled[0], shuffled)
+                            PlayerState.playTrack(shuffled[0], shuffled)
                         }
                     },
                     shape = CircleShape,
@@ -221,7 +221,7 @@ private fun PlaylistWideLayout(
             contentPadding = PaddingValues(top = 84.dp, bottom = 32.dp),
         ) {
             items(songs) { song ->
-                YTListItem(song, colorScheme) { AppState.playTrack(song, songs) }
+                YTListItem(song, colorScheme) { PlayerState.playTrack(song, songs) }
             }
         }
     }
@@ -287,7 +287,7 @@ private fun PlaylistNarrowLayout(
                     Spacer(Modifier.height(16.dp))
 
                     androidx.compose.material3.Surface(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                         color = colorScheme.primary,
                         shape = CircleShape,
                         modifier = Modifier.size(48.dp),
@@ -306,7 +306,7 @@ private fun PlaylistNarrowLayout(
         }
 
         items(songs) { song ->
-            YTListItem(song, colorScheme) { AppState.playTrack(song, songs) }
+            YTListItem(song, colorScheme) { PlayerState.playTrack(song, songs) }
         }
     }
 }

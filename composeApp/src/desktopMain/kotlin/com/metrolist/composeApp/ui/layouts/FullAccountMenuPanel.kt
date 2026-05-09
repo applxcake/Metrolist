@@ -7,7 +7,7 @@ package com.metrolist.composeApp.ui.layouts
 import com.metrolist.shared.settings.settings
 
 import com.metrolist.composeApp.state.PlayerState
-
+import com.metrolist.composeApp.state.AuthState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -133,9 +133,9 @@ fun FullAccountMenuPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        if (AppState.isSignedIn && AppState.profilePicUrl != null) {
+                        if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
                             AsyncImage(
-                                url = AppState.profilePicUrl ?: "",
+                                url = AuthState.profilePicUrl ?: "",
                                 modifier = Modifier.size(46.dp).clip(CircleShape),
                                 shape = CircleShape,
                             )
@@ -153,7 +153,7 @@ fun FullAccountMenuPanel(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            if (AppState.isSignedIn) {
+                            if (AuthState.isSignedIn) {
                                 Text(
                                     text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
                                     style = MaterialTheme.typography.titleSmall,
@@ -179,11 +179,11 @@ fun FullAccountMenuPanel(
                                 )
                             }
                         }
-                        if (AppState.isSignedIn) {
+                        if (AuthState.isSignedIn) {
                             OutlinedButton(
                                 onClick = {
                                     onDismiss()
-                                    AppState.signOut()
+                                    AuthState.signOut()
                                 },
                                 modifier = Modifier.height(32.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
@@ -217,7 +217,7 @@ fun FullAccountMenuPanel(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        if (!AppState.isSignedIn) {
+                                        if (!AuthState.isSignedIn) {
                                             showLoginDialog = true
                                         } else {
                                             showTokenEditor = true
@@ -233,13 +233,13 @@ fun FullAccountMenuPanel(
                                 modifier = Modifier.size(20.dp),
                             )
                             Text(
-                                text = if (!AppState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
+                                text = if (!AuthState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
                             )
                         }
 
-                        if (showTokenEditor && AppState.isSignedIn) {
+                        if (showTokenEditor && AuthState.isSignedIn) {
                             val currentCookie = settings.getString("COOKIES", "")
                             val currentVisitorData = settings.getString("VISITOR_DATA", "")
                             val currentDataSyncId = settings.getString("DATASYNC_ID", "")
@@ -250,7 +250,7 @@ fun FullAccountMenuPanel(
                                 initialDataSyncId = currentDataSyncId,
                                 onDismiss = { showTokenEditor = false },
                                 onSave = { cookie, visitorData, dataSyncId ->
-                                    AppState.updateAuth(cookie, visitorData, dataSyncId)
+                                    AuthState.updateAuth(cookie, visitorData, dataSyncId)
                                     showTokenEditor = false
                                 },
                             )
@@ -261,7 +261,7 @@ fun FullAccountMenuPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
+                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
                                 Icons.Outlined.Cached,
                                 null,
@@ -276,8 +276,8 @@ fun FullAccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.useLoginForBrowse,
-                                onCheckedChange = { if (AppState.isSignedIn) AppState.toggleUseLoginForBrowse(it) },
-                                enabled = AppState.isSignedIn,
+                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.useLoginForBrowse = it },
+                                enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
@@ -293,7 +293,7 @@ fun FullAccountMenuPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            val enabledAlpha = if (AppState.isSignedIn) 1f else 0.4f
+                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
                                 Icons.Outlined.Sync,
                                 null,
@@ -308,8 +308,8 @@ fun FullAccountMenuPanel(
                             )
                             Switch(
                                 checked = SettingsState.ytmSync,
-                                onCheckedChange = { if (AppState.isSignedIn) AppState.toggleYtmSync(it) },
-                                enabled = AppState.isSignedIn,
+                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.ytmSync = it },
+                                enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
@@ -466,7 +466,7 @@ fun FullAccountMenuPanel(
                             ?.trim()
                             ?.substringBefore("||") ?: ""
 
-                    AppState.updateAuth(cookieString, visitorData, dataSyncId)
+                    AuthState.updateAuth(cookieString, visitorData, dataSyncId)
                     showLoginDialog = false
                     onDismiss()
                 }) { Text("Login") }

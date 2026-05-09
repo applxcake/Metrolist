@@ -61,6 +61,7 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.screens.settings.SettingsGroup
 import com.metrolist.composeApp.ui.screens.settings.SettingsToggle
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -494,7 +495,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         errorMsg = null
                         scope.launch(Dispatchers.IO) {
                             LastFM
-                                .getMobileSession(AppState.client, username, password)
+                                .getMobileSession(GlobalInnerTube.client, username, password)
                                 .onSuccess { resp ->
                                     val session = resp.session
                                     if (session != null) {

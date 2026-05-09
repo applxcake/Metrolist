@@ -92,6 +92,7 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.koin.core)
+                implementation(libs.koin.compose)
 
                 implementation(libs.protobuf.java)
 

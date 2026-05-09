@@ -46,6 +46,10 @@ object TrayManager {
     private var trayIcon: TrayIcon? = null
     private var window: Window? = null
 
+    // Single persistent listener for dismissing popup on outside click
+    private var activeMenuWindow: javax.swing.JDialog? = null
+    private var awtPopupListener: java.awt.event.AWTEventListener? = null
+
     // Cache for app icons with state indicators
     private var cachedAppIcon: Image? = null
     private var cachedPlayingIcon: Image? = null
@@ -497,9 +501,9 @@ object TrayManager {
             }
 
             // Playback controls
-            addRow(if (PlayerState.isPlaying) "Pause" else "Play", action = { AppState.togglePlay() })
-            addRow("Next Track", action = { AppState.skipNext() })
-            addRow("Previous Track", action = { AppState.skipPrevious() })
+            addRow(if (PlayerState.isPlaying) "Pause" else "Play", action = { PlayerState.togglePlay() })
+            addRow("Next Track", action = { PlayerState.skipNext() })
+            addRow("Previous Track", action = { PlayerState.skipPrevious() })
 
             // separator
             content.add(
@@ -570,42 +574,11 @@ object TrayManager {
             } catch (_: Exception) {
             }
 
-            // Add global mouse listener to dismiss the menu when clicking outside
-            var awtListener: java.awt.event.AWTEventListener? = null
-            awtListener =
-                object : java.awt.event.AWTEventListener {
-                    override fun eventDispatched(ev: java.awt.AWTEvent) {
-                        try {
-                            if (ev is java.awt.event.MouseEvent && ev.id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
-                                val ex = ev.xOnScreen
-                                val ey = ev.yOnScreen
-                                val bounds =
-                                    java.awt.Rectangle(menuWindow.x, menuWindow.y, menuWindow.width, menuWindow.height)
-                                if (!bounds.contains(ex, ey)) {
-                                    SwingUtilities.invokeLater {
-                                        try {
-                                            menuWindow.isVisible = false
-                                        } catch (_: Exception) {
-                                        }
-                                        try {
-                                            java.awt.Toolkit
-                                                .getDefaultToolkit()
-                                                .removeAWTEventListener(awtListener)
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                }
-                            }
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-            try {
-                java.awt.Toolkit
-                    .getDefaultToolkit()
-                    .addAWTEventListener(awtListener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
-            } catch (_: Exception) {
-            }
+            // Register persistent AWT listener once if not yet done
+            registerPopupDismissListener()
+
+            // Track this menu window for the persistent listener
+            activeMenuWindow = menuWindow
 
             // Also hide when the menu window loses focus (robust fallback)
             menuWindow.addWindowFocusListener(
@@ -618,12 +591,7 @@ object TrayManager {
                                 menuWindow.isVisible = false
                             } catch (_: Exception) {
                             }
-                            try {
-                                java.awt.Toolkit
-                                    .getDefaultToolkit()
-                                    .removeAWTEventListener(awtListener)
-                            } catch (_: Exception) {
-                            }
+                            activeMenuWindow = null
                         }
                     }
                 },
@@ -741,11 +709,51 @@ object TrayManager {
         }
     }
 
+    private fun registerPopupDismissListener() {
+        if (awtPopupListener != null) return
+        awtPopupListener =
+            object : java.awt.event.AWTEventListener {
+                override fun eventDispatched(ev: java.awt.AWTEvent) {
+                    try {
+                        val menu = activeMenuWindow ?: return
+                        if (ev is java.awt.event.MouseEvent && ev.id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
+                            val ex = ev.xOnScreen
+                            val ey = ev.yOnScreen
+                            val bounds =
+                                java.awt.Rectangle(menu.x, menu.y, menu.width, menu.height)
+                            if (!bounds.contains(ex, ey)) {
+                                SwingUtilities.invokeLater {
+                                    try {
+                                        menu.isVisible = false
+                                    } catch (_: Exception) { }
+                                    activeMenuWindow = null
+                                }
+                            }
+                        }
+                    } catch (_: Exception) { }
+                }
+            }
+        try {
+            java.awt.Toolkit
+                .getDefaultToolkit()
+                .addAWTEventListener(awtPopupListener, java.awt.AWTEvent.MOUSE_EVENT_MASK)
+        } catch (_: Exception) { }
+    }
+
     /**
      * Clean up system tray resources
      */
     fun cleanup() {
         try {
+            // Remove persistent AWT listener
+            awtPopupListener?.let {
+                try {
+                    java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(it)
+                } catch (_: Exception) { }
+                awtPopupListener = null
+            }
+            activeMenuWindow = null
+
             trayIcon?.let { icon ->
                 systemTray?.remove(icon)
             }
@@ -754,7 +762,6 @@ object TrayManager {
             cachedAppIcon = null
             cachedPlayingIcon = null
             cachedPausedIcon = null
-            println("System tray cleaned up")
         } catch (e: Exception) {
             e.printStackTrace()
         }

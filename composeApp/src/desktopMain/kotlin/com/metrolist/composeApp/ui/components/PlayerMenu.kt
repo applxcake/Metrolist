@@ -102,7 +102,7 @@ fun PlayerMenuPanel(
                             backgroundColor = colorScheme.surfaceVariant,
                             contentColor = colorScheme.onSurfaceVariant,
                         ) {
-                            currentTrack?.let { AppState.startRadio(it) }
+                            currentTrack?.let { PlayerState.startRadio(it) }
                             onDismiss()
                         }
                     }
@@ -175,7 +175,7 @@ fun PlayerMenuPanel(
                                 subtitle = if (isLiked) "Remove from your liked songs" else "Add to your liked songs",
                                 colorScheme = colorScheme,
                             ) {
-                                AppState.toggleLike(track)
+                                PlayerState.toggleLike(track)
                                 onDismiss()
                             }
                         }
@@ -213,7 +213,7 @@ fun PlayerMenuPanel(
                             colorScheme = colorScheme,
                         ) {
                             if (sleepActive) {
-                                AppState.clearSleepTimer()
+                                PlayerState.clearSleepTimer()
                             } else {
                                 onShowSleepTimerDialog()
                             }

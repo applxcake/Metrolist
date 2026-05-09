@@ -9,6 +9,7 @@ import com.metrolist.shared.settings.settings
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -107,7 +108,7 @@ class ScrobbleManager(
 
         scope.launch(Dispatchers.IO) {
             LastFM.scrobble(
-                httpClient = AppState.client,
+                httpClient = GlobalInnerTube.client,
                 artist = song.artists.joinToString { it.name },
                 track = song.title,
                 timestamp = songStartedAt,
@@ -121,7 +122,7 @@ class ScrobbleManager(
 
         scope.launch(Dispatchers.IO) {
             LastFM.updateNowPlaying(
-                httpClient = AppState.client,
+                httpClient = GlobalInnerTube.client,
                 artist = song.artists.joinToString { it.name },
                 track = song.title,
                 album = song.album?.name ?: song.title,

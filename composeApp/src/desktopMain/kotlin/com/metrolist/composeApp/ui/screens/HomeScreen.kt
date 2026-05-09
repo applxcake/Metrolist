@@ -29,7 +29,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
@@ -75,7 +76,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
             }
 
             homePageData.sections
-                .filter { section -> AppState.shouldShowHomeSection(section) }
+                .filter { section -> SettingsState.shouldShowHomeSection(section) }
                 .forEachIndexed { index, section ->
                     val sectionSongs = section.items.filterIsInstance<SongItem>()
                     val isSongsOnly = section.items.isNotEmpty() && section.items.all { it is SongItem }
@@ -108,7 +109,7 @@ private fun CarouselSection(
         label = section.subtitle,
         onPlayAllClick =
             if (sectionSongs.isNotEmpty()) {
-                { AppState.playTrack(sectionSongs.first(), sectionSongs) }
+                { PlayerState.playTrack(sectionSongs.first(), sectionSongs) }
             } else {
                 null
             },
@@ -132,7 +133,7 @@ private fun CarouselSection(
     ) {
         items(section.items) { item ->
             YTGridItem(item, colorScheme) {
-                if (item is SongItem) AppState.playTrack(item, sectionSongs.ifEmpty { null })
+                if (item is SongItem) PlayerState.playTrack(item, sectionSongs.ifEmpty { null })
             }
         }
     }
@@ -156,7 +157,7 @@ private fun SongsGridSection(
         label = section.subtitle,
         onPlayAllClick =
             if (songs.isNotEmpty()) {
-                { AppState.playTrack(songs.first(), songs) }
+                { PlayerState.playTrack(songs.first(), songs) }
             } else {
                 null
             },
@@ -201,7 +202,7 @@ private fun SongsGridSection(
         items(songs) { song ->
             Box(Modifier.width(280.dp)) {
                 YTListItem(song, colorScheme) {
-                    AppState.playTrack(song, songs)
+                    PlayerState.playTrack(song, songs)
                 }
             }
         }

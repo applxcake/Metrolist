@@ -20,6 +20,7 @@ import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -267,7 +268,7 @@ object DownloadManager {
                         addDownloadMetadata(downloadedFile)
                         updateState(song.id, DownloadState.DOWNLOADED)
 
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        withContext(Dispatchers.Main) {
                             LibraryState.downloadedFiles = getDownloadedFiles()
                             LibraryState.downloadStates = downloadStates.value
                         }
@@ -303,6 +304,16 @@ object DownloadManager {
     }
 
     // Clear all downloaded songs and their metadata
+    fun release() {
+        activeJobs.values.forEach { it.cancel() }
+        activeJobs.clear()
+        scope.cancel()
+        client.close()
+        try {
+            Preferences.userNodeForPackage(DownloadManager::class.java).flush()
+        } catch (_: Exception) { }
+    }
+
     fun clearAllDownloads() {
         scope.launch {
             val downloaded = getDownloadedFiles()

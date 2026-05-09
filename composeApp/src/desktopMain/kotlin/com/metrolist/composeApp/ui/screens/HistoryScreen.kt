@@ -129,7 +129,7 @@ private fun HistoryEntryRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .clickable { AppState.playFromId(entry.songId) }
+                .clickable { PlayerState.playFromId(entry.songId) }
                 .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

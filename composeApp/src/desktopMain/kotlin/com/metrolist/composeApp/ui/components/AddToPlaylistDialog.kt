@@ -6,7 +6,6 @@
 package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.PlayerState
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.AuthState
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.composeApp.state.UiState
 
@@ -47,7 +46,7 @@ fun AddToPlaylistDialog() {
     // Always fetch playlists when dialog opens
     LaunchedEffect(PlayerState.showAddToPlaylistSong) {
         if (PlayerState.showAddToPlaylistSong != null) {
-            AppState.fetchUserPlaylists()
+            PlayerState.fetchUserPlaylists()
         }
     }
 
@@ -61,7 +60,7 @@ fun AddToPlaylistDialog() {
         title = { Text("Add to Playlist") },
         text = {
             when {
-                !AppState.isSignedIn -> {
+                !AuthState.isSignedIn -> {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -111,7 +110,7 @@ fun AddToPlaylistDialog() {
                                 },
                                 modifier =
                                     Modifier.clickable {
-                                        AppState.addToPlaylist(playlist.id, song)
+                                        PlayerState.addToPlaylist(playlist.id, song)
                                         addResult = "Added to \"${playlist.title}\"!"
                                         // Optionally update playlist state here
                                     },

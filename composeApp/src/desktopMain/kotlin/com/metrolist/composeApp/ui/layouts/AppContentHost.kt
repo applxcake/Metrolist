@@ -19,7 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
-import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.AuthState
+import com.metrolist.composeApp.state.ListenTogetherState
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.screens.AlbumScreen
 import com.metrolist.composeApp.ui.screens.ArtistScreen
@@ -51,7 +52,7 @@ fun AppContentHost(
                 "signIn" -> {
                     LoginScreen(
                         onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
-                            AppState.updateAuth(cookie, visitorData, dataSyncId)
+                            AuthState.updateAuth(cookie, visitorData, dataSyncId)
                         },
                     )
                 }
@@ -92,7 +93,7 @@ fun AppContentHost(
                 }
 
                 "localPlaylist" -> {
-                    LocalPlaylistScreen(AppState.selectedLocalPlaylist ?: "top50", colorScheme)
+                    LocalPlaylistScreen(PlaylistAlbumState.selectedLocalPlaylist ?: "top50", colorScheme)
                 }
 
                 "home" -> {
@@ -112,7 +113,7 @@ fun AppContentHost(
                 }
 
                 "together" -> {
-                    ListenTogetherScreen(AppState.listenTogetherManager)
+                    ListenTogetherScreen(ListenTogetherState.listenTogetherManager)
                 }
 
                 else -> {

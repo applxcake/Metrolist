@@ -21,6 +21,8 @@ import kotlinx.coroutines.launch
 object AuthState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
+    var callbacks: AuthCallbacks? = null
+
     var isSignedIn by mutableStateOf(false)
     var profilePicUrl by mutableStateOf<String?>(null)
 
@@ -38,10 +40,10 @@ object AuthState {
         GlobalInnerTube.instance.dataSyncId = dataSyncId
 
         isSignedIn = true
-        UiState.showSignIn = false
+        callbacks?.onSignInRequested(false)
         fetchAccountInfo()
-        HomeState.fetchHomeData()
-        HomeState.fetchLibraryData()
+        callbacks?.onHomeDataRefreshNeeded()
+        callbacks?.onLibraryDataRefreshNeeded()
     }
 
     fun loadSession() {
@@ -57,10 +59,10 @@ object AuthState {
             isSignedIn = true
             profilePicUrl = settings.getStringOrNull("PFP_URL")
             fetchAccountInfo()
-            HomeState.fetchLibraryData()
+            callbacks?.onLibraryDataRefreshNeeded()
         }
 
-        HomeState.fetchHomeData()
+        callbacks?.onHomeDataRefreshNeeded()
     }
 
     fun fetchAccountInfo() {
@@ -86,8 +88,6 @@ object AuthState {
         GlobalInnerTube.instance.visitorData = null
         GlobalInnerTube.instance.dataSyncId = null
         profilePicUrl = null
-        HomeState.homePageData = HomePageData()
-        HomeState.librarySections = emptyMap()
-        HomeState.fetchHomeData()
+        callbacks?.onSignOut()
     }
 }

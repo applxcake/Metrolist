@@ -118,7 +118,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 subtitle = "Automatically checks for new app versions",
                 icon = Icons.Outlined.Update,
                 checked = SettingsState.checkForUpdates,
-                onCheckedChange = { AppState.toggleCheckForUpdates(it) },
+                onCheckedChange = { SettingsState.checkForUpdates = it },
                 colorScheme = colorScheme,
             )
 

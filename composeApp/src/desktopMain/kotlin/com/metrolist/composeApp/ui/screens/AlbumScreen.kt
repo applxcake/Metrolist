@@ -7,7 +7,6 @@ package com.metrolist.composeApp.ui.screens
 
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,6 +66,7 @@ import com.metrolist.composeApp.ui.components.PlayerMenuPanel
 import com.metrolist.composeApp.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.ui.components.LoadingScreen
 
 @Composable
@@ -202,10 +202,10 @@ private fun AlbumDesktopLayout(
                 ) {
                     // Like Button
                     val isAlbumLiked by remember(album.id) {
-                        derivedStateOf { AppState.isAlbumLiked(album.id) }
+                        derivedStateOf { AlbumLikeState.isAlbumLiked(album.id) }
                     }
                     Surface(
-                        onClick = { AppState.toggleAlbumLike(album) },
+                        onClick = { AlbumLikeState.toggleAlbumLike(album) },
                         shape = CircleShape,
                         color = colorScheme.surfaceVariant,
                         modifier = Modifier.size(56.dp),
@@ -225,7 +225,7 @@ private fun AlbumDesktopLayout(
 
                     // Play Button - Larger, filled icon
                     Surface(
-                        onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                         color = colorScheme.primary,
                         shape = CircleShape,
                         modifier = Modifier.size(72.dp),
@@ -248,7 +248,7 @@ private fun AlbumDesktopLayout(
                         onClick = {
                             if (songs.isNotEmpty()) {
                                 val shuffled = songs.shuffled()
-                                AppState.playTrack(shuffled[0], shuffled)
+                                PlayerState.playTrack(shuffled[0], shuffled)
                             }
                         },
                         shape = CircleShape,
@@ -317,7 +317,7 @@ private fun AlbumDesktopLayout(
                 onShowAddToPlaylistDialog = {
                     songs.firstOrNull()?.let { song ->
                         PlayerState.showAddToPlaylistSong = song
-                        AppState.fetchUserPlaylists()
+                        PlayerState.fetchUserPlaylists()
                     }
                     showAlbumMenu = false
                 },
@@ -400,7 +400,7 @@ private fun AlbumCompactLayout(
 
                         // Play button for compact view - filled icon
                         Surface(
-                            onClick = { if (songs.isNotEmpty()) AppState.playTrack(songs[0], songs) },
+                            onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
                             color = colorScheme.primary,
                             shape = CircleShape,
                             modifier = Modifier.size(48.dp),
@@ -437,7 +437,7 @@ private fun AlbumCompactLayout(
                 onShowAddToPlaylistDialog = {
                     songs.firstOrNull()?.let { song ->
                         PlayerState.showAddToPlaylistSong = song
-                        AppState.fetchUserPlaylists()
+                        PlayerState.fetchUserPlaylists()
                     }
                     showAlbumMenu = false
                 },
@@ -484,7 +484,7 @@ private fun AlbumTrackRow(
                                 }
                             }
                         }
-                    }.clickable { AppState.playTrack(song, songs) }
+                    }.clickable { PlayerState.playTrack(song, songs) }
                     .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

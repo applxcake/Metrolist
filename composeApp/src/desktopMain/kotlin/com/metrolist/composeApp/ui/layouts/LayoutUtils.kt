@@ -37,7 +37,7 @@ import com.metrolist.composeApp.constants.SideRailWidth
 import com.metrolist.composeApp.state.AppState
 import java.awt.Cursor
 import kotlin.math.abs
-import com.metrolist.composeApp.state.NavigationState
+import com.metrolist.shared.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.composeApp.state.SearchState
@@ -78,7 +78,7 @@ object LayoutUtils {
             searchText,
             UiState.showSignIn,
             UiState.showIntegrations,
-            AppState.selectedLocalPlaylist,
+            PlaylistAlbumState.selectedLocalPlaylist,
             ArtistState.selectedArtistId,
             PlaylistAlbumState.selectedPlaylistId,
             PlaylistAlbumState.selectedAlbumId,
@@ -93,7 +93,7 @@ object LayoutUtils {
 
                     UiState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
 
-                    AppState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
+                    PlaylistAlbumState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
 
                     ArtistState.selectedArtistId != null -> LayoutConstants.PageKeys.ARTIST
 
@@ -114,9 +114,9 @@ object LayoutUtils {
         visibleItems: List<com.metrolist.composeApp.state.NavItem>,
         selectedNavIndex: Int,
     ): State<String> =
-        remember(AppState.selectedLocalPlaylist, UiState.showIntegrations) {
+        remember(PlaylistAlbumState.selectedLocalPlaylist, UiState.showIntegrations) {
             derivedStateOf {
-                when (AppState.selectedLocalPlaylist) {
+                when (PlaylistAlbumState.selectedLocalPlaylist) {
                     LayoutConstants.PlaylistTypes.TOP50 -> {
                         LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50]!!
                     }
@@ -153,7 +153,7 @@ object LayoutUtils {
         UiState.showSignIn = false
         UiState.showSettings = false
         UiState.showIntegrations = false
-        AppState.selectedLocalPlaylist = null
+        PlaylistAlbumState.selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistIdSetter = null
         PlaylistAlbumState.selectedAlbumIdSetter = null

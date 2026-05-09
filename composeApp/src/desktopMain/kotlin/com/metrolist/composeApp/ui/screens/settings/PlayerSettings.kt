@@ -62,7 +62,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 EnumDialog(
                     onDismiss = { showQualityDialog = false },
                     onSelect = {
-                        AppState.updateAudioQuality(it)
+                        SettingsState.audioQuality = it
                         showQualityDialog = false
                     },
                     title = "Audio Quality",
@@ -84,7 +84,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Audio offload",
                 subtitle = "Reduces CPU usage during audio playback",
                 checked = SettingsState.audioOffload,
-                onCheckedChange = { AppState.toggleAudioOffload(it) },
+                onCheckedChange = { SettingsState.audioOffload = it },
                 colorScheme = colorScheme,
             )
         }
@@ -100,7 +100,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Persistent queue",
                 subtitle = "Remembers queue between app sessions",
                 checked = SettingsState.persistentQueue,
-                onCheckedChange = { AppState.togglePersistentQueue(it) },
+                onCheckedChange = { SettingsState.persistentQueue = it },
                 colorScheme = colorScheme,
             )
 
@@ -108,7 +108,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Persistent shuffle across queues",
                 subtitle = "Maintains shuffle state when switching between queues",
                 checked = SettingsState.persistentShuffleAcrossQueues,
-                onCheckedChange = { AppState.togglePersistentShuffleAcrossQueues(it) },
+                onCheckedChange = { SettingsState.persistentShuffleAcrossQueues = it },
                 colorScheme = colorScheme,
             )
 
@@ -116,7 +116,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Remember shuffle and repeat",
                 subtitle = "Remembers shuffle and repeat mode between sessions",
                 checked = SettingsState.rememberShuffleAndRepeat,
-                onCheckedChange = { AppState.toggleRememberShuffleAndRepeat(it) },
+                onCheckedChange = { SettingsState.rememberShuffleAndRepeat = it },
                 colorScheme = colorScheme,
             )
         }
@@ -132,7 +132,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "New player design",
                 subtitle = "Enhanced player interface with improved layout",
                 checked = SettingsState.newPlayerDesign,
-                onCheckedChange = { AppState.toggleNewPlayerDesign(it) },
+                onCheckedChange = { SettingsState.newPlayerDesign = it },
                 colorScheme = colorScheme,
             )
 
@@ -140,7 +140,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Hide player thumbnail",
                 subtitle = "Hides album artwork thumbnail in player",
                 checked = SettingsState.hidePlayerThumbnail,
-                onCheckedChange = { AppState.toggleHidePlayerThumbnail(it) },
+                onCheckedChange = { SettingsState.hidePlayerThumbnail = it },
                 colorScheme = colorScheme,
             )
 
@@ -148,7 +148,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Crop album art",
                 subtitle = "Crops album artwork to fit player dimensions",
                 checked = SettingsState.cropAlbumArt,
-                onCheckedChange = { AppState.toggleCropAlbumArt(it) },
+                onCheckedChange = { SettingsState.cropAlbumArt = it },
                 colorScheme = colorScheme,
             )
 
@@ -156,7 +156,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Rounded rectangle play button",
                 subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
                 checked = SettingsState.useRoundedRectPlayButton,
-                onCheckedChange = { AppState.toggleRoundedRectPlayButton(it) },
+                onCheckedChange = { SettingsState.useRoundedRectPlayButton = it },
                 colorScheme = colorScheme,
             )
 
@@ -164,7 +164,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
                 checked = SettingsState.showLyrics,
-                onCheckedChange = { AppState.toggleShowLyrics(it) },
+                onCheckedChange = { SettingsState.showLyrics = it },
                 colorScheme = colorScheme,
             )
         }
@@ -180,7 +180,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Seek extra seconds",
                 subtitle = "Adds extra seconds when seeking forward/backward",
                 checked = SettingsState.seekExtraSeconds,
-                onCheckedChange = { AppState.toggleSeekExtraSeconds(it) },
+                onCheckedChange = { SettingsState.seekExtraSeconds = it },
                 colorScheme = colorScheme,
             )
 
@@ -188,7 +188,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 title = "Pause on mute",
                 subtitle = "Automatically pauses playback when volume is muted",
                 checked = SettingsState.pauseOnMute,
-                onCheckedChange = { AppState.togglePauseOnMute(it) },
+                onCheckedChange = { SettingsState.pauseOnMute = it },
                 colorScheme = colorScheme,
             )
         }

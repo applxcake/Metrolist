@@ -8,7 +8,6 @@ package com.metrolist.composeApp.ui.components
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Download
@@ -21,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.AuthState
 import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -58,15 +58,15 @@ fun SongContextMenu(
         val isDownloading = LibraryState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
 
         MenuItem("Play Next") {
-            AppState.playNext(song)
+            PlayerState.playNext(song)
             onDismiss()
         }
         MenuItem("Add to Queue") {
-            AppState.addToQueue(song)
+            PlayerState.addToQueue(song)
             onDismiss()
         }
         MenuItem("Start Radio") {
-            AppState.startRadio(song)
+            PlayerState.startRadio(song)
             onDismiss()
         }
         HorizontalDivider()
@@ -74,7 +74,7 @@ fun SongContextMenu(
             if (isLiked) "Unlike" else "Like",
             leadingIcon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
         ) {
-            AppState.toggleLike(song)
+            PlayerState.toggleLike(song)
             onDismiss()
         }
         if (isDownloading) {
@@ -102,10 +102,10 @@ fun SongContextMenu(
                 onDismiss()
             }
         }
-        if (AppState.isSignedIn) {
+        if (AuthState.isSignedIn) {
             MenuItem("Add to Playlist") {
                 PlayerState.showAddToPlaylistSong = song
-                AppState.fetchUserPlaylists()
+                PlayerState.fetchUserPlaylists()
                 onDismiss()
             }
         }
@@ -150,21 +150,21 @@ fun AlbumContextMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (songs.isNotEmpty()) {
             MenuItem("Play") {
-                AppState.playTrack(songs.first(), songs)
+                PlayerState.playTrack(songs.first(), songs)
                 onDismiss()
             }
             MenuItem("Play Next") {
-                AppState.playNext(songs)
+                PlayerState.playNext(songs)
                 onDismiss()
             }
             MenuItem("Add to Queue") {
-                AppState.addToQueue(songs)
+                PlayerState.addToQueue(songs)
                 onDismiss()
             }
             HorizontalDivider()
         }
         MenuItem("Start Radio") {
-            AppState.startRadio(
+            PlayerState.startRadio(
                 SongItem(
                     id = album.id,
                     title = album.title,
@@ -223,15 +223,15 @@ fun PlaylistContextMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (songs.isNotEmpty()) {
             MenuItem("Play") {
-                AppState.playTrack(songs.first(), songs)
+                PlayerState.playTrack(songs.first(), songs)
                 onDismiss()
             }
             MenuItem("Play Next") {
-                AppState.playNext(songs)
+                PlayerState.playNext(songs)
                 onDismiss()
             }
             MenuItem("Add to Queue") {
-                AppState.addToQueue(songs)
+                PlayerState.addToQueue(songs)
                 onDismiss()
             }
             HorizontalDivider()
