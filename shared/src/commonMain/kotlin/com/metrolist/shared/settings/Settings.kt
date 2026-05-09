@@ -12,7 +12,6 @@ import com.russhwolf.settings.Settings as KmpSettings
  * Handles persistence and reactivity for all user preferences.
  */
 class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
-
     // --- Account & Session ---
     var visitorData by preference("")
     var dataSyncId by preference("")
