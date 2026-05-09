@@ -23,7 +23,7 @@ abstract class BasePreferenceManager(val settings: Settings) {
      * The core delegate that handles bidirectional synchronization between
      * disk storage ([Settings]) and memory ([androidx.compose.runtime.MutableState]).
      */
-    protected class MetroSetting<T>(
+    protected class PreferenceDelegate<T>(
         private val settings: Settings,
         private val key: String,
         private val defaultValue: T,
@@ -48,41 +48,41 @@ abstract class BasePreferenceManager(val settings: Settings) {
      * Provider that resolves the preference key. If no key is explicitly provided,
      * it defaults to the name of the property.
      */
-    protected class MetroSettingProvider<T>(
+    protected class PreferenceProvider<T>(
         private val settings: Settings,
         private val key: String?,
         private val defaultValue: T,
         private val getter: Settings.(String, T) -> T,
         private val setter: Settings.(String, T) -> Unit
     ) {
-        operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): MetroSetting<T> {
-            return MetroSetting(settings, key ?: property.name, defaultValue, getter, setter)
+        operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): PreferenceDelegate<T> {
+            return PreferenceDelegate(settings, key ?: property.name, defaultValue, getter, setter)
         }
     }
 
     // --- Standard Preference Delegates ---
 
     protected fun preference(defaultValue: String, key: String? = null) =
-        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+        PreferenceProvider(settings, key, defaultValue, Settings::get, Settings::set)
 
     protected fun preference(defaultValue: Boolean, key: String? = null) =
-        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+        PreferenceProvider(settings, key, defaultValue, Settings::get, Settings::set)
 
     protected fun preference(defaultValue: Int, key: String? = null) =
-        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+        PreferenceProvider(settings, key, defaultValue, Settings::get, Settings::set)
 
     protected fun preference(defaultValue: Float, key: String? = null) =
-        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+        PreferenceProvider(settings, key, defaultValue, Settings::get, Settings::set)
 
     protected fun preference(defaultValue: Long, key: String? = null) =
-        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+        PreferenceProvider(settings, key, defaultValue, Settings::get, Settings::set)
 
     /**
      * Enum preference delegate. Persists as a String (enum name) for stability.
      * Includes a fallback for legacy ordinal (Int) storage to ensure smooth migrations.
      */
     protected inline fun <reified E : Enum<E>> preference(defaultValue: E, key: String? = null) =
-        MetroSettingProvider(
+        PreferenceProvider(
             settings = settings,
             key = key,
             defaultValue = defaultValue,
@@ -98,7 +98,7 @@ abstract class BasePreferenceManager(val settings: Settings) {
             setter = { k, v -> putString(k, v.name) }
         )
 
-    
+    // Essential settings access functions used throughout the codebase
     fun remove(key: String) = settings.remove(key)
 
     fun getString(key: String, defaultValue: String): String = settings.get(key, defaultValue)
