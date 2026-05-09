@@ -39,6 +39,8 @@ import java.awt.Cursor
 import kotlin.math.abs
 import com.metrolist.composeApp.state.NavigationState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.SearchState
 
 object LayoutUtils {
     @Composable
@@ -58,10 +60,10 @@ object LayoutUtils {
     fun rememberVisibleNavItems(): State<List<com.metrolist.composeApp.state.NavItem>> =
         remember {
             derivedStateOf {
-                if (AppState.isEditingSidebar) {
-                    AppState.sidebarNavItems
+                if (LibraryState.isEditingSidebar) {
+                    LibraryState.sidebarNavItems
                 } else {
-                    AppState.sidebarNavItems.filter { it.visible }
+                    LibraryState.sidebarNavItems.filter { it.visible }
                 }
             }
         }
@@ -80,8 +82,8 @@ object LayoutUtils {
             ArtistState.selectedArtistId,
             PlaylistAlbumState.selectedPlaylistId,
             PlaylistAlbumState.selectedAlbumId,
-            AppState.searchSummaryPage,
-            AppState.searchResultPage,
+            SearchState.searchSummaryPage,
+            SearchState.searchResultPage,
             visibleItems,
             selectedNavIndex,
         ) {
@@ -99,8 +101,8 @@ object LayoutUtils {
 
                     PlaylistAlbumState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
 
-                    searchText.isNotEmpty() || AppState.searchSummaryPage != null ||
-                        AppState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
+                    searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
+                        SearchState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
 
                     else -> visibleItems.getOrNull(selectedNavIndex)?.id ?: LayoutConstants.PageKeys.HOME
                 }
@@ -155,8 +157,8 @@ object LayoutUtils {
         ArtistState.selectedArtistId = null
         PlaylistAlbumState.selectedPlaylistIdSetter = null
         PlaylistAlbumState.selectedAlbumIdSetter = null
-        AppState.searchSummaryPageSetter = null
-        AppState.searchResultPageSetter = null
+        SearchState.searchSummaryPage = null
+        SearchState.searchResultPage = null
         clearSearch()
         clearFocus()
         mainTabIndex?.let { NavigationState.navigateTo(mainTabIndex = it) }

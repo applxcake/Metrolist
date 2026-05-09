@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
 import com.metrolist.composeApp.ui.components.YTGridItem
@@ -41,9 +42,9 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(colorScheme: ColorScheme) {
-    val homePageData = AppState.homePageData
-    val isLoading = AppState.isHomeLoading
-    val selectedChip = AppState.selectedChip
+    val homePageData = HomeState.homePageData
+    val isLoading = HomeState.isHomeLoading
+    val selectedChip = HomeState.selectedChip
 
     if (isLoading && homePageData.sections.isEmpty()) {
         LoadingScreen()
@@ -69,7 +70,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
                 ChipsRow(
                     chips = homePageData.chips.map { it to it.title },
                     currentValue = selectedChip,
-                    onValueUpdate = { AppState.toggleChip(it) },
+                    onValueUpdate = { HomeState.toggleChip(it) },
                 )
             }
 
@@ -99,7 +100,7 @@ private fun CarouselSection(
     index: Int,
 ) {
     val stateKey = "carousel_${section.title}_$index"
-    val listState = AppState.getLazyListState(stateKey)
+    val listState = HomeState.getLazyListState(stateKey)
     val scope = rememberCoroutineScope()
 
     NavigationTitle(
@@ -147,7 +148,7 @@ private fun SongsGridSection(
     index: Int,
 ) {
     val stateKey = "grid_${section.title}_$index"
-    val gridState = AppState.getLazyGridState(stateKey)
+    val gridState = HomeState.getLazyGridState(stateKey)
     val scope = rememberCoroutineScope()
 
     NavigationTitle(

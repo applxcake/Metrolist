@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LyricsState
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -200,9 +201,9 @@ fun parseLyricsForDisplay(raw: String?): List<LyricsEntry> {
 
 @Composable
 fun DesktopLyricsView(transparentBackground: Boolean = false) {
-    val lyricsRaw = AppState.currentLyrics
-    val loading = AppState.isLyricsLoading
-    val provider = AppState.currentLyricsProvider
+    val lyricsRaw = LyricsState.currentLyrics
+    val loading = LyricsState.isLyricsLoading
+    val provider = LyricsState.currentLyricsProvider
     val lyrics = remember(lyricsRaw) { parseLyricsForDisplay(lyricsRaw) }
     val isLrcSynced =
         remember(lyricsRaw, lyrics) {

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.NowPlayingBars
 import com.metrolist.composeApp.ui.components.PlayerMenuPanel
@@ -82,7 +83,7 @@ fun AlbumScreen(
 
     val album = PlaylistAlbumState.albumPageData!!.album
     val songs = PlaylistAlbumState.albumPageData!!.songs
-    val listState = AppState.getLazyListState("album_$albumId")
+    val listState = HomeState.getLazyListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {

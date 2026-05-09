@@ -87,6 +87,7 @@ import kotlin.math.roundToInt
 import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.DiscordRpcState
+import com.metrolist.composeApp.state.SettingsState
 
 private enum class IntegrationSection(
     val title: String,
@@ -761,7 +762,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 title = "Check for updates",
                 subtitle = "Automatically checks for new app versions",
                 icon = Icons.Outlined.Update,
-                checked = AppState.checkForUpdates,
+                checked = SettingsState.checkForUpdates,
                 onCheckedChange = { AppState.toggleCheckForUpdates(it) },
                 colorScheme = colorScheme,
             )

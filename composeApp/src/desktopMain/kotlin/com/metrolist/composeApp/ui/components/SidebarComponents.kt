@@ -106,6 +106,9 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.awt.Cursor
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.HomeState
+import com.metrolist.composeApp.state.SearchState
 
 @Composable
 fun SidebarContent(
@@ -144,7 +147,7 @@ fun SidebarContent(
             )
         }
 
-        if (AppState.isEditingSidebar) {
+        if (LibraryState.isEditingSidebar) {
             EditableSidebarNavigation(
                 iconMap = iconMap,
                 colorScheme = colorScheme,
@@ -160,14 +163,14 @@ fun SidebarContent(
             )
         }
 
-        if (isSidebarExpanded && !AppState.isEditingSidebar) {
+        if (isSidebarExpanded && !LibraryState.isEditingSidebar) {
             SidebarLibrarySection(
                 expansionProgress = expansionProgress,
                 colorScheme = colorScheme,
             )
-        } else if (!AppState.isEditingSidebar && !isSidebarExpanded) {
+        } else if (!LibraryState.isEditingSidebar && !isSidebarExpanded) {
             CollapsedLibrarySection(colorScheme = colorScheme)
-        } else if (isSidebarExpanded && !AppState.isEditingSidebar) {
+        } else if (isSidebarExpanded && !LibraryState.isEditingSidebar) {
             Spacer(Modifier.weight(1f))
         }
 
@@ -253,12 +256,12 @@ private fun SidebarSearchField(
         }
 
         DropdownMenu(
-            expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
+            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
             onDismissRequest = { onSearchFocusChange(false) },
             properties = PopupProperties(focusable = false),
             modifier = Modifier.width(280.dp).padding(start = 12.dp),
         ) {
-            AppState.searchHistory.forEach { query ->
+            SearchState.searchHistory.forEach { query ->
                 DropdownMenuItem(
                     text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
                     onClick = {
@@ -288,17 +291,17 @@ private fun ColumnScope.EditableSidebarNavigation(
     val lazyListState = rememberLazyListState()
     val reorderableState =
         rememberReorderableLazyListState(lazyListState) { from, to ->
-            val newList = AppState.sidebarNavItems.toMutableList()
+            val newList = LibraryState.sidebarNavItems.toMutableList()
             val item = newList.removeAt(from.index)
             newList.add(to.index, item)
-            AppState.saveSidebarNavItems(newList)
+            LibraryState.saveSidebarNavItems(newList)
         }
 
     LazyColumn(
         state = lazyListState,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        items(AppState.sidebarNavItems, key = { it.id }) { navItem ->
+        items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
             ReorderableItem(reorderableState, key = navItem.id) {
                 val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
                 EditingSidebarNavItem(
@@ -306,10 +309,10 @@ private fun ColumnScope.EditableSidebarNavigation(
                     icon = icons.first,
                     onToggleVisibility = {
                         val newList =
-                            AppState.sidebarNavItems.map {
+                            LibraryState.sidebarNavItems.map {
                                 if (it.id == navItem.id) it.copy(visible = !it.visible) else it
                             }
-                        AppState.saveSidebarNavItems(newList)
+                        LibraryState.saveSidebarNavItems(newList)
                     },
                     colorScheme = colorScheme,
                     modifier = Modifier.draggableHandle(),
@@ -423,9 +426,9 @@ private fun ColumnScope.SidebarLibrarySection(
     var showSortMenu by remember { mutableStateOf(false) }
 
     val rawPlaylists =
-        AppState.librarySections["Library"]
+        HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>()
-            ?.filter { it.id !in AppState.hiddenPlaylistIds }
+            ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
             ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
             ?: emptyList()
 
@@ -434,7 +437,7 @@ private fun ColumnScope.SidebarLibrarySection(
             "Alphabetical" -> rawPlaylists.sortedBy { it.title }
             "Creator" -> rawPlaylists.sortedBy { it.author ?: "" }
             "Recently Added" -> rawPlaylists.reversed()
-            else -> AppState.getOrderedPlaylists(rawPlaylists)
+            else -> LibraryState.getOrderedPlaylists(rawPlaylists)
         }
 
     SidebarSectionHeader(
@@ -537,10 +540,10 @@ private fun ColumnScope.SidebarLibrarySection(
 private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
     val rawPlaylists =
-        AppState.getOrderedPlaylists(
-            AppState.librarySections["Library"]
+        LibraryState.getOrderedPlaylists(
+            HomeState.librarySections["Library"]
                 ?.filterIsInstance<PlaylistItem>()
-                ?.filter { it.id !in AppState.hiddenPlaylistIds }
+                ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
                 ?: emptyList(),
         )
 
@@ -562,7 +565,7 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
 @Composable
 private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
     val editPlaylists =
-        AppState.librarySections["Library"]
+        HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>() ?: emptyList()
 
     if (editPlaylists.isNotEmpty()) {
@@ -570,23 +573,23 @@ private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {
         val playlistReorderState =
             rememberReorderableLazyListState(playlistListState) { from, to ->
                 val current =
-                    AppState.librarySections["Library"]
+                    HomeState.librarySections["Library"]
                         ?.filterIsInstance<PlaylistItem>() ?: emptyList()
-                val ids = AppState.getOrderedPlaylists(current).map { it.id }.toMutableList()
+                val ids = LibraryState.getOrderedPlaylists(current).map { it.id }.toMutableList()
                 val moved = ids.removeAt(from.index)
                 ids.add(to.index, moved)
-                AppState.savePlaylistOrder(ids)
+                LibraryState.savePlaylistOrder(ids)
             }
         LazyColumn(
             state = playlistListState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
-            items(AppState.getOrderedPlaylists(editPlaylists), key = { it.id }) { playlist ->
+            items(LibraryState.getOrderedPlaylists(editPlaylists), key = { it.id }) { playlist ->
                 ReorderableItem(playlistReorderState, key = playlist.id) {
                     EditingPlaylistItem(
                         playlist = playlist,
-                        isVisible = playlist.id !in AppState.hiddenPlaylistIds,
-                        onToggleVisibility = { AppState.togglePlaylistVisibility(playlist.id) },
+                        isVisible = playlist.id !in LibraryState.hiddenPlaylistIds,
+                        onToggleVisibility = { LibraryState.togglePlaylistVisibility(playlist.id) },
                         colorScheme = colorScheme,
                         modifier = Modifier.draggableHandle(),
                     )

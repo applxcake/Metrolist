@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LibraryState
 
 @Composable
 fun WindowControls(
@@ -130,7 +131,7 @@ fun FloatingSidebarControls(
                 shape = CircleShape,
                 color = colorScheme.surfaceContainerHigh,
                 onClick = {
-                    AppState.isEditingSidebar = !AppState.isEditingSidebar
+                    LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar
                 },
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

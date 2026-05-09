@@ -168,6 +168,7 @@ import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LyricsState
 
 
 
@@ -291,7 +292,7 @@ fun LyricsDrawer(
                 }
 
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    val lyricsRaw = AppState.currentLyrics ?: ""
+                    val lyricsRaw = LyricsState.currentLyrics ?: ""
                     val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                     val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                     var isSelectionMode by remember { mutableStateOf(false) }
@@ -299,11 +300,11 @@ fun LyricsDrawer(
 
                     LyricsView(
                         lyrics = lyrics,
-                        provider = AppState.currentLyricsProvider,
+                        provider = LyricsState.currentLyricsProvider,
                         currentPosition = playerPos,
-                        onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                        isLoading = AppState.isLyricsLoading,
-                        textSize = AppState.lyricsTextSize,
+                        onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                        isLoading = LyricsState.isLyricsLoading,
+                        textSize = SettingsState.lyricsTextSize,
                         isSelectionMode = isSelectionMode,
                         selectedIndices = selectedIndices.toSet(),
                         onToggleSelection = { idx ->

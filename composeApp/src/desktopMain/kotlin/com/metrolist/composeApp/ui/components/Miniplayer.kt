@@ -68,6 +68,7 @@ import androidx.compose.ui.window.WindowState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun MiniplayerWindow() {
@@ -83,7 +84,7 @@ fun MiniplayerWindow() {
     }
 
     val seedColor = UiState.seedColor
-    val isNightMode = AppState.pureBlack
+    val isNightMode = SettingsState.pureBlack
 
     Window(
         onCloseRequest = { PlayerState.showMiniplayer = false },
@@ -241,7 +242,7 @@ private fun StandardMiniplayer(
                 PlayerSlider(
                     value = PlayerState.progress,
                     onValueChange = { AppState.seekTo(it) },
-                    style = AppState.sliderStyleState,
+                    style = SettingsState.sliderStyleState,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
                     modifier = Modifier.fillMaxSize(),
@@ -384,7 +385,7 @@ private fun FocusModeMiniplayer(
                     PlayerSlider(
                         value = PlayerState.progress,
                         onValueChange = { AppState.seekTo(it) },
-                        style = AppState.sliderStyleState,
+                        style = SettingsState.sliderStyleState,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp),

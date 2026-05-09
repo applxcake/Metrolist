@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.HomeState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.YTGridItem
 import com.metrolist.composeApp.ui.components.YTListItem
@@ -98,7 +100,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
     val hasSongs = ArtistState.artistData.entries.any { it.key != "header" && it.value.any { item -> item is SongItem } }
     var descriptionExpanded by remember { mutableStateOf(false) }
     var showAllPhotosFullScreen by remember { mutableStateOf(false) }
-    val lazyListState = AppState.getLazyListState("artist_$artistId")
+    val lazyListState = HomeState.getLazyListState("artist_$artistId")
 
     LaunchedEffect(lazyListState) {
         snapshotFlow {
@@ -298,7 +300,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 }
 
                 // ── Artist Photos Section (Last.fm images) ─────────────────────────
-                if (AppState.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
+                if (SettingsState.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(vertical = 16.dp)) {
                             val lastFmCount = ArtistState.artistPhotos.count { it.source == "Last.fm" }
@@ -536,7 +538,7 @@ fun ArtistPhotosFullScreen(
     colorScheme: ColorScheme,
 ) {
     val artistId = (ArtistState.artistData["header"]?.firstOrNull() as? ArtistItem)?.id ?: ArtistState.selectedArtistId ?: "unknown"
-    val gridState = AppState.getLazyGridState("artist_photos_$artistId")
+    val gridState = HomeState.getLazyGridState("artist_photos_$artistId")
 
     Column(modifier = Modifier.fillMaxSize().background(colorScheme.surface)) {
         // Header with back button

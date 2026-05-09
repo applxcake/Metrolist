@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LyricsState
+import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun LyricsSettingsScreen(colorScheme: ColorScheme) {
@@ -64,8 +66,8 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             allProviders.forEach { provider ->
                 SettingsToggle(
                     title = lyricsProviderLabel(provider),
-                    checked = AppState.lyricsEnabledProviders.contains(provider),
-                    onCheckedChange = { AppState.toggleLyricsProvider(provider, it) },
+                    checked = LyricsState.lyricsEnabledProviders.contains(provider),
+                    onCheckedChange = { LyricsState.toggleLyricsProvider(provider, it) },
                     colorScheme = colorScheme,
                 )
             }
@@ -95,7 +97,7 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
-                checked = AppState.showLyrics,
+                checked = SettingsState.showLyrics,
                 onCheckedChange = { AppState.toggleShowLyrics(it) },
                 colorScheme = colorScheme,
             )

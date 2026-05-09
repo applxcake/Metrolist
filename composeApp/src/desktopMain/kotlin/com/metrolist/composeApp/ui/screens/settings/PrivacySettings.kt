@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
@@ -85,7 +86,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                         ) {
                             Text(
                                 "${option.toInt()} seconds",
-                                fontWeight = if (AppState.historyDuration == option) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (SettingsState.historyDuration == option) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
@@ -115,7 +116,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Pause listen history",
                 subtitle = "Stops recording played songs to your local history",
-                checked = AppState.pauseListenHistory,
+                checked = SettingsState.pauseListenHistory,
                 onCheckedChange = { AppState.togglePauseListenHistory(it) },
                 colorScheme = colorScheme,
             )
@@ -123,14 +124,14 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Sync history to YouTube",
                 subtitle = "Send played songs to your YouTube Music history",
-                checked = AppState.syncHistoryToYouTube,
+                checked = SettingsState.syncHistoryToYouTube,
                 onCheckedChange = { AppState.toggleSyncHistoryToYouTube(it) },
                 colorScheme = colorScheme,
             )
 
             SettingsActionRow(
                 title = "History save delay",
-                subtitle = "${AppState.historyDuration.toInt()} seconds",
+                subtitle = "${SettingsState.historyDuration.toInt()} seconds",
                 colorScheme = colorScheme,
                 onClick = { showDurationPicker = true },
             )
@@ -145,7 +146,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Pause search history",
                 subtitle = "Stops saving your search queries",
-                checked = AppState.pauseSearchHistory,
+                checked = SettingsState.pauseSearchHistory,
                 onCheckedChange = { AppState.togglePauseSearchHistory(it) },
                 colorScheme = colorScheme,
             )

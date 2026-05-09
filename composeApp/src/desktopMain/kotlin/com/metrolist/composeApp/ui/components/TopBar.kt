@@ -131,6 +131,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.NavigationState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.SearchState
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -494,14 +495,14 @@ fun WindowScope.CustomTitleBar(
                             )
 
                             DropdownMenu(
-                                expanded = isSearchFocused && AppState.searchHistory.isNotEmpty(),
+                                expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
                                 onDismissRequest = { isSearchFocused = false },
                                 properties =
                                     androidx.compose.ui.window
                                         .PopupProperties(focusable = false),
                                 modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
                             ) {
-                                AppState.searchHistory.forEach { query ->
+                                SearchState.searchHistory.forEach { query ->
                                     DropdownMenuItem(
                                         text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
                                         onClick = {

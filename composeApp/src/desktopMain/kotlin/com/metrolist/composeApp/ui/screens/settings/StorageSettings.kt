@@ -63,7 +63,7 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             searchKeywords = listOf("downloads", "cache", "storage"),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                val downloadedFiles = AppState.downloadedFiles
+                val downloadedFiles = LibraryState.downloadedFiles
                 val totalSizeBytes =
                     downloadedFiles.sumOf { f ->
                         val a = File(f.audioFilePath).length()

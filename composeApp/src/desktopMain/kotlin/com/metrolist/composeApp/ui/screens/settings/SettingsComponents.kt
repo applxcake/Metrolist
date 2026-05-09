@@ -66,6 +66,8 @@ import com.metrolist.composeApp.constants.SliderStyle
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.CountryCodeToName
 import com.metrolist.composeApp.state.LanguageCodeToName
+import com.metrolist.composeApp.state.LyricsState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.shared.model.LyricsProvider
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -325,14 +327,14 @@ fun LyricsProviderPriorityDialog(
 ) {
     val listState = rememberLazyListState()
 
-    var localOrder by remember { mutableStateOf(AppState.lyricsProviderOrder) }
+    var localOrder by remember { mutableStateOf(LyricsState.lyricsProviderOrder) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
                 onClick = {
-                    AppState.updateLyricsProviderOrder(localOrder)
+                    LyricsState.updateLyricsProviderOrder(localOrder)
                     onDismiss()
                 },
             ) {
@@ -661,14 +663,14 @@ fun SliderStyleDialog(
                 ) {
                     SliderStyleOption(
                         style = SliderStyle.DEFAULT,
-                        isSelected = AppState.sliderStyleState == SliderStyle.DEFAULT,
+                        isSelected = SettingsState.sliderStyleState == SliderStyle.DEFAULT,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.DEFAULT) },
                     )
                     SliderStyleOption(
                         style = SliderStyle.WAVY,
-                        isSelected = AppState.sliderStyleState == SliderStyle.WAVY,
+                        isSelected = SettingsState.sliderStyleState == SliderStyle.WAVY,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.WAVY) },
@@ -681,7 +683,7 @@ fun SliderStyleDialog(
                 ) {
                     SliderStyleOption(
                         style = SliderStyle.SLIM,
-                        isSelected = AppState.sliderStyleState == SliderStyle.SLIM,
+                        isSelected = SettingsState.sliderStyleState == SliderStyle.SLIM,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.SLIM) },
@@ -689,7 +691,7 @@ fun SliderStyleDialog(
                     if (SliderStyle.entries.contains(SliderStyle.SQUIGGLY)) {
                         SliderStyleOption(
                             style = SliderStyle.SQUIGGLY,
-                            isSelected = AppState.sliderStyleState == SliderStyle.SQUIGGLY,
+                            isSelected = SettingsState.sliderStyleState == SliderStyle.SQUIGGLY,
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                             onClick = { onStyleSelected(SliderStyle.SQUIGGLY) },
@@ -854,7 +856,7 @@ fun PlayerBackgroundStyleDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RadioButton(
-                            selected = AppState.playerBackgroundStyle == style,
+                            selected = SettingsState.playerBackgroundStyle == style,
                             onClick = { onStyleSelected(style) },
                         )
                         Column {

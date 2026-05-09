@@ -220,15 +220,15 @@ fun PlayerMenuPanel(
                         }
 
                         val isDownloaded =
-                            currentTrack?.id?.let { AppState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED }
+                            currentTrack?.id?.let { LibraryState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED }
                                 ?: false
                         val isDownloading =
                             currentTrack?.id?.let {
-                                AppState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
+                                LibraryState.downloadStates[it] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
                             }
                                 ?: false
                         if (isDownloading) {
-                            val progress = AppState.downloadProgress[currentTrack.id] ?: 0f
+                            val progress = LibraryState.downloadProgress[currentTrack.id] ?: 0f
                             MenuActionRow(
                                 icon = Icons.Outlined.Download,
                                 title = "Downloading... ${(progress * 100).toInt()}%",

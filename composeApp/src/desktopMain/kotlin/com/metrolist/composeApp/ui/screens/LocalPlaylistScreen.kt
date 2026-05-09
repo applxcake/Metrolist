@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.NowPlayingBars
 import com.metrolist.composeApp.utils.CachedSongEntry
@@ -103,7 +105,7 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
     // Fetch YTM liked playlist on first load
     LaunchedEffect(Unit) {
         val ytmPlaylist =
-            AppState.librarySections["Library"]
+            HomeState.librarySections["Library"]
                 ?.filterIsInstance<PlaylistItem>()
                 ?.find { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
 
@@ -913,7 +915,7 @@ private fun TopPlaylistNarrowLayout(
 
 @Composable
 private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
-    val downloadedFiles = AppState.downloadedFiles
+    val downloadedFiles = LibraryState.downloadedFiles
     val songs = downloadedFiles.map { it.toSongItem() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1191,7 +1193,7 @@ private fun DownloadedSongRow(
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = if (isSingle) 2.dp else 0.dp)
-                .clickable { AppState.playTrack(song, AppState.downloadedFiles.map { it.toSongItem() }) },
+                .clickable { AppState.playTrack(song, LibraryState.downloadedFiles.map { it.toSongItem() }) },
         colors =
             CardDefaults.cardColors(
                 containerColor =

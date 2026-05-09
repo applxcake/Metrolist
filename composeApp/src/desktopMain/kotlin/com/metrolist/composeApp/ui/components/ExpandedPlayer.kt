@@ -89,6 +89,7 @@ import org.jetbrains.skia.Image
 import java.net.URI
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LyricsState
 
 @Composable
 fun ExpandedPlayerView(
@@ -379,7 +380,7 @@ fun ExpandedPlayerView(
                                 AppState.seekTo(newValue)
                             },
                             onValueChangeFinished = {},
-                            style = AppState.sliderStyleState,
+                            style = SettingsState.sliderStyleState,
                             isPlaying = PlayerState.isPlaying,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxWidth(0.8f).height(32.dp),
@@ -481,7 +482,7 @@ fun ExpandedPlayerView(
 
                             // Play/Pause - pill button with weight animation
                             val playButtonShape =
-                                if (AppState.useRoundedRectPlayButton) {
+                                if (SettingsState.useRoundedRectPlayButton) {
                                     RoundedCornerShape(16.dp)
                                 } else {
                                     RoundedCornerShape(28.dp)
@@ -552,20 +553,20 @@ fun ExpandedPlayerView(
                                 .fillMaxHeight()
                                 .background(Color.Transparent),
                     ) {
-                        val lyricsRaw = AppState.currentLyrics ?: ""
+                        val lyricsRaw = LyricsState.currentLyrics ?: ""
                         val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                         val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
-                        val textSize = AppState.lyricsTextSize * 1.5f
+                        val textSize = SettingsState.lyricsTextSize * 1.5f
 
                         LyricsView(
                             lyrics = lyrics,
-                            provider = AppState.currentLyricsProvider,
+                            provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                            isLoading = AppState.isLyricsLoading,
+                            onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                            isLoading = LyricsState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),
@@ -784,7 +785,7 @@ fun ExpandedPlayerView(
                             AppState.seekTo(newValue)
                         },
                         onValueChangeFinished = {},
-                        style = AppState.sliderStyleState,
+                        style = SettingsState.sliderStyleState,
                         isPlaying = PlayerState.isPlaying,
                         color = seedColor,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
@@ -801,20 +802,20 @@ fun ExpandedPlayerView(
                                 .fillMaxWidth()
                                 .background(Color.Transparent),
                     ) {
-                        val lyricsRaw = AppState.currentLyrics ?: ""
+                        val lyricsRaw = LyricsState.currentLyrics ?: ""
                         val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
                         val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
-                        val textSize = AppState.lyricsTextSize * 1.5f
+                        val textSize = SettingsState.lyricsTextSize * 1.5f
 
                         LyricsView(
                             lyrics = lyrics,
-                            provider = AppState.currentLyricsProvider,
+                            provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (AppState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                            isLoading = AppState.isLyricsLoading,
+                            onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                            isLoading = LyricsState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),

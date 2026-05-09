@@ -25,6 +25,9 @@ object PlaylistAlbumState {
     var pendingPlaylistThumbnail by mutableStateOf<String?>(null)
     var selectedPlaylistIdSetter: String? = null
 
+    // Local playlist nav ("top50", "downloaded", "cached", "uploaded")
+    var selectedLocalPlaylist: String? by mutableStateOf(null)
+
     // Album state
     var selectedAlbumId by mutableStateOf<String?>(null)
     var albumPageData by mutableStateOf<AlbumPage?>(null)

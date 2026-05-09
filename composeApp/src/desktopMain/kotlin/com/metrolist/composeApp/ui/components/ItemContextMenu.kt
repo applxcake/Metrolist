@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LibraryState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -53,8 +54,8 @@ fun SongContextMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         val isLiked = PlayerState.isLiked(song.id)
 
-        val isDownloaded = AppState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED
-        val isDownloading = AppState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
+        val isDownloaded = LibraryState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED
+        val isDownloading = LibraryState.downloadStates[song.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADING
 
         MenuItem("Play Next") {
             AppState.playNext(song)
@@ -77,7 +78,7 @@ fun SongContextMenu(
             onDismiss()
         }
         if (isDownloading) {
-            val progress = AppState.downloadProgress[song.id] ?: 0f
+            val progress = LibraryState.downloadProgress[song.id] ?: 0f
             MenuItem(
                 text = "Downloading... ${(progress * 100).toInt()}%",
                 leadingIcon = Icons.Outlined.Download,

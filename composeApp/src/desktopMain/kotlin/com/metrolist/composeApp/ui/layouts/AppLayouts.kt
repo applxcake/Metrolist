@@ -67,6 +67,8 @@ import com.metrolist.composeApp.ui.components.TopBarWithPlayer
 import com.metrolist.composeApp.ui.components.WindowControls
 import com.metrolist.composeApp.ui.screens.settings.SettingsOverlay
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.SettingsState
 
 data class LayoutState(
     val searchText: String,
@@ -143,7 +145,7 @@ fun WindowScope.ExpressLayout(
         isSidebarVisible = isSidebarVisible,
         onToggleSidebar = {
             isSidebarVisible = !isSidebarVisible
-            if (!isSidebarVisible) AppState.isEditingSidebar = false
+            if (!isSidebarVisible) LibraryState.isEditingSidebar = false
             focusManager.clearFocus()
         },
         expansionProgress = expansionProgress,
@@ -288,11 +290,11 @@ private fun WindowScope.SidebarPriorityLayout(
                     isSidebarExpanded = isSidebarVisible,
                     onToggleSidebar = {
                         isSidebarVisible = !isSidebarVisible
-                        if (!isSidebarVisible) AppState.isEditingSidebar = false
+                        if (!isSidebarVisible) LibraryState.isEditingSidebar = false
                         focusManager.clearFocus()
                     },
-                    isEditingSidebar = AppState.isEditingSidebar,
-                    onToggleEdit = { AppState.isEditingSidebar = !AppState.isEditingSidebar },
+                    isEditingSidebar = LibraryState.isEditingSidebar,
+                    onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     hideSearch = true,
                 )
 
@@ -577,11 +579,11 @@ private fun WindowScope.SidebarSearchLayout(
             isSidebarExpanded = isSidebarVisible,
             onToggleSidebar = {
                 isSidebarVisible = !isSidebarVisible
-                if (!isSidebarVisible) AppState.isEditingSidebar = false
+                if (!isSidebarVisible) LibraryState.isEditingSidebar = false
                 focusManager.clearFocus()
             },
-            isEditingSidebar = AppState.isEditingSidebar,
-            onToggleEdit = { AppState.isEditingSidebar = !AppState.isEditingSidebar },
+            isEditingSidebar = LibraryState.isEditingSidebar,
+            onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
             hideSearch = true,
         )
 
@@ -626,7 +628,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     isSidebarVisible: Boolean,
     expansionProgress: Float,
 ) {
-    val frosted = AppState.useFrostedGlassChrome
+    val frosted = SettingsState.useFrostedGlassChrome
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Row(
@@ -773,8 +775,8 @@ private fun WindowScope.StandardLayoutWithSidebar(
                 onMaximize = onMaximize,
                 isSidebarExpanded = isSidebarVisible,
                 onToggleSidebar = onToggleSidebar,
-                isEditingSidebar = AppState.isEditingSidebar,
-                onToggleEdit = { AppState.isEditingSidebar = !AppState.isEditingSidebar },
+                isEditingSidebar = LibraryState.isEditingSidebar,
+                onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
             )
         }
 
@@ -825,7 +827,7 @@ private fun FloatingContentLayout(
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
 
-    val frosted = AppState.useFrostedGlassChrome
+    val frosted = SettingsState.useFrostedGlassChrome
     val showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded
 
     Column(Modifier.fillMaxSize()) {
@@ -965,7 +967,7 @@ private fun ColumnScope.MainLayoutContent(
     showDragHandle: Boolean,
     showPlayer: Boolean = false,
 ) {
-    val frosted = AppState.useFrostedGlassChrome
+    val frosted = SettingsState.useFrostedGlassChrome
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content area with bottom padding for player
@@ -1144,7 +1146,7 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
  * Utility extension for LayoutUtils
  */
 fun LayoutUtils.getDefaultNavIndex(): Int =
-    AppState.sidebarNavItems
+    LibraryState.sidebarNavItems
         .filter { it.visible }
-        .indexOfFirst { it.id == AppState.defaultOpenTab }
+        .indexOfFirst { it.id == SettingsState.defaultOpenTab }
         .coerceAtLeast(0)

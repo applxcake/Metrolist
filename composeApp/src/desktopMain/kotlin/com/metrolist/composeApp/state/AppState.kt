@@ -3,67 +3,25 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:Suppress("UNUSED_VARIABLE", "NAME_SHADOWING", "UNUSED_PARAMETER")
-
 package com.metrolist.composeApp.state
 
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import com.metrolist.composeApp.constants.DefaultThemeColor
-import com.metrolist.composeApp.constants.PlayerBackgroundStyle
-import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.constants.SliderStyle
 import com.metrolist.composeApp.listentogether.ListenTogetherClient
 import com.metrolist.composeApp.listentogether.ListenTogetherManager
-import com.metrolist.composeApp.ui.screens.LibraryViewType
-import com.metrolist.composeApp.utils.DiscordRPCManager
-import com.metrolist.composeApp.utils.DownloadManager
-import com.metrolist.composeApp.utils.DownloadedFile
-import com.metrolist.composeApp.utils.HistoryEntry
-import com.metrolist.composeApp.utils.HistoryRepository
-import com.metrolist.composeApp.utils.HistoryStat
-import com.metrolist.composeApp.utils.ScrobbleManager
-import com.metrolist.composeApp.utils.SongCacheManager
 import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.AlbumPage
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.ArtistPhoto
-import com.metrolist.shared.model.ArtistSource
-import com.metrolist.shared.model.Chip
-import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
-import com.metrolist.shared.model.LyricsProvider
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
-import com.metrolist.shared.model.SearchResultPage
-import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.playback.MusicPlayer
-import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.state.GlobalInnerTube
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.youtube.extraction.models.toContentHints
-import io.ktor.client.request.get
-import io.ktor.client.request.header
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.awt.Desktop
@@ -77,117 +35,25 @@ object AppState {
     val client get() = GlobalInnerTube.client
     internal val scope = CoroutineScope(Dispatchers.Main + Job())
 
-    fun setLibraryViewType(type: LibraryViewType) {
-        LibraryState.setLibraryViewType(type)
-    }
-
-    val libraryViewType: LibraryViewType
-        get() = LibraryState.libraryViewType
-
-
     val listenTogetherManager = ListenTogetherManager(ListenTogetherClient())
-
-    // Download manager state
-    val downloadStates get() = LibraryState.downloadStates
-    val downloadProgress get() = LibraryState.downloadProgress
-    val downloadedFiles get() = LibraryState.downloadedFiles
-    val isDownloadManagerLoaded get() = LibraryState.isDownloadManagerLoaded
-
-
-    // Scroll state cache for HomeScreen sections to prevent reset on scroll
-    fun getLazyListState(key: String): LazyListState = HomeState.getLazyListState(key)
-
-    fun getLazyGridState(key: String): LazyGridState = HomeState.getLazyGridState(key)
 
     val selectedPlaylistId get() = PlaylistAlbumState.selectedPlaylistId
     var selectedPlaylistIdSetter: String?
         get() = PlaylistAlbumState.selectedPlaylistId
         set(value) { PlaylistAlbumState.selectedPlaylistId = value }
 
-    val playlistData get() = PlaylistAlbumState.playlistData
-    val isPlaylistLoading get() = PlaylistAlbumState.isPlaylistLoading
-    val pendingPlaylistThumbnail get() = PlaylistAlbumState.pendingPlaylistThumbnail
+    var isSignedIn by AuthState::isSignedIn
+    var profilePicUrl by AuthState::profilePicUrl
 
-    val selectedAlbumId get() = PlaylistAlbumState.selectedAlbumId
-    var selectedAlbumIdSetter: String?
-        get() = PlaylistAlbumState.selectedAlbumId
-        set(value) { PlaylistAlbumState.selectedAlbumId = value }
-
-    val albumPageData get() = PlaylistAlbumState.albumPageData
-    val isAlbumLoading get() = PlaylistAlbumState.isAlbumLoading
-
-    val isHomeLoading get() = HomeState.isHomeLoading
-
-    var isSignedIn by mutableStateOf(false)
-    var profilePicUrl by mutableStateOf<String?>(null)
-
-    // New Home Data Structure
-    val homePageData get() = HomeState.homePageData
-    val selectedChip get() = HomeState.selectedChip
-
-    val librarySections get() = HomeState.librarySections
-
-    var isFloatingPlayer by SettingsState::isFloatingPlayer
-    var sliderStyleState by SettingsState::sliderStyleState
-    var useRoundedRectPlayButton by SettingsState::useRoundedRectPlayButton
-
-    /** Animated album-color gradient layer (Compose) - disabled for now. */
     val useAnimatedAlbumGradient: Boolean = false
 
-    var useFrostedGlassChrome by SettingsState::useFrostedGlassChrome
-
-    /** Root shell [Surface] alpha - always solid without backdrop. */
     fun mainShellContentAlpha(): Float = 1f
-
-    // Persistent side drawer toggle
-    var persistentSideDrawer by SettingsState::persistentSideDrawer
 
     fun togglePersistentSideDrawer(enabled: Boolean) {
         SettingsState.togglePersistentSideDrawer(enabled)
     }
 
-    val currentLyrics get() = LyricsState.currentLyrics
-    val isLyricsLoading get() = LyricsState.isLyricsLoading
-    val currentLyricsProvider get() = LyricsState.currentLyricsProvider
-    val lyricsProviderOrder get() = LyricsState.lyricsProviderOrder
-    val lyricsEnabledProviders get() = LyricsState.lyricsEnabledProviders
-
-
-
-
-
-    // Sidebar Navigation items
-    val sidebarNavItems get() = LibraryState.sidebarNavItems
-    var isEditingSidebar
-        get() = LibraryState.isEditingSidebar
-        set(value) { LibraryState.isEditingSidebar = value }
-    val hiddenPlaylistIds get() = LibraryState.hiddenPlaylistIds
-
-    // Search Results
-    val searchSummaryPage get() = SearchState.searchSummaryPage
-    var searchSummaryPageSetter: SearchSummaryPage?
-        get() = SearchState.searchSummaryPage
-        set(value) { SearchState.searchSummaryPage = value }
-
-    val searchResultPage get() = SearchState.searchResultPage
-    var searchResultPageSetter: SearchResultPage?
-        get() = SearchState.searchResultPage
-        set(value) { SearchState.searchResultPage = value }
-    val selectedSearchFilter get() = SearchState.selectedSearchFilter
-    val isSearchLoading get() = SearchState.isSearchLoading
-    val searchHistory get() = SearchState.searchHistory
-
-    // Miniplayer state
-
-    // Like / Queue / Playlist - Enhanced liked songs system
-
-
-    // Sleep timer
-
-    // Playback time tracking for YouTube sync
-
     init {
-        // Check for a newer release on GitHub
         scope.launch(Dispatchers.IO) {
             try {
                 val conn =
@@ -213,10 +79,8 @@ object AppState {
             }
         }
 
-        // Load play history on startup
         refreshHistory()
     }
-
 
     private fun isNewerVersion(
         latest: String,
@@ -233,158 +97,23 @@ object AppState {
         return false
     }
 
+    fun addSearchQuery(query: String) = SearchState.addSearchQuery(query)
 
-    fun addSearchQuery(query: String) {
-        SearchState.addSearchQuery(query)
-    }
+    fun removeSearchQuery(query: String) = SearchState.removeSearchQuery(query)
 
-    fun removeSearchQuery(query: String) {
-        SearchState.removeSearchQuery(query)
-    }
+    fun search(query: String) = SearchState.search(query)
 
-    fun search(query: String) {
-        SearchState.search(query)
-    }
+    fun updateSearchFilter(filter: SearchFilter?) = SearchState.updateSearchFilter(filter)
 
-    fun updateSearchFilter(filter: SearchFilter?) {
-        SearchState.updateSearchFilter(filter)
-    }
+    fun clearSearchHistory() = SearchState.clearSearchHistory()
 
-    fun clearSearchHistory() {
-        SearchState.clearSearchHistory()
-    }
+    fun shouldShowHomeSection(section: HomeSection): Boolean =
+        SettingsState.shouldShowHomeSection(section)
 
-
-    fun saveSidebarNavItems(items: List<NavItem>) {
-        LibraryState.saveSidebarNavItems(items)
-    }
-
-    fun savePlaylistOrder(ids: List<String>) {
-        LibraryState.savePlaylistOrder(ids)
-    }
-
-    fun togglePlaylistVisibility(playlistId: String) {
-        LibraryState.togglePlaylistVisibility(playlistId)
-    }
-
-    fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {
-        return LibraryState.getOrderedPlaylists(playlists)
-    }
-
-    // Theme Settings
-    var pureBlack by SettingsState::pureBlack
-    var autoNightMode by SettingsState::autoNightMode
-
-    // Modern theme system (replaces pure black with proper dark/light/auto modes)
-    var themeMode by SettingsState::themeMode
-
-    var dynamicTheme by SettingsState::dynamicTheme
-    var selectedThemeColor by SettingsState::selectedThemeColor
-
-    // Appearance Settings
-    var enableHighRefreshRate by SettingsState::enableHighRefreshRate
-    var newMiniPlayerDesign by SettingsState::newMiniPlayerDesign
-    var newPlayerDesign by SettingsState::newPlayerDesign
-    var hidePlayerThumbnail by SettingsState::hidePlayerThumbnail
-    var cropAlbumArt by SettingsState::cropAlbumArt
-    var playerBackgroundStyle by SettingsState::playerBackgroundStyle
-    var useLoginForBrowse by SettingsState::useLoginForBrowse
-    var ytmSync by SettingsState::ytmSync
-
-    // Content Settings
-    var hideExplicit by SettingsState::hideExplicit
-    var hideVideoSongs by SettingsState::hideVideoSongs
-    var showArtistPhotos by SettingsState::showArtistPhotos
-
-    // Library playlist visibility settings
-    var showLikedPlaylist by SettingsState::showLikedPlaylist
-    var showDownloadedPlaylist by SettingsState::showDownloadedPlaylist
-    var showTopPlaylist by SettingsState::showTopPlaylist
-    var showUploadedPlaylist by SettingsState::showUploadedPlaylist
-    var showCachedPlaylist by SettingsState::showCachedPlaylist
-
-    // Home section configuration
-    var homeSectionOrder by SettingsState::homeSectionOrder
-
-    var homeSectionVisibility by SettingsState::homeSectionVisibility
-    var showMixedForYou by SettingsState::showMixedForYou
-    var showListenAgain by SettingsState::showListenAgain
-    var showRecentlyPlayed by SettingsState::showRecentlyPlayed
-    var showQuickPicks by SettingsState::showQuickPicks
-    var showCharts by SettingsState::showCharts
-    var showNewReleases by SettingsState::showNewReleases
-    var showMadeForYou by SettingsState::showMadeForYou
-    var showSimilarTo by SettingsState::showSimilarTo
-    var showTrendingMusic by SettingsState::showTrendingMusic
-
-    // Function to check if a home section should be shown based on its title
-    fun shouldShowHomeSection(section: HomeSection): Boolean {
-        return SettingsState.shouldShowHomeSection(section)
-    }
-
-    // Function to toggle section visibility dynamically
     fun toggleHomeSectionVisibility(
         sectionTitle: String,
         visible: Boolean,
-    ) {
-        SettingsState.toggleHomeSectionVisibility(sectionTitle, visible)
-    }
-
-    // Content and language settings
-    var contentLanguage by SettingsState::contentLanguage
-    var contentCountry by SettingsState::contentCountry
-    var appLanguage by SettingsState::appLanguage
-
-    // Artist page display settings
-    var showArtistDescription by SettingsState::showArtistDescription
-    var showArtistSubscriberCount by SettingsState::showArtistSubscriberCount
-    var showMonthlyListeners by SettingsState::showMonthlyListeners
-
-    // Proxy settings
-    var proxyEnabled by SettingsState::proxyEnabled
-    var proxyUrl by SettingsState::proxyUrl
-    var proxyType by SettingsState::proxyType
-    var proxyUsername by SettingsState::proxyUsername
-    var proxyPassword by SettingsState::proxyPassword
-
-    // Home page settings
-    var randomizeHomeOrder by SettingsState::randomizeHomeOrder
-    var topListLength by SettingsState::topListLength
-    var quickPicksMode by SettingsState::quickPicksMode
-
-    // Player Settings
-    var audioQuality by SettingsState::audioQuality
-    var audioOffload by SettingsState::audioOffload
-    var seekExtraSeconds by SettingsState::seekExtraSeconds
-    var pauseOnMute by SettingsState::pauseOnMute
-    var resumeOnBluetoothConnect by SettingsState::resumeOnBluetoothConnect
-    var keepScreenOn by SettingsState::keepScreenOn
-
-    // Appearance Settings
-    var miniPlayerOutline by SettingsState::miniPlayerOutline
-    var squigglySlider by SettingsState::squigglySlider
-    var sliderStyle by SettingsState::sliderStyle
-
-    // Developer & Updates
-    var developerMode by SettingsState::developerMode
-    var checkForUpdates by SettingsState::checkForUpdates
-
-    // UI Navigation States
-
-    // Player Behavior Settings
-    var persistentQueue by SettingsState::persistentQueue
-    var persistentShuffleAcrossQueues by SettingsState::persistentShuffleAcrossQueues
-    var rememberShuffleAndRepeat by SettingsState::rememberShuffleAndRepeat
-    var swipeToSong by SettingsState::swipeToSong
-    var swipeToRemoveSong by SettingsState::swipeToRemoveSong
-    var showLyrics by SettingsState::showLyrics
-
-    // Lyrics Animation Settings (matching Android app)
-    var lyricsAnimationStyle by SettingsState::lyricsAnimationStyle
-    var lyricsGlowEffect by SettingsState::lyricsGlowEffect
-    var lyricsTextSize by SettingsState::lyricsTextSize
-    var lyricsLineSpacing by SettingsState::lyricsLineSpacing
-    var lyricsClickToSeek by SettingsState::lyricsClickToSeek
+    ) = SettingsState.toggleHomeSectionVisibility(sectionTitle, visible)
 
     fun updateLyricsAnimationStyle(style: String) {
         SettingsState.updateLyricsAnimationStyle(style)
@@ -402,530 +131,72 @@ object AppState {
         SettingsState.updateLyricsLineSpacing(spacing)
     }
 
-    // Integration Settings
-    var lastFmUsername by SettingsState::lastFmUsername
+    var selectedLocalPlaylist: String?
+        get() = PlaylistAlbumState.selectedLocalPlaylist
+        set(value) { PlaylistAlbumState.selectedLocalPlaylist = value }
 
-    // Privacy Settings
-    var pauseListenHistory by SettingsState::pauseListenHistory
-    var pauseSearchHistory by SettingsState::pauseSearchHistory
-    var syncHistoryToYouTube by SettingsState::syncHistoryToYouTube
-    var historyDuration by SettingsState::historyDuration
-
-    // Default open tab (nav item ID)
-    var defaultOpenTab by SettingsState::defaultOpenTab
-
-    // Local playlist nav ("top50", "downloaded", "cached", "uploaded")
-    var selectedLocalPlaylist: String? by mutableStateOf(null)
-
-    /**
-     * Check if user is a guest in a Listen Together room (not the host).
-     * Guests should not be able to control playback via UI, but sync operations should work.
-     */
-    internal fun isListenTogetherGuest(): Boolean =
-        AppState.listenTogetherManager.isInRoom.value && !AppState.listenTogetherManager.isHost.value && !AppState.listenTogetherManager.isSyncing
+    internal fun isListenTogetherGuest(): Boolean = PlayerState.isListenTogetherGuest()
 
     fun playTrack(
         track: SongItem,
         list: List<SongItem>? = null,
-    ) {
-        // Guests in Listen Together cannot control playback (except during sync)
-        if (isListenTogetherGuest()) return
+    ) = PlayerState.playTrack(track, list)
 
-        playTrackInternal(track, list)
-    }
+    internal suspend fun fetchPlaybackResource(song: SongItem) = PlayerState.fetchPlaybackResource(song)
 
-    internal suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? =
-        fetchPlaybackResource(song.id, song.toContentHints())
-
-    internal suspend fun fetchPlaybackResource(videoId: String): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        val queuedSong = PlayerState.queue.items.value.firstOrNull { it.id == videoId }
-        val hints =
-            queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models
-                .ContentHints()
-        return fetchPlaybackResource(videoId, hints)
-    }
+    internal suspend fun fetchPlaybackResource(videoId: String) = PlayerState.fetchPlaybackResource(videoId)
 
     internal suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
-    ): com.metrolist.shared.youtube.playback.PlaybackResource? =
-        try {
-            val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
-            if (resolver != null) {
-                val quality =
-                    try {
-                        com.metrolist.shared.youtube.playback.AudioQuality
-                            .valueOf(audioQuality)
-                    } catch (e: Exception) {
-                        com.metrolist.shared.youtube.playback.AudioQuality.AUTO
-                    }
-                resolver.resolve(videoId, hints, quality)
-            } else {
-                val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
-                url?.let {
-                    com.metrolist.shared.youtube.playback.PlaybackResource(
-                        videoId = videoId,
-                        url = it,
-                        headers = emptyMap(),
-                        loudnessDb = null,
-                        expiresAt = null,
-                    )
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
+    ) = PlayerState.fetchPlaybackResource(videoId, hints)
 
-    /**
-     * Internal method to play a track without guest checks.
-     * Used by ListenTogetherManager for sync operations.
-     */
     internal fun playTrackInternal(
         track: SongItem,
         list: List<SongItem>? = null,
-    ) {
-        scope.launch {
-            // Set up PlayerState.queue if list is provided (like Android app)
-            if (list != null && list.isNotEmpty()) {
-                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
-                PlayerState.queue.setQueue(list, startIndex)
-                PlayerState.queuedSongIds.clear()
-                PlayerState.queuedSongIds.addAll(list.map { it.id })
-                PlayerState.recommendationPool = emptyList()
-                PlayerState.recommendationCursor = 0
-                println("[AppState] Set up PlayerState.queue with ${list.size} songs, starting at index $startIndex")
-            } else if (list == null) {
-                // Playing a single song - set up a PlayerState.queue with just that song
-                PlayerState.queue.setQueue(listOf(track), 0)
-                PlayerState.queuedSongIds.clear()
-                PlayerState.queuedSongIds.add(track.id)
-                PlayerState.recommendationPool = emptyList()
-                PlayerState.recommendationCursor = 0
-                println("[AppState] Set up single-song PlayerState.queue for: ${track.title}")
-            }
+    ) = PlayerState.playTrackInternal(track, list)
 
-            val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
-            if (localPath != null) {
-                PlayerState.player.play(track, localPath)
-                println("[AppState] Started playing local file: ${track.title}")
-            } else if (cachedPath != null) {
-                PlayerState.player.play(track, cachedPath)
-                println("[AppState] Started playing cached file: ${track.title}")
-            } else {
-                val resource = fetchPlaybackResource(track)
-                if (resource != null) {
-                    PlayerState.player.play(track, resource)
-                    println("[AppState] Started playing: ${track.title}")
-
-                    if (SettingsState.songCacheEnabled) {
-                        SongCacheManager.cacheSong(track)
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Suspend version of playTrackInternal for sync operations.
-     * Fetches URL on IO dispatcher, then plays on Main.
-     * Blocks until the PlayerState.player has actually started playing.
-     */
     internal suspend fun playTrackInternalSuspend(
         track: SongItem,
         list: List<SongItem>? = null,
-    ) {
-        withContext(Dispatchers.IO) {
-            // Set up PlayerState.queue if list is provided (like Android app)
-            if (list != null && list.isNotEmpty()) {
-                val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
-                withContext(Dispatchers.Main) {
-                    PlayerState.queue.setQueue(list, startIndex)
-                    PlayerState.queuedSongIds.clear()
-                    PlayerState.queuedSongIds.addAll(list.map { it.id })
-                    PlayerState.recommendationPool = emptyList()
-                    PlayerState.recommendationCursor = 0
-                    println("[AppState] Set up PlayerState.queue with ${list.size} songs, starting at index $startIndex (suspend)")
-                }
-            } else if (list == null) {
-                // Playing a single song - set up a PlayerState.queue with just that song
-                withContext(Dispatchers.Main) {
-                    PlayerState.queue.setQueue(listOf(track), 0)
-                    PlayerState.queuedSongIds.clear()
-                    PlayerState.queuedSongIds.add(track.id)
-                    PlayerState.recommendationPool = emptyList()
-                    PlayerState.recommendationCursor = 0
-                    println("[AppState] Set up single-song PlayerState.queue for: ${track.title} (suspend)")
-                }
-            }
+    ) = PlayerState.playTrackInternalSuspend(track, list)
 
-            val localPath = DownloadManager.getLocalAudioPath(track.id)
-            val cachedPath = SongCacheManager.getCachedFilePath(track.id)
-            if (localPath != null) {
-                withContext(Dispatchers.Main) {
-                    PlayerState.player.play(track, localPath)
-                    println("[AppState] Started playing local file: ${track.title} (suspend)")
-                }
-            } else if (cachedPath != null) {
-                withContext(Dispatchers.Main) {
-                    PlayerState.player.play(track, cachedPath)
-                    println("[AppState] Started playing cached file: ${track.title} (suspend)")
-                }
-            } else {
-                val resource = fetchPlaybackResource(track)
-                if (resource != null) {
-                    withContext(Dispatchers.Main) {
-                        PlayerState.player.play(track, resource)
-                        println("[AppState] Started playing: ${track.title} (suspend)")
+    fun skipNext(fromEOF: Boolean = false) = PlayerState.skipNext(fromEOF)
 
-                        if (SettingsState.songCacheEnabled) {
-                            SongCacheManager.cacheSong(track)
-                        }
-                    }
-                }
-            }
+    fun skipPrevious() = PlayerState.skipPrevious()
 
-            // Wait for the PlayerState.player to actually report the track as current
-            var waited = 0L
-            while (PlayerState.currentTrack?.id != track.id && waited < 5000L) {
-                delay(50)
-                waited += 50
-            }
-        }
-    }
+    fun addToQueue(songs: List<SongItem>) = PlayerState.addToQueue(songs)
 
-    fun skipNext(fromEOF: Boolean = false) {
-        // Guests in Listen Together cannot control playback
-        if (!fromEOF && isListenTogetherGuest()) return
-
-        // Sleep timer: stop after current song ends
-        if (PlayerState.sleepTimerStopAfterCurrentSong) {
-            PlayerState.player.pause()
-            clearSleepTimer()
-            return
-        }
-        // On manual skip, cancel crossfade and restore full PlayerState.volume immediately
-        if (!fromEOF) {
-            PlayerState.crossfadeOutJob?.cancel()
-            PlayerState.crossfadeInJob?.cancel()
-            PlayerState.crossfadeOutTriggered = false
-            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
-        }
-        scope.launch {
-            PlayerState.crossfadeOutTriggered = false // reset for incoming track
-
-            // Prefetch recommendations if PlayerState.queue is running low
-            if (fromEOF && PlayerState.repeatMode != RepeatMode.ALL) {
-                val remainingInQueue = PlayerState.queue.items.value.size - (PlayerState.queue.currentIndex.value + 1)
-                if (remainingInQueue < 1) {
-                    tryLoadAndQueueRecommendationsAsync()
-                }
-            }
-
-            // Handle repeat one mode: replay current song when it ends naturally
-            if (PlayerState.repeatMode == RepeatMode.ONE && fromEOF && PlayerState.currentTrack != null) {
-                val resource = fetchPlaybackResource(PlayerState.currentTrack!!)
-                if (resource != null) {
-                    if (PlayerState.crossfadeEnabled) PlayerState.player.setVolume(0)
-                    PlayerState.player.play(PlayerState.currentTrack!!, resource)
-                    if (PlayerState.crossfadeEnabled) PlayerState.triggerCrossfadeIn()
-                }
-                return@launch
-            }
-
-            val next = PlayerState.queue.getNext()
-            if (next != null) {
-                val resource = fetchPlaybackResource(next)
-                if (resource != null) {
-                    if (PlayerState.crossfadeEnabled && fromEOF) PlayerState.player.setVolume(0)
-                    PlayerState.player.play(next, resource)
-                    if (PlayerState.crossfadeEnabled && fromEOF) PlayerState.triggerCrossfadeIn()
-                }
-            } else if (PlayerState.repeatMode == RepeatMode.ALL && PlayerState.queue.items.value.isNotEmpty()) {
-                PlayerState.queue.setQueue(PlayerState.queue.items.value, 0)
-                val first = PlayerState.queue.currentItem()
-                if (first != null) {
-                    val resource = fetchPlaybackResource(first)
-                    if (resource != null) {
-                        if (PlayerState.crossfadeEnabled && fromEOF) PlayerState.player.setVolume(0)
-                        PlayerState.player.play(first, resource)
-                        if (PlayerState.crossfadeEnabled && fromEOF) PlayerState.triggerCrossfadeIn()
-                    }
-                }
-            } else if (fromEOF) {
-                tryLoadAndQueueRecommendations()
-            }
-        }
-    }
-
-    private suspend fun tryLoadAndQueueRecommendations() {
-        val seedSong = PlayerState.currentTrack ?: return
-        if (seedSong.id.isBlank()) return
-
-        try {
-            val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
-            val candidates =
-                radioSongs
-                    .asSequence()
-                    .filter { it.id.isNotBlank() }
-                    .filterNot { PlayerState.queuedSongIds.contains(it.id) }
-                    .distinctBy { it.id }
-                    .take(4)
-                    .toList()
-
-            if (candidates.isEmpty()) return
-
-            for (song in candidates) {
-                val resource = fetchPlaybackResource(song)
-                if (resource != null) {
-                    PlayerState.queue.addToQueue(song)
-                    PlayerState.queuedSongIds.add(song.id)
-                }
-            }
-
-            val firstRecommended = PlayerState.queue.getNext()
-            if (firstRecommended != null) {
-                val resource = fetchPlaybackResource(firstRecommended)
-                if (resource != null) {
-                    if (PlayerState.crossfadeEnabled) PlayerState.player.setVolume(0)
-                    PlayerState.player.play(firstRecommended, resource)
-                    if (PlayerState.crossfadeEnabled) PlayerState.triggerCrossfadeIn()
-                }
-            }
-        } catch (e: Exception) {
-            println("[AppState] Failed to load recommendations: ${e.message}")
-        }
-    }
-
-    private fun tryLoadAndQueueRecommendationsAsync() {
-        scope.launch {
-            val seedSong = PlayerState.currentTrack ?: return@launch
-            if (seedSong.id.isBlank()) return@launch
-
-            try {
-                val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
-                val candidates =
-                    radioSongs
-                        .asSequence()
-                        .filter { it.id.isNotBlank() }
-                        .filterNot { PlayerState.queuedSongIds.contains(it.id) }
-                        .distinctBy { it.id }
-                        .take(6)
-                        .toList()
-
-                if (candidates.isEmpty()) return@launch
-
-                for (song in candidates) {
-                    val resource = fetchPlaybackResource(song)
-                    if (resource != null) {
-                        PlayerState.queue.addToQueue(song)
-                        PlayerState.queuedSongIds.add(song.id)
-                    }
-                }
-            } catch (e: Exception) {
-                println("[AppState] Failed to prefetch recommendations: ${e.message}")
-            }
-        }
-    }
-
-    fun skipPrevious() {
-        // Guests in Listen Together cannot control playback
-        if (isListenTogetherGuest()) return
-
-        PlayerState.crossfadeOutJob?.cancel()
-        PlayerState.crossfadeInJob?.cancel()
-        PlayerState.crossfadeOutTriggered = false
-        PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
-        scope.launch {
-            val currentPos = PlayerState.player.currentPosition.value
-            if (currentPos > 3000) {
-                PlayerState.player.seekTo(0)
-            } else {
-                val prev = PlayerState.queue.getPrevious()
-                if (prev != null) {
-                    val resource = fetchPlaybackResource(prev)
-                    if (resource != null) {
-                        PlayerState.player.play(prev, resource)
-                    }
-                } else {
-                    PlayerState.player.seekTo(0)
-                }
-            }
-        }
-    }
-
-    fun addToQueue(songs: List<SongItem>) {
-        // Guests in Listen Together cannot modify PlayerState.queue
-        if (isListenTogetherGuest()) return
-
-        PlayerState.queue.addToQueue(songs)
-        // Update tracked song IDs to prevent duplicates in recommendation fetching
-        for (song in songs) {
-            if (song.id.isNotBlank()) {
-                PlayerState.queuedSongIds.add(song.id)
-            }
-        }
-    }
-
-    fun addToQueue(song: SongItem) = addToQueue(listOf(song))
+    fun addToQueue(song: SongItem) = PlayerState.addToQueue(song)
 
     fun startSleepTimer(
         minutes: Int,
         stopAfterCurrentSong: Boolean,
         fadeOut: Boolean,
-    ) {
-        PlayerState.sleepTimerJob?.cancel()
-        PlayerState.sleepTimerStopAfterCurrentSong = stopAfterCurrentSong
-        PlayerState.sleepTimerEnabled = true
-        if (stopAfterCurrentSong) {
-            PlayerState.sleepTimerTimeLeftMs = 0L
-            return
-        }
-        PlayerState.preSleepVolume = PlayerState.volume
-        val totalMs = minutes * 60 * 1000L
-        PlayerState.sleepTimerTimeLeftMs = totalMs
-        PlayerState.sleepTimerJob =
-            scope.launch {
-                while (PlayerState.sleepTimerTimeLeftMs > 0) {
-                    delay(500L)
-                    PlayerState.sleepTimerTimeLeftMs = (PlayerState.sleepTimerTimeLeftMs - 500L).coerceAtLeast(0L)
-                    // Fade out in last 60 seconds
-                    if (fadeOut && PlayerState.sleepTimerTimeLeftMs in 1L..60_000L) {
-                        val fadeFraction = PlayerState.sleepTimerTimeLeftMs.toFloat() / 60_000f
-                        PlayerState.player.setVolume((PlayerState.preSleepVolume * 100f * fadeFraction).toInt().coerceAtLeast(0))
-                    }
-                }
-                PlayerState.player.pause()
-                if (fadeOut) PlayerState.player.setVolume((PlayerState.preSleepVolume * 100f).toInt())
-                clearSleepTimer()
-            }
-    }
+    ) = PlayerState.startSleepTimer(minutes, stopAfterCurrentSong, fadeOut)
 
-    fun clearSleepTimer() {
-        PlayerState.sleepTimerJob?.cancel()
-        PlayerState.sleepTimerJob = null
-        PlayerState.sleepTimerEnabled = false
-        PlayerState.sleepTimerTimeLeftMs = 0L
-        PlayerState.sleepTimerStopAfterCurrentSong = false
-        PlayerState.player.setVolume((PlayerState.volume * 100f).toInt())
-    }
+    fun clearSleepTimer() = PlayerState.clearSleepTimer()
 
-    fun refreshHistory() {
-        PlayerState.refreshHistory()
-    }
+    fun refreshHistory() = PlayerState.refreshHistory()
 
-    fun fetchRelated(videoId: String) {
-        if (PlayerState.isRelatedLoading || PlayerState.lastRelatedFetchId == videoId) return
-        PlayerState.isRelatedLoading = true
-        PlayerState.lastRelatedFetchId = videoId
-        scope.launch {
-            try {
-                val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
-                PlayerState.relatedSongs = songs.drop(1).take(25) // skip current song itself
-            } catch (_: Exception) {
-                PlayerState.relatedSongs = emptyList()
-            } finally {
-                PlayerState.isRelatedLoading = false
-            }
-        }
-    }
+    fun fetchRelated(videoId: String) = PlayerState.fetchRelated(videoId)
 
-    fun playNext(songs: List<SongItem>) {
-        // Guests in Listen Together cannot modify PlayerState.queue
-        if (isListenTogetherGuest()) return
+    fun playNext(songs: List<SongItem>) = PlayerState.playNext(songs)
 
-        PlayerState.queue.playNext(songs)
-    }
+    fun playNext(song: SongItem) = PlayerState.playNext(song)
 
-    fun playNext(song: SongItem) = playNext(listOf(song))
+    fun toggleLike(song: SongItem) = PlayerState.toggleLike(song)
 
-    fun toggleLike(song: SongItem) {
-        scope.launch {
-            var addToken = song.libraryAddToken
-            var removeToken = song.libraryRemoveToken
+    fun startRadio(song: SongItem) = PlayerState.startRadio(song)
 
-            // If tokens are missing (common for songs not fetched from library context),
-            // fetch them dynamically from the /next endpoint.
-            if (addToken == null && removeToken == null && isSignedIn) {
-                val tokens = GlobalYouTubeRepository.instance.getSongLibraryTokens(song.id)
-                addToken = tokens.first
-                removeToken = tokens.second
-            }
+    fun playFromId(videoId: String) = PlayerState.playFromId(videoId)
 
-            val isCurrentlyLiked = PlayerState.isLiked(song.id)
-            val token = if (isCurrentlyLiked) removeToken else addToken
-            if (token != null) {
-                GlobalYouTubeRepository.instance.sendFeedback(listOf(token))
-            }
-
-            // Update local liked songs list
-            val newLikedSongs = PlayerState.likedSongs.toMutableList()
-            if (isCurrentlyLiked) {
-                newLikedSongs.removeAll { it.id == song.id }
-            } else {
-                // Add the song with complete metadata
-                newLikedSongs.add(song)
-            }
-            PlayerState.likedSongs = newLikedSongs
-
-            // Persist the updated list
-            PlayerState.saveLikedSongs()
-        }
-    }
-
-    fun startRadio(song: SongItem) {
-        // Guests in Listen Together cannot start radio
-        if (isListenTogetherGuest()) return
-
-        scope.launch {
-            val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
-            if (radioSongs.isNotEmpty()) {
-                PlayerState.queue.setQueue(radioSongs, 0)
-                val resource = fetchPlaybackResource(radioSongs[0])
-                if (resource != null) PlayerState.player.play(radioSongs[0], resource)
-            }
-        }
-    }
-
-    fun playFromId(videoId: String) {
-        scope.launch {
-            try {
-                val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
-                if (songs.isNotEmpty()) {
-                    PlayerState.queue.setQueue(songs, 0)
-                    val resource = fetchPlaybackResource(songs[0])
-                    if (resource != null) PlayerState.player.play(songs[0], resource)
-                }
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    fun fetchUserPlaylists() {
-        scope.launch {
-            PlayerState.userPlaylists = GlobalYouTubeRepository.instance.getUserPlaylists()
-        }
-    }
+    fun fetchUserPlaylists() = PlayerState.fetchUserPlaylists()
 
     fun addToPlaylist(
         playlistId: String,
         song: SongItem,
-    ) {
-        scope.launch {
-            GlobalYouTubeRepository.instance.addToPlaylist(playlistId, song.id)
-        }
-    }
-
-    fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
-        LyricsState.updateLyricsProviderOrder(order)
-    }
-
-    fun toggleLyricsProvider(
-        provider: LyricsProvider,
-        enabled: Boolean,
-    ) {
-        LyricsState.toggleLyricsProvider(provider, enabled)
-    }
+    ) = PlayerState.addToPlaylist(playlistId, song)
 
     fun copyToClipboard(text: String) {
         try {
@@ -935,38 +206,13 @@ object AppState {
         }
     }
 
-    fun togglePlay() {
-        PlayerState.togglePlay()
-    }
+    fun togglePlay() = PlayerState.togglePlay()
 
-    internal fun togglePlayInternal() {
-        PlayerState.togglePlayInternal()
-    }
+    internal fun togglePlayInternal() = PlayerState.togglePlayInternal()
 
-    fun seekTo(fraction: Float) {
-        // Guests in Listen Together cannot control playback (except during sync)
-        if (isListenTogetherGuest()) return
+    fun seekTo(fraction: Float) = PlayerState.seekTo(fraction)
 
-        val dur = PlayerState.player.duration.value
-        if (dur > 0) {
-            val positionMs = (fraction * dur).toLong()
-            // Send seek to guests if we're the host
-            AppState.listenTogetherManager.sendSeek(positionMs)
-        }
-        seekToInternal(fraction)
-    }
-
-    /**
-     * Internal method to seek without guest checks.
-     * Used by ListenTogetherManager for sync operations.
-     */
-    internal fun seekToInternal(fraction: Float) {
-        val dur = PlayerState.player.duration.value
-        if (dur > 0) {
-            PlayerState.player.seekTo((fraction * dur).toLong())
-        }
-    }
-
+    internal fun seekToInternal(fraction: Float) = PlayerState.seekToInternal(fraction)
 
     fun updateFloatingPlayerMode(enabled: Boolean) {
         SettingsState.updateFloatingPlayerMode(enabled)
@@ -988,12 +234,9 @@ object AppState {
         SettingsState.toggleAutoNightMode(enabled)
     }
 
-    /** Called after each track's album art is decoded; no-op when autoNightMode is off. */
     fun applyAutoNightMode(isBright: Boolean) {
         SettingsState.applyAutoNightMode(isBright)
     }
-
-    // Modern theme system functions
 
     fun toggleDynamicTheme(enabled: Boolean) {
         SettingsState.toggleDynamicTheme(enabled)
@@ -1003,7 +246,6 @@ object AppState {
         SettingsState.toggleFrostedGlassChrome(enabled)
     }
 
-    // Appearance Settings Functions
     fun toggleHighRefreshRate(enabled: Boolean) {
         SettingsState.toggleHighRefreshRate(enabled)
     }
@@ -1044,9 +286,7 @@ object AppState {
         SettingsState.updateThemeColor(color)
     }
 
-    fun getCurrentThemeIsDark(): Boolean {
-        return SettingsState.getCurrentThemeIsDark()
-    }
+    fun getCurrentThemeIsDark(): Boolean = SettingsState.getCurrentThemeIsDark()
 
     fun toggleHideExplicit(enabled: Boolean) {
         SettingsState.toggleHideExplicit(enabled)
@@ -1060,7 +300,6 @@ object AppState {
         SettingsState.toggleShowArtistPhotos(enabled)
     }
 
-    // Content and language settings functions
     fun updateContentLanguage(language: String) {
         SettingsState.updateContentLanguage(language)
     }
@@ -1073,7 +312,6 @@ object AppState {
         SettingsState.updateAppLanguage(language)
     }
 
-    // Artist page display settings functions
     fun toggleShowArtistDescription(enabled: Boolean) {
         SettingsState.toggleShowArtistDescription(enabled)
     }
@@ -1086,7 +324,6 @@ object AppState {
         SettingsState.toggleShowMonthlyListeners(enabled)
     }
 
-    // Home page settings functions
     fun toggleRandomizeHomeOrder(enabled: Boolean) {
         SettingsState.toggleRandomizeHomeOrder(enabled)
     }
@@ -1131,7 +368,6 @@ object AppState {
         PlayerState.trySyncCurrentSongToYouTube()
     }
 
-    // Player Settings Functions
     fun updateAudioQuality(quality: String) {
         SettingsState.updateAudioQuality(quality)
     }
@@ -1184,7 +420,6 @@ object AppState {
         SettingsState.toggleDeveloperMode(enabled)
     }
 
-    // Integration Settings Functions
     fun toggleCheckForUpdates(enabled: Boolean) {
         SettingsState.toggleCheckForUpdates(enabled)
     }
@@ -1200,7 +435,6 @@ object AppState {
         PlayerState.clearListenHistory()
     }
 
-
     fun updateDefaultOpenTab(tabId: String) {
         SettingsState.updateDefaultOpenTab(tabId)
     }
@@ -1213,91 +447,18 @@ object AppState {
         cookie: String,
         visitorData: String,
         dataSyncId: String,
-    ) {
-        AppSettings.settings.putString("COOKIES", cookie)
-        AppSettings.settings.putString("VISITOR_DATA", visitorData)
-        AppSettings.settings.putString("DATASYNC_ID", dataSyncId)
+    ) = AuthState.updateAuth(cookie, visitorData, dataSyncId)
 
-        GlobalYouTubeRepository.instance.setCookie(cookie)
-        GlobalInnerTube.instance.visitorData = visitorData
-        GlobalInnerTube.instance.dataSyncId = dataSyncId
+    fun loadSession() = AuthState.loadSession()
 
-        isSignedIn = true
-        UiState.showSignIn = false
-        fetchAccountInfo()
-        fetchHomeData()
-        fetchLibraryData()
-    }
+    fun fetchAccountInfo() = AuthState.fetchAccountInfo()
 
-    fun loadSession() {
-        val cookies = AppSettings.settings.getStringOrNull("COOKIES")
-        val visitorData = AppSettings.settings.getStringOrNull("VISITOR_DATA")
-        val dataSyncId = AppSettings.settings.getStringOrNull("DATASYNC_ID")
+    fun signOut() = AuthState.signOut()
 
-        GlobalInnerTube.instance.visitorData = visitorData
-        GlobalInnerTube.instance.dataSyncId = dataSyncId
-
-        if (cookies != null) {
-            GlobalYouTubeRepository.instance.setCookie(cookies)
-            isSignedIn = true
-            profilePicUrl = AppSettings.settings.getStringOrNull("PFP_URL")
-            fetchAccountInfo()
-            fetchLibraryData()
-        }
-
-        // Always try to fetch home data (will use visitorData if not signed in)
-        fetchHomeData()
-    }
-
-    fun fetchAccountInfo() {
-        scope.launch {
-            try {
-                val info = GlobalYouTubeRepository.instance.getAccountInfo()
-                if (info != null) {
-                    profilePicUrl = info.thumbnailUrl
-                    AppSettings.settings.putString("PFP_URL", info.thumbnailUrl ?: "")
-                }
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    fun fetchHomeData(params: String? = null) {
-        HomeState.fetchHomeData(params)
-    }
-
-    fun toggleChip(chip: Chip?) {
-        HomeState.toggleChip(chip)
-    }
-
-
-    fun fetchLibraryData() {
-        HomeState.fetchLibraryData()
-    }
-
-    fun signOut() {
-        AppSettings.settings.remove("COOKIES")
-        AppSettings.settings.remove("VISITOR_DATA")
-        AppSettings.settings.remove("DATASYNC_ID")
-        AppSettings.settings.remove("PFP_URL")
-        isSignedIn = false
-        GlobalYouTubeRepository.instance.setCookie(null)
-        GlobalInnerTube.instance.visitorData = null
-        GlobalInnerTube.instance.dataSyncId = null
-        profilePicUrl = null
-        HomeState.homePageData = HomePageData()
-        HomeState.librarySections = emptyMap()
-        fetchHomeData() // Refresh home for guest
-    }
-
-    // Album playback method
-
-    // Home section configuration methods
     fun updateHomeSectionOrder(order: List<Int>) {
         SettingsState.updateHomeSectionOrder(order)
     }
 
-    // Home section toggle methods
     fun toggleShowMixedForYou(enabled: Boolean) {
         SettingsState.toggleShowMixedForYou(enabled)
     }
@@ -1334,7 +495,6 @@ object AppState {
         SettingsState.toggleShowTrendingMusic(enabled)
     }
 
-    // Playlist visibility toggle methods (for future library customization)
     fun toggleShowLikedPlaylist(enabled: Boolean) {
         SettingsState.toggleShowLikedPlaylist(enabled)
     }
@@ -1355,15 +515,11 @@ object AppState {
         SettingsState.toggleShowCachedPlaylist(enabled)
     }
 
-    // Album like functionality
-    var likedAlbumsCache: MutableMap<String, Boolean> by mutableStateOf(mutableMapOf())
+    var likedAlbumsCache by AlbumLikeState::likedAlbumsCache
 
-    fun isAlbumLiked(albumId: String): Boolean = likedAlbumsCache[albumId] ?: false
+    fun isAlbumLiked(albumId: String): Boolean = AlbumLikeState.isAlbumLiked(albumId)
 
-    fun toggleAlbumLike(album: AlbumItem) {
-        val current = likedAlbumsCache[album.id] ?: false
-        likedAlbumsCache[album.id] = !current
-    }
+    fun toggleAlbumLike(album: AlbumItem) = AlbumLikeState.toggleAlbumLike(album)
 
-    fun getLikedAlbums(): List<AlbumItem> = emptyList()
+    fun getLikedAlbums(): List<AlbumItem> = AlbumLikeState.getLikedAlbums()
 }

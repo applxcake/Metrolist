@@ -32,7 +32,7 @@ object SearchState {
     }
 
     fun addSearchQuery(query: String) {
-        if (query.isBlank() || AppState.pauseSearchHistory) return
+        if (query.isBlank() || SettingsState.pauseSearchHistory) return
         val current = searchHistory.toMutableList()
         current.remove(query)
         current.add(0, query)

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.screens.AlbumScreen
 import com.metrolist.composeApp.ui.screens.ArtistScreen
 import com.metrolist.composeApp.ui.screens.HistoryScreen
@@ -99,7 +100,7 @@ fun AppContentHost(
                 }
 
                 "library" -> {
-                    LibraryScreen(AppState.librarySections, colorScheme)
+                    LibraryScreen(HomeState.librarySections, colorScheme)
                 }
 
                 "history" -> {

@@ -92,6 +92,7 @@ import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.composeApp.state.DiscordRpcState
+import com.metrolist.composeApp.state.LibraryState
 
 @Composable
 fun NowPlayingBars(
@@ -727,7 +728,7 @@ fun YTListItem(
                             ExplicitBadge()
                         }
 
-                        if (AppState.downloadStates[item.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED) {
+                        if (LibraryState.downloadStates[item.id] == com.metrolist.composeApp.utils.DownloadState.DOWNLOADED) {
                             Icon(
                                 imageVector = Icons.Outlined.Download,
                                 contentDescription = "Downloaded",

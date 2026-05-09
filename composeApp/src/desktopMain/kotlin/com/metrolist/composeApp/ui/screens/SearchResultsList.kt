@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SearchState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
 import com.metrolist.composeApp.ui.components.YTListItem
@@ -37,10 +38,10 @@ import com.metrolist.shared.ui.components.LoadingScreen
 
 @Composable
 fun SearchResultsList(colorScheme: ColorScheme) {
-    val searchSummary = AppState.searchSummaryPage
-    val searchResult = AppState.searchResultPage
-    val selectedFilter = AppState.selectedSearchFilter
-    val isLoading = AppState.isSearchLoading
+    val searchSummary = SearchState.searchSummaryPage
+    val searchResult = SearchState.searchResultPage
+    val selectedFilter = SearchState.selectedSearchFilter
+    val isLoading = SearchState.isSearchLoading
     val lazyListState = rememberLazyListState()
 
     Column(modifier = Modifier.fillMaxSize()) {

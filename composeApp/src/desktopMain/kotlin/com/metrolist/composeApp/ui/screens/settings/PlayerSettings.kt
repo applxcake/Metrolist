@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.components.EnumDialog
 
 @Composable
@@ -47,7 +48,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsActionRow(
                 title = "Audio quality",
                 subtitle =
-                    when (AppState.audioQuality) {
+                    when (SettingsState.audioQuality) {
                         "VERY_HIGH" -> "Very high quality"
                         "HIGH" -> "High quality"
                         "LOW" -> "Low quality"
@@ -65,7 +66,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                         showQualityDialog = false
                     },
                     title = "Audio Quality",
-                    current = AppState.audioQuality,
+                    current = SettingsState.audioQuality,
                     values = listOf("AUTO", "HIGH", "LOW", "VERY_HIGH"),
                     valueText = { quality ->
                         when (quality) {
@@ -82,7 +83,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Audio offload",
                 subtitle = "Reduces CPU usage during audio playback",
-                checked = AppState.audioOffload,
+                checked = SettingsState.audioOffload,
                 onCheckedChange = { AppState.toggleAudioOffload(it) },
                 colorScheme = colorScheme,
             )
@@ -98,7 +99,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Persistent queue",
                 subtitle = "Remembers queue between app sessions",
-                checked = AppState.persistentQueue,
+                checked = SettingsState.persistentQueue,
                 onCheckedChange = { AppState.togglePersistentQueue(it) },
                 colorScheme = colorScheme,
             )
@@ -106,7 +107,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Persistent shuffle across queues",
                 subtitle = "Maintains shuffle state when switching between queues",
-                checked = AppState.persistentShuffleAcrossQueues,
+                checked = SettingsState.persistentShuffleAcrossQueues,
                 onCheckedChange = { AppState.togglePersistentShuffleAcrossQueues(it) },
                 colorScheme = colorScheme,
             )
@@ -114,7 +115,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Remember shuffle and repeat",
                 subtitle = "Remembers shuffle and repeat mode between sessions",
-                checked = AppState.rememberShuffleAndRepeat,
+                checked = SettingsState.rememberShuffleAndRepeat,
                 onCheckedChange = { AppState.toggleRememberShuffleAndRepeat(it) },
                 colorScheme = colorScheme,
             )
@@ -130,7 +131,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "New player design",
                 subtitle = "Enhanced player interface with improved layout",
-                checked = AppState.newPlayerDesign,
+                checked = SettingsState.newPlayerDesign,
                 onCheckedChange = { AppState.toggleNewPlayerDesign(it) },
                 colorScheme = colorScheme,
             )
@@ -138,7 +139,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hides album artwork thumbnail in player",
-                checked = AppState.hidePlayerThumbnail,
+                checked = SettingsState.hidePlayerThumbnail,
                 onCheckedChange = { AppState.toggleHidePlayerThumbnail(it) },
                 colorScheme = colorScheme,
             )
@@ -146,7 +147,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crops album artwork to fit player dimensions",
-                checked = AppState.cropAlbumArt,
+                checked = SettingsState.cropAlbumArt,
                 onCheckedChange = { AppState.toggleCropAlbumArt(it) },
                 colorScheme = colorScheme,
             )
@@ -154,7 +155,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Rounded rectangle play button",
                 subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
-                checked = AppState.useRoundedRectPlayButton,
+                checked = SettingsState.useRoundedRectPlayButton,
                 onCheckedChange = { AppState.toggleRoundedRectPlayButton(it) },
                 colorScheme = colorScheme,
             )
@@ -162,7 +163,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
-                checked = AppState.showLyrics,
+                checked = SettingsState.showLyrics,
                 onCheckedChange = { AppState.toggleShowLyrics(it) },
                 colorScheme = colorScheme,
             )
@@ -178,7 +179,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Seek extra seconds",
                 subtitle = "Adds extra seconds when seeking forward/backward",
-                checked = AppState.seekExtraSeconds,
+                checked = SettingsState.seekExtraSeconds,
                 onCheckedChange = { AppState.toggleSeekExtraSeconds(it) },
                 colorScheme = colorScheme,
             )
@@ -186,7 +187,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Pause on mute",
                 subtitle = "Automatically pauses playback when volume is muted",
-                checked = AppState.pauseOnMute,
+                checked = SettingsState.pauseOnMute,
                 onCheckedChange = { AppState.togglePauseOnMute(it) },
                 colorScheme = colorScheme,
             )

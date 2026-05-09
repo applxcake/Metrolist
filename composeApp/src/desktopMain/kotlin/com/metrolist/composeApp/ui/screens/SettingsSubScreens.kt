@@ -49,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.state.LyricsState
+import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.ContentSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.IntegrationsSettingsScreen
@@ -81,7 +83,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(themeColors) { color ->
-                val isSelected = AppState.selectedThemeColor == color
+                val isSelected = SettingsState.selectedThemeColor == color
                 val scale by animateFloatAsState(
                     targetValue = if (isSelected) 1.2f else 1f,
                     animationSpec = tween(200),
@@ -161,17 +163,17 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState =
         rememberReorderableLazyListState(lazyListState) { from, to ->
-            val newOrder = AppState.lyricsProviderOrder.toMutableList()
+            val newOrder = LyricsState.lyricsProviderOrder.toMutableList()
             val item = newOrder.removeAt(from.index)
             newOrder.add(to.index, item)
-            AppState.updateLyricsProviderOrder(newOrder)
+            LyricsState.updateLyricsProviderOrder(newOrder)
         }
 
     LazyColumn(
         state = lazyListState,
         modifier = Modifier.height(300.dp),
     ) {
-        items(AppState.lyricsProviderOrder, { it }) { provider ->
+        items(LyricsState.lyricsProviderOrder, { it }) { provider ->
             ReorderableItem(reorderableLazyListState, key = provider) { isDragging ->
                 val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp)
 
@@ -222,9 +224,9 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                         }
 
                         Switch(
-                            checked = provider in AppState.lyricsEnabledProviders,
+                            checked = provider in LyricsState.lyricsEnabledProviders,
                             onCheckedChange = { enabled ->
-                                AppState.toggleLyricsProvider(provider, enabled)
+                                LyricsState.toggleLyricsProvider(provider, enabled)
                             },
                             colors =
                                 SwitchDefaults.colors(

@@ -79,6 +79,8 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.composeApp.state.NavigationState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.SettingsState
 
 enum class LibraryFilter {
     LIBRARY,
@@ -118,7 +120,7 @@ fun LibraryScreen(
     colorScheme: ColorScheme,
 ) {
     var currentFilter by remember { mutableStateOf(LibraryFilter.LIBRARY) }
-    var viewType by remember { mutableStateOf(AppState.libraryViewType) }
+    var viewType by remember { mutableStateOf(LibraryState.libraryViewType) }
     var sortType by remember { mutableStateOf(LibrarySortType.CREATE_DATE) }
     var searchQuery by remember { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -130,7 +132,7 @@ fun LibraryScreen(
             viewType = viewType,
             onViewTypeChange = {
                 viewType = it
-                AppState.setLibraryViewType(it)
+                LibraryState.setLibraryViewType(it)
             },
             sortType = sortType,
             onSortTypeChange = { sortType = it },
@@ -886,7 +888,7 @@ private fun AlbumGridItem(
 private fun getAutoPlaylists(): List<AutoPlaylist> {
     val colorScheme = MaterialTheme.colorScheme
     return listOfNotNull(
-        if (AppState.showLikedPlaylist) {
+        if (SettingsState.showLikedPlaylist) {
             AutoPlaylist(
                 type = "liked",
                 title = "Liked Songs",
@@ -899,7 +901,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
         } else {
             null
         },
-        if (AppState.showDownloadedPlaylist) {
+        if (SettingsState.showDownloadedPlaylist) {
             AutoPlaylist(
                 type = "downloaded",
                 title = "Downloaded",
@@ -912,7 +914,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
         } else {
             null
         },
-        if (AppState.showTopPlaylist) {
+        if (SettingsState.showTopPlaylist) {
             AutoPlaylist(
                 type = "top50",
                 title = "My Top 50",
@@ -925,7 +927,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
         } else {
             null
         },
-        if (AppState.showUploadedPlaylist) {
+        if (SettingsState.showUploadedPlaylist) {
             AutoPlaylist(
                 type = "uploaded",
                 title = "Uploaded",
@@ -938,7 +940,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
         } else {
             null
         },
-        if (AppState.showCachedPlaylist) {
+        if (SettingsState.showCachedPlaylist) {
             AutoPlaylist(
                 type = "cached",
                 title = "Cached",

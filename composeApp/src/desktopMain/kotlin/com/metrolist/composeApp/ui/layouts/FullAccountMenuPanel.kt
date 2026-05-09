@@ -70,6 +70,7 @@ import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.AppSettings
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun FullAccountMenuPanel(
@@ -274,12 +275,12 @@ fun FullAccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = AppState.useLoginForBrowse,
+                                checked = SettingsState.useLoginForBrowse,
                                 onCheckedChange = { if (AppState.isSignedIn) AppState.toggleUseLoginForBrowse(it) },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (AppState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -306,12 +307,12 @@ fun FullAccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = AppState.ytmSync,
+                                checked = SettingsState.ytmSync,
                                 onCheckedChange = { if (AppState.isSignedIn) AppState.toggleYtmSync(it) },
                                 enabled = AppState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (AppState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
