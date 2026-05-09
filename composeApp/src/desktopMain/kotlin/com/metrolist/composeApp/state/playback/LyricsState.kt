@@ -36,20 +36,19 @@ object LyricsState {
         )
 
     var lyricsProviderOrder by mutableStateOf(
-        Settings.shared.settings.getStringOrNull("LYRICS_PROVIDER_ORDER")
-            ?.split(",")
-            ?.mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
-            ?.filter { it != LyricsProvider.AUTO }
-            ?.takeIf { it.isNotEmpty() }
+        Settings.shared.lyricsProviderOrder
+            .split(",")
+            .mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
+            .filter { it != LyricsProvider.AUTO }
+            .takeIf { it.isNotEmpty() }
             ?: defaultLyricsOrder,
     )
 
     var lyricsEnabledProviders by mutableStateOf(
-        Settings.shared.settings.getStringOrNull("LYRICS_ENABLED_PROVIDERS")
-            ?.split(",")
-            ?.mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
-            ?.toSet()
-            ?: defaultLyricsOrder.toSet(),
+        Settings.shared.lyricsEnabledProviders
+            .split(",")
+            .mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
+            .toSet(),
     )
 
     fun fetchLyrics(song: SongItem) {

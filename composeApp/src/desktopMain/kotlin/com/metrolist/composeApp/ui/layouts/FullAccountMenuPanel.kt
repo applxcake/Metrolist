@@ -239,9 +239,9 @@ fun FullAccountMenuPanel(
                         }
 
                         if (showTokenEditor && AuthState.isSignedIn) {
-                            val currentCookie = Settings.shared.settings.getStringOrNull("COOKIES") ?: ""
-                            val currentVisitorData = Settings.shared.settings.getStringOrNull("VISITOR_DATA") ?: ""
-                            val currentDataSyncId = Settings.shared.settings.getStringOrNull("DATASYNC_ID") ?: ""
+                            val currentCookie = Settings.shared.innerTubeCookie
+                            val currentVisitorData = Settings.shared.visitorData
+                            val currentDataSyncId = Settings.shared.dataSyncId
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,

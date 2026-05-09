@@ -348,7 +348,7 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey = Settings.shared.settings.getStringOrNull("LASTFM_SESSION")
+    LastFM.sessionKey = Settings.shared.lastFmSession
 
     // Set up AuthState callbacks
     AuthState.callbacks = object : AuthCallbacks {

@@ -47,17 +47,17 @@ object AuthState {
     }
 
     fun loadSession() {
-        val cookies = Settings.shared.settings.getStringOrNull("COOKIES")
-        val visitorData = Settings.shared.settings.getStringOrNull("VISITOR_DATA")
-        val dataSyncId = Settings.shared.settings.getStringOrNull("DATASYNC_ID")
+        val cookies = Settings.shared.innerTubeCookie
+        val visitorData = Settings.shared.visitorData
+        val dataSyncId = Settings.shared.dataSyncId
 
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
 
-        if (cookies != null) {
+        if (cookies.isNotEmpty()) {
             GlobalYouTubeRepository.instance.setCookie(cookies)
             isSignedIn = true
-            profilePicUrl = Settings.shared.settings.getStringOrNull("PFP_URL")
+            profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
             callbacks?.onLibraryDataRefreshNeeded()
         }
@@ -71,7 +71,7 @@ object AuthState {
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
                 if (info != null) {
                     profilePicUrl = info.thumbnailUrl
-                    Settings.shared.settings.putString("PFP_URL", info.thumbnailUrl ?: "")
+                    Settings.shared.accountThumbnail = info.thumbnailUrl ?: ""
                 }
             } catch (_: Exception) {
             }
@@ -79,10 +79,10 @@ object AuthState {
     }
 
     fun signOut() {
-        Settings.shared.settings.remove("COOKIES")
-        Settings.shared.settings.remove("VISITOR_DATA")
-        Settings.shared.settings.remove("DATASYNC_ID")
-        Settings.shared.settings.remove("PFP_URL")
+        Settings.shared.innerTubeCookie = ""
+        Settings.shared.visitorData = ""
+        Settings.shared.accountThumbnail = ""
+        Settings.shared.dataSyncId = ""
         isSignedIn = false
         GlobalYouTubeRepository.instance.setCookie(null)
         GlobalInnerTube.instance.visitorData = null
