@@ -50,6 +50,9 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -85,6 +88,8 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
+import java.awt.KeyboardFocusManager
+import java.awt.event.KeyEvent as AwtKeyEvent
 import com.metrolist.composeApp.state.UiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +105,8 @@ fun WindowScope.App(
 
     MetrolistTheme(seedColor = animatedPrimary) {
         val colorScheme = MaterialTheme.colorScheme
+        val rootFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
         LaunchedEffect(colorScheme) {
             try {
                 val bg = colorScheme.background.toArgb()
@@ -129,10 +136,12 @@ fun WindowScope.App(
             }
         Box(
             modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(if (UiState.isMaximized || isLinux) 0.dp else 1.dp)
-                    .clip(RoundedCornerShape(windowCornerRadius)),
+                    Modifier
+                        .fillMaxSize()
+                        .padding(if (UiState.isMaximized || isLinux) 0.dp else 1.dp)
+                        .focusRequester(rootFocusRequester)
+                        .focusable()
+                        .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
@@ -307,6 +316,25 @@ fun main() {
     val appScope = CoroutineScope(Dispatchers.Main)
     AppLogger.initialize(appScope)
     AppLogger.setEnabled(com.metrolist.composeApp.state.SettingsState.enableLogging)
+    // Add a global AWT key dispatcher as a reliable fallback for global shortcuts
+    try {
+        val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+        kfm.addKeyEventDispatcher { ev ->
+            if (ev.id == AwtKeyEvent.KEY_PRESSED) {
+                val ctrl = ev.isControlDown
+                val meta = ev.isMetaDown
+                val shift = ev.isShiftDown
+                println("DEBUG: AWT key ${ev.keyCode}, ctrl=$ctrl, meta=$meta, shift=$shift")
+                if ((ctrl || meta) && shift && ev.keyCode == AwtKeyEvent.VK_L) {
+                    println("DEBUG: Shortcut detected, opening log viewer")
+                    UiState.showLogViewer = true
+                    return@addKeyEventDispatcher true
+                }
+            }
+            return@addKeyEventDispatcher false
+        }
+    } catch (_: Exception) {
+    }
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${System.getProperty("os.name")}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
