@@ -4,7 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,23 +48,23 @@ import kotlinx.serialization.json.Json
     var currentTrack: SongItem? by mutableStateOf(null)
     var isPlaying by mutableStateOf(false)
     var progress by mutableStateOf(0f)
-    var volume by SettingsState::volume
-    var crossfadeEnabled by SettingsState::crossfadeEnabled
-    var crossfadeDuration by SettingsState::crossfadeDuration
+    var volume by Settings.shared::volume
+    var crossfadeEnabled by Settings.shared::crossfadeEnabled
+    var crossfadeDuration by Settings.shared::crossfadeDuration
     internal var crossfadeOutJob: Job? = null
     internal var crossfadeInJob: Job? = null
     internal var crossfadeOutTriggered = false
 
-    var isExpanded by SettingsState::isExpanded
-    var shuffleEnabled by SettingsState::shuffleEnabled
+    var isExpanded by Settings.shared::isExpanded
+    var shuffleEnabled by Settings.shared::shuffleEnabled
     var repeatMode by mutableStateOf(RepeatMode.OFF)
 
     internal var recommendationPool: List<SongItem> = emptyList()
     internal var recommendationCursor = 0
     internal val queuedSongIds = linkedSetOf<String>()
 
-    var swapPlayerControls by SettingsState::swapPlayerControls
-    var animatedGradient by SettingsState::animatedGradient
+    var swapPlayerControls by Settings.shared::swapPlayerControls
+    var animatedGradient by Settings.shared::animatedGradient
 
     // Liked songs
     var likedSongs by mutableStateOf(loadLikedSongs())
@@ -183,7 +183,7 @@ import kotlinx.serialization.json.Json
                         }
                     }
                     // Record play in persistent history
-                    if (!SettingsState.pauseListenHistory) {
+                    if (!Settings.shared.pauseListenHistory) {
                         withContext(Dispatchers.IO) { HistoryRepository.recordPlay(song) }
                     }
                     refreshHistory()
@@ -248,12 +248,12 @@ import kotlinx.serialization.json.Json
     }
 
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = settings.getString("LIKED_SONGS_JSON", "[]")
+        val jsonString = Settings.shared.getString("LIKED_SONGS_JSON", "[]")
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             val oldIds =
-                settings.getString("LIKED_SONG_IDS", "")
+                Settings.shared.getString("LIKED_SONG_IDS", "")
                     .split(",")
                     .filter { it.isNotBlank() }
             oldIds.map { id ->
@@ -272,10 +272,10 @@ import kotlinx.serialization.json.Json
     fun saveLikedSongs() {
         try {
             val jsonString = Json.encodeToString(likedSongs)
-            settings.putString("LIKED_SONGS_JSON", jsonString)
+            Settings.shared.putString("LIKED_SONGS_JSON", jsonString)
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
-            settings.putString("LIKED_SONG_IDS", ids)
+            Settings.shared.putString("LIKED_SONG_IDS", ids)
         }
     }
 
@@ -307,9 +307,9 @@ import kotlinx.serialization.json.Json
     internal val YOUTUBE_SYNC_INTERVAL_MS = 5_000L
 
     // Miniplayer
-    var showMiniplayer by SettingsState::showMiniplayer
-    var miniplayerNightMode by SettingsState::miniplayerNightMode
-    var miniplayerFocusMode by SettingsState::miniplayerFocusMode
+    var showMiniplayer by Settings.shared::showMiniplayer
+    var miniplayerNightMode by Settings.shared::miniplayerNightMode
+    var miniplayerFocusMode by Settings.shared::miniplayerFocusMode
 
     fun toggleShuffle() {
         shuffleEnabled = !shuffleEnabled
@@ -425,7 +425,7 @@ import kotlinx.serialization.json.Json
                 val quality =
                     try {
                         com.metrolist.shared.youtube.playback.AudioQuality
-                            .valueOf(SettingsState.audioQuality)
+                            .valueOf(Settings.shared.audioQuality)
                     } catch (e: Exception) {
                         com.metrolist.shared.youtube.playback.AudioQuality.AUTO
                     }
@@ -488,7 +488,7 @@ import kotlinx.serialization.json.Json
                     player.play(track, resource)
                     println("[PlayerState] Started playing: ${track.title}")
 
-                    if (SettingsState.songCacheEnabled) {
+                    if (Settings.shared.songCacheEnabled) {
                         SongCacheManager.cacheSong(track)
                     }
                 }
@@ -548,7 +548,7 @@ import kotlinx.serialization.json.Json
                         player.play(track, resource)
                         println("[PlayerState] Started playing: ${track.title} (suspend)")
 
-                        if (SettingsState.songCacheEnabled) {
+                        if (Settings.shared.songCacheEnabled) {
                             SongCacheManager.cacheSong(track)
                         }
                     }
@@ -957,7 +957,7 @@ import kotlinx.serialization.json.Json
 
     fun trySyncCurrentSongToYouTube() {
         val songId = currentPlaybackSongId ?: return
-        val minDurationMs = (SettingsState.historyDuration * 1000).toLong()
+        val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
 
         var totalPlayTime = accumulatedPlayTimeMs
         if (isCurrentlyPlaying) {
@@ -965,7 +965,7 @@ import kotlinx.serialization.json.Json
             totalPlayTime += elapsed.coerceAtLeast(0L)
         }
         if (totalPlayTime < minDurationMs) return
-        if (!SettingsState.syncHistoryToYouTube) return
+        if (!Settings.shared.syncHistoryToYouTube) return
 
         scope.launch {
             try {

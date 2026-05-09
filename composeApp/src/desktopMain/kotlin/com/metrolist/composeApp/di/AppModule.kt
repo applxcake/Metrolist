@@ -14,7 +14,6 @@ import com.metrolist.composeApp.state.ListenTogetherState
 import com.metrolist.composeApp.state.LyricsState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.SearchState
-import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.SongCacheManager
@@ -26,7 +25,6 @@ import org.koin.dsl.module
 val composeStateModule =
     module {
         single { PlayerState }
-        single { SettingsState }
         single { AuthState }
         single { AlbumLikeState }
         single { ArtistState }

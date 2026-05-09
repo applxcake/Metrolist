@@ -61,13 +61,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.constants.PlayerBackgroundStyle
-import com.metrolist.composeApp.constants.SliderStyle
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.CountryCodeToName
 import com.metrolist.composeApp.state.LanguageCodeToName
 import com.metrolist.composeApp.state.LyricsState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.model.LyricsProvider
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -663,14 +663,14 @@ fun SliderStyleDialog(
                 ) {
                     SliderStyleOption(
                         style = SliderStyle.DEFAULT,
-                        isSelected = SettingsState.sliderStyleState == SliderStyle.DEFAULT,
+                        isSelected = Settings.shared.sliderStyle == SliderStyle.DEFAULT,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.DEFAULT) },
                     )
                     SliderStyleOption(
                         style = SliderStyle.WAVY,
-                        isSelected = SettingsState.sliderStyleState == SliderStyle.WAVY,
+                        isSelected = Settings.shared.sliderStyle == SliderStyle.WAVY,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.WAVY) },
@@ -683,7 +683,7 @@ fun SliderStyleDialog(
                 ) {
                     SliderStyleOption(
                         style = SliderStyle.SLIM,
-                        isSelected = SettingsState.sliderStyleState == SliderStyle.SLIM,
+                        isSelected = Settings.shared.sliderStyle == SliderStyle.SLIM,
                         colorScheme = colorScheme,
                         modifier = Modifier.weight(1f),
                         onClick = { onStyleSelected(SliderStyle.SLIM) },
@@ -691,7 +691,7 @@ fun SliderStyleDialog(
                     if (SliderStyle.entries.contains(SliderStyle.SQUIGGLY)) {
                         SliderStyleOption(
                             style = SliderStyle.SQUIGGLY,
-                            isSelected = SettingsState.sliderStyleState == SliderStyle.SQUIGGLY,
+                            isSelected = Settings.shared.sliderStyle == SliderStyle.SQUIGGLY,
                             colorScheme = colorScheme,
                             modifier = Modifier.weight(1f),
                             onClick = { onStyleSelected(SliderStyle.SQUIGGLY) },
@@ -856,7 +856,7 @@ fun PlayerBackgroundStyleDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RadioButton(
-                            selected = SettingsState.playerBackgroundStyle == style,
+                            selected = Settings.shared.playerBackgroundStyle == style,
                             onClick = { onStyleSelected(style) },
                         )
                         Column {

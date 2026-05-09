@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.components.EnumDialog
 
 @Composable
@@ -48,7 +48,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsActionRow(
                 title = "Audio quality",
                 subtitle =
-                    when (SettingsState.audioQuality) {
+                    when (Settings.shared.audioQuality) {
                         "VERY_HIGH" -> "Very high quality"
                         "HIGH" -> "High quality"
                         "LOW" -> "Low quality"
@@ -62,11 +62,11 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 EnumDialog(
                     onDismiss = { showQualityDialog = false },
                     onSelect = {
-                        SettingsState.audioQuality = it
+                        Settings.shared.audioQuality = it
                         showQualityDialog = false
                     },
                     title = "Audio Quality",
-                    current = SettingsState.audioQuality,
+                    current = Settings.shared.audioQuality,
                     values = listOf("AUTO", "HIGH", "LOW", "VERY_HIGH"),
                     valueText = { quality ->
                         when (quality) {
@@ -83,8 +83,8 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Audio offload",
                 subtitle = "Reduces CPU usage during audio playback",
-                checked = SettingsState.audioOffload,
-                onCheckedChange = { SettingsState.audioOffload = it },
+                checked = Settings.shared.audioOffload,
+                onCheckedChange = { Settings.shared.audioOffload = it },
                 colorScheme = colorScheme,
             )
         }
@@ -99,24 +99,24 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Persistent queue",
                 subtitle = "Remembers queue between app sessions",
-                checked = SettingsState.persistentQueue,
-                onCheckedChange = { SettingsState.persistentQueue = it },
+                checked = Settings.shared.persistentQueue,
+                onCheckedChange = { Settings.shared.persistentQueue = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Persistent shuffle across queues",
                 subtitle = "Maintains shuffle state when switching between queues",
-                checked = SettingsState.persistentShuffleAcrossQueues,
-                onCheckedChange = { SettingsState.persistentShuffleAcrossQueues = it },
+                checked = Settings.shared.persistentShuffleAcrossQueues,
+                onCheckedChange = { Settings.shared.persistentShuffleAcrossQueues = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Remember shuffle and repeat",
                 subtitle = "Remembers shuffle and repeat mode between sessions",
-                checked = SettingsState.rememberShuffleAndRepeat,
-                onCheckedChange = { SettingsState.rememberShuffleAndRepeat = it },
+                checked = Settings.shared.rememberShuffleAndRepeat,
+                onCheckedChange = { Settings.shared.rememberShuffleAndRepeat = it },
                 colorScheme = colorScheme,
             )
         }
@@ -131,40 +131,40 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "New player design",
                 subtitle = "Enhanced player interface with improved layout",
-                checked = SettingsState.newPlayerDesign,
-                onCheckedChange = { SettingsState.newPlayerDesign = it },
+                checked = Settings.shared.newPlayerDesign,
+                onCheckedChange = { Settings.shared.newPlayerDesign = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hides album artwork thumbnail in player",
-                checked = SettingsState.hidePlayerThumbnail,
-                onCheckedChange = { SettingsState.hidePlayerThumbnail = it },
+                checked = Settings.shared.hidePlayerThumbnail,
+                onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crops album artwork to fit player dimensions",
-                checked = SettingsState.cropAlbumArt,
-                onCheckedChange = { SettingsState.cropAlbumArt = it },
+                checked = Settings.shared.cropAlbumArt,
+                onCheckedChange = { Settings.shared.cropAlbumArt = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Rounded rectangle play button",
                 subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
-                checked = SettingsState.useRoundedRectPlayButton,
-                onCheckedChange = { SettingsState.useRoundedRectPlayButton = it },
+                checked = Settings.shared.useRoundedRectPlayButton,
+                onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
-                checked = SettingsState.showLyrics,
-                onCheckedChange = { SettingsState.showLyrics = it },
+                checked = Settings.shared.showLyrics,
+                onCheckedChange = { Settings.shared.showLyrics = it },
                 colorScheme = colorScheme,
             )
         }
@@ -179,16 +179,16 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Seek extra seconds",
                 subtitle = "Adds extra seconds when seeking forward/backward",
-                checked = SettingsState.seekExtraSeconds,
-                onCheckedChange = { SettingsState.seekExtraSeconds = it },
+                checked = Settings.shared.seekExtraSeconds,
+                onCheckedChange = { Settings.shared.seekExtraSeconds = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Pause on mute",
                 subtitle = "Automatically pauses playback when volume is muted",
-                checked = SettingsState.pauseOnMute,
-                onCheckedChange = { SettingsState.pauseOnMute = it },
+                checked = Settings.shared.pauseOnMute,
+                onCheckedChange = { Settings.shared.pauseOnMute = it },
                 colorScheme = colorScheme,
             )
         }

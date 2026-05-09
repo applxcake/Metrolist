@@ -10,7 +10,7 @@
 )
 
 package com.metrolist.composeApp
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.AppState
@@ -63,10 +63,10 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.metrolist.composeApp.state.AppLayout
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.AppLayout
 import com.metrolist.composeApp.state.AuthState
 import com.metrolist.composeApp.state.AuthCallbacks
+import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.model.HomePageData
 
 import com.metrolist.composeApp.ui.components.ExpandedPlayerView
@@ -248,10 +248,10 @@ fun WindowScope.App(
                                     RoundedCornerShape(windowCornerRadius),
                                 ),
                     ) {
-                        when (SettingsState.appLayout) {
-                            AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
-                            AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
-                            AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
+                        when (Settings.shared.appLayout) {
+                            com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
+                            com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
+                            com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
                             else -> ExpressLayout(onClose, onMinimize, onMaximize)
                         }
                     }
@@ -286,18 +286,18 @@ fun WindowScope.App(
 }
 
 private fun saveWindowState(state: WindowState) {
-    settings.putString("WINDOW_PLACEMENT", state.placement.name)
+    Settings.shared.putString("WINDOW_PLACEMENT", state.placement.name)
     val position = state.position
     if (position is WindowPosition.Absolute) {
-        settings.putInt("WINDOW_X", position.x.value.toInt())
-        settings.putInt("WINDOW_Y", position.y.value.toInt())
+        Settings.shared.putInt("WINDOW_X", position.x.value.toInt())
+        Settings.shared.putInt("WINDOW_Y", position.y.value.toInt())
     }
-    settings.putInt(
+    Settings.shared.putInt(
         "WINDOW_WIDTH",
         state.size.width.value
             .toInt(),
     )
-    settings.putInt(
+    Settings.shared.putInt(
         "WINDOW_HEIGHT",
         state.size.height.value
             .toInt(),
@@ -315,7 +315,7 @@ fun main() {
     // Initialize logging
     val appScope = CoroutineScope(Dispatchers.Main)
     AppLogger.initialize(appScope)
-    AppLogger.setEnabled(com.metrolist.composeApp.state.SettingsState.enableLogging)
+    AppLogger.setEnabled(Settings.shared.enableLogging)
     // Add a global AWT key dispatcher as a reliable fallback for global shortcuts
     try {
         val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
@@ -356,7 +356,7 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey =     settings.getStringOrNull("LASTFM_SESSION")
+    LastFM.sessionKey =     Settings.shared.getStringOrNull("LASTFM_SESSION")
 
     // Set up AuthState callbacks
     AuthState.callbacks = object : AuthCallbacks {
@@ -386,13 +386,51 @@ fun main() {
     AuthState.loadSession()
 
     application {
+        // Detect system dark mode
+        LaunchedEffect(Unit) {
+            while (true) {
+                val isDark = try {
+                    val osName = System.getProperty("os.name").lowercase()
+                    when {
+                        osName.contains("windows") -> {
+                            val process = ProcessBuilder("reg", "query", "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme").start()
+                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+                            process.waitFor()
+                            output.contains("0x0")
+                        }
+                        osName.contains("mac") -> {
+                            val process = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle").start()
+                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+                            process.waitFor()
+                            output.trim().lowercase() == "dark"
+                        }
+                        osName.contains("linux") -> {
+                            val process = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "gtk-theme").start()
+                            val output = process.inputStream.readBytes().toString(Charsets.UTF_8)
+                            process.waitFor()
+                            val theme = output.trim().lowercase()
+                            theme.contains("dark") || theme.contains("night")
+                        }
+                        else -> false
+                    }
+                } catch (_: Exception) {
+                    false
+                }
+                Settings.shared.systemInDarkTheme = isDark
+                if (Settings.shared.autoNightMode) {
+                    Settings.shared.pureBlack = isDark
+                }
+                kotlinx.coroutines.delay(5000)
+            }
+        }
+
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
         val screens = ge.screenDevices
 
-        val savedX = settings.getInt("WINDOW_X", 100)
-        val savedY = settings.getInt("WINDOW_Y", 100)
-        val savedWidth = settings.getInt("WINDOW_WIDTH", 1280)
-        val savedHeight = settings.getInt("WINDOW_HEIGHT", 800)
+        val savedX = Settings.shared.getInt("WINDOW_X", 100)
+        val savedY = Settings.shared.getInt("WINDOW_Y", 100)
+        val savedWidth = Settings.shared.getInt("WINDOW_WIDTH", 1280)
+        val savedHeight = Settings.shared.getInt("WINDOW_HEIGHT", 800)
 
         var targetScreenBounds: Rectangle? = null
         for (screen in screens) {
@@ -408,7 +446,7 @@ fun main() {
 
         val windowPlacement =
             try {
-                WindowPlacement.valueOf(settings.getString("WINDOW_PLACEMENT", WindowPlacement.Maximized.name))
+                WindowPlacement.valueOf(Settings.shared.getString("WINDOW_PLACEMENT", WindowPlacement.Maximized.name))
             } catch (_: Exception) {
                 WindowPlacement.Maximized
             }

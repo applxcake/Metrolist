@@ -68,7 +68,7 @@ import com.metrolist.composeApp.ui.components.WindowControls
 import com.metrolist.composeApp.ui.screens.settings.SettingsOverlay
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LibraryState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 
 data class LayoutState(
     val searchText: String,
@@ -628,7 +628,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     isSidebarVisible: Boolean,
     expansionProgress: Float,
 ) {
-    val frosted = SettingsState.useFrostedGlassChrome
+    val frosted = Settings.shared.useFrostedGlassChrome
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Row(
@@ -827,7 +827,7 @@ private fun FloatingContentLayout(
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
 
-    val frosted = SettingsState.useFrostedGlassChrome
+    val frosted = Settings.shared.useFrostedGlassChrome
     val showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded
 
     Column(Modifier.fillMaxSize()) {
@@ -967,7 +967,7 @@ private fun ColumnScope.MainLayoutContent(
     showDragHandle: Boolean,
     showPlayer: Boolean = false,
 ) {
-    val frosted = SettingsState.useFrostedGlassChrome
+    val frosted = Settings.shared.useFrostedGlassChrome
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content area with bottom padding for player
@@ -1148,5 +1148,5 @@ private fun ColumnScope.ContentAreaWithFloatingControls(
 fun LayoutUtils.getDefaultNavIndex(): Int =
     LibraryState.sidebarNavItems
         .filter { it.visible }
-        .indexOfFirst { it.id == SettingsState.defaultOpenTab }
+        .indexOfFirst { it.id == Settings.shared.defaultOpenTab }
         .coerceAtLeast(0)

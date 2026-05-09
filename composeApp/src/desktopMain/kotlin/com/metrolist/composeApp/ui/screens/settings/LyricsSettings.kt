@@ -25,10 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LyricsState
-import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun LyricsSettingsScreen(colorScheme: ColorScheme) {
@@ -97,8 +97,8 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Show lyrics",
                 subtitle = "Displays lyrics in the player when available",
-                checked = SettingsState.showLyrics,
-                onCheckedChange = { SettingsState.showLyrics = it },
+                checked = Settings.shared.showLyrics,
+                onCheckedChange = { Settings.shared.showLyrics = it },
                 colorScheme = colorScheme,
             )
         }

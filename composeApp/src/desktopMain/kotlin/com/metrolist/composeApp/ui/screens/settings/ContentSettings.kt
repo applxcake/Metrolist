@@ -49,7 +49,7 @@ import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.CountryCodeToName
 import com.metrolist.composeApp.state.LanguageCodeToName
 import com.metrolist.composeApp.state.HomeState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.components.EnumDialog
 import com.metrolist.shared.model.ArtistSource
 import sh.calvin.reorderable.ReorderableItem
@@ -75,7 +75,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showLanguageDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Default content language",
-                subtitle = LanguageCodeToName[SettingsState.contentLanguage] ?: SettingsState.contentLanguage,
+                subtitle = LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage,
                 colorScheme = colorScheme,
                 onClick = { showLanguageDialog = true },
             )
@@ -83,11 +83,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 LanguageDialog(
                     onDismiss = { showLanguageDialog = false },
                     onSelect = {
-                        SettingsState.contentLanguage = it
+                        Settings.shared.contentLanguage = it
                         showLanguageDialog = false
                     },
                     title = "Default Content Language",
-                    current = SettingsState.contentLanguage,
+                    current = Settings.shared.contentLanguage,
                     colorScheme = colorScheme,
                 )
             }
@@ -95,7 +95,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showCountryDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Default content country",
-                subtitle = CountryCodeToName[SettingsState.contentCountry] ?: SettingsState.contentCountry,
+                subtitle = CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
                 colorScheme = colorScheme,
                 onClick = { showCountryDialog = true },
             )
@@ -103,11 +103,11 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 CountryDialog(
                     onDismiss = { showCountryDialog = false },
                     onSelect = {
-                        SettingsState.contentCountry = it
+                        Settings.shared.contentCountry = it
                         showCountryDialog = false
                     },
                     title = "Default Content Country",
-                    current = SettingsState.contentCountry,
+                    current = Settings.shared.contentCountry,
                     colorScheme = colorScheme,
                 )
             }
@@ -123,16 +123,16 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Hide explicit content",
                 subtitle = "Filters songs marked as explicit from search and recommendations",
-                checked = SettingsState.hideExplicit,
-                onCheckedChange = { SettingsState.hideExplicit = it },
+                checked = Settings.shared.hideExplicit,
+                onCheckedChange = { Settings.shared.hideExplicit = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Hide video songs",
                 subtitle = "Hides songs that are music videos rather than audio tracks",
-                checked = SettingsState.hideVideoSongs,
-                onCheckedChange = { SettingsState.hideVideoSongs = it },
+                checked = Settings.shared.hideVideoSongs,
+                onCheckedChange = { Settings.shared.hideVideoSongs = it },
                 colorScheme = colorScheme,
             )
         }
@@ -147,24 +147,24 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Show artist description",
                 subtitle = "Displays artist biography and description on artist pages",
-                checked = SettingsState.showArtistDescription,
-                onCheckedChange = { SettingsState.showArtistDescription = it },
+                checked = Settings.shared.showArtistDescription,
+                onCheckedChange = { Settings.shared.showArtistDescription = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Show subscriber count",
                 subtitle = "Displays subscriber count with 'subscribers' text on artist pages",
-                checked = SettingsState.showArtistSubscriberCount,
-                onCheckedChange = { SettingsState.showArtistSubscriberCount = it },
+                checked = Settings.shared.showArtistSubscriberCount,
+                onCheckedChange = { Settings.shared.showArtistSubscriberCount = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Show monthly listeners",
                 subtitle = "Displays monthly listener count on artist pages",
-                checked = SettingsState.showMonthlyListeners,
-                onCheckedChange = { SettingsState.showMonthlyListeners = it },
+                checked = Settings.shared.showMonthlyListeners,
+                onCheckedChange = { Settings.shared.showMonthlyListeners = it },
                 colorScheme = colorScheme,
             )
         }
@@ -286,8 +286,8 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 SettingsToggle(
                     title = "Show artist photos",
                     subtitle = "Shows photo section in artist pages",
-                    checked = SettingsState.showArtistPhotos,
-                    onCheckedChange = { SettingsState.showArtistPhotos = it },
+                    checked = Settings.shared.showArtistPhotos,
+                    onCheckedChange = { Settings.shared.showArtistPhotos = it },
                     colorScheme = colorScheme,
                 )
             }
@@ -325,27 +325,27 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Randomize home order",
                 subtitle = "Randomizes the order of content sections on the home screen",
-                checked = SettingsState.randomizeHomeOrder,
-                onCheckedChange = { SettingsState.randomizeHomeOrder = it },
+                checked = Settings.shared.randomizeHomeOrder,
+                onCheckedChange = { Settings.shared.randomizeHomeOrder = it },
                 colorScheme = colorScheme,
             )
 
-            if (!SettingsState.randomizeHomeOrder && HomeState.homePageData.sections.isNotEmpty()) {
+            if (!Settings.shared.randomizeHomeOrder && HomeState.homePageData.sections.isNotEmpty()) {
                 SettingsToggle(
                     title = "Customize section order",
                     subtitle = "Drag to reorder home page sections",
-                    checked = SettingsState.homeSectionOrder.isNotEmpty(),
+                    checked = Settings.shared.getHomeSectionOrderList().isNotEmpty(),
                     onCheckedChange = { enabled ->
                         if (enabled) {
-                            SettingsState.homeSectionOrder = HomeState.homePageData.sections.indices.toList()
+                            Settings.shared.setHomeSectionOrderList(HomeState.homePageData.sections.indices.toList())
                         } else {
-                            SettingsState.homeSectionOrder = emptyList()
+                            Settings.shared.setHomeSectionOrderList(emptyList())
                         }
                     },
                     colorScheme = colorScheme,
                 )
 
-                if (SettingsState.homeSectionOrder.isNotEmpty()) {
+                if (Settings.shared.getHomeSectionOrderList().isNotEmpty()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             "Drag to reorder sections",
@@ -361,7 +361,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             var showTopListDialog by remember { mutableStateOf(false) }
             SettingsActionRow(
                 title = "Top list length",
-                subtitle = "${SettingsState.topListLength.toInt()} items",
+                subtitle = "${Settings.shared.topListLength.toInt()} items",
                 colorScheme = colorScheme,
                 onClick = { showTopListDialog = true },
             )
@@ -369,10 +369,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 TopListLengthDialog(
                     onDismiss = { showTopListDialog = false },
                     onSelect = {
-                        SettingsState.topListLength = it
+                        Settings.shared.topListLength = it
                         showTopListDialog = false
                     },
-                    current = SettingsState.topListLength,
+                    current = Settings.shared.topListLength,
                     colorScheme = colorScheme,
                 )
             }
@@ -395,7 +395,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             SettingsActionRow(
                 title = "Quick picks",
                 subtitle =
-                    SettingsState.quickPicksMode
+                    Settings.shared.quickPicksMode
                         .replace("_", " ")
                         .lowercase()
                         .replaceFirstChar { it.uppercase() },
@@ -406,10 +406,10 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                 QuickPicksDialog(
                     onDismiss = { showQuickPicksDialog = false },
                     onSelect = {
-                        SettingsState.quickPicksMode = it
+                        Settings.shared.quickPicksMode = it
                         showQuickPicksDialog = false
                     },
-                    current = SettingsState.quickPicksMode,
+                    current = Settings.shared.quickPicksMode,
                     colorScheme = colorScheme,
                 )
             }
@@ -422,14 +422,14 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
 @Composable
 fun HomeSectionOrderList(colorScheme: ColorScheme) {
     val sections = HomeState.homePageData.sections
-    val currentOrder = SettingsState.homeSectionOrder
+    val currentOrder = Settings.shared.getHomeSectionOrderList()
 
     if (sections.isEmpty() || currentOrder.isEmpty()) return
 
     val listState = rememberLazyListState()
     val reorderableState =
         rememberReorderableLazyListState(listState) { from, to ->
-            SettingsState.homeSectionOrder = currentOrder.toMutableList().apply { add(to.index, removeAt(from.index)) }
+            Settings.shared.setHomeSectionOrderList(currentOrder.toMutableList().apply { add(to.index, removeAt(from.index)) })
         }
 
     LazyColumn(
@@ -544,7 +544,7 @@ fun SectionVisibilityDialog(
                 }
 
                 items(sections) { section ->
-                    val isVisible = SettingsState.homeSectionVisibility.getOrDefault(section.title, true)
+                    val isVisible = Settings.shared.shouldShowHomeSection(section.title)
 
                     SettingsToggle(
                         title = section.title,
@@ -556,7 +556,7 @@ fun SectionVisibilityDialog(
                             },
                         checked = isVisible,
                         onCheckedChange = { visible ->
-                            SettingsState.toggleHomeSectionVisibility(section.title, visible)
+                            Settings.shared.toggleHomeSectionVisibility(section.title, visible)
                         },
                         colorScheme = colorScheme,
                     )

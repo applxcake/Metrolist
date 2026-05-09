@@ -30,10 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.DiscordRpcState
-import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
@@ -103,7 +103,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
         SettingsGroup(title = "Last.fm Scrobbling", colorScheme = colorScheme) {
             SettingsNavigationWithIcon(
                 title = "Last.fm settings",
-                subtitle = if (SettingsState.lastFmUsername.isNotBlank()) "Signed in as ${SettingsState.lastFmUsername}" else "Not connected",
+                subtitle = if (Settings.shared.lastFmUsername.isNotBlank()) "Signed in as ${Settings.shared.lastFmUsername}" else "Not connected",
                 icon = Icons.Outlined.MusicNote,
                 colorScheme = colorScheme,
                 onClick = { UiState.showLastFmSettings = true },
@@ -117,8 +117,8 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 title = "Check for updates",
                 subtitle = "Automatically checks for new app versions",
                 icon = Icons.Outlined.Update,
-                checked = SettingsState.checkForUpdates,
-                onCheckedChange = { SettingsState.checkForUpdates = it },
+                checked = Settings.shared.checkForUpdates,
+                onCheckedChange = { Settings.shared.checkForUpdates = it },
                 colorScheme = colorScheme,
             )
 

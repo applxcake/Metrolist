@@ -9,7 +9,7 @@ package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -147,7 +147,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.BottomPlayerHeight
 import com.metrolist.composeApp.constants.RepeatMode
-import com.metrolist.composeApp.constants.SliderStyle
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.theme.MetrolistShareIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeDownIcon
@@ -302,9 +302,9 @@ fun LyricsDrawer(
                         lyrics = lyrics,
                         provider = LyricsState.currentLyricsProvider,
                         currentPosition = playerPos,
-                        onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                        onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                         isLoading = LyricsState.isLyricsLoading,
-                        textSize = SettingsState.lyricsTextSize,
+                        textSize = Settings.shared.lyricsTextSize,
                         isSelectionMode = isSelectionMode,
                         selectedIndices = selectedIndices.toSet(),
                         onToggleSelection = { idx ->
@@ -1188,7 +1188,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             PlayerState.seekTo(dragValue)
                             isDragging = false
                         },
-                        style = SettingsState.sliderStyleState,
+                        style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
@@ -1368,7 +1368,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
                     // Play/Pause - pill button with weight animation
                     val playButtonShape =
-                        if (SettingsState.useRoundedRectPlayButton) {
+                        if (Settings.shared.useRoundedRectPlayButton) {
                             RoundedCornerShape(16.dp)
                         } else {
                             RoundedCornerShape(28.dp)

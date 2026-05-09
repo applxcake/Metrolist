@@ -20,19 +20,6 @@ val SideRailExpandThreshold = 180.dp
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
 
-enum class SliderStyle {
-    DEFAULT,
-    WAVY,
-    SLIM,
-    SQUIGGLY,
-}
-
-enum class PlayerBackgroundStyle {
-    BLURRED_ARTWORK,
-    GRADIENT,
-    ANIMATED_GRADIENT,
-}
-
 enum class RepeatMode { OFF, ALL, ONE }
 
 object Config {

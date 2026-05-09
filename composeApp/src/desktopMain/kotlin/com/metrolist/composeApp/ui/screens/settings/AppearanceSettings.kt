@@ -5,7 +5,11 @@
 
 package com.metrolist.composeApp.ui.screens.settings
 
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -53,9 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.DefaultThemeColor
-import com.metrolist.composeApp.state.AppLayout
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.ThemeMode
 import com.metrolist.composeApp.state.UiState
 
 @Composable
@@ -91,20 +93,20 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Enable high refresh rate",
                 subtitle = "Higher refresh rates provide smoother visual experience",
-                checked = SettingsState.enableHighRefreshRate,
-                onCheckedChange = { SettingsState.enableHighRefreshRate = it },
+                checked = Settings.shared.enableHighRefreshRate,
+                onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
                 colorScheme = colorScheme,
             )
 
             // Only show dynamic theme when using default color
             val isUsingDefaultColor =
-                SettingsState.selectedThemeColor == DefaultThemeColor.value.toLong()
+                Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
             if (isUsingDefaultColor) {
                 SettingsToggle(
                     title = "Enable dynamic theme",
                     subtitle = "Uses colors from album artwork and system accent color",
-                    checked = SettingsState.dynamicTheme,
-                    onCheckedChange = { SettingsState.dynamicTheme = it },
+                    checked = Settings.shared.dynamicTheme,
+                    onCheckedChange = { Settings.shared.dynamicTheme = it },
                     colorScheme = colorScheme,
                 )
             }
@@ -136,7 +138,7 @@ fun AppearanceSettingsScreen(
             SettingsActionRow(
                 title = "App Layout",
                 subtitle =
-                    when (SettingsState.appLayout) {
+                    when (Settings.shared.appLayout) {
                         AppLayout.EXPRESS -> "Canvas - Clean foundation"
                         AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
                         AppLayout.FOCUSED -> "Stage - Performance focused"
@@ -157,16 +159,16 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Hide player thumbnail",
                 subtitle = "Hide album artwork in the player interface",
-                checked = SettingsState.hidePlayerThumbnail,
-                onCheckedChange = { SettingsState.hidePlayerThumbnail = it },
+                checked = Settings.shared.hidePlayerThumbnail,
+                onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Crop album art",
                 subtitle = "Crop album artwork to fit player interface",
-                checked = SettingsState.cropAlbumArt,
-                onCheckedChange = { SettingsState.cropAlbumArt = it },
+                checked = Settings.shared.cropAlbumArt,
+                onCheckedChange = { Settings.shared.cropAlbumArt = it },
                 colorScheme = colorScheme,
             )
 
@@ -180,10 +182,10 @@ fun AppearanceSettingsScreen(
             SettingsActionRow(
                 title = "Player background style",
                 subtitle =
-                    when (SettingsState.playerBackgroundStyle) {
-                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
-                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                        com.metrolist.composeApp.constants.PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                    when (Settings.shared.playerBackgroundStyle) {
+                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                        PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
                     },
                 colorScheme = colorScheme,
                 onClick = { UiState.showPlayerBackgroundStyleDialog = true },
@@ -192,8 +194,8 @@ fun AppearanceSettingsScreen(
             SettingsToggle(
                 title = "Swap player buttons and song info",
                 subtitle = "Places the player controls in the middle and song info on the left",
-                checked = SettingsState.swapPlayerControls,
-                onCheckedChange = { SettingsState.swapPlayerControls = it },
+                checked = Settings.shared.swapPlayerControls,
+                onCheckedChange = { Settings.shared.swapPlayerControls = it },
                 colorScheme = colorScheme,
             )
         }
@@ -204,7 +206,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showLayoutDialog = false },
                 onLayoutSelected = { layout ->
-                    SettingsState.appLayout = layout
+                    Settings.shared.appLayout = layout
                     UiState.showLayoutDialog = false
                 },
             )
@@ -216,7 +218,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showSliderStyleDialog = false },
                 onStyleSelected = { style ->
-                    SettingsState.sliderStyleState = style
+                    Settings.shared.sliderStyle = style
                     UiState.showSliderStyleDialog = false
                 },
             )
@@ -228,7 +230,7 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
                 onStyleSelected = { style ->
-                    SettingsState.playerBackgroundStyle = style
+                    Settings.shared.playerBackgroundStyle = style
                     UiState.showPlayerBackgroundStyleDialog = false
                 },
             )
@@ -272,32 +274,32 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
             ) {
                 ThemeModeButton(
                     mode = ThemeMode.AUTO,
-                    isSelected = SettingsState.themeMode == ThemeMode.AUTO,
+                    isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
                     colorScheme = colorScheme,
-                    onClick = { SettingsState.themeMode = ThemeMode.AUTO },
+                    onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.LIGHT,
-                    isSelected = SettingsState.themeMode == ThemeMode.LIGHT,
+                    isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
                     colorScheme = colorScheme,
-                    onClick = { SettingsState.themeMode = ThemeMode.LIGHT },
+                    onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.DARK,
-                    isSelected = SettingsState.themeMode == ThemeMode.DARK && !SettingsState.pureBlack,
+                    isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        SettingsState.themeMode = ThemeMode.DARK
-                        SettingsState.togglePureBlack(false)
+                        Settings.shared.themeMode = ThemeMode.DARK
+                        Settings.shared.togglePureBlack(false)
                     },
                 )
                 ThemeModeButton(
                     mode = ThemeMode.PURE_BLACK,
-                    isSelected = SettingsState.pureBlack,
+                    isSelected = Settings.shared.pureBlack,
                     colorScheme = colorScheme,
                     onClick = {
-                        SettingsState.themeMode = ThemeMode.DARK
-                        SettingsState.togglePureBlack(true)
+                        Settings.shared.themeMode = ThemeMode.DARK
+                        Settings.shared.togglePureBlack(true)
                     },
                 )
             }
@@ -349,18 +351,24 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                             color = color,
                             isSelected =
                                 if (name == "Dynamic") {
-                                    SettingsState.selectedThemeColor == DefaultThemeColor.value.toLong()
+                                    Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
                                 } else {
-                                    SettingsState.selectedThemeColor == color.value.toLong()
+                                    Settings.shared.selectedThemeColor == color.value.toLong()
                                 },
                             colorScheme = colorScheme,
                             onClick = {
                                 if (name == "Dynamic") {
-                                    SettingsState.setSelectedThemeColor(DefaultThemeColor.value)
-                                    SettingsState.dynamicTheme = true
+                                    Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
+                                    if (!Settings.shared.dynamicTheme) {
+                                        UiState.seedColor = DefaultThemeColor
+                                    }
+                                    Settings.shared.dynamicTheme = true
                                 } else {
-                                    SettingsState.setSelectedThemeColor(color.value)
-                                    SettingsState.dynamicTheme = false
+                                    Settings.shared.selectedThemeColor = color.value.toLong()
+                                    if (!Settings.shared.dynamicTheme) {
+                                        UiState.seedColor = color
+                                    }
+                                    Settings.shared.dynamicTheme = false
                                 }
                             },
                         )
@@ -569,7 +577,7 @@ fun AppLayoutDialog(
                                 .fillMaxWidth()
                                 .clickable { onLayoutSelected(layout) }
                                 .background(
-                                    if (SettingsState.appLayout == layout) {
+                                    if (Settings.shared.appLayout == layout) {
                                         colorScheme.secondaryContainer.copy(alpha = 0.5f)
                                     } else {
                                         colorScheme.surface
@@ -583,7 +591,7 @@ fun AppLayoutDialog(
                             name,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight =
-                                if (SettingsState.appLayout == layout) FontWeight.SemiBold
+                                if (Settings.shared.appLayout == layout) FontWeight.SemiBold
                                 else FontWeight.Normal,
                             color = colorScheme.onSurface,
                         )

@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.LibraryState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.SongCacheManager
 import java.io.File
@@ -91,8 +91,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Enable Song Cache",
                 subtitle = "Automatically cache songs during playback",
-                checked = SettingsState.songCacheEnabled,
-                onCheckedChange = { SettingsState.songCacheEnabled = it },
+                checked = Settings.shared.songCacheEnabled,
+                onCheckedChange = { Settings.shared.songCacheEnabled = it },
                 colorScheme = colorScheme,
             )
 

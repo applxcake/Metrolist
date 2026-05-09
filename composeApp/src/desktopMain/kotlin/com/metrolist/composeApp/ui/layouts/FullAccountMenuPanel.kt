@@ -4,7 +4,7 @@
  */
 
 package com.metrolist.composeApp.ui.layouts
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.AuthState
@@ -70,7 +70,6 @@ import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.UiState
-import com.metrolist.composeApp.state.SettingsState
 
 @Composable
 fun FullAccountMenuPanel(
@@ -240,9 +239,9 @@ fun FullAccountMenuPanel(
                         }
 
                         if (showTokenEditor && AuthState.isSignedIn) {
-                            val currentCookie = settings.getString("COOKIES", "")
-                            val currentVisitorData = settings.getString("VISITOR_DATA", "")
-                            val currentDataSyncId = settings.getString("DATASYNC_ID", "")
+                            val currentCookie = Settings.shared.getString("COOKIES", "")
+                            val currentVisitorData = Settings.shared.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = Settings.shared.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,
@@ -275,12 +274,12 @@ fun FullAccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = SettingsState.useLoginForBrowse,
-                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.useLoginForBrowse = it },
+                                checked = Settings.shared.useLoginForBrowse,
+                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.useLoginForBrowse = it },
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -307,12 +306,12 @@ fun FullAccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = SettingsState.ytmSync,
-                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.ytmSync = it },
+                                checked = Settings.shared.ytmSync,
+                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.ytmSync = it },
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )

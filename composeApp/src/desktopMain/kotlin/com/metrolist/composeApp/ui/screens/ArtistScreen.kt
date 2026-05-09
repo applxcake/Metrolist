@@ -72,7 +72,7 @@ import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AuthState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.HomeState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.components.AsyncImage
 import com.metrolist.composeApp.ui.components.YTGridItem
 import com.metrolist.composeApp.ui.components.YTListItem
@@ -301,7 +301,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                 }
 
                 // ── Artist Photos Section (Last.fm images) ─────────────────────────
-                if (SettingsState.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
+                if (Settings.shared.showArtistPhotos && ArtistState.artistPhotos.isNotEmpty()) {
                     item {
                         Column(modifier = Modifier.padding(vertical = 16.dp)) {
                             val lastFmCount = ArtistState.artistPhotos.count { it.source == "Last.fm" }

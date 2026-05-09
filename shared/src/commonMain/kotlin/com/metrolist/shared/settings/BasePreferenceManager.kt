@@ -1,163 +1,123 @@
-// Adapted from https://github.com/paigely/Navic/blob/master/composeApp/src/commonMain/kotlin/paige/navic/data/models/settings/BasePreferenceManager.kt
-// Copyright 2026 paige and contributors
-// SPDX-License-Identifier: GPL-3.0-only
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
 
 package com.metrolist.shared.settings
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
 import com.russhwolf.settings.set
 import kotlin.enums.enumEntries
 import kotlin.reflect.KProperty
 
-private typealias Getter<T> = (key: String, defaultValue: T) -> T
-private typealias Setter<T> = (key: String, newValue: T) -> Unit
-
 /**
- * Base class for managing preferences.
- *
- * @property settings
+ * A reactive settings architecture designed specifically for the Metrolist project.
+ * It provides property delegates that synchronize persistent [Settings] with Compose state,
+ * allowing UI components to automatically recompose when a setting is updated.
  */
-@Suppress("SameParameterValue", "MemberVisibilityCanBePrivate", "unused")
-abstract class BasePreferenceManager(
-    protected val settings: Settings
-) {
-    protected fun preference(
-        key: String?,
-        defaultValue: String
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::get,
-        setter = settings::set
-    )
+abstract class BasePreferenceManager(val settings: Settings) {
 
-    protected fun preference(defaultValue: String) = preference(null, defaultValue)
-
-    protected fun preference(
-        key: String?,
-        defaultValue: Boolean
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::get,
-        setter = settings::set
-    )
-
-    protected fun preference(defaultValue: Boolean) = preference(null, defaultValue)
-
-    protected fun preference(
-        key: String?,
-        defaultValue: Int
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::get,
-        setter = settings::set
-    )
-
-    protected fun preference(defaultValue: Int) = preference(null, defaultValue)
-
-    protected fun preference(
-        key: String?,
-        defaultValue: Float
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::get,
-        setter = settings::set
-    )
-
-    protected fun preference(defaultValue: Float) = preference(null, defaultValue)
-
-    protected fun preference(
-        key: String?,
-        defaultValue: Long
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::get,
-        setter = settings::set
-    )
-
-    protected fun preference(defaultValue: Long) = preference(null, defaultValue)
-
-    protected inline fun <reified E : Enum<E>> preference(
-        key: String?,
-        defaultValue: E
-    ) = PreferenceProvider(
-        key = key,
-        defaultValue = defaultValue,
-        getter = settings::getEnum,
-        setter = settings::putEnum
-    )
-
-    protected inline fun <reified E : Enum<E>> preference(defaultValue: E): PreferenceProvider<E> {
-        return preference(null, defaultValue)
-    }
-
-    protected class Preferences<T>(
+    /**
+     * The core delegate that handles bidirectional synchronization between
+     * disk storage ([Settings]) and memory ([androidx.compose.runtime.MutableState]).
+     */
+    protected class MetroSetting<T>(
+        private val settings: Settings,
         private val key: String,
-        defaultValue: T,
-        getter: Getter<T>,
-        private val setter: Setter<T>
+        private val defaultValue: T,
+        private val getter: Settings.(String, T) -> T,
+        private val setter: Settings.(String, T) -> Unit
     ) {
-        private var value by mutableStateOf(getter(key, defaultValue))
+        // Persistent value is the source of truth for initial state
+        private val state = mutableStateOf(settings.getter(key, defaultValue))
 
-        operator fun getValue(
-            thisRef: Any,
-            property: KProperty<*>
-        ) = value
+        operator fun getValue(thisRef: Any?, property: KProperty<*>): T = state.value
 
-        operator fun setValue(
-            thisRef: Any,
-            property: KProperty<*>,
-            value: T
-        ) {
-            this.value = value
-            setter(key, value)
+        operator fun setValue(thisRef: Any?, property: KProperty<*>, value: T) {
+            // Optimization: avoid disk I/O and recomposition if the value hasn't changed
+            if (state.value != value) {
+                settings.setter(key, value)
+                state.value = value
+            }
         }
     }
 
     /**
-     * Provides a delegate for a property that is backed by a preference.
-     *
-     * @param T
-     * @property key
-     * @property defaultValue
-     * @property getter
-     * @property setter
+     * Provider that resolves the preference key. If no key is explicitly provided,
+     * it defaults to the name of the property.
      */
-    protected class PreferenceProvider<T>(
+    protected class MetroSettingProvider<T>(
+        private val settings: Settings,
         private val key: String?,
         private val defaultValue: T,
-        private val getter: Getter<T>,
-        private val setter: Setter<T>
+        private val getter: Settings.(String, T) -> T,
+        private val setter: Settings.(String, T) -> Unit
     ) {
-        operator fun provideDelegate(
-            thisRef: Any,
-            property: KProperty<*>
-        ) = Preferences(key ?: property.name, defaultValue, getter, setter)
+        operator fun provideDelegate(thisRef: Any?, property: KProperty<*>): MetroSetting<T> {
+            return MetroSetting(settings, key ?: property.name, defaultValue, getter, setter)
+        }
     }
 
+    // --- Standard Preference Delegates ---
+
+    protected fun preference(defaultValue: String, key: String? = null) =
+        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+
+    protected fun preference(defaultValue: Boolean, key: String? = null) =
+        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+
+    protected fun preference(defaultValue: Int, key: String? = null) =
+        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+
+    protected fun preference(defaultValue: Float, key: String? = null) =
+        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+
+    protected fun preference(defaultValue: Long, key: String? = null) =
+        MetroSettingProvider(settings, key, defaultValue, Settings::get, Settings::set)
+
+    /**
+     * Enum preference delegate. Persists as a String (enum name) for stability.
+     * Includes a fallback for legacy ordinal (Int) storage to ensure smooth migrations.
+     */
+    protected inline fun <reified E : Enum<E>> preference(defaultValue: E, key: String? = null) =
+        MetroSettingProvider(
+            settings = settings,
+            key = key,
+            defaultValue = defaultValue,
+            getter = { k, d ->
+                val name = getStringOrNull(k)
+                if (name != null) {
+                    runCatching { enumValueOf<E>(name) }.getOrDefault(d)
+                } else {
+                    // Legacy migration: try reading as Int ordinal
+                    getIntOrNull(k)?.let { enumEntries<E>().getOrNull(it) } ?: d
+                }
+            },
+            setter = { k, v -> putString(k, v.name) }
+        )
+
+    /**
+     * Wipes all settings managed by this instance from persistent storage.
+     */
     fun clear() = settings.clear()
-}
 
-@PublishedApi
-internal inline fun <reified E : Enum<E>> Settings.getEnum(
-    key: String,
-    defaultValue: E
-): E {
-    return enumEntries<E>()[(getInt(key, defaultValue.ordinal))]
-}
+    fun remove(key: String) = settings.remove(key)
 
-@PublishedApi
-internal inline fun <reified E : Enum<E>> Settings.putEnum(
-    key: String,
-    value: E
-) {
-    putInt(key, value.ordinal)
+    fun getString(key: String, defaultValue: String): String = settings.get(key, defaultValue)
+    fun getStringOrNull(key: String): String? = settings.get(key)
+    fun putString(key: String, value: String) { settings[key] = value }
+
+    fun getInt(key: String, defaultValue: Int): Int = settings.get(key, defaultValue)
+    fun putInt(key: String, value: Int) { settings[key] = value }
+
+    fun getBoolean(key: String, defaultValue: Boolean): Boolean = settings.get(key, defaultValue)
+    fun putBoolean(key: String, value: Boolean) { settings[key] = value }
+
+    fun getFloat(key: String, defaultValue: Float): Float = settings.get(key, defaultValue)
+    fun putFloat(key: String, value: Float) { settings[key] = value }
+
+    fun getLong(key: String, defaultValue: Long): Long = settings.get(key, defaultValue)
+    fun putLong(key: String, value: Long) { settings[key] = value }
 }

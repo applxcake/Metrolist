@@ -10,6 +10,7 @@ package com.metrolist.composeApp.ui.components
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
+import com.metrolist.shared.settings.NavItem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -335,7 +336,7 @@ private fun ColumnScope.EditableSidebarNavigation(
 
 @Composable
 private fun StandardSidebarNavigation(
-    visibleItems: List<com.metrolist.composeApp.state.NavItem>,
+    visibleItems: List<NavItem>,
     selectedNavIndex: Int,
     isSidebarExpanded: Boolean,
     iconMap: Map<String, Pair<ImageVector, ImageVector>>,

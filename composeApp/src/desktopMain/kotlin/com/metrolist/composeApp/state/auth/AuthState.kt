@@ -4,7 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,9 +31,9 @@ object AuthState {
         visitorData: String,
         dataSyncId: String,
     ) {
-        settings.putString("COOKIES", cookie)
-        settings.putString("VISITOR_DATA", visitorData)
-        settings.putString("DATASYNC_ID", dataSyncId)
+        Settings.shared.putString("COOKIES", cookie)
+        Settings.shared.putString("VISITOR_DATA", visitorData)
+        Settings.shared.putString("DATASYNC_ID", dataSyncId)
 
         GlobalYouTubeRepository.instance.setCookie(cookie)
         GlobalInnerTube.instance.visitorData = visitorData
@@ -47,9 +47,9 @@ object AuthState {
     }
 
     fun loadSession() {
-        val cookies = settings.getStringOrNull("COOKIES")
-        val visitorData = settings.getStringOrNull("VISITOR_DATA")
-        val dataSyncId = settings.getStringOrNull("DATASYNC_ID")
+        val cookies = Settings.shared.getStringOrNull("COOKIES")
+        val visitorData = Settings.shared.getStringOrNull("VISITOR_DATA")
+        val dataSyncId = Settings.shared.getStringOrNull("DATASYNC_ID")
 
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
@@ -57,7 +57,7 @@ object AuthState {
         if (cookies != null) {
             GlobalYouTubeRepository.instance.setCookie(cookies)
             isSignedIn = true
-            profilePicUrl = settings.getStringOrNull("PFP_URL")
+            profilePicUrl = Settings.shared.getStringOrNull("PFP_URL")
             fetchAccountInfo()
             callbacks?.onLibraryDataRefreshNeeded()
         }
@@ -71,7 +71,7 @@ object AuthState {
                 val info = GlobalYouTubeRepository.instance.getAccountInfo()
                 if (info != null) {
                     profilePicUrl = info.thumbnailUrl
-                    settings.putString("PFP_URL", info.thumbnailUrl ?: "")
+                    Settings.shared.putString("PFP_URL", info.thumbnailUrl ?: "")
                 }
             } catch (_: Exception) {
             }
@@ -79,10 +79,10 @@ object AuthState {
     }
 
     fun signOut() {
-        settings.remove("COOKIES")
-        settings.remove("VISITOR_DATA")
-        settings.remove("DATASYNC_ID")
-        settings.remove("PFP_URL")
+        Settings.shared.remove("COOKIES")
+        Settings.shared.remove("VISITOR_DATA")
+        Settings.shared.remove("DATASYNC_ID")
+        Settings.shared.remove("PFP_URL")
         isSignedIn = false
         GlobalYouTubeRepository.instance.setCookie(null)
         GlobalInnerTube.instance.visitorData = null

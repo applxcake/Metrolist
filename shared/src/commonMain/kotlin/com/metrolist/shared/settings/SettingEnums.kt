@@ -1,4 +1,9 @@
-package com.metrolist.composeApp.state
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.settings
 
 enum class ThemeMode {
     LIGHT,
@@ -14,8 +19,20 @@ enum class AppLayout {
     DYNAMIC, // Player in top bar, search in top left corner
 }
 
-data class NavItem(
-    val id: String,
-    val label: String,
-    val visible: Boolean = true,
-)
+enum class SliderStyle {
+    DEFAULT,
+    WAVY,
+    SLIM,
+    SQUIGGLY,
+}
+
+enum class PlayerBackgroundStyle {
+    BLURRED_ARTWORK,
+    GRADIENT,
+    ANIMATED_GRADIENT,
+}
+
+enum class LibraryViewType {
+    LIST,
+    GRID,
+}

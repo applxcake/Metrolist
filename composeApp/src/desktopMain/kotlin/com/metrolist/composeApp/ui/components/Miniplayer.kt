@@ -68,7 +68,7 @@ import androidx.compose.ui.window.WindowState
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.ui.theme.MetrolistTheme
 import com.metrolist.composeApp.state.UiState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 
 @Composable
 fun MiniplayerWindow() {
@@ -84,7 +84,7 @@ fun MiniplayerWindow() {
     }
 
     val seedColor = UiState.seedColor
-    val isNightMode = SettingsState.pureBlack
+    val isNightMode = Settings.shared.pureBlack
 
     Window(
         onCloseRequest = { PlayerState.showMiniplayer = false },
@@ -214,7 +214,7 @@ private fun StandardMiniplayer(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(
-                    onClick = { SettingsState.miniplayerFocusMode = !SettingsState.miniplayerFocusMode },
+                    onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
@@ -242,7 +242,7 @@ private fun StandardMiniplayer(
                 PlayerSlider(
                     value = PlayerState.progress,
                     onValueChange = { PlayerState.seekTo(it) },
-                    style = SettingsState.sliderStyleState,
+                    style = Settings.shared.sliderStyle,
                     isPlaying = PlayerState.isPlaying,
                     color = colorScheme.primary,
                     modifier = Modifier.fillMaxSize(),
@@ -304,7 +304,7 @@ private fun FocusModeMiniplayer(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         IconButton(
-                            onClick = { SettingsState.miniplayerFocusMode = !SettingsState.miniplayerFocusMode },
+                            onClick = { Settings.shared.miniplayerFocusMode = !Settings.shared.miniplayerFocusMode },
                             modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
@@ -385,7 +385,7 @@ private fun FocusModeMiniplayer(
                     PlayerSlider(
                         value = PlayerState.progress,
                         onValueChange = { PlayerState.seekTo(it) },
-                        style = SettingsState.sliderStyleState,
+                        style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = colorScheme.primary,
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(12.dp),

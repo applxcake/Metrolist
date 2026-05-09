@@ -52,7 +52,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.ThumbnailCornerRadius
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeDownIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeMuteIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeOffIcon
@@ -209,7 +209,7 @@ fun AsyncImage(
         if (extractColor) {
             artworkThemeCache[url]?.let { cachedTheme ->
                 UiState.seedColor = cachedTheme.seedColor
-                SettingsState.applyAutoNightMode(cachedTheme.isBright)
+                Settings.shared.applyAutoNightMode(cachedTheme.isBright, UiState.seedColor.red, UiState.seedColor.green, UiState.seedColor.blue)
                 if (bitmap != null) return@LaunchedEffect
             }
         } else if (bitmap != null) {
@@ -264,7 +264,7 @@ fun AsyncImage(
                     artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
                     withContext(Dispatchers.Main) {
                         UiState.seedColor = sampledColor
-                        SettingsState.applyAutoNightMode(bright)
+                        Settings.shared.applyAutoNightMode(bright, sampledColor.red, sampledColor.green, sampledColor.blue)
                     }
                 }
             } catch (e: Exception) {

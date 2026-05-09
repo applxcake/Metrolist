@@ -4,7 +4,7 @@
  */
 
 package com.metrolist.composeApp.utils
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
@@ -35,7 +35,7 @@ class ScrobbleManager(
         songStartedAt = System.currentTimeMillis()
         songStarted = true
         startScrobbleTimer(song)
-        if (useNowPlaying && settings.getBoolean("LASTFM_ENABLED", true) && LastFM.sessionKey != null) {
+        if (useNowPlaying && Settings.shared.getBoolean("LASTFM_ENABLED", true) && LastFM.sessionKey != null) {
             updateNowPlaying(song)
         }
     }
@@ -104,7 +104,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(song: SongItem) {
-        if (!settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!Settings.shared.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.scrobble(
@@ -118,7 +118,7 @@ class ScrobbleManager(
     }
 
     private fun updateNowPlaying(song: SongItem) {
-        if (!settings.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
+        if (!Settings.shared.getBoolean("LASTFM_ENABLED", true) || LastFM.sessionKey == null) return
 
         scope.launch(Dispatchers.IO) {
             LastFM.updateNowPlaying(

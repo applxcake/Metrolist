@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
+import com.metrolist.shared.settings.NavItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -57,7 +58,7 @@ object LayoutUtils {
     fun isSidebarExpanded(sidebarWidth: Float): Boolean = sidebarWidth > SideRailExpandThreshold.value
 
     @Composable
-    fun rememberVisibleNavItems(): State<List<com.metrolist.composeApp.state.NavItem>> =
+    fun rememberVisibleNavItems(): State<List<NavItem>> =
         remember {
             derivedStateOf {
                 if (LibraryState.isEditingSidebar) {
@@ -71,7 +72,7 @@ object LayoutUtils {
     @Composable
     fun rememberPageKey(
         searchText: String,
-        visibleItems: List<com.metrolist.composeApp.state.NavItem>,
+        visibleItems: List<NavItem>,
         selectedNavIndex: Int,
     ): State<String> =
         remember(
@@ -111,7 +112,7 @@ object LayoutUtils {
 
     @Composable
     fun rememberCurrentTitle(
-        visibleItems: List<com.metrolist.composeApp.state.NavItem>,
+        visibleItems: List<NavItem>,
         selectedNavIndex: Int,
     ): State<String> =
         remember(PlaylistAlbumState.selectedLocalPlaylist, UiState.showIntegrations) {

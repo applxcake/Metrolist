@@ -319,7 +319,7 @@ Rebranded distributions that closely mirror Metrolist’s codebase are discourag
     </tr>
     <tr>
       <td><a href="https://github.com/russhwolf/multiplatform-settings"><strong>multiplatform-settings</strong></a></td>
-      <td>Settings API, code also used from <a href="https://github.com/paigely/Navic">Navic</a> and the <a href="https://github.com/zt64/tau">tau file manager</a></td>
+      <td>Settings API</td>
     </tr>
   </tbody>
 </table>

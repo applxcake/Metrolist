@@ -19,7 +19,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.composeApp.constants.DefaultThemeColor
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
@@ -98,10 +98,10 @@ fun Color.toHsv(): FloatArray {
 @Composable
 fun MetrolistTheme(
     seedColor: Color,
-    pureBlack: Boolean = SettingsState.pureBlack,
+    pureBlack: Boolean = Settings.shared.pureBlack,
     content: @Composable () -> Unit,
 ) {
-    val isDark = SettingsState.getCurrentThemeIsDark()
+    val isDark = Settings.shared.getCurrentThemeIsDark()
 
     val baseColorScheme =
         rememberDynamicColorScheme(

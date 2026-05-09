@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.SearchState
 import com.metrolist.composeApp.utils.AppLogger
@@ -86,13 +86,13 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                     options.forEach { option ->
                         TextButton(
                             onClick = {
-                                SettingsState.historyDuration = option.toFloat()
+                                Settings.shared.historyDuration = option.toFloat()
                                 showDurationPicker = false
                             },
                         ) {
                             Text(
                                 "${option.toInt()} seconds",
-                                fontWeight = if (SettingsState.historyDuration == option) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (Settings.shared.historyDuration == option) FontWeight.Bold else FontWeight.Normal,
                             )
                         }
                     }
@@ -122,22 +122,22 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Pause listen history",
                 subtitle = "Stops recording played songs to your local history",
-                checked = SettingsState.pauseListenHistory,
-                onCheckedChange = { SettingsState.pauseListenHistory = it },
+                checked = Settings.shared.pauseListenHistory,
+                onCheckedChange = { Settings.shared.pauseListenHistory = it },
                 colorScheme = colorScheme,
             )
 
             SettingsToggle(
                 title = "Sync history to YouTube",
                 subtitle = "Send played songs to your YouTube Music history",
-                checked = SettingsState.syncHistoryToYouTube,
-                onCheckedChange = { SettingsState.syncHistoryToYouTube = it },
+                checked = Settings.shared.syncHistoryToYouTube,
+                onCheckedChange = { Settings.shared.syncHistoryToYouTube = it },
                 colorScheme = colorScheme,
             )
 
             SettingsActionRow(
                 title = "History save delay",
-                subtitle = "${SettingsState.historyDuration.toInt()} seconds",
+                subtitle = "${Settings.shared.historyDuration.toInt()} seconds",
                 colorScheme = colorScheme,
                 onClick = { showDurationPicker = true },
             )
@@ -152,8 +152,8 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Pause search history",
                 subtitle = "Stops saving your search queries",
-                checked = SettingsState.pauseSearchHistory,
-                onCheckedChange = { SettingsState.pauseSearchHistory = it },
+                checked = Settings.shared.pauseSearchHistory,
+                onCheckedChange = { Settings.shared.pauseSearchHistory = it },
                 colorScheme = colorScheme,
             )
 
@@ -173,9 +173,9 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
             SettingsToggle(
                 title = "Enable application logging",
                 subtitle = "Save app logs to disk for debugging (disabled by default)",
-                checked = SettingsState.enableLogging,
+                checked = Settings.shared.enableLogging,
                 onCheckedChange = {
-                    SettingsState.enableLogging = it
+                    Settings.shared.enableLogging = it
                     AppLogger.setEnabled(it)
                 },
                 colorScheme = colorScheme,

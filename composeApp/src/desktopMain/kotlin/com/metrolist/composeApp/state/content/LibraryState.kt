@@ -4,12 +4,13 @@
  */
 
 package com.metrolist.composeApp.state
-import com.metrolist.shared.settings.settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.composeApp.ui.screens.LibraryViewType
+import com.metrolist.shared.settings.LibraryViewType
+import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.utils.DownloadManager
 import com.metrolist.composeApp.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
@@ -41,21 +42,11 @@ object LibraryState {
         }
     }
 
-    private var libraryViewTypeInternal by mutableStateOf(
-        try {
-            settings.getStringOrNull("LIBRARY_VIEW_TYPE")?.let { LibraryViewType.valueOf(it) }
-        } catch (_: Exception) {
-            null
-        }
-            ?: LibraryViewType.LIST,
-    )
-
     val libraryViewType: LibraryViewType
-        get() = libraryViewTypeInternal
+        get() = Settings.shared.libraryViewType
 
     fun setLibraryViewType(type: LibraryViewType) {
-        libraryViewTypeInternal = type
-        settings.putString("LIBRARY_VIEW_TYPE", type.name)
+        Settings.shared.libraryViewType = type
     }
 
     // Sidebar Navigation items
@@ -67,7 +58,7 @@ object LibraryState {
     var hiddenPlaylistIds by mutableStateOf(loadHiddenPlaylistIds())
 
     private fun loadSidebarNavItems(): List<NavItem> {
-        val saved = settings.getStringOrNull("SIDEBAR_NAV_ITEMS")
+        val saved = Settings.shared.getStringOrNull("SIDEBAR_NAV_ITEMS")
         val defaultItems =
             listOf(
                 NavItem("home", "Home"),
@@ -94,29 +85,29 @@ object LibraryState {
     fun saveSidebarNavItems(items: List<NavItem>) {
         sidebarNavItems = items
         val stringValue = items.joinToString(",") { "${it.id}:${it.visible}" }
-        settings.putString("SIDEBAR_NAV_ITEMS", stringValue)
+        Settings.shared.putString("SIDEBAR_NAV_ITEMS", stringValue)
     }
 
     private fun loadPlaylistOrder(): List<String> {
-        val saved = settings.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
+        val saved = Settings.shared.getStringOrNull("PLAYLIST_ORDER") ?: return emptyList()
         return saved.split(",").filter { it.isNotBlank() }
     }
 
     private fun loadHiddenPlaylistIds(): Set<String> {
-        val saved = settings.getStringOrNull("HIDDEN_PLAYLIST_IDS") ?: return emptySet()
+        val saved = Settings.shared.getStringOrNull("HIDDEN_PLAYLIST_IDS") ?: return emptySet()
         return saved.split(",").filter { it.isNotBlank() }.toSet()
     }
 
     fun savePlaylistOrder(ids: List<String>) {
         playlistOrder = ids
-        settings.putString("PLAYLIST_ORDER", ids.joinToString(","))
+        Settings.shared.putString("PLAYLIST_ORDER", ids.joinToString(","))
     }
 
     fun togglePlaylistVisibility(playlistId: String) {
         val newSet = hiddenPlaylistIds.toMutableSet()
         if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
         hiddenPlaylistIds = newSet
-        settings.putString("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
+        Settings.shared.putString("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
     }
 
     fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {

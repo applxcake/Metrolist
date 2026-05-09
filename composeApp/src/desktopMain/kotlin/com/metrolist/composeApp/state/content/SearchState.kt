@@ -4,7 +4,7 @@
  */
 
 package com.metrolist.composeApp.state
-import com.metrolist.shared.settings.settings
+import com.metrolist.shared.settings.Settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,31 +27,31 @@ object SearchState {
     var searchHistory by mutableStateOf(loadSearchHistory())
 
     private fun loadSearchHistory(): List<String> {
-        val saved = settings.getString("SEARCH_HISTORY", "")
+        val saved = Settings.shared.getString("SEARCH_HISTORY", "")
         if (saved.isEmpty()) return emptyList()
         return saved.split("|")
     }
 
     fun addSearchQuery(query: String) {
-        if (query.isBlank() || SettingsState.pauseSearchHistory) return
+        if (query.isBlank() || Settings.shared.pauseSearchHistory) return
         val current = searchHistory.toMutableList()
         current.remove(query)
         current.add(0, query)
         val limited = current.take(10)
         searchHistory = limited
-        settings.putString("SEARCH_HISTORY", limited.joinToString("|"))
+        Settings.shared.putString("SEARCH_HISTORY", limited.joinToString("|"))
     }
 
     fun removeSearchQuery(query: String) {
         val current = searchHistory.toMutableList()
         current.remove(query)
         searchHistory = current
-        settings.putString("SEARCH_HISTORY", current.joinToString("|"))
+        Settings.shared.putString("SEARCH_HISTORY", current.joinToString("|"))
     }
 
     fun clearSearchHistory() {
         searchHistory = emptyList()
-        settings.putString("SEARCH_HISTORY", "")
+        Settings.shared.putString("SEARCH_HISTORY", "")
     }
 
     fun search(query: String) {

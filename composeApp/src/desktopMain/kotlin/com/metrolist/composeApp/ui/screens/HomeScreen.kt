@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
@@ -76,7 +76,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
             }
 
             homePageData.sections
-                .filter { section -> SettingsState.shouldShowHomeSection(section) }
+                .filter { section -> Settings.shared.shouldShowHomeSection(section.title) }
                 .forEachIndexed { index, section ->
                     val sectionSongs = section.items.filterIsInstance<SongItem>()
                     val isSongsOnly = section.items.isNotEmpty() && section.items.all { it is SongItem }

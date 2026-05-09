@@ -6,12 +6,10 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.composeApp.ui.components
-import com.metrolist.shared.settings.settings
-
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
-import com.metrolist.composeApp.state.SettingsState
 import com.metrolist.composeApp.state.AuthState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -162,7 +160,7 @@ fun WindowScope.CustomTitleBar(
     )
 
     WindowDraggableArea {
-        val frosted = SettingsState.useFrostedGlassChrome
+        val frosted = Settings.shared.useFrostedGlassChrome
         val topColor = colorScheme.surface.copy(alpha = 0.88f)
         val midColor = colorScheme.surface.copy(alpha = 0.78f)
         val bgColor =
@@ -736,9 +734,9 @@ private fun AccountMenuPanel(
                         }
 
                         if (showTokenEditor && AuthState.isSignedIn) {
-                            val currentCookie = settings.getString("COOKIES", "")
-                            val currentVisitorData = settings.getString("VISITOR_DATA", "")
-                            val currentDataSyncId = settings.getString("DATASYNC_ID", "")
+                            val currentCookie = Settings.shared.getString("COOKIES", "")
+                            val currentVisitorData = Settings.shared.getString("VISITOR_DATA", "")
+                            val currentDataSyncId = Settings.shared.getString("DATASYNC_ID", "")
 
                             TokenEditDialog(
                                 initialCookie = currentCookie,
@@ -771,12 +769,12 @@ private fun AccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = SettingsState.useLoginForBrowse,
-                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.useLoginForBrowse = it },
+                                checked = Settings.shared.useLoginForBrowse,
+                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.useLoginForBrowse = it },
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (SettingsState.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -803,12 +801,12 @@ private fun AccountMenuPanel(
                                 color = colorScheme.onSurface.copy(alpha = enabledAlpha),
                             )
                             Switch(
-                                checked = SettingsState.ytmSync,
-                                onCheckedChange = { if (AuthState.isSignedIn) SettingsState.ytmSync = it },
+                                checked = Settings.shared.ytmSync,
+                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.ytmSync = it },
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (SettingsState.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )

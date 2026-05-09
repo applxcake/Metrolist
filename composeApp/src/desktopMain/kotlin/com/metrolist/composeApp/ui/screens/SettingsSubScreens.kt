@@ -50,7 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.LyricsState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.ContentSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.IntegrationsSettingsScreen
@@ -83,7 +83,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(themeColors) { color ->
-                val isSelected = SettingsState.selectedThemeColor == color
+                val isSelected = Settings.shared.selectedThemeColor == color
                 val scale by animateFloatAsState(
                     targetValue = if (isSelected) 1.2f else 1f,
                     animationSpec = tween(200),
@@ -98,7 +98,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                                 androidx.compose.ui.graphics
                                     .Color(color),
                                 CircleShape,
-                            ).clickable { SettingsState.updateThemeColor(color) }
+                            ).clickable { Settings.shared.updateThemeColor(color) }
                             .then(
                                 if (isSelected) {
                                     Modifier.border(3.dp, colorScheme.primary, CircleShape)
@@ -141,7 +141,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                     customColor = newValue
                     try {
                         val colorInt = java.lang.Long.parseLong(newValue.removePrefix("#"), 16)
-                        SettingsState.updateThemeColor(colorInt)
+                        Settings.shared.updateThemeColor(colorInt)
                     } catch (_: Exception) {
                     }
                 },

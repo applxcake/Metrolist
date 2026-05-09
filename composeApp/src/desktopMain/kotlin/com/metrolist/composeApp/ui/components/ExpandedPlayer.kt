@@ -75,10 +75,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.constants.PlayerBackgroundStyle
+import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.SettingsState
+import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import kotlinx.coroutines.Dispatchers
@@ -98,7 +98,7 @@ fun ExpandedPlayerView(
     onFocus: (() -> Unit)? = null,
 ) {
     val seedColor = UiState.seedColor
-    val playerBackgroundStyle = SettingsState.playerBackgroundStyle
+    val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
 
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
@@ -380,7 +380,7 @@ fun ExpandedPlayerView(
                                 PlayerState.seekTo(newValue)
                             },
                             onValueChangeFinished = {},
-                            style = SettingsState.sliderStyleState,
+                            style = Settings.shared.sliderStyle,
                             isPlaying = PlayerState.isPlaying,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxWidth(0.8f).height(32.dp),
@@ -482,7 +482,7 @@ fun ExpandedPlayerView(
 
                             // Play/Pause - pill button with weight animation
                             val playButtonShape =
-                                if (SettingsState.useRoundedRectPlayButton) {
+                                if (Settings.shared.useRoundedRectPlayButton) {
                                     RoundedCornerShape(16.dp)
                                 } else {
                                     RoundedCornerShape(28.dp)
@@ -559,13 +559,13 @@ fun ExpandedPlayerView(
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
-                        val textSize = SettingsState.lyricsTextSize * 1.5f
+                        val textSize = Settings.shared.lyricsTextSize * 1.5f
 
                         LyricsView(
                             lyrics = lyrics,
                             provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = LyricsState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
@@ -785,7 +785,7 @@ fun ExpandedPlayerView(
                             PlayerState.seekTo(newValue)
                         },
                         onValueChangeFinished = {},
-                        style = SettingsState.sliderStyleState,
+                        style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
                         color = seedColor,
                         modifier = Modifier.fillMaxWidth().height(32.dp),
@@ -808,13 +808,13 @@ fun ExpandedPlayerView(
                         val colorScheme = MaterialTheme.colorScheme
                         var isSelectionMode by remember { mutableStateOf(false) }
                         val selectedIndices = remember { mutableStateListOf<Int>() }
-                        val textSize = SettingsState.lyricsTextSize * 1.5f
+                        val textSize = Settings.shared.lyricsTextSize * 1.5f
 
                         LyricsView(
                             lyrics = lyrics,
                             provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
-                            onSeek = { pos -> if (SettingsState.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = LyricsState.isLyricsLoading,
                             textSize = textSize,
                             isSelectionMode = isSelectionMode,
