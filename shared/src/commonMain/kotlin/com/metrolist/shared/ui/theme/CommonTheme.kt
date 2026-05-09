@@ -1,0 +1,95 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import com.metrolist.shared.settings.Settings
+
+val DefaultThemeColor = Color(0xFF6750A4)
+
+@Composable
+fun MetrolistTheme(
+    seedColor: Color = DefaultThemeColor,
+    darkTheme: Boolean = false,
+    pureBlack: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val baseColorScheme = rememberDynamicColorScheme(seedColor, darkTheme)
+
+    val colorScheme =
+        remember(baseColorScheme, pureBlack, darkTheme) {
+            if (darkTheme && pureBlack) {
+                baseColorScheme.pureBlack()
+            } else {
+                baseColorScheme
+            }
+        }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = MetrolistTypography(),
+        shapes = MetrolistShapes,
+        content = content,
+    )
+}
+
+// Platform-specific implementations
+@Composable
+expect fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorScheme
+
+fun ColorScheme.pureBlack() =
+    copy(
+        surface = Color.Black,
+        background = Color.Black,
+        surfaceContainer = Color.Black,
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerLow = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerHighest = Color.Black,
+        surfaceVariant = Color.Black,
+    )
+
+// Unified ThemeColorExtractor that works on both platforms
+expect class ThemeColorExtractor() {
+    fun extractSeedColor(image: Any): Color
+    fun extractGradientColors(image: Any, fallback: Color = DefaultThemeColor): List<Color>
+    fun isArtworkBright(image: Any): Boolean
+}
+
+// Common color utilities that don't depend on platform
+fun Color.toHsv(): FloatArray {
+    val r = red
+    val g = green
+    val b = blue
+    val max = maxOf(r, maxOf(g, b))
+    val min = minOf(r, minOf(g, b))
+    val d = max - min
+    val h =
+        when {
+            max == min -> 0f
+            max == r -> (g - b) / d + (if (g < b) 6 else 0)
+            max == g -> (b - r) / d + 2
+            else -> (r - g) / d + 4
+        }
+    val s = if (max == 0f) 0f else d / max
+    val v = max
+
+    val normalizedH = (h * 60f + 360f) % 360f
+    return floatArrayOf(normalizedH, s, v)
+}
+
+fun getGradientColors(accentColor: Color): List<Color> {
+    val hsv = accentColor.toHsv()
+    val c1 = Color.hsv(hsv[0], hsv[1].coerceAtLeast(0.7f), 0.4f)
+    val c2 = Color.hsv((hsv[0] + 30f) % 360f, hsv[1].coerceIn(0.4f, 0.6f), 0.2f)
+    val c3 = Color.hsv((hsv[0] - 30f + 360f) % 360f, hsv[1].coerceIn(0.3f, 0.5f), 0.1f)
+    return listOf(c1, c2, c3, Color.Black)
+}

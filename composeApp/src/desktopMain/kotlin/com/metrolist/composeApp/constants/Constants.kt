@@ -12,7 +12,6 @@ val ListItemHeight = 64.dp
 val ListThumbnailSize = 48.dp
 val ThumbnailCornerRadius = 3.dp
 val ExpandedThumbnailCornerRadius = 8.dp
-val DefaultThemeColor = Color(0xFFED5564)
 
 val SideRailWidth = 240.dp
 val SideRailCollapsedWidth = 56.dp

@@ -26,8 +26,11 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
-
-val DefaultThemeColor = Color(0xFF6750A4)
+import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.MetrolistShapes
+import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.pureBlack
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -62,7 +65,7 @@ fun MetrolistTheme(
     val colorScheme =
         remember(baseColorScheme, pureBlack, darkTheme) {
             if (darkTheme && pureBlack) {
-                baseColorScheme.pureBlack(true)
+                baseColorScheme.pureBlack()
             } else {
                 baseColorScheme
             }
@@ -77,6 +80,9 @@ fun MetrolistTheme(
         content = content,
     )
 }
+
+// Re-export shared ThemeColorExtractor for Android compatibility
+typealias AndroidThemeColorExtractor = ThemeColorExtractor
 
 fun Bitmap.extractThemeColor(): Color {
     val swatches =
@@ -108,18 +114,6 @@ fun Bitmap.extractGradientColors(fallback: Color = DefaultThemeColor): List<Colo
     return result
 }
 
-fun ColorScheme.pureBlack(apply: Boolean) =
-    if (apply) {
-        copy(
-            surface = Color.Black,
-            background = Color.Black,
-            surfaceContainer = Color.Black,
-            surfaceContainerHigh = Color.Black,
-            surfaceContainerLow = Color.Black,
-        )
-    } else {
-        this
-    }
 
 val ColorSaver =
     object : Saver<Color, Int> {

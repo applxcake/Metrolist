@@ -8,7 +8,7 @@ package com.metrolist.composeApp.state
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.composeApp.constants.DefaultThemeColor
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 
 object UiState {
     var seedColor by mutableStateOf(DefaultThemeColor)

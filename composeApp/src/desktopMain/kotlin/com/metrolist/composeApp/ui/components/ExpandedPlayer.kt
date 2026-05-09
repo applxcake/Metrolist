@@ -79,7 +79,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.composeApp.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -129,14 +129,14 @@ fun ExpandedPlayerView(
                             connection.setRequestProperty("User-Agent", "Mozilla/5.0")
                             val bytes = connection.getInputStream().readAllBytes()
                             val skiaImage = Image.makeFromEncoded(bytes)
-                            val extractedColors = PlayerColorExtractor.extractGradientColors(skiaImage, seedColor)
+                            val extractedColors = ThemeColorExtractor().extractGradientColors(skiaImage)
                             withContext(Dispatchers.Main) {
                                 gradientColors = extractedColors
                             }
                         } catch (e: Exception) {
                             e.printStackTrace()
                             // Fallback to seed color based gradient
-                            gradientColors = PlayerColorExtractor.getGradientColors(seedColor)
+                            gradientColors = ThemeColorExtractor().extractGradientColors(seedColor)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ fun ExpandedPlayerView(
                             if (gradientColors.isNotEmpty()) {
                                 gradientColors
                             } else {
-                                PlayerColorExtractor.getGradientColors(seedColor)
+                                ThemeColorExtractor().extractGradientColors(seedColor)
                             }
                         }
 
@@ -225,7 +225,7 @@ fun ExpandedPlayerView(
                             if (gradientColors.isNotEmpty()) {
                                 gradientColors
                             } else {
-                                PlayerColorExtractor.getGradientColors(seedColor)
+                                ThemeColorExtractor().extractGradientColors(seedColor)
                             }
                         }
 

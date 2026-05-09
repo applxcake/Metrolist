@@ -1,0 +1,38 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.shared.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.unit.dp
+
+// Material 3 Expressive Shapes
+// extraSmall: 8.dp
+// small: 12.dp
+// medium: 20.dp
+// large: 28.dp (cards, dialogs)
+// extraLarge: 32.dp (bottom sheets, player)
+
+val MetrolistShapes =
+    Shapes(
+        extraSmall = RoundedCornerShape(16.dp),
+        small = RoundedCornerShape(20.dp),
+        medium = RoundedCornerShape(24.dp),
+        large = RoundedCornerShape(28.dp),
+        extraLarge = RoundedCornerShape(32.dp),
+    )
+
+// Convenience shapes for specific components
+object ComponentShapes {
+    val CardShape = RoundedCornerShape(20.dp)
+    val DialogShape = RoundedCornerShape(28.dp)
+    val BottomSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val PlayerSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val ButtonShape = RoundedCornerShape(20.dp)
+    val SmallThumbnailShape = RoundedCornerShape(8.dp)
+    val ThumbnailShape = RoundedCornerShape(12.dp)
+    val AlbumArtShape = RoundedCornerShape(32.dp)
+}

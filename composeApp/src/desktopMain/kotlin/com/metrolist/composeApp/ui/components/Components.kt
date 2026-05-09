@@ -57,7 +57,7 @@ import com.metrolist.composeApp.ui.theme.MetrolistVolumeDownIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeMuteIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeOffIcon
 import com.metrolist.composeApp.ui.theme.MetrolistVolumeUpIcon
-import com.metrolist.composeApp.ui.theme.PlayerColorExtractor
+import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -259,8 +259,8 @@ fun AsyncImage(
                     imageMemoryCache[url] = loaded
                 }
                 if (needsTheme) {
-                    val sampledColor = PlayerColorExtractor.extractSeedColor(skiaImage)
-                    val bright = PlayerColorExtractor.isArtworkBright(skiaImage)
+                    val sampledColor = ThemeColorExtractor().extractSeedColor(skiaImage)
+                    val bright = ThemeColorExtractor().isArtworkBright(skiaImage)
                     artworkThemeCache[url] = ArtworkThemeData(sampledColor, bright)
                     withContext(Dispatchers.Main) {
                         UiState.seedColor = sampledColor

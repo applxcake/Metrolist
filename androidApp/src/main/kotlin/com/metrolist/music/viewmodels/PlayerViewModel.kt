@@ -16,7 +16,8 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.music.R
 import com.metrolist.music.playback.PlayerConnection
-import com.metrolist.music.ui.theme.DefaultThemeColor
+import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.extractGradientColors
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.ArtistTiny

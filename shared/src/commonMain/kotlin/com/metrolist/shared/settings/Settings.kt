@@ -91,8 +91,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lyricsTextSize by preference(24f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsClickToSeek by preference(true)
-    var lyricsProviderOrder by preference("BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube")
-    var lyricsEnabledProviders by preference("BetterLyrics,SimpMusic,LrcLib,KuGou,LyricsPlus,YouTubeSubtitle,YouTube")
+    var lyricsProviderOrder by preference("LyricsPlus,BetterLyrics,SimpMusic,LrcLib,KuGou,YouTubeSubtitle,YouTube")
+    var lyricsEnabledProviders by preference("LyricsPlus,BetterLyrics,SimpMusic,LrcLib,KuGou,YouTubeSubtitle,YouTube")
 
     // --- Library & History ---
     var pauseListenHistory by preference(false)

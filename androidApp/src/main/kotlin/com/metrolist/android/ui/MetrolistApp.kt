@@ -64,8 +64,8 @@ import com.metrolist.music.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
-import com.metrolist.music.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.MetrolistTheme
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.music.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.settings.Settings

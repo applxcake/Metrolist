@@ -99,4 +99,10 @@ object LyricsState {
         Settings.shared.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.toString() })
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
+
+    fun updateLyricsEnabledProviders(providers: List<LyricsProvider>) {
+        lyricsEnabledProviders = providers.toSet()
+        Settings.shared.settings.putString("LYRICS_ENABLED_PROVIDERS", providers.joinToString(",") { it.toString() })
+        PlayerState.currentTrack?.let { fetchLyrics(it) }
+    }
 }

@@ -58,6 +58,9 @@ kotlin {
                 api(libs.multiplatform.settings)
                 implementation(libs.multiplatform.settings.datastore)
                 implementation(libs.multiplatform.settings.no.arg)
+
+                // MaterialKolor for dynamic theming
+                implementation(libs.materialKolor)
             }
         }
         val androidMain by getting {
