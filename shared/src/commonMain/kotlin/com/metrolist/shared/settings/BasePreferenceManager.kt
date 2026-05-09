@@ -74,5 +74,4 @@ abstract class BasePreferenceManager(val settings: Settings) {
             },
             setter = { k, v -> putString(k, v.name) }
         )
-
-    }
+}
