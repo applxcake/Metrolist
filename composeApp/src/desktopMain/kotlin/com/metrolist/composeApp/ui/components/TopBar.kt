@@ -503,31 +503,42 @@ fun WindowScope.CustomTitleBar(
                                 modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
                             ) {
                                 SearchState.searchHistory.forEach { query ->
-                                    DropdownMenuItem(
-                                        text = { Text(query, style = MaterialTheme.typography.bodyMedium) },
-                                        onClick = {
-                                            PlayerState.isExpanded = false
-                                            onSearchChange(query)
-                                            SearchState.addSearchQuery(query)
-                                            SearchState.search(query)
-                                            focusManager.clearFocus()
-                                        },
-                                        leadingIcon = {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                PlayerState.isExpanded = false
+                                                onSearchChange(query)
+                                                SearchState.addSearchQuery(query)
+                                                SearchState.search(query)
+                                                isSearchFocused = false
+                                            }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
                                             Icon(
                                                 Icons.Default.History,
                                                 null,
                                                 modifier = Modifier.size(18.dp),
+                                                tint = colorScheme.onSurfaceVariant,
                                             )
-                                        },
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = { SearchState.removeSearchQuery(query) },
-                                                modifier = Modifier.size(24.dp),
-                                            ) {
-                                                Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
-                                            }
-                                        },
-                                    )
+                                            Text(query, style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                        IconButton(
+                                            onClick = { 
+                                                SearchState.removeSearchQuery(query)
+                                            },
+                                            modifier = Modifier.size(24.dp),
+                                        ) {
+                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp), tint = colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                 }
                             }
                         }

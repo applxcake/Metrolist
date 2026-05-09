@@ -155,7 +155,9 @@ object LayoutUtils {
         UiState.showIntegrations = false
         PlaylistAlbumState.selectedLocalPlaylist = null
         ArtistState.selectedArtistId = null
+        PlaylistAlbumState.selectedPlaylistId = null
         PlaylistAlbumState.selectedPlaylistIdSetter = null
+        PlaylistAlbumState.selectedAlbumId = null
         PlaylistAlbumState.selectedAlbumIdSetter = null
         SearchState.searchSummaryPage = null
         SearchState.searchResultPage = null
