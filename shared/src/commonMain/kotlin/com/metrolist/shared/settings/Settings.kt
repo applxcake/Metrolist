@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.settings
 
+import androidx.compose.ui.window.WindowPlacement
 import com.russhwolf.settings.Settings as KmpSettings
 
 /**
@@ -193,6 +194,22 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
+
+    // Desktop-specific settings
+    var windowPlacement by preference(WindowPlacement.Maximized)
+    var windowX by preference(100)
+    var windowY by preference(100)
+    var savedWidth by preference(1200)
+    var savedHeight by preference(800)
+    var sidebarNavItems by preference(
+        listOf(
+            NavItem("home", "Home"),
+            NavItem("library", "Library"),
+            NavItem("history", "History"),
+            NavItem("stats", "Stats"),
+            NavItem("together", "Together"),
+        ).joinToString(",") { "${it.id}:${it.visible}" }
+    )
 
     fun getHomeSectionOrderList(): List<Int> =
         homeSectionOrder.split(",").filter { it.isNotEmpty() }.map { it.toIntOrNull() ?: 0 }

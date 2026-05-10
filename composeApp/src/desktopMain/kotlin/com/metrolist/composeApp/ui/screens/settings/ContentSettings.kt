@@ -229,7 +229,7 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
             if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
                 SettingsToggle(
                     title = "Auto-cycle Last.fm photos",
-                    subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
+                    subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds (this does NOT work since we haven't implemented room yet)",
                     checked = ArtistState.lastFmPhotoAutoCycle,
                     onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
                     colorScheme = colorScheme,

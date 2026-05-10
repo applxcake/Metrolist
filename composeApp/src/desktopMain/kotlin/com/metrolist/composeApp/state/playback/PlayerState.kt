@@ -246,9 +246,9 @@ import kotlinx.serialization.json.Json
             }
         }
     }
-
     private fun loadLikedSongs(): List<SongItem> {
-        val jsonString = Settings.shared.settings.getStringOrNull("LIKED_SONGS_JSON") ?: "[]"
+        /* TODO: use room for this */
+        /* val jsonString = Settings.shared.settings.getStringOrNull("LIKED_SONGS_JSON") ?: "[]"
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
@@ -266,17 +266,19 @@ import kotlinx.serialization.json.Json
                     album = null,
                 )
             }
-        }
+        } */
+        return emptyList()
     }
 
     fun saveLikedSongs() {
-        try {
+        /* TODO: use room for this */
+        /* try {
             val jsonString = Json.encodeToString(likedSongs)
             Settings.shared.settings.putString("LIKED_SONGS_JSON", jsonString)
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
             Settings.shared.settings.putString("LIKED_SONG_IDS", ids)
-        }
+        } */
     }
 
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }

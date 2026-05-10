@@ -33,7 +33,8 @@ object ArtistState {
     // Custom banner storage and management
     private val customBanners = mutableMapOf<String, String>() // artistId -> imageUrl
 
-    fun setCustomArtistBanner(
+    /* TOOD: use room for these */
+    /* fun setCustomArtistBanner(
         artistId: String,
         imageUrl: String,
     ) {
@@ -46,9 +47,9 @@ object ArtistState {
         customBanners.remove(artistId)
         Settings.shared.settings.remove("CUSTOM_BANNER_$artistId")
         artistBannerCache.remove(artistId)
-    }
+    } */
 
-    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] ?: Settings.shared.settings.getStringOrNull("CUSTOM_BANNER_$artistId")
+    fun getCustomArtistBanner(artistId: String): String? = customBanners[artistId] /* ?: Settings.shared.settings.getStringOrNull("CUSTOM_BANNER_$artistId") */
 
     // Banner cache to prevent YouTube banner flash when using Last.fm
     val artistBannerCache = mutableMapOf<String, String>()
@@ -64,7 +65,8 @@ object ArtistState {
     // Artist photos and source preference
     var artistPhotos by mutableStateOf<List<ArtistPhoto>>(emptyList())
     var isArtistPhotosLoading by mutableStateOf(false)
-    var artistBannerSource by mutableStateOf(
+    /* TODO: also use room for these */
+    /* var artistBannerSource by mutableStateOf(
         runCatching {
             ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_BANNER_SOURCE") ?: ArtistSource.YOUTUBE.name)
         }.getOrDefault(ArtistSource.YOUTUBE),
@@ -73,7 +75,9 @@ object ArtistState {
         runCatching {
             ArtistSource.valueOf(Settings.shared.settings.getStringOrNull("ARTIST_ICON_SOURCE") ?: ArtistSource.YOUTUBE.name)
         }.getOrDefault(ArtistSource.YOUTUBE),
-    )
+    ) */
+    var artistBannerSource by mutableStateOf(ArtistSource.YOUTUBE)
+    var artistIconSource by mutableStateOf(ArtistSource.YOUTUBE)
 
     // Last.fm photo management
     var selectedLastFmPhotoUrl by mutableStateOf<String?>(null)
@@ -213,7 +217,8 @@ object ArtistState {
 
     fun updateArtistBannerSource(source: ArtistSource) {
         artistBannerSource = source
-        Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", source.name)
+        /* TODO: use room */
+        // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", source.name)
         // Update banner cache for current artist
         selectedArtistId?.let { artistId ->
             val bannerUrl =
@@ -260,19 +265,20 @@ object ArtistState {
         }
     }
 
+    /* TODO: use room for these too */
     fun updateArtistIconSource(source: ArtistSource) {
         artistIconSource = source
-        Settings.shared.settings.putString("ARTIST_ICON_SOURCE", source.name)
+        // Settings.shared.settings.putString("ARTIST_ICON_SOURCE", source.name)
     }
 
     // Persistent manual photo selection: saves and restores last selected photo per artist
-    private fun getSavedLastFmPhotoUrl(artistId: String): String? = Settings.shared.settings.getStringOrNull("LASTFM_MANUAL_PHOTO_$artistId")
+    private fun getSavedLastFmPhotoUrl(artistId: String): String = ""
 
     private fun saveLastFmPhotoUrl(
         artistId: String,
         url: String,
     ) {
-        Settings.shared.settings.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
+        // Settings.shared.settings.putString("LASTFM_MANUAL_PHOTO_$artistId", url)
     }
 
     fun selectLastFmPhoto(url: String) {
@@ -298,7 +304,8 @@ object ArtistState {
         }
         if (artistBannerSource != ArtistSource.LASTFM) {
             artistBannerSource = ArtistSource.LASTFM
-            Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+            /* TODO: use room for this */
+            // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
         }
     }
 
@@ -313,9 +320,10 @@ object ArtistState {
             val lastFmPhotos = artistPhotos.filter { it.source == "Last.fm" }
             if (lastFmPhotos.isNotEmpty()) {
                 // Switch to LASTFM source if we have Last.fm photos
+                /* TODO: use room for this */
                 if (artistBannerSource != ArtistSource.LASTFM) {
                     artistBannerSource = ArtistSource.LASTFM
-                    Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
+                    // Settings.shared.settings.putString("ARTIST_BANNER_SOURCE", ArtistSource.LASTFM.name)
                 }
                 // Auto-select first Last.fm photo if none selected yet
                 if (selectedLastFmPhotoUrl == null) {

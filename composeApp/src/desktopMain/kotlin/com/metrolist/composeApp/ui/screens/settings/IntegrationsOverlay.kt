@@ -541,8 +541,8 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                     OutlinedButton(onClick = {
                         lastfmSession = ""
                         lastfmUsername = ""
-                        Settings.shared.settings.remove("LASTFM_SESSION")
-                        Settings.shared.settings.remove("LASTFM_USERNAME")
+                        Settings.shared.lastFmSession = ""
+                        Settings.shared.lastFmSession = ""
                         LastFM.sessionKey = null
                     }) {
                         Text("Logout")

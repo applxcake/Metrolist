@@ -1,4 +1,4 @@
-// Adapted from https://github.com/zt64/tau/blob/main/core/src/main/kotlin/dev/zt64/tau/domain/manager/base/BasePreferencesManager.kt
+// Taken from https://github.com/zt64/tau/blob/main/core/src/main/kotlin/dev/zt64/tau/domain/manager/base/BasePreferencesManager.kt
 // Copyright 2025 zt and contributors
 // SPDX-License-Identifier: GPL-3.0-only
 

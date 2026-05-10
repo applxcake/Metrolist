@@ -41,7 +41,7 @@ object HomeState {
                 if (GlobalInnerTube.instance.visitorData == null) {
                     val data = GlobalInnerTube.instance.fetchFreshVisitorData()
                     if (data != null) {
-                        Settings.shared.settings.putString("VISITOR_DATA", data)
+                        Settings.shared.visitorData = data
                     }
                 }
 

@@ -287,14 +287,15 @@ fun WindowScope.App(
 }
 
 private fun saveWindowState(state: WindowState) {
-    Settings.shared.settings.putString("WINDOW_PLACEMENT", state.placement.name)
-    val position = state.position
-    if (position is WindowPosition.Absolute) {
-        Settings.shared.settings.putString("WINDOW_X", position.x.value.toInt().toString())
-        Settings.shared.settings.putString("WINDOW_Y", position.y.value.toInt().toString())
+    Settings.shared.windowPlacement = state.placement
+
+    if (state.position is WindowPosition.Absolute) {
+        Settings.shared.windowX = state.position.x.value.toInt()
+        Settings.shared.windowY = state.position.y.value.toInt()
     }
-    Settings.shared.settings.putString("WINDOW_WIDTH", state.size.width.value.toInt().toString())
-    Settings.shared.settings.putString("WINDOW_HEIGHT", state.size.height.value.toInt().toString())
+
+    Settings.shared.savedWidth = state.size.width.value.toInt()
+    Settings.shared.savedHeight = state.size.height.value.toInt()
 }
 
 fun main() {
@@ -352,7 +353,7 @@ fun main() {
         secret = BuildConfig.LASTFM_SECRET,
     )
 
-    LastFM.sessionKey = Settings.shared.settings.getStringOrNull("LASTFM_SESSION")
+    LastFM.sessionKey = Settings.shared.lastFmSession
 
     AuthState.callbacks = object : AuthCallbacks {
         override fun onSignInRequested(show: Boolean) {
@@ -384,10 +385,10 @@ fun main() {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
         val screens = ge.screenDevices
 
-        val savedX = Settings.shared.settings.getStringOrNull("WINDOW_X")?.toInt() ?: 100
-        val savedY = Settings.shared.settings.getStringOrNull("WINDOW_Y")?.toInt() ?: 100
-        val savedWidth = Settings.shared.settings.getStringOrNull("WINDOW_WIDTH")?.toInt() ?: 1280
-        val savedHeight = Settings.shared.settings.getStringOrNull("WINDOW_HEIGHT")?.toInt() ?: 800
+        val savedX = Settings.shared.windowX
+        val savedY = Settings.shared.windowY
+        val savedWidth = Settings.shared.savedWidth
+        val savedHeight = Settings.shared.savedHeight
 
         var targetScreenBounds: Rectangle? = null
         for (screen in screens) {
@@ -401,12 +402,7 @@ fun main() {
         val finalX = targetScreenBounds?.let { savedX } ?: 100
         val finalY = targetScreenBounds?.let { savedY } ?: 100
 
-        val windowPlacement =
-            try {
-                WindowPlacement.valueOf(Settings.shared.settings.getStringOrNull("WINDOW_PLACEMENT") ?: WindowPlacement.Maximized.name)
-            } catch (_: Exception) {
-                WindowPlacement.Maximized
-            }
+        val windowPlacement = Settings.shared.windowPlacement
 
         val windowState =
             rememberWindowState(
