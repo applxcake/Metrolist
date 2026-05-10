@@ -26,11 +26,11 @@ object LyricsState {
     // Lyrics provider preferences — ordered list with per-provider enable/disable
     private val defaultLyricsOrder =
         listOf(
-            LyricsProvider.LRCLIB,
+            LyricsProvider.LYRICSPLUS,
             LyricsProvider.BETTERLYRICS,
             LyricsProvider.SIMPMUSIC,
+            LyricsProvider.LRCLIB,
             LyricsProvider.KUGOU,
-            LyricsProvider.LYRICSPLUS,
             LyricsProvider.YOUTUBESUBTITLE,
             LyricsProvider.YOUTUBE,
         )
@@ -86,7 +86,7 @@ object LyricsState {
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
-        Settings.shared.settings.putString("LYRICS_PROVIDER_ORDER", order.joinToString(",") { it.toString() })
+        Settings.shared.lyricsProviderOrder = order.joinToString(",") { it.toString() }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -95,13 +95,13 @@ object LyricsState {
         enabled: Boolean,
     ) {
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        Settings.shared.settings.putString("LYRICS_ENABLED_PROVIDERS", lyricsEnabledProviders.joinToString(",") { it.toString() })
+        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.toString() }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
     fun updateLyricsEnabledProviders(providers: List<LyricsProvider>) {
         lyricsEnabledProviders = providers.toSet()
-        Settings.shared.settings.putString("LYRICS_ENABLED_PROVIDERS", providers.joinToString(",") { it.toString() })
+        Settings.shared.lyricsEnabledProviders = providers.joinToString(",") { it.toString() }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 }

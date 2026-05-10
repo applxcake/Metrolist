@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
@@ -26,9 +28,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -144,6 +148,12 @@ fun UnifiedLyricsProviderDialog(
     
     var localOrder by remember { mutableStateOf(LyricsState.lyricsProviderOrder) }
     var localEnabledProviders by remember { mutableStateOf(LyricsState.lyricsEnabledProviders.toSet()) }
+    
+    // Sync with current settings when dialog opens
+    LaunchedEffect(Unit) {
+        localOrder = LyricsState.lyricsProviderOrder
+        localEnabledProviders = LyricsState.lyricsEnabledProviders.toSet()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -227,7 +237,7 @@ fun UnifiedLyricsProviderDialog(
                                     
                                     Spacer(Modifier.width(12.dp))
                                     
-                                    // Enable/disable switch
+                                    // Enable/disable toggle
                                     Switch(
                                         checked = localEnabledProviders.contains(provider),
                                         onCheckedChange = { enabled ->
@@ -236,6 +246,13 @@ fun UnifiedLyricsProviderDialog(
                                             } else {
                                                 localEnabledProviders = localEnabledProviders - provider
                                             }
+                                        },
+                                        thumbContent = {
+                                            Icon(
+                                                imageVector = if (localEnabledProviders.contains(provider)) Icons.Filled.Check else Icons.Filled.Close,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                                            )
                                         },
                                     )
                                 }

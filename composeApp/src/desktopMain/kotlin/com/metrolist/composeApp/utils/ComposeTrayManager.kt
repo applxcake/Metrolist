@@ -1,11 +1,5 @@
 package com.metrolist.composeApp.utils
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,9 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
@@ -23,7 +14,6 @@ import androidx.compose.ui.window.ApplicationScope
 import com.kdroid.composetray.tray.api.TrayApp
 import com.kdroid.composetray.tray.api.ExperimentalTrayAppApi
 import com.kdroid.composetray.menu.api.TrayMenuBuilder
-import com.kdroid.composetray.utils.isMenuBarInDarkMode
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.UiState
@@ -97,11 +87,8 @@ object ComposeTrayManager {
         val isPlaying = PlayerState.isPlaying
         val currentTrack = PlayerState.currentTrack
         
-        // Detect menu bar theme for proper icon colors
-        val isMenuBarDark = isMenuBarInDarkMode()
-        
-        // Use different icons for playing/paused states with dynamic tinting
-        val icon = if (isPlaying) Icons.Default.PlayArrow else Icons.Default.MusicNote
+        // Always use the app logo (SVG for better quality)
+        val icon = painterResource("logo.svg")
         
         // Build tooltip based on current track
         val tooltip = currentTrack?.let { track ->
