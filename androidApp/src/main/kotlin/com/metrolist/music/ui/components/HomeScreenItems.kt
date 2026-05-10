@@ -46,12 +46,15 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.CarouselState
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -841,45 +844,28 @@ fun YtGridItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SquareImageCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val carouselState = remember { CarouselState(0, 0f) { items.size } }
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        val contentPadding = 16.dp
-        val itemSpacing = 8.dp
-        val peekWidth = 32.dp
-        val itemWidth = (maxWidth - contentPadding * 2 - itemSpacing * 2 - peekWidth) / 2.5f
-        val itemHeight = itemWidth + 52.dp // Fixed height based on image + text
-
-        LazyRow(
-            state = listState,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(itemHeight),
-            contentPadding = PaddingValues(horizontal = contentPadding),
-            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-            flingBehavior = snapBehavior,
-        ) {
-            itemsIndexed(items) { _, item ->
-                YtGridItem(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    modifier =
-                        Modifier
-                            .width(itemWidth)
-                            .height(itemHeight),
-                    imageSize = itemWidth,
-                )
-            }
-        }
+    HorizontalMultiBrowseCarousel(
+        state = carouselState,
+        preferredItemWidth = 160.dp,
+        itemSpacing = 4.dp,
+        modifier = Modifier.fillMaxWidth().height(212.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) { index ->
+        val item = items[index]
+        YtGridItem(
+            item = item,
+            onClick = { onItemClick(item) },
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+            imageSize = 140.dp,
+        )
     }
 }
 
@@ -1107,29 +1093,26 @@ fun TrackItemCard(
  * Horizontal carousel using TrackItemCard.
  * M3 expressive carousel that follows user's finger, last item clipped.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrackItemCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val snapBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val carouselState = remember { CarouselState(0, 0f) { items.size } }
 
-    LazyRow(
-        state = listState,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(180.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        flingBehavior = snapBehavior,
-    ) {
-        itemsIndexed(items) { _, item ->
-            TrackItemCard(
-                item = item,
-                onClick = { onItemClick(item) },
-            )
-        }
+    HorizontalMultiBrowseCarousel(
+        state = carouselState,
+        preferredItemWidth = 115.dp,
+        itemSpacing = 4.dp,
+        modifier = Modifier.fillMaxWidth().height(180.dp),
+    ) { index ->
+        val item = items[index]
+        TrackItemCard(
+            item = item,
+            onClick = { onItemClick(item) },
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+        )
     }
 }
 

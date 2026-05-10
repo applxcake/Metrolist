@@ -10,6 +10,7 @@ package com.metrolist.composeApp.ui.components
 import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.sliders.WavySlider
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility

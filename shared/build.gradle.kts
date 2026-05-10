@@ -61,6 +61,9 @@ kotlin {
 
                 // MaterialKolor for dynamic theming
                 implementation(libs.materialKolor)
+
+                implementation(libs.coil)
+                implementation(libs.coil.network.ktor3)
             }
         }
         val androidMain by getting {

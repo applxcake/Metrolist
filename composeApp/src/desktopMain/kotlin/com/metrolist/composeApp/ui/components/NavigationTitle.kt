@@ -1,25 +1,16 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package com.metrolist.composeApp.ui.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,84 +26,70 @@ import androidx.compose.ui.unit.dp
 fun NavigationTitle(
     title: String,
     modifier: Modifier = Modifier,
-    label: String? = null,
-    thumbnail: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
-    onPlayAllClick: (() -> Unit)? = null,
-    canScrollBack: Boolean = false,
-    canScrollForward: Boolean = false,
-    onScrollBack: (() -> Unit)? = null,
-    onScrollForward: (() -> Unit)? = null,
 ) {
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier =
             modifier
                 .fillMaxWidth()
-                .clickable(enabled = onClick != null) {
-                    onClick?.invoke()
-                }.padding(horizontal = 16.dp, vertical = 12.dp),
+                .height(48.dp)
+                .clickable(enabled = onClick != null, onClick = onClick ?: {})
+                .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        thumbnail?.invoke()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
 
-        Column(
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.weight(1f),
+        Spacer(Modifier.width(16.dp))
+    }
+}
+
+@Composable
+fun NavigationTitleWithCarousel(
+    title: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .clickable(enabled = onClick != null, onClick = onClick ?: {})
+                .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        IconButton(
+            onClick = onPrevious,
+            modifier = Modifier.size(36.dp),
         ) {
-            label?.let { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous")
         }
 
-        onPlayAllClick?.let { playAllClick ->
-            Button(
-                onClick = playAllClick,
-                shape = CircleShape,
-                colors =
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
-                modifier = Modifier.height(32.dp),
-            ) {
-                Text(
-                    text = "Play all",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
+        Spacer(Modifier.width(4.dp))
 
-        if (onScrollBack != null) {
-            IconButton(
-                onClick = { onScrollBack() },
-                enabled = canScrollBack,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(Icons.Outlined.ChevronLeft, contentDescription = null, modifier = Modifier.size(20.dp))
-            }
-            IconButton(
-                onClick = { onScrollForward?.invoke() },
-                enabled = canScrollForward,
-                modifier = Modifier.size(32.dp),
-            ) {
-                Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
-            }
+        IconButton(
+            onClick = onNext,
+            modifier = Modifier.size(36.dp),
+        ) {
+            Icon(Icons.Default.ChevronRight, contentDescription = "Next")
         }
     }
 }

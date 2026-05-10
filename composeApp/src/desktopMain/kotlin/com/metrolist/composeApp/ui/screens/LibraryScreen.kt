@@ -395,7 +395,7 @@ private fun LibraryMixContent(
                     }
                 } else {
                     items(filteredItems) { item ->
-                        YTGridItem(item, colorScheme) {
+                        YTGridItem(item, colorScheme, Modifier.width(160.dp)) {
                             if (item is SongItem) PlayerState.playTrack(item)
                         }
                     }
@@ -462,7 +462,7 @@ private fun LibraryPlaylistsContent(
             }
 
             items(filteredPlaylists) { playlist ->
-                YTGridItem(playlist, colorScheme) {
+                YTGridItem(playlist, colorScheme, Modifier.width(160.dp)) {
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
             }
@@ -506,7 +506,7 @@ private fun LibrarySongsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(filteredSongs) { song ->
-                YTGridItem(song, colorScheme) { PlayerState.playTrack(song) }
+                YTGridItem(song, colorScheme, Modifier.width(160.dp)) { PlayerState.playTrack(song) }
             }
         }
     }
@@ -550,7 +550,7 @@ private fun LibraryArtistsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(filteredArtists) { artist ->
-                YTGridItem(artist, colorScheme) {
+                YTGridItem(artist, colorScheme, Modifier.width(160.dp)) {
                     ArtistState.fetchArtistData(artist.id)
                 }
             }

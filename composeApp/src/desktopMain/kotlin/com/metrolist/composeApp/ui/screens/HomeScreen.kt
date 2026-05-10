@@ -5,7 +5,7 @@
 
 package com.metrolist.composeApp.ui.screens
 
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,17 +15,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.carousel.CarouselState
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
@@ -34,12 +37,12 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.ui.components.ChipsRow
 import com.metrolist.composeApp.ui.components.NavigationTitle
+import com.metrolist.composeApp.ui.components.NavigationTitleWithCarousel
 import com.metrolist.composeApp.ui.components.YTGridItem
 import com.metrolist.composeApp.ui.components.YTListItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.LoadingScreen
-import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(colorScheme: ColorScheme) {
@@ -93,6 +96,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CarouselSection(
     section: HomeSection,
@@ -100,40 +104,35 @@ private fun CarouselSection(
     colorScheme: ColorScheme,
     index: Int,
 ) {
-    val stateKey = "carousel_${section.title}_$index"
-    val listState = HomeState.getLazyListState(stateKey)
     val scope = rememberCoroutineScope()
-
-    NavigationTitle(
+    val carouselState = remember(section.items.size) { CarouselState(0, 0f) { section.items.size } }
+    NavigationTitleWithCarousel(
         title = section.title,
-        label = section.subtitle,
-        onPlayAllClick =
-            if (sectionSongs.isNotEmpty()) {
-                { PlayerState.playTrack(sectionSongs.first(), sectionSongs) }
-            } else {
-                null
-            },
         onClick =
             if (section.browseId != null) {
                 {}
             } else {
                 null
             },
-        canScrollBack = listState.canScrollBackward,
-        canScrollForward = listState.canScrollForward,
-        onScrollBack = { scope.launch { listState.animateScrollBy(-480f) } },
-        onScrollForward = { scope.launch { listState.animateScrollBy(480f) } },
+        onPrevious = { scope.launch { carouselState.animateScrollToItem(carouselState.currentItem - 1) } },
+        onNext = { scope.launch { carouselState.animateScrollToItem(carouselState.currentItem + 1) } },
     )
 
-    LazyRow(
-        state = listState,
-        modifier = Modifier.fillMaxWidth(),
+    HorizontalMultiBrowseCarousel(
+        state = carouselState,
+        preferredItemWidth = 160.dp,
+        itemSpacing = 8.dp,
+        modifier = Modifier.fillMaxWidth().height(228.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        items(section.items) { item ->
-            YTGridItem(item, colorScheme) {
-                if (item is SongItem) PlayerState.playTrack(item, sectionSongs.ifEmpty { null })
+    ) { innerIndex ->
+        YTGridItem(
+            item = section.items[innerIndex],
+            colorScheme = colorScheme,
+            modifier = Modifier.maskClip(RoundedCornerShape(12.dp)).fillMaxSize(),
+            imageShape = RoundedCornerShape(12.dp),
+        ) {
+            if (section.items[innerIndex] is SongItem) {
+                PlayerState.playTrack(section.items[innerIndex] as SongItem, sectionSongs.ifEmpty { null })
             }
         }
     }
@@ -150,27 +149,15 @@ private fun SongsGridSection(
 ) {
     val stateKey = "grid_${section.title}_$index"
     val gridState = HomeState.getLazyGridState(stateKey)
-    val scope = rememberCoroutineScope()
 
     NavigationTitle(
         title = section.title,
-        label = section.subtitle,
-        onPlayAllClick =
-            if (songs.isNotEmpty()) {
-                { PlayerState.playTrack(songs.first(), songs) }
-            } else {
-                null
-            },
         onClick =
             if (section.browseId != null) {
                 {}
             } else {
                 null
             },
-        canScrollBack = gridState.canScrollBackward,
-        canScrollForward = gridState.canScrollForward,
-        onScrollBack = { scope.launch { gridState.animateScrollBy(-560f) } },
-        onScrollForward = { scope.launch { gridState.animateScrollBy(560f) } },
     )
 
     LazyHorizontalGrid(

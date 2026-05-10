@@ -499,7 +499,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             } else {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                     items(sectionItems) { item ->
-                                        YTGridItem(item, colorScheme) {
+                                        YTGridItem(item, colorScheme, Modifier.width(160.dp)) {
                                             when (item) {
                                                 is SongItem -> {
                                                     PlayerState.playTrack(item)

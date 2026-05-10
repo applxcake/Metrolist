@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -167,9 +168,11 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
 fun YTGridItem(
     item: YTItem,
     colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    imageShape: Shape = RoundedCornerShape(ThumbnailCornerRadius),
     onClick: () -> Unit,
 ) {
-    val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
+    val shape = if (item is ArtistItem) CircleShape else imageShape
     var showContextMenu by remember { mutableStateOf(false) }
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
@@ -206,8 +209,7 @@ fun YTGridItem(
     Box {
         Column(
             modifier =
-                Modifier
-                    .width(160.dp)
+                modifier
                     .hoverable(hoverIS)
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
@@ -228,7 +230,7 @@ fun YTGridItem(
             Box {
                 AsyncImage(
                     url = thumbnail ?: "",
-                    modifier = Modifier.size(160.dp).shadow(8.dp, shape),
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).shadow(8.dp, shape),
                     shape = shape,
                 )
                 if (isCurrentTrack) {

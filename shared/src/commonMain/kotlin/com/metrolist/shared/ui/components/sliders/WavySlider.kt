@@ -1,20 +1,16 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
+package com.metrolist.shared.ui.components.sliders
 
-package com.metrolist.composeApp.ui.components
-
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,12 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
+import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 @Composable
@@ -41,9 +38,16 @@ fun WavySlider(
     colors: SliderColors = SliderDefaults.colors(),
     isPlaying: Boolean = true,
     enabled: Boolean = true,
+    strokeWidth: Dp = 4.dp,
+    thumbRadius: Dp = 8.dp,
 ) {
-    val activeColor = colors.activeTrackColor
-    val inactiveColor = colors.inactiveTrackColor
+    val density = LocalDensity.current
+    val strokeWidthPx = with(density) { strokeWidth.toPx() }
+    val thumbRadiusPx = with(density) { thumbRadius.toPx() }
+    val stroke =
+        remember(strokeWidthPx) {
+            Stroke(width = strokeWidthPx, cap = StrokeCap.Round)
+        }
 
     val normalizedValue =
         ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start))
@@ -51,21 +55,34 @@ fun WavySlider(
 
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(normalizedValue) }
+    var wavePhase by remember { mutableFloatStateOf(0f) }
 
     val displayValue = if (isDragging) dragValue else normalizedValue
 
-    val animatedAmplitude by animateFloatAsState(
-        targetValue = if (isPlaying && !isDragging) 1f else 0f,
-        label = "amplitude",
-    )
+    // Animate wave when playing
+    LaunchedEffect(isPlaying) {
+        if (isPlaying) {
+            while (true) {
+                wavePhase += 0.15f
+                delay(16) // ~60fps
+            }
+        }
+    }
 
-    val containerHeight = 48.dp
+    val activeColor = colors.activeTrackColor
+    val inactiveColor = colors.inactiveTrackColor
+    val thumbColor = colors.thumbColor
+
+    val containerHeight = thumbRadius * 3
+
+    val baseModifier =
+        modifier
+            .fillMaxWidth()
+            .height(containerHeight)
 
     val interactiveModifier =
         if (enabled) {
-            modifier
-                .fillMaxWidth()
-                .height(containerHeight)
+            baseModifier
                 .pointerInput(valueRange) {
                     detectTapGestures { offset ->
                         val newValue = (offset.x / size.width).coerceIn(0f, 1f)
@@ -96,57 +113,60 @@ fun WavySlider(
                     )
                 }
         } else {
-            modifier.fillMaxWidth().height(containerHeight)
+            baseModifier
         }
 
     Box(
         modifier = interactiveModifier,
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(containerHeight)) {
+        // Custom wave progress indicator
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
             val height = size.height
             val centerY = height / 2
-            val progressPx = width * displayValue
+            val progressWidth = width * displayValue
 
-            val strokeWidth = 5.dp.toPx()
-            val waveLength = 40.dp.toPx()
-            val amplitude = 6.dp.toPx() * animatedAmplitude
-            val thumbWidth = 5.dp.toPx()
-            val thumbHalfHeight = (6.dp.toPx() + strokeWidth) / 2f
-
+            // Draw background track
             drawLine(
                 color = inactiveColor,
-                start = Offset(progressPx, centerY),
+                start = Offset(0f, centerY),
                 end = Offset(width, centerY),
-                strokeWidth = strokeWidth,
+                strokeWidth = strokeWidthPx,
                 cap = StrokeCap.Round,
             )
 
-            val path = Path()
-            path.moveTo(0f, centerY)
+            // Draw active track with wave
+            if (progressWidth > 0) {
+                val path =
+                    androidx.compose.ui.graphics
+                        .Path()
+                path.moveTo(0f, centerY)
 
-            val segments = (progressPx / 2f).toInt().coerceAtLeast(1)
-            for (i in 0..segments) {
-                val x = (i.toFloat() / segments) * progressPx
-                val y = centerY + amplitude * sin(x * 2 * PI.toFloat() / waveLength)
-                path.lineTo(x, y)
+                for (x in 0..progressWidth.toInt() step 4) {
+                    val waveY =
+                        if (isPlaying) {
+                            centerY + sin((x * 0.05f) + wavePhase) * 4f
+                        } else {
+                            centerY
+                        }
+                    path.lineTo(x.toFloat(), waveY)
+                }
+                path.lineTo(progressWidth, centerY)
+
+                drawPath(
+                    path = path,
+                    color = activeColor,
+                    style = stroke,
+                )
+
+                // Draw progress head/thumb
+                drawCircle(
+                    color = thumbColor,
+                    radius = thumbRadiusPx,
+                    center = Offset(progressWidth, centerY),
+                )
             }
-
-            drawPath(
-                path = path,
-                color = activeColor,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-            )
-
-            val thumbY = centerY + amplitude * sin(progressPx * 2 * PI.toFloat() / waveLength)
-            drawLine(
-                color = activeColor,
-                start = Offset(progressPx, centerY - thumbHalfHeight),
-                end = Offset(progressPx, centerY + thumbHalfHeight),
-                strokeWidth = thumbWidth,
-                cap = StrokeCap.Round,
-            )
         }
     }
 }
