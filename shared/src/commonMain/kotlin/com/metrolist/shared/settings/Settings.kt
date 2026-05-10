@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.settings
 
-import androidx.compose.ui.window.WindowPlacement
 import com.russhwolf.settings.Settings as KmpSettings
 
 /**
@@ -196,7 +195,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var homeSectionVisibility by preference("")
 
     // Desktop-specific settings
-    var windowPlacement by preference(WindowPlacement.Maximized)
+    var windowPlacement by preference("Maximized")
     var windowX by preference(100)
     var windowY by preference(100)
     var savedWidth by preference(1200)

@@ -287,7 +287,7 @@ fun WindowScope.App(
 }
 
 private fun saveWindowState(state: WindowState) {
-    Settings.shared.windowPlacement = state.placement
+    Settings.shared.windowPlacement = state.placement.name
 
     if (state.position is WindowPosition.Absolute) {
         Settings.shared.windowX = state.position.x.value.toInt()
@@ -402,7 +402,12 @@ fun main() {
         val finalX = targetScreenBounds?.let { savedX } ?: 100
         val finalY = targetScreenBounds?.let { savedY } ?: 100
 
-        val windowPlacement = Settings.shared.windowPlacement
+        val windowPlacement = when (Settings.shared.windowPlacement) {
+            WindowPlacement.Maximized.name -> WindowPlacement.Maximized
+            WindowPlacement.Floating.name -> WindowPlacement.Floating
+            WindowPlacement.Fullscreen.name -> WindowPlacement.Fullscreen
+            else -> WindowPlacement.Maximized
+        }
 
         val windowState =
             rememberWindowState(
