@@ -125,8 +125,15 @@ val generateProtobufClasses by tasks.registering(Exec::class) {
     inputs.file(protoSourceDir.resolve("listentogether.proto"))
     outputs.dir(outputDir)
 
+    val isMac = System.getProperty("os.name").contains("Mac")
+    val protocPath = if (isMac && file("/opt/homebrew/opt/protobuf/bin/protoc").exists()) {
+        "/opt/homebrew/opt/protobuf/bin/protoc"
+    } else {
+        "protoc"
+    }
+
     commandLine(
-        "protoc",
+        protocPath,
         "--java_out=$outputDir",
         "--proto_path=$protoSourceDir",
         "$protoSourceDir/listentogether.proto",
@@ -157,28 +164,8 @@ val compileProtobufClasses by tasks.registering(JavaCompile::class) {
     }
 }
 
-// Copy compiled proto classes into Kotlin output so they're packaged in the JAR
-val copyProtoClasses by tasks.registering(Copy::class) {
-    dependsOn(compileProtobufClasses)
-    dependsOn("compileKotlinDesktop")
-
-    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
-    val kotlinOutputDir = layout.buildDirectory.dir("classes/kotlin/desktop/main").get().asFile
-
-    from(protoBytecodeDir)
-    into(kotlinOutputDir)
-}
-
 tasks.getByName("compileKotlinDesktop") {
     dependsOn(compileProtobufClasses)
-}
-
-tasks.getByName("desktopJar") {
-    dependsOn(copyProtoClasses)
-}
-
-tasks.getByName("desktopMainClasses") {
-    dependsOn(copyProtoClasses)
 }
 
 val syncExternalResources by tasks.registering(Sync::class) {
@@ -218,6 +205,10 @@ tasks.withType<JavaExec>().configureEach {
         jvmArgs("--add-opens", "java.desktop/sun.lwawt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
     }
+}
+
+compose.resources {
+    packageOfResClass = "com.metrolist.composeApp.generated.resources"
 }
 
 compose.desktop {
