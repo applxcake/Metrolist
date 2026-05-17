@@ -164,6 +164,26 @@ val compileProtobufClasses by tasks.registering(JavaCompile::class) {
     }
 }
 
+// Copy compiled proto classes into Kotlin output so they're packaged in the JAR
+val copyProtoClasses by tasks.registering(Copy::class) {
+    dependsOn(compileProtobufClasses)
+    dependsOn("compileKotlinDesktop")
+
+    val protoBytecodeDir = layout.buildDirectory.dir("generated/proto-bytecode").get().asFile
+    val kotlinOutputDir = layout.buildDirectory.dir("classes/kotlin/desktop/main").get().asFile
+
+    from(protoBytecodeDir)
+    into(kotlinOutputDir)
+}
+
+tasks.getByName("desktopJar") {
+    dependsOn(copyProtoClasses)
+}
+
+tasks.getByName("desktopMainClasses") {
+    dependsOn(copyProtoClasses)
+}
+
 tasks.getByName("compileKotlinDesktop") {
     dependsOn(compileProtobufClasses)
 }
