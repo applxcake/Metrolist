@@ -1501,7 +1501,6 @@ class YouTubeRepository(
 
                         val items = mutableListOf<YTItem>()
 
-                        // Handle flat list items in shelf
                         shelf["contents"]?.jsonArray?.forEach { item ->
                             val itemObj = item.jsonObject
                             parseItem(
@@ -1513,6 +1512,14 @@ class YouTubeRepository(
 
                         if (items.isNotEmpty()) {
                             summaries.add(SearchSummary(title, items))
+                        }
+                    } else {
+                        val renderer = contentObj["musicResponsiveListItemRenderer"]?.jsonObject
+                        if (renderer != null) {
+                            val ytItem = parseItem(renderer)
+                            if (ytItem != null) {
+                                summaries.add(SearchSummary("", listOf(ytItem)))
+                            }
                         }
                     }
                 }
@@ -2538,10 +2545,20 @@ class YouTubeRepository(
                     ?.jsonArray
 
         contents?.forEach { section ->
-            val shelf = section.jsonObject["musicShelfRenderer"]?.jsonObject
-            shelf?.get("contents")?.jsonArray?.forEach { item ->
-                val ytItem = parseItem(item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
-                if (ytItem != null) items.add(ytItem)
+            val sectionObj = section.jsonObject
+            val shelf = sectionObj["musicShelfRenderer"]?.jsonObject
+            if (shelf != null) {
+                shelf["contents"]?.jsonArray?.forEach { item ->
+                    val ytItem = parseItem(item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                    if (ytItem != null) items.add(ytItem)
+                }
+            } else {
+                val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
+                itemSection?.get("contents")?.jsonArray?.forEach { item ->
+                    val itemObj = item.jsonObject
+                    val ytItem = parseItem(itemObj["musicResponsiveListItemRenderer"]?.jsonObject)
+                    if (ytItem != null) items.add(ytItem)
+                }
             }
         }
         return items
