@@ -25,12 +25,6 @@ fun PrivacySettingsScreen(onNavigateBack: () -> Unit) {
                         checked = Settings.shared.pauseListenHistory,
                         onCheckedChange = { Settings.shared.pauseListenHistory = it },
                     ),
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.sync_history_to_youtube),
-                        description = stringResource(R.string.sync_history_to_youtube_desc),
-                        checked = Settings.shared.syncHistoryToYouTube,
-                        onCheckedChange = { Settings.shared.syncHistoryToYouTube = it },
-                    ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.history_duration),
                         description = stringResource(R.string.history_duration_desc),

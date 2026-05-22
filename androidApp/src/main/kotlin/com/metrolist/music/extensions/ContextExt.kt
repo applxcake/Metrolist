@@ -19,7 +19,7 @@ private fun parseCookieString(cookie: String): Map<String, String> =
             if (parts.size == 2) parts[0] to parts[1] else null
         }.toMap()
 
-fun Context.isSyncEnabled(): Boolean = Settings.shared.syncHistoryToYouTube && isUserLoggedIn()
+fun Context.isSyncEnabled(): Boolean = isUserLoggedIn()
 
 fun Context.isUserLoggedIn(): Boolean =
     runBlocking {

@@ -100,32 +100,16 @@ fun FullscreenPlayerView(
         if (playerBackgroundStyle == PlayerBackgroundStyle.GRADIENT ||
             playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
         ) {
-            currentTrack?.thumbnail?.let { url ->
-                if (url.isNotBlank()) {
-                    withContext(Dispatchers.IO) {
-                        try {
-                            val connection = URI(url).toURL().openConnection()
-                            connection.setRequestProperty("User-Agent", "Mozilla/5.0")
-                            val bytes = connection.getInputStream().readAllBytes()
-                            val skiaImage = Image.makeFromEncoded(bytes)
-                            val extractedColors = ThemeColorExtractor().extractGradientColors(skiaImage)
-                            withContext(Dispatchers.Main) {
-                                gradientColors = extractedColors
-                            }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            gradientColors = getGradientColors(seedColor)
-                        }
-                    }
-                }
-            }
+            gradientColors = getGradientColors(seedColor)
         } else {
             gradientColors = emptyList()
         }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize()
+        ) {
             val width = maxWidth
             val height = maxHeight
             val isCompact = width < 600.dp
@@ -158,7 +142,6 @@ fun FullscreenPlayerView(
                         Box(
                             Modifier.fillMaxSize()
                                 .background(Brush.verticalGradient(colorStops = stops))
-                                .background(Color.Black.copy(alpha = 0.2f))
                         )
                     }
                 }
@@ -189,7 +172,6 @@ fun FullscreenPlayerView(
                                         )
                                     )
                                 )
-                                .background(Color.Black.copy(alpha = 0.2f))
                         )
                     }
                 }

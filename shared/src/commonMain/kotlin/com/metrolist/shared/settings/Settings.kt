@@ -99,7 +99,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
     var searchHistory by preference("")
-    var syncHistoryToYouTube by preference(false)
     var historyDuration by preference(30f)
     var ytmSync by preference(true)
     var defaultOpenTab by preference("HOME")

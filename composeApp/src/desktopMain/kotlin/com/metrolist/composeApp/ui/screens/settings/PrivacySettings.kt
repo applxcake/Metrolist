@@ -127,14 +127,6 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
             )
 
-            SettingsToggle(
-                title = "Sync history to YouTube",
-                subtitle = "Send played songs to your YouTube Music history",
-                checked = Settings.shared.syncHistoryToYouTube,
-                onCheckedChange = { Settings.shared.syncHistoryToYouTube = it },
-                colorScheme = colorScheme,
-            )
-
             SettingsActionRow(
                 title = "History save delay",
                 subtitle = "${Settings.shared.historyDuration.toInt()} seconds",

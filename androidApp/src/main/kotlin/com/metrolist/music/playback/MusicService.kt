@@ -11,7 +11,10 @@ import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -100,22 +103,11 @@ class MusicService :
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
 
-    private var playbackHistoryJob: Job? = null
-
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
 
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
-
-    // Playback event tracking
-    private var currentPlaybackSongId: String? = null
-    private var playbackStartTimeMs: Long = 0L
-    private var accumulatedPlayTimeMs: Long = 0L
-    private var isCurrentlyPlaying: Boolean = false
-    private var hasRecordedPlaybackEvent: Boolean = false
-
-    private val HISTORY_RECORD_INTERVAL_MS = 5_000L
 
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
@@ -146,6 +138,9 @@ class MusicService :
         Timber.tag(TAG).d("onCreate service init start")
         player = ExoMusicPlayer()
         player.initialize(this)
+        player.onPlaybackStatsReady = { eventTime, playbackStats ->
+            handlePlaybackStatsReady(eventTime, playbackStats)
+        }
         player.onStreamExpired = { failure ->
             serviceScope.launch {
                 try {
@@ -424,7 +419,6 @@ class MusicService :
 
     override fun onDestroy() {
         super.onDestroy()
-        recordPlaybackEvent()
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
         recommendationPrefetchJob?.cancel()
@@ -669,9 +663,6 @@ class MusicService :
                     mediaItem: MediaItem?,
                     reason: Int,
                 ) {
-                    // Record playback for the previous song before switching
-                    recordPlaybackEvent()
-                    resetPlaybackTracking(mediaItem?.mediaId)
                     triggerQueuePrefetch(reason = "mediaTransition:$reason")
                 }
 
@@ -684,109 +675,49 @@ class MusicService :
                     lastReadyMediaId = mediaId
                     triggerQueuePrefetch(reason = "playbackReady")
                 }
-
-                override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (isPlaying) {
-                        // Playback resumed
-                        if (!isCurrentlyPlaying) {
-                            isCurrentlyPlaying = true
-                            playbackStartTimeMs = SystemClock.elapsedRealtime()
-                            startPlaybackHistoryMonitor()
-                        }
-                    } else {
-                        // Playback paused or stopped
-                        if (isCurrentlyPlaying) {
-                            val elapsed = SystemClock.elapsedRealtime() - playbackStartTimeMs
-                            accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
-                            isCurrentlyPlaying = false
-                            stopPlaybackHistoryMonitor()
-                        }
-                    }
-                }
             },
         )
     }
 
-    private fun resetPlaybackTracking(songId: String?) {
-        currentPlaybackSongId = songId
-        playbackStartTimeMs = 0L
-        accumulatedPlayTimeMs = 0L
-        isCurrentlyPlaying = false
-        hasRecordedPlaybackEvent = false
-        stopPlaybackHistoryMonitor()
-    }
-
-    private fun recordPlaybackEvent() {
-        val songId = currentPlaybackSongId ?: return
-
-        // Add any ongoing playback time
-        var totalPlayTime = accumulatedPlayTimeMs
-        if (isCurrentlyPlaying) {
-            val elapsed = SystemClock.elapsedRealtime() - playbackStartTimeMs
-            totalPlayTime += elapsed.coerceAtLeast(0L)
-        }
-
-        if (totalPlayTime <= 0L) return
-
+    private fun handlePlaybackStatsReady(
+        eventTime: AnalyticsListener.EventTime,
+        playbackStats: PlaybackStats,
+    ) {
+        val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
         val historyDurationMs = Settings.shared.historyDuration.times(1000f)
-        if (totalPlayTime < historyDurationMs) return
 
-        val pauseHistory = Settings.shared.pauseListenHistory
-        if (pauseHistory) return
-
-        val syncToYouTube = Settings.shared.syncHistoryToYouTube
-
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                database.dao().incrementTotalPlayTime(songId, totalPlayTime)
-                database.dao().insert(
-                    Event(
-                        songId = songId,
-                        timestamp = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                        playTime = totalPlayTime,
-                    ),
-                )
-                Timber.tag(TAG).d("Recorded playback event songId=%s playTime=%dms", songId, totalPlayTime)
-            } catch (_: SQLException) {
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to record local playback event for songId=%s", songId)
-            }
-
-            if (syncToYouTube) {
+        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
+            !Settings.shared.pauseListenHistory
+        ) {
+            serviceScope.launch(Dispatchers.IO) {
                 try {
-                    val trackingUrl =
-                        player.currentPlaybackResource?.playbackTrackingUrl
-                            ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
-                    if (!trackingUrl.isNullOrBlank()) {
-                        GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
-                        Timber.tag(TAG).d("Synced playback to YouTube history songId=%s", songId)
-                    } else {
-                        Timber.tag(TAG).w("No playback tracking URL available for songId=%s", songId)
-                    }
-                } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Failed to sync playback to YouTube history songId=%s", songId)
+                    database.dao().incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
+                    database.dao().insert(
+                        Event(
+                            songId = mediaItem.mediaId,
+                            timestamp = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                            playTime = playbackStats.totalPlayTimeMs,
+                        ),
+                    )
+                } catch (_: SQLException) {
                 }
             }
         }
-        hasRecordedPlaybackEvent = true
-    }
 
-    private fun startPlaybackHistoryMonitor() {
-        if (playbackHistoryJob?.isActive == true) return
-        playbackHistoryJob =
-            serviceScope.launch {
-                while (isActive) {
-                    if (isCurrentlyPlaying && !hasRecordedPlaybackEvent) {
-                        recordPlaybackEvent()
+        if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
+            serviceScope.launch(Dispatchers.IO) {
+                val playbackUrl =
+                    player.currentPlaybackResource?.playbackTrackingUrl
+                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(mediaItem.mediaId)
+                playbackUrl?.let {
+                    try {
+                        GlobalYouTubeRepository.instance.registerPlayback(it)
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).e(e, "Failed to register playback to YouTube for songId=%s", mediaItem.mediaId)
                     }
-                    delay(HISTORY_RECORD_INTERVAL_MS)
                 }
             }
-    }
-
-    private fun stopPlaybackHistoryMonitor() {
-        playbackHistoryJob?.cancel()
-        playbackHistoryJob = null
+        }
     }
 
     private fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =

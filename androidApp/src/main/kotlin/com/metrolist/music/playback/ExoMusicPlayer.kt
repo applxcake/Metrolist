@@ -7,13 +7,17 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.analytics.PlaybackStats
+import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.youtube.playback.PlaybackResource
@@ -79,6 +83,8 @@ class ExoMusicPlayer {
 
     private var firstByteLoggedKey: String? = null
     var onStreamExpired: ((failure: StreamFailure) -> Unit)? = null
+    var onPlaybackStatsReady: ((eventTime: AnalyticsListener.EventTime, playbackStats: PlaybackStats) -> Unit)? = null
+    private var playbackStatsListener: PlaybackStatsListener? = null
 
     fun initialize(context: Context) {
         if (exoPlayer != null) return
@@ -296,6 +302,12 @@ class ExoMusicPlayer {
                             }
                         },
                     )
+                    
+                    // Add AnalyticsListener for playback stats
+                    playbackStatsListener = PlaybackStatsListener(false) { eventTime, playbackStats ->
+                        onPlaybackStatsReady?.invoke(eventTime, playbackStats)
+                    }
+                    addAnalyticsListener(playbackStatsListener!!)
                 }
 
         // Start position polling

@@ -1805,7 +1805,6 @@ class YouTubeRepository(
                     ).body<PlayerResponse>()
             response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
         } catch (e: Exception) {
-            YtLogger.e("YouTubeRepository", "Failed to get playback tracking URL for videoId=$videoId", e)
             null
         }
 
@@ -1813,16 +1812,13 @@ class YouTubeRepository(
         playbackTrackingUrl: String,
         playlistId: String? = null,
     ) {
-        try {
-            val playbackUrl = playbackTrackingUrl.replace("https://s.youtube.com", "https://music.youtube.com")
-            innerTube.registerPlayback(
-                YouTubeClient.WEB_REMIX,
-                playbackUrl,
-                generateCpn(),
-                playlistId,
-            )
-        } catch (_: Exception) {
-        }
+        val playbackUrl = playbackTrackingUrl.replace("https://s.youtube.com", "https://music.youtube.com")
+        innerTube.registerPlayback(
+            YouTubeClient.WEB_REMIX,
+            playbackUrl,
+            generateCpn(),
+            playlistId,
+        )
     }
 
     private fun generateCpn(): String {

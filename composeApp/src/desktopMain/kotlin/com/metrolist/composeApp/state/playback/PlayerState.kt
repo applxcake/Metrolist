@@ -87,13 +87,11 @@ import kotlinx.serialization.json.Json
                 if (it) {
                     isCurrentlyPlaying = true
                     playbackStartTimeMs = System.currentTimeMillis()
-                    startYouTubeSyncMonitor()
                 } else {
                     if (isCurrentlyPlaying) {
                         val elapsed = System.currentTimeMillis() - playbackStartTimeMs
                         accumulatedPlayTimeMs += elapsed.coerceAtLeast(0L)
                         isCurrentlyPlaying = false
-                        stopYouTubeSyncMonitor()
                     }
                 }
                 DiscordRpcState.updateDiscordRpc()
@@ -114,9 +112,24 @@ import kotlinx.serialization.json.Json
 
         scope.launch {
             player.currentSong.collectLatest { song ->
+                val previousSongId = currentPlaybackSongId
+                // Calculate play time for previous song before resetting
+                val previousSongPlayTime = if (previousSongId != null) {
+                    var totalPlayTime = accumulatedPlayTimeMs
+                    if (isCurrentlyPlaying) {
+                        val elapsed = System.currentTimeMillis() - playbackStartTimeMs
+                        totalPlayTime += elapsed.coerceAtLeast(0L)
+                    }
+                    totalPlayTime
+                } else null
+
                 currentTrack = song
                 ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
+                    // Sync previous song to YouTube if it was played long enough
+                    if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
+                        syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
+                    }
                     // Reset cached icon then try to resolve it
                     DiscordRpcState.cachedArtistIcon = null
                     val firstArtist = song.artists.firstOrNull()
@@ -189,6 +202,10 @@ import kotlinx.serialization.json.Json
                     refreshHistory()
                     resetPlaybackTracking(song.id)
                 } else {
+                    // Sync previous song when playback stops
+                    if (previousSongId != null && previousSongPlayTime != null) {
+                        syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
+                    }
                     LyricsState.currentLyrics = null
                     LyricsState.currentLyricsProvider = null
                     DiscordRpcState.cachedArtistIcon = null
@@ -304,9 +321,6 @@ import kotlinx.serialization.json.Json
     internal var playbackStartTimeMs: Long = 0L
     internal var accumulatedPlayTimeMs: Long = 0L
     internal var isCurrentlyPlaying: Boolean = false
-    internal var hasSyncedCurrentSongToYouTube: Boolean = false
-    internal var youtubeSyncJob: Job? = null
-    internal val YOUTUBE_SYNC_INTERVAL_MS = 5_000L
 
     // Miniplayer
     var showMiniplayer by Settings.shared::showMiniplayer
@@ -935,52 +949,25 @@ import kotlinx.serialization.json.Json
         playbackStartTimeMs = 0L
         accumulatedPlayTimeMs = 0L
         isCurrentlyPlaying = false
-        hasSyncedCurrentSongToYouTube = false
-        stopYouTubeSyncMonitor()
     }
 
-    fun startYouTubeSyncMonitor() {
-        if (youtubeSyncJob?.isActive == true) return
-        youtubeSyncJob =
-            scope.launch {
-                while (isActive) {
-                    if (isCurrentlyPlaying && !hasSyncedCurrentSongToYouTube) {
-                        trySyncCurrentSongToYouTube()
-                    }
-                    delay(YOUTUBE_SYNC_INTERVAL_MS)
-                }
-            }
-    }
-
-    fun stopYouTubeSyncMonitor() {
-        youtubeSyncJob?.cancel()
-        youtubeSyncJob = null
-    }
-
-    fun trySyncCurrentSongToYouTube() {
-        val songId = currentPlaybackSongId ?: return
+    private fun syncPreviousSongToYouTube(songId: String, playTimeMs: Long) {
         val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
-
-        var totalPlayTime = accumulatedPlayTimeMs
-        if (isCurrentlyPlaying) {
-            val elapsed = System.currentTimeMillis() - playbackStartTimeMs
-            totalPlayTime += elapsed.coerceAtLeast(0L)
-        }
-        if (totalPlayTime < minDurationMs) return
-        if (!Settings.shared.syncHistoryToYouTube) return
+        if (playTimeMs < minDurationMs) return
 
         scope.launch {
             try {
                 val trackingUrl =
-                    player.currentPlaybackResource?.playbackTrackingUrl
-                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
+                    GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(songId)
                 if (!trackingUrl.isNullOrBlank()) {
                     GlobalYouTubeRepository.instance.registerPlayback(trackingUrl)
+                    println("[PlayerState] Synced playback to YouTube for songId=$songId playTime=${playTimeMs}ms")
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                println("[PlayerState] Failed to sync playback to YouTube for songId=$songId: ${e.message}")
+                e.printStackTrace()
             }
         }
-        hasSyncedCurrentSongToYouTube = true
     }
 
     fun clearListenHistory() {
