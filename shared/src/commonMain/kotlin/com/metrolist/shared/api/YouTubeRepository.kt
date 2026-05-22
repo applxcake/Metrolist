@@ -1569,7 +1569,6 @@ class YouTubeRepository(
                         ?.get("contents")
                         ?.jsonArray
 
-            // Try to find the shelf in the response
             val shelf =
                 contents
                     ?.mapNotNull {
@@ -1584,15 +1583,39 @@ class YouTubeRepository(
                                 ?.get("musicShelfRenderer")
                                 ?.jsonObject
                     }?.lastOrNull()
-                    ?: response["continuationContents"]?.jsonObject?.get("musicShelfContinuation")?.jsonObject
 
-            shelf?.get("contents")?.jsonArray?.forEach { item ->
-                val renderer = item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject ?: item.jsonObject
-                parseItem(renderer)?.let { items.add(it) }
+            if (shelf != null) {
+                shelf["contents"]?.jsonArray?.forEach { item ->
+                    val renderer = item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject ?: item.jsonObject
+                    parseItem(renderer)?.let { items.add(it) }
+                }
+            } else {
+                contents?.forEach { section ->
+                    val sectionObj = section.jsonObject
+                    val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
+                    itemSection?.get("contents")?.jsonArray?.forEach { item ->
+                        val itemObj = item.jsonObject
+                        val ytItem = parseItem(itemObj["musicResponsiveListItemRenderer"]?.jsonObject)
+                        if (ytItem != null) items.add(ytItem)
+                    }
+                }
             }
 
             val nextContinuation =
                 shelf
+                    ?.get("continuations")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("nextContinuationData")
+                    ?.jsonObject
+                    ?.get("continuation")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                ?: response["continuationContents"]
+                    ?.jsonObject
+                    ?.get("musicShelfContinuation")
+                    ?.jsonObject
                     ?.get("continuations")
                     ?.jsonArray
                     ?.getOrNull(0)

@@ -20,7 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.settings.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -32,17 +46,18 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.BottomPlayerHeight
@@ -233,6 +248,202 @@ private fun PlayerControls(
         }
         IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
             Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+fun ExpandedControls(
+    isPlaying: Boolean,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val expandedBackInteractionSource = remember { MutableInteractionSource() }
+    val expandedNextInteractionSource = remember { MutableInteractionSource() }
+    val expandedPlayPauseInteractionSource = remember { MutableInteractionSource() }
+
+    val expandedIsBackPressed by expandedBackInteractionSource.collectIsPressedAsState()
+    val expandedIsNextPressed by expandedNextInteractionSource.collectIsPressedAsState()
+    val expandedIsPlayPausePressed by expandedPlayPauseInteractionSource.collectIsPressedAsState()
+
+    val expandedPlayPauseWeight by animateFloatAsState(
+        targetValue =
+            if (expandedIsPlayPausePressed) {
+                2.2f
+            } else if (expandedIsBackPressed ||
+                expandedIsNextPressed
+            ) {
+                1.2f
+            } else {
+                1.8f
+            },
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+    val expandedBackButtonWeight by animateFloatAsState(
+        targetValue =
+            if (expandedIsBackPressed) {
+                0.65f
+            } else if (expandedIsPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+    val expandedNextButtonWeight by animateFloatAsState(
+        targetValue =
+            if (expandedIsNextPressed) {
+                0.65f
+            } else if (expandedIsPlayPausePressed) {
+                0.35f
+            } else {
+                0.45f
+            },
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+
+    Row(
+        modifier = modifier
+            .width(280.dp)
+            .wrapContentWidth(Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        // Previous button - weight animation
+        FilledTonalButton(
+            onClick = onPrevious,
+            shape = RoundedCornerShape(28.dp),
+            interactionSource = expandedBackInteractionSource,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier =
+                Modifier
+                    .height(52.dp)
+                    .weight(expandedBackButtonWeight),
+        ) {
+            Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        // Play/Pause - pill button with weight animation
+        val playButtonShape =
+            if (Settings.shared.useRoundedRectPlayButton) {
+                RoundedCornerShape(16.dp)
+            } else {
+                RoundedCornerShape(28.dp)
+            }
+
+        FilledTonalButton(
+            onClick = onPlayPause,
+            shape = playButtonShape,
+            interactionSource = expandedPlayPauseInteractionSource,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
+            modifier =
+                Modifier
+                    .height(56.dp)
+                    .widthIn(min = 160.dp)
+                    .weight(expandedPlayPauseWeight),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    null,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (isPlaying) "Pause" else "Play",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        // Next button - weight animation
+        FilledTonalButton(
+            onClick = onNext,
+            shape = RoundedCornerShape(28.dp),
+            interactionSource = expandedNextInteractionSource,
+            colors =
+                ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier =
+                Modifier
+                    .height(52.dp)
+                    .weight(expandedNextButtonWeight),
+        ) {
+            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+@Composable
+fun LyricsSelectionActions(
+    isSelectionMode: Boolean,
+    selectedIndices: MutableList<Int>,
+    lyrics: List<LyricsEntry>,
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (isSelectionMode) {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Button(
+                onClick = onDismiss,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.surfaceVariant,
+                        contentColor = colorScheme.onSurfaceVariant,
+                    ),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                Text("Cancel")
+            }
+            Button(
+                onClick = {
+                    val text =
+                        selectedIndices
+                            .sorted()
+                            .mapNotNull { lyrics.getOrNull(it)?.text }
+                            .joinToString("\n")
+                    AppState.copyToClipboard(text)
+                    onDismiss()
+                },
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = colorScheme.primaryContainer,
+                        contentColor = colorScheme.onPrimaryContainer,
+                    ),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                Text("Copy")
+            }
         }
     }
 }

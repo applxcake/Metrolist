@@ -6,7 +6,6 @@ kotlin = "2.3.21"
 compose = "1.11.0-beta03"
 composeMaterial3 = "1.11.0-alpha07"
 appcompat = "1.7.1"
-composeMaterial3Desktop = "1.9.0"
 materialIconsCore = "1.7.8"
 materialIconsExtendedDesktop = "1.7.3"
 nav3Core = "1.1.1"
@@ -60,7 +59,6 @@ material = { module = "org.jetbrains.compose.material:material", version.ref = "
 material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "materialIconsCore" }
 material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsCore" }
 material-icons-extended-desktop = { module = "org.jetbrains.compose.material:material-icons-extended-desktop", version.ref = "materialIconsExtendedDesktop" }
-material3-desktop = { module = "org.jetbrains.compose.material3:material3-desktop", version.ref = "composeMaterial3Desktop" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobufJava" }
 protoc = { module = "com.google.protobuf:protoc", version.ref = "protobufJava" }
 runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }

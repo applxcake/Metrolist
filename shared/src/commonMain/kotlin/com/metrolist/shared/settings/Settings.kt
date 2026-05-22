@@ -61,6 +61,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var isFloatingPlayer by preference(false)
     var persistentSideDrawer by preference(false)
     var slimNavBar by preference(false)
+    var floatingSearch by preference(false)
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
@@ -97,6 +98,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Library & History ---
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
+    var searchHistory by preference("")
     var syncHistoryToYouTube by preference(false)
     var historyDuration by preference(30f)
     var ytmSync by preference(true)

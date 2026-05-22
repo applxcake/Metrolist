@@ -69,10 +69,6 @@ kotlin {
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
                 implementation(libs.material.icons.extended.desktop)
-                implementation(libs.material3.desktop)
-                implementation(libs.ui.desktop)
-                implementation(libs.foundation.desktop)
-                implementation(libs.runtime.desktop)
 
                 implementation(libs.materialKolor)
 

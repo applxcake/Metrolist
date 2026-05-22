@@ -11,8 +11,6 @@ import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AuthState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -154,10 +152,7 @@ fun WindowScope.CustomTitleBar(
     var showAuthDialog by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    val searchWidth by animateDpAsState(
-        targetValue = if (isSearchFocused) 420.dp else 280.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
-    )
+    val searchWidth = 420.dp
 
     WindowDraggableArea {
         val frosted = Settings.shared.useFrostedGlassChrome
@@ -434,9 +429,14 @@ fun WindowScope.CustomTitleBar(
                                         .height(32.dp)
                                         .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
                                         .onFocusChanged {
-                                            isSearchFocused = it.isFocused
-                                            onSearchFocusChange(it.isFocused)
-                                            UiState.isSearchFocused = it.isFocused
+                                            if (Settings.shared.floatingSearch && it.isFocused) {
+                                                UiState.showFloatingSearch = true
+                                                focusManager.clearFocus()
+                                            } else {
+                                                isSearchFocused = it.isFocused
+                                                onSearchFocusChange(it.isFocused)
+                                                UiState.isSearchFocused = it.isFocused
+                                            }
                                         }.onKeyEvent {
                                             if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
                                                 PlayerState.isExpanded = false
@@ -484,7 +484,13 @@ fun WindowScope.CustomTitleBar(
                                             Icon(
                                                 Icons.Default.Close,
                                                 null,
-                                                modifier = Modifier.size(16.dp).clickable { onSearchChange("") },
+                                                modifier = Modifier.size(16.dp).clickable {
+                                                    onSearchChange("")
+                                                    SearchState.searchSummaryPage = null
+                                                    SearchState.searchResultPage = null
+                                                    SearchState.selectedSearchFilter = null
+                                                    SearchState.currentSearchQuery = ""
+                                                },
                                                 tint = colorScheme.onSurfaceVariant,
                                             )
                                         }

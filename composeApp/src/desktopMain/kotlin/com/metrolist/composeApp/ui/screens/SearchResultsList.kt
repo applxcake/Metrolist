@@ -75,44 +75,42 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
                         searchSummary.summaries.forEach { summary ->
-                            item {
-                                NavigationTitle(
-                                    title = summary.title,
-                                    onClick = {
-                                        val filter =
-                                            when (summary.title) {
-                                                "Songs" -> SearchFilter.SONG
-                                                "Videos" -> SearchFilter.VIDEO
-                                                "Albums" -> SearchFilter.ALBUM
-                                                "Artists" -> SearchFilter.ARTIST
-                                                "Community playlists" -> SearchFilter.COMMUNITY_PLAYLIST
-                                                "Featured playlists" -> SearchFilter.FEATURED_PLAYLIST
-                                                else -> null
-                                            }
-                                        if (filter != null) SearchState.updateSearchFilter(filter)
-                                    },
-                                )
+                            if (summary.title.isNotBlank()) {
+                                item {
+                                    NavigationTitle(
+                                        title = summary.title,
+                                        onClick = {
+                                            val filter =
+                                                when (summary.title) {
+                                                    "Songs" -> SearchFilter.SONG
+                                                    "Videos" -> SearchFilter.VIDEO
+                                                    "Albums" -> SearchFilter.ALBUM
+                                                    "Artists" -> SearchFilter.ARTIST
+                                                    "Community playlists" -> SearchFilter.COMMUNITY_PLAYLIST
+                                                    "Featured playlists" -> SearchFilter.FEATURED_PLAYLIST
+                                                    else -> null
+                                                }
+                                            if (filter != null) SearchState.updateSearchFilter(filter)
+                                        },
+                                    )
+                                }
                             }
 
+                            val sectionSongs = summary.items.filterIsInstance<SongItem>()
                             items(summary.items) { item ->
-                                val sectionSongs = summary.items.filterIsInstance<SongItem>()
                                 Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                     YTListItem(item, colorScheme) {
                                         if (item is SongItem) {
                                             PlayerState.playTrack(item, sectionSongs)
-                                        } else if (item is AlbumItem) {
-                                            PlaylistAlbumState.fetchAlbumData(item.id)
-                                        } else if (item is ArtistItem) {
-                                            ArtistState.fetchArtistData(item.id)
-                                        } else if (item is PlaylistItem) {
-                                            PlaylistAlbumState.fetchPlaylistData(item.id)
                                         }
                                     }
                                 }
                             }
 
-                            item {
-                                Spacer(Modifier.height(16.dp))
+                            if (summary.title.isNotBlank()) {
+                                item {
+                                    Spacer(Modifier.height(16.dp))
+                                }
                             }
                         }
                     }
@@ -130,18 +128,12 @@ fun SearchResultsList(colorScheme: ColorScheme) {
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
+                        val sectionSongs = searchResult.items.filterIsInstance<SongItem>()
                         items(searchResult.items) { item ->
-                            val sectionSongs = searchResult.items.filterIsInstance<SongItem>()
                             Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                                 YTListItem(item, colorScheme) {
                                     if (item is SongItem) {
                                         PlayerState.playTrack(item, sectionSongs)
-                                    } else if (item is AlbumItem) {
-                                        PlaylistAlbumState.fetchAlbumData(item.id)
-                                    } else if (item is ArtistItem) {
-                                        ArtistState.fetchArtistData(item.id)
-                                    } else if (item is PlaylistItem) {
-                                        PlaylistAlbumState.fetchPlaylistData(item.id)
                                     }
                                 }
                             }

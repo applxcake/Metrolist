@@ -147,6 +147,14 @@ fun AppearanceSettingsScreen(
                 colorScheme = colorScheme,
                 onClick = { UiState.showLayoutDialog = true },
             )
+
+            SettingsToggle(
+                title = "Floating search",
+                subtitle = "Opens search into a spotlight popup",
+                checked = Settings.shared.floatingSearch,
+                onCheckedChange = { Settings.shared.floatingSearch = it },
+                colorScheme = colorScheme,
+            )
         }
 
         Spacer(Modifier.height(16.dp))

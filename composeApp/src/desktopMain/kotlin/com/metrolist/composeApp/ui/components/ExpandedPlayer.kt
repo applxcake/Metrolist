@@ -80,6 +80,7 @@ import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
+import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -90,6 +91,7 @@ import java.net.URI
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LyricsState
+import com.metrolist.composeApp.utils.formatDuration
 
 @Composable
 fun ExpandedPlayerView(
@@ -136,7 +138,7 @@ fun ExpandedPlayerView(
                         } catch (e: Exception) {
                             e.printStackTrace()
                             // Fallback to seed color based gradient
-                            gradientColors = ThemeColorExtractor().extractGradientColors(seedColor)
+                            gradientColors = getGradientColors(seedColor)
                         }
                     }
                 }
@@ -156,7 +158,10 @@ fun ExpandedPlayerView(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val width = maxWidth
             val height = maxHeight
-            val isWide = width > 900.dp
+            val aspectRatio = width / height
+            val isWide = width > 900.dp || aspectRatio > 1.2f
+            val isUltrawide = aspectRatio > 2.0f
+            val isPortrait = height > width
 
             // Background based on playerBackgroundStyle
             when (playerBackgroundStyle) {
@@ -190,7 +195,7 @@ fun ExpandedPlayerView(
                             if (gradientColors.isNotEmpty()) {
                                 gradientColors
                             } else {
-                                ThemeColorExtractor().extractGradientColors(seedColor)
+                                getGradientColors(seedColor)
                             }
                         }
 
@@ -225,7 +230,7 @@ fun ExpandedPlayerView(
                             if (gradientColors.isNotEmpty()) {
                                 gradientColors
                             } else {
-                                ThemeColorExtractor().extractGradientColors(seedColor)
+                                getGradientColors(seedColor)
                             }
                         }
 
@@ -272,13 +277,14 @@ fun ExpandedPlayerView(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 32.dp, vertical = 24.dp),
+                            .padding(horizontal = if (isUltrawide) width * 0.1f else 32.dp, vertical = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(
                         modifier =
                             Modifier
-                                .weight(1f) // Takes 50% of screen
+                                .weight(if (isUltrawide) 0.8f else 1f)
                                 .fillMaxHeight(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -286,7 +292,7 @@ fun ExpandedPlayerView(
                         Box(
                             modifier =
                                 Modifier
-                                    .fillMaxWidth(0.8f)
+                                    .fillMaxWidth(if (isUltrawide) 0.7f else 0.8f)
                                     .aspectRatio(1f),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -406,162 +412,38 @@ fun ExpandedPlayerView(
 
                         Spacer(Modifier.height(24.dp))
 
-                        // Main Controls - pill buttons with weight animation (matching non-expanded player)
-                        val expandedBackInteractionSource = remember { MutableInteractionSource() }
-                        val expandedNextInteractionSource = remember { MutableInteractionSource() }
-                        val expandedPlayPauseInteractionSource = remember { MutableInteractionSource() }
-
-                        val expandedIsBackPressed by expandedBackInteractionSource.collectIsPressedAsState()
-                        val expandedIsNextPressed by expandedNextInteractionSource.collectIsPressedAsState()
-                        val expandedIsPlayPausePressed by expandedPlayPauseInteractionSource.collectIsPressedAsState()
-
-                        val expandedPlayPauseWeight by animateFloatAsState(
-                            targetValue =
-                                if (expandedIsPlayPausePressed) {
-                                    2.2f
-                                } else if (expandedIsBackPressed ||
-                                    expandedIsNextPressed
-                                ) {
-                                    1.2f
-                                } else {
-                                    1.8f
-                                },
-                            animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                        // Main Controls - pill buttons with weight animation
+                        ExpandedControls(
+                            isPlaying = isPlaying,
+                            onPrevious = { PlayerState.skipPrevious() },
+                            onPlayPause = { PlayerState.togglePlay() },
+                            onNext = { PlayerState.skipNext() },
                         )
-                        val expandedBackButtonWeight by animateFloatAsState(
-                            targetValue =
-                                if (expandedIsBackPressed) {
-                                    0.65f
-                                } else if (expandedIsPlayPausePressed) {
-                                    0.35f
-                                } else {
-                                    0.45f
-                                },
-                            animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                        )
-                        val expandedNextButtonWeight by animateFloatAsState(
-                            targetValue =
-                                if (expandedIsNextPressed) {
-                                    0.65f
-                                } else if (expandedIsPlayPausePressed) {
-                                    0.35f
-                                } else {
-                                    0.45f
-                                },
-                            animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                        )
-
-                        Row(
-                            modifier =
-                                Modifier
-                                    .width(280.dp)
-                                    .wrapContentWidth(Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            // Previous button - weight animation
-                            FilledTonalButton(
-                                onClick = { PlayerState.skipPrevious() },
-                                shape = RoundedCornerShape(28.dp),
-                                interactionSource = expandedBackInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                                modifier =
-                                    Modifier
-                                        .height(52.dp)
-                                        .weight(expandedBackButtonWeight),
-                            ) {
-                                Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
-                            }
-
-                            Spacer(Modifier.width(8.dp))
-
-                            // Play/Pause - pill button with weight animation
-                            val playButtonShape =
-                                if (Settings.shared.useRoundedRectPlayButton) {
-                                    RoundedCornerShape(16.dp)
-                                } else {
-                                    RoundedCornerShape(28.dp)
-                                }
-
-                            FilledTonalButton(
-                                onClick = { PlayerState.togglePlay() },
-                                shape = playButtonShape,
-                                interactionSource = expandedPlayPauseInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
-                                modifier =
-                                    Modifier
-                                        .height(56.dp)
-                                        .widthIn(min = 160.dp)
-                                        .weight(expandedPlayPauseWeight),
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                        null,
-                                        modifier = Modifier.size(28.dp),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        if (isPlaying) "Pause" else "Play",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.width(8.dp))
-
-                            // Next button - weight animation
-                            FilledTonalButton(
-                                onClick = { PlayerState.skipNext() },
-                                shape = RoundedCornerShape(28.dp),
-                                interactionSource = expandedNextInteractionSource,
-                                colors =
-                                    ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                                modifier =
-                                    Modifier
-                                        .height(52.dp)
-                                        .weight(expandedNextButtonWeight),
-                            ) {
-                                Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
-                            }
-                        }
                     }
 
                     Box(
                         modifier =
                             Modifier
-                                .weight(1f)
+                                .weight(if (isUltrawide) 1.2f else 1f)
                                 .fillMaxHeight()
                                 .background(Color.Transparent),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        val lyricsRaw = LyricsState.currentLyrics ?: ""
-                        val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                        val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
-                        val colorScheme = MaterialTheme.colorScheme
-                        var isSelectionMode by remember { mutableStateOf(false) }
-                        val selectedIndices = remember { mutableStateListOf<Int>() }
-                        val textSize = Settings.shared.lyricsTextSize * 1.5f
+                        Box(
+                            modifier =
+                                Modifier
+                                    .widthIn(max = 640.dp)
+                                    .fillMaxHeight(),
+                        ) {
+                            val lyricsRaw = LyricsState.currentLyrics ?: ""
+                            val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+                            val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                            val colorScheme = MaterialTheme.colorScheme
+                            var isSelectionMode by remember { mutableStateOf(false) }
+                            val selectedIndices = remember { mutableStateListOf<Int>() }
+                            val textSize = Settings.shared.lyricsTextSize * 1.5f
 
-                        LyricsView(
+                            LyricsView(
                             lyrics = lyrics,
                             provider = LyricsState.currentLyricsProvider,
                             currentPosition = playerPos,
@@ -595,52 +477,18 @@ fun ExpandedPlayerView(
                             )
                         }
 
-                        if (isSelectionMode) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 32.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Button(
-                                    onClick = {
-                                        isSelectionMode = false
-                                        selectedIndices.clear()
-                                    },
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor = colorScheme.surfaceVariant,
-                                            contentColor = colorScheme.onSurfaceVariant,
-                                        ),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
-                                    Text("Cancel")
-                                }
-                                Button(
-                                    onClick = {
-                                        val text =
-                                            selectedIndices
-                                                .sorted()
-                                                .mapNotNull { lyrics.getOrNull(it)?.text }
-                                                .joinToString("\n")
-                                        AppState.copyToClipboard(text)
-                                        isSelectionMode = false
-                                        selectedIndices.clear()
-                                    },
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor = colorScheme.primaryContainer,
-                                            contentColor = colorScheme.onPrimaryContainer,
-                                        ),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
-                                    Text("Copy")
-                                }
-                            }
-                        }
+                        LyricsSelectionActions(
+                            isSelectionMode = isSelectionMode,
+                            selectedIndices = selectedIndices,
+                            lyrics = lyrics,
+                            colorScheme = colorScheme,
+                            onDismiss = {
+                                isSelectionMode = false
+                                selectedIndices.clear()
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)
+                        )
+                    }
                     }
                 }
             } else {
@@ -649,7 +497,7 @@ fun ExpandedPlayerView(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .padding(horizontal = 24.dp, vertical = if (isPortrait) 48.dp else 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // Close button (top)
@@ -672,9 +520,9 @@ fun ExpandedPlayerView(
                     Box(
                         modifier =
                             Modifier
-                                .weight(1f)
+                                .weight(if (isPortrait) 1.2f else 1f)
                                 .aspectRatio(1f)
-                                .fillMaxWidth(0.8f),
+                                .fillMaxWidth(if (isPortrait) 0.9f else 0.7f),
                         contentAlignment = Alignment.Center,
                     ) {
                         AsyncImage(
@@ -829,52 +677,17 @@ fun ExpandedPlayerView(
                             },
                         )
 
-                        if (isSelectionMode) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = 32.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Button(
-                                    onClick = {
-                                        isSelectionMode = false
-                                        selectedIndices.clear()
-                                    },
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor = colorScheme.surfaceVariant,
-                                            contentColor = colorScheme.onSurfaceVariant,
-                                        ),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
-                                    Text("Cancel")
-                                }
-                                Button(
-                                    onClick = {
-                                        val text =
-                                            selectedIndices
-                                                .sorted()
-                                                .mapNotNull { lyrics.getOrNull(it)?.text }
-                                                .joinToString("\n")
-                                        AppState.copyToClipboard(text)
-                                        isSelectionMode = false
-                                        selectedIndices.clear()
-                                    },
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor = colorScheme.primaryContainer,
-                                            contentColor = colorScheme.onPrimaryContainer,
-                                        ),
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
-                                    Text("Copy")
-                                }
-                            }
-                        }
+                        LyricsSelectionActions(
+                            isSelectionMode = isSelectionMode,
+                            selectedIndices = selectedIndices,
+                            lyrics = lyrics,
+                            colorScheme = colorScheme,
+                            onDismiss = {
+                                isSelectionMode = false
+                                selectedIndices.clear()
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)
+                        )
                     }
                 }
             }

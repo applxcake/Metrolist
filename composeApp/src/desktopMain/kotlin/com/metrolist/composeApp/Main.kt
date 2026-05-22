@@ -14,8 +14,14 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.AppState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -69,7 +75,7 @@ import com.metrolist.composeApp.state.AuthCallbacks
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.model.HomePageData
 
-import com.metrolist.composeApp.ui.components.ExpandedPlayerView
+import com.metrolist.composeApp.ui.components.FullscreenPlayerView
 import com.metrolist.composeApp.ui.components.MiniplayerWindow
 import com.metrolist.composeApp.ui.layouts.ComfortableLayout
 import com.metrolist.composeApp.ui.layouts.DynamicLayout
@@ -92,6 +98,7 @@ import java.awt.event.WindowEvent
 import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as AwtKeyEvent
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -108,6 +115,7 @@ fun WindowScope.App(
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
+        LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
         LaunchedEffect(colorScheme) {
             try {
                 val bg = colorScheme.background.toArgb()
@@ -158,6 +166,10 @@ fun WindowScope.App(
                             if (event.type == KeyEventType.KeyDown) {
                                 if ((event.isCtrlPressed || event.isMetaPressed) && event.isShiftPressed && event.key == Key.L) {
                                     UiState.showLogViewer = true
+                                    true
+                                } else
+                                if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.K) {
+                                    UiState.showFloatingSearch = !UiState.showFloatingSearch
                                     true
                                 } else
                                 if (UiState.isSearchFocused) {
@@ -259,7 +271,7 @@ fun WindowScope.App(
 
                     if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            ExpandedPlayerView(
+                            FullscreenPlayerView(
                                 onMinimize = {
                                     println("DEBUG: Minimize button clicked")
                                     onMinimize()
@@ -282,6 +294,18 @@ fun WindowScope.App(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = UiState.showFloatingSearch,
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                scaleIn(initialScale = 1.05f, animationSpec = tween(280, easing = FastOutSlowInEasing)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f, animationSpec = tween(120)),
+        ) {
+            FloatingSearchOverlay(
+                colorScheme = colorScheme,
+                onDismiss = { UiState.showFloatingSearch = false },
+            )
         }
     }
 }

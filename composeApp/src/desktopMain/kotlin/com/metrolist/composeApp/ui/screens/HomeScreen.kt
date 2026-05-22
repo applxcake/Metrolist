@@ -15,17 +15,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.carousel.CarouselState
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
@@ -105,7 +105,8 @@ private fun CarouselSection(
     index: Int,
 ) {
     val scope = rememberCoroutineScope()
-    val carouselState = remember(section.items.size) { CarouselState(0, 0f) { section.items.size } }
+    val listState = rememberLazyListState()
+
     NavigationTitleWithCarousel(
         title = section.title,
         onClick =
@@ -114,25 +115,26 @@ private fun CarouselSection(
             } else {
                 null
             },
-        onPrevious = { scope.launch { carouselState.animateScrollToItem(carouselState.currentItem - 1) } },
-        onNext = { scope.launch { carouselState.animateScrollToItem(carouselState.currentItem + 1) } },
+        onPrevious = { scope.launch { listState.animateScrollToItem(listState.firstVisibleItemIndex - 1) } },
+        onNext = { scope.launch { listState.animateScrollToItem(listState.firstVisibleItemIndex + 1) } },
     )
 
-    HorizontalMultiBrowseCarousel(
-        state = carouselState,
-        preferredItemWidth = 160.dp,
-        itemSpacing = 8.dp,
+    LazyRow(
+        state = listState,
         modifier = Modifier.fillMaxWidth().height(228.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 32.dp),
-    ) { innerIndex ->
-        YTGridItem(
-            item = section.items[innerIndex],
-            colorScheme = colorScheme,
-            modifier = Modifier.maskClip(RoundedCornerShape(12.dp)).fillMaxSize(),
-            imageShape = RoundedCornerShape(12.dp),
-        ) {
-            if (section.items[innerIndex] is SongItem) {
-                PlayerState.playTrack(section.items[innerIndex] as SongItem, sectionSongs.ifEmpty { null })
+    ) {
+        itemsIndexed(section.items) { innerIndex, item ->
+            YTGridItem(
+                item = item,
+                colorScheme = colorScheme,
+                modifier = Modifier.width(160.dp).clip(RoundedCornerShape(12.dp)),
+                imageShape = RoundedCornerShape(12.dp),
+            ) {
+                if (item is SongItem) {
+                    PlayerState.playTrack(item, sectionSongs.ifEmpty { null })
+                }
             }
         }
     }

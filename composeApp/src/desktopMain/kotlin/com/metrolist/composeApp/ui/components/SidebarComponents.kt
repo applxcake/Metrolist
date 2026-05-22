@@ -11,6 +11,7 @@ import com.metrolist.composeApp.state.ArtistState
 import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.settings.Settings
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -226,8 +227,13 @@ private fun SidebarSearchField(
                             Modifier
                                 .fillMaxSize()
                                 .onFocusChanged {
-                                    onSearchFocusChange(it.isFocused)
-                                    UiState.isSearchFocused = it.isFocused
+                                    if (Settings.shared.floatingSearch && it.isFocused) {
+                                        UiState.showFloatingSearch = true
+                                        focusManager.clearFocus()
+                                    } else {
+                                        onSearchFocusChange(it.isFocused)
+                                        UiState.isSearchFocused = it.isFocused
+                                    }
                                 },
                         singleLine = true,
                         cursorBrush = SolidColor(colorScheme.primary),
