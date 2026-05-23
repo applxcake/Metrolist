@@ -22,11 +22,14 @@ data class SpeedDialItem(
     val secondaryId: String? = null,
     val title: String,
     val subtitle: String? = null,
+    val subtitleIds: String? = null,
     val thumbnailUrl: String? = null,
     val type: String, // "SONG", "ALBUM", "ARTIST", "PLAYLIST", "LOCAL_PLAYLIST"
     val explicit: Boolean = false,
     val index: Int = 0,
     val createDate: Long = Clock.System.now().toEpochMilliseconds(),
+    val albumId: String? = null,
+    val albumName: String? = null,
 ) {
     fun toYTItem(): YTItem =
         when (type) {
@@ -35,8 +38,12 @@ data class SpeedDialItem(
                     id = id,
                     title = title,
                     thumbnail = thumbnailUrl,
-                    artists = subtitle?.split(", ")?.map { ArtistTiny(id = null, name = it) } ?: emptyList(),
-                    album = null,
+                    artists = subtitle?.split(", ")?.mapIndexed { idx, name ->
+                        ArtistTiny(id = subtitleIds?.split(", ")?.getOrNull(idx), name = name)
+                    } ?: emptyList(),
+                    album = if (albumId != null && albumName != null) {
+                        com.metrolist.shared.model.AlbumTiny(id = albumId, name = albumName)
+                    } else null,
                     isExplicit = explicit,
                 )
             }
@@ -46,7 +53,9 @@ data class SpeedDialItem(
                     id = id,
                     title = title,
                     thumbnail = thumbnailUrl,
-                    artists = subtitle?.split(", ")?.map { ArtistTiny(id = null, name = it) } ?: emptyList(),
+                    artists = subtitle?.split(", ")?.mapIndexed { idx, name ->
+                        ArtistTiny(id = subtitleIds?.split(", ")?.getOrNull(idx), name = name)
+                    } ?: emptyList(),
                     playlistId = secondaryId,
                     isExplicit = explicit,
                 )
@@ -82,9 +91,12 @@ data class SpeedDialItem(
                         id = item.id,
                         title = item.title,
                         subtitle = item.artists.joinToString(", ") { it.name },
+                        subtitleIds = item.artists.joinToString(", ") { it.id ?: "" },
                         thumbnailUrl = item.thumbnail,
                         type = "SONG",
                         explicit = item.isExplicit,
+                        albumId = item.album?.id,
+                        albumName = item.album?.name,
                     )
                 }
 
@@ -94,6 +106,7 @@ data class SpeedDialItem(
                         secondaryId = item.playlistId,
                         title = item.title,
                         subtitle = item.artists.joinToString(", ") { it.name },
+                        subtitleIds = item.artists.joinToString(", ") { it.id ?: "" },
                         thumbnailUrl = item.thumbnail,
                         type = "ALBUM",
                         explicit = item.isExplicit,

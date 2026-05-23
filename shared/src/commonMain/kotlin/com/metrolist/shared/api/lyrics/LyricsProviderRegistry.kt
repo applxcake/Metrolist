@@ -1,51 +1,48 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.model.LyricsProvider
+
 /**
  * Registry for managing lyrics providers.
  * Maps provider names to their implementations and provides
  * utilities for serialization/deserialization of provider order.
+ *
+ * Persisted [lyricsProviderOrder] stores **user-configurable** providers only (canonical enum [LyricsProvider.name]).
+ * [LyricsProvider.alwaysLastFallbacks] are stripped from stored order and not shown in settings.
+ * [LyricsProvider.YOUTUBE] is not user-configurable; it is tried after enabled user sources, then
+ * [LyricsProvider.afterUserLyricsFallbacks] applies (see [LyricsProvider.preferredProvidersForFetch]).
  */
 object LyricsProviderRegistry {
     fun getProviderNames(): List<String> =
-        listOf(
-            "BetterLyrics",
-            "SimpMusic",
-            "LrcLib",
-            "KuGou",
-            "LyricsPlus",
-            "YouTubeSubtitle",
-            "YouTube",
-        )
+        LyricsProvider.entries.filter { it != LyricsProvider.AUTO }.map { it.name }
+
+    fun userConfigurableProviderNames(): List<String> =
+        LyricsProvider.userConfigurable.map { it.name }
 
     fun deserializeProviderOrder(orderString: String): List<String> {
         if (orderString.isBlank()) {
             return getDefaultProviderOrder()
         }
-        val providerNames = getProviderNames()
-        return orderString.split(",").map { it.trim() }.filter { it in providerNames }
+        val names = userConfigurableProviderNames().toSet()
+        return orderString.split(",").map { it.trim() }.filter { it in names }
     }
 
     fun serializeProviderOrder(providers: List<String>): String {
-        val providerNames = getProviderNames()
-        return providers.filter { it in providerNames }.joinToString(",")
+        val names = userConfigurableProviderNames().toSet()
+        return providers.filter { it in names }.joinToString(",")
     }
 
     fun getDefaultProviderOrder(): List<String> =
-        listOf(
-            "BetterLyrics",
-            "SimpMusic",
-            "LrcLib",
-            "KuGou",
-            "LyricsPlus",
-            "YouTubeSubtitle",
-            "YouTube",
-        )
+        LyricsProvider.userConfigurable.map { it.name }
 
     /**
-     * Get ordered providers from enum list.
+     * Order shown in lyrics settings: user CSV normalized, then any missing user-configurable names appended.
      */
-    fun getOrderedProviders(providerNames: List<String>): List<String> {
-        val validNames = getProviderNames()
-        return providerNames.filter { it in validNames }
+    fun normalizedProviderOrder(orderCsv: String): List<String> {
+        val parsed = LyricsProvider.parseUserOrderFromStoredCsv(orderCsv).map { it.name }
+        val names = userConfigurableProviderNames().toSet()
+        return parsed.filter { it in names } +
+            userConfigurableProviderNames().filter { it !in parsed.toSet() }
     }
+
 }

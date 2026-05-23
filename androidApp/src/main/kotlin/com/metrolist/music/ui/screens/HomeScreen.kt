@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.metrolist.android.HomeViewModel
 import com.metrolist.android.auth.AuthManager
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
@@ -208,6 +209,7 @@ fun HomeScreen(
             )
         },
     ) { padding ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = {
@@ -223,7 +225,7 @@ fun HomeScreen(
                 state = listState,
                 contentPadding =
                     PaddingValues(
-                        bottom = padding.calculateBottomPadding() + NavigationBarHeight,
+                        bottom = padding.calculateBottomPadding() + NavigationBarHeight + miniPlayerInset,
                     ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier =

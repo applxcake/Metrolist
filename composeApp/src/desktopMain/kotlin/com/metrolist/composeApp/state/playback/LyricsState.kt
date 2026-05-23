@@ -23,41 +23,35 @@ object LyricsState {
     var isLyricsLoading by mutableStateOf(false)
     var currentLyricsProvider by mutableStateOf<String?>(null)
 
-    // Lyrics provider preferences — ordered list with per-provider enable/disable
-    private val defaultLyricsOrder =
-        listOf(
-            LyricsProvider.LYRICSPLUS,
-            LyricsProvider.BETTERLYRICS,
-            LyricsProvider.SIMPMUSIC,
-            LyricsProvider.LRCLIB,
-            LyricsProvider.KUGOU,
-            LyricsProvider.YOUTUBESUBTITLE,
-            LyricsProvider.YOUTUBE,
-        )
+    private val defaultLyricsOrder = LyricsProvider.userConfigurable
 
     var lyricsProviderOrder by mutableStateOf(
-        Settings.shared.lyricsProviderOrder
-            .split(",")
-            .mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
-            .filter { it != LyricsProvider.AUTO }
-            .takeIf { it.isNotEmpty() }
+        LyricsProvider.parseUserOrderFromStoredCsv(Settings.shared.lyricsProviderOrder).takeIf { it.isNotEmpty() }
             ?: defaultLyricsOrder,
     )
 
     var lyricsEnabledProviders by mutableStateOf(
         Settings.shared.lyricsEnabledProviders
             .split(",")
-            .mapNotNull { provider: String -> runCatching { LyricsProvider.valueOf(provider.trim()) }.getOrNull() }
+            .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+            .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
             .toSet(),
     )
 
-    fun fetchLyrics(song: SongItem) {
+    fun fetchLyrics(
+        song: SongItem,
+        skipCache: Boolean = false,
+    ) {
         currentLyrics = null
         currentLyricsProvider = null
         isLyricsLoading = true
         AppState.scope.launch {
             try {
-                val orderedEnabled = lyricsProviderOrder.filter { it in lyricsEnabledProviders }
+                val preferred =
+                    LyricsProvider.preferredProvidersForFetch(
+                        lyricsProviderOrder,
+                        lyricsEnabledProviders,
+                    )
                 val result =
                     lyricsRepository.getLyrics(
                         videoId = song.id,
@@ -65,7 +59,8 @@ object LyricsState {
                         artist = song.artists.joinToString { it.name },
                         duration = (song.duration ?: 0) * 1000,
                         album = song.album?.name,
-                        preferredProviders = orderedEnabled,
+                        preferredProviders = preferred,
+                        skipCache = skipCache,
                     )
 
                 if (PlayerState.currentTrack?.id != song.id) return@launch
@@ -86,7 +81,7 @@ object LyricsState {
 
     fun updateLyricsProviderOrder(order: List<LyricsProvider>) {
         lyricsProviderOrder = order
-        Settings.shared.lyricsProviderOrder = order.joinToString(",") { it.toString() }
+        Settings.shared.lyricsProviderOrder = order.joinToString(",") { it.name }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
@@ -94,14 +89,16 @@ object LyricsState {
         provider: LyricsProvider,
         enabled: Boolean,
     ) {
+        if (provider !in LyricsProvider.userConfigurable) return
         lyricsEnabledProviders = if (enabled) lyricsEnabledProviders + provider else lyricsEnabledProviders - provider
-        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.toString() }
+        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.name }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 
     fun updateLyricsEnabledProviders(providers: List<LyricsProvider>) {
-        lyricsEnabledProviders = providers.toSet()
-        Settings.shared.lyricsEnabledProviders = providers.joinToString(",") { it.toString() }
+        lyricsEnabledProviders =
+            providers.filter { it in LyricsProvider.userConfigurable }.toSet()
+        Settings.shared.lyricsEnabledProviders = lyricsEnabledProviders.joinToString(",") { it.name }
         PlayerState.currentTrack?.let { fetchLyrics(it) }
     }
 }

@@ -72,7 +72,7 @@ import com.metrolist.shared.settings.Settings
 
 @Composable
 fun MiniplayerWindow() {
-    if (!PlayerState.showMiniplayer) return
+    if (!PlayerState.showMiniplayer || UiState.showSettings) return
 
     val isFocusMode = PlayerState.miniplayerFocusMode
     val windowSize = if (isFocusMode) DpSize(300.dp, 300.dp) else DpSize(380.dp, 120.dp)

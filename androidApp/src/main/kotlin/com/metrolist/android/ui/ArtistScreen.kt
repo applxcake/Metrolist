@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.components.ErrorBox
@@ -96,6 +97,7 @@ fun ArtistScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = {
@@ -110,7 +112,7 @@ fun ArtistScreen(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(bottom = paddingValues.calculateBottomPadding())
+                        .padding(bottom = paddingValues.calculateBottomPadding() + miniPlayerInset)
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
             ) {
                 when {

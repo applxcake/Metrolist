@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import java.text.BreakIterator
 import kotlin.math.PI
 import kotlin.math.cos
@@ -66,8 +67,8 @@ fun InlineLyricsLine(
     val isBackground = entry.isBackground
     val colorScheme = MaterialTheme.colorScheme
 
-    val lyricsTextSize = 36f
-    val lyricsLineSpacing = 1.3f
+    val lyricsTextSize = Settings.shared.lyricsTextSize
+    val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
     val fontSizeSp = if (isBackground) (lyricsTextSize * 0.7f).sp else lyricsTextSize.sp
     val lineHeightSp =

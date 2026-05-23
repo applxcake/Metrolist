@@ -92,8 +92,15 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lyricsTextSize by preference(24f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsClickToSeek by preference(true)
-    var lyricsProviderOrder by preference("LYRICSPLUS,BETTERLYRICS,SIMPMUSIC,LRCLIB,KUGOU,YOUTUBESUBTITLE,YOUTUBE")
-    var lyricsEnabledProviders by preference("LYRICSPLUS,BETTERLYRICS,SIMPMUSIC,LRCLIB,KUGOU,YOUTUBESUBTITLE,YOUTUBE")
+    /** LEFT, CENTER, or RIGHT */
+    var lyricsTextPosition by preference("CENTER")
+    var lyricsAutoScroll by preference(true)
+    var lyricsProviderOrder by preference("LYRICSPLUS,BETTERLYRICS,LRCLIB,KUGOU")
+    var lyricsEnabledProviders by preference("LYRICSPLUS,BETTERLYRICS,LRCLIB,KUGOU")
+    /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
+    var respectAgentPositioning by preference(true)
+    /** When true, status bars are hidden while lyrics fullscreen is active in the player. */
+    var lyricsHideStatusBarInFullscreen by preference(false)
 
     // --- Library & History ---
     var pauseListenHistory by preference(false)
@@ -183,7 +190,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var innerTubeCookie by preference("")
     var queueEditLock by preference(true)
     var isQueueLocked by preference(false)
-    var respectAgentPositioning by preference(true)
     var showIntervalIndicator by preference(true)
     var simpMusicMigrationDone by preference(false)
 
@@ -248,6 +254,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     }
 
     companion object {
-        val shared = Settings(KmpSettings())
+        val shared by lazy { Settings(defaultKmpSettings()) }
     }
 }

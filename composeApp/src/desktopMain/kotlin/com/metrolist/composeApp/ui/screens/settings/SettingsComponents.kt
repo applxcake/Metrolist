@@ -69,8 +69,8 @@ import com.metrolist.composeApp.state.LanguageCodeToName
 import com.metrolist.composeApp.state.LyricsState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.model.LyricsProvider
+import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun SettingsToggleWithIcon(
@@ -325,8 +325,6 @@ fun LyricsProviderPriorityDialog(
     onDismiss: () -> Unit,
     colorScheme: ColorScheme,
 ) {
-    val listState = rememberLazyListState()
-
     var localOrder by remember { mutableStateOf<List<LyricsProvider>>(LyricsState.lyricsProviderOrder) }
 
     AlertDialog(
@@ -358,47 +356,40 @@ fun LyricsProviderPriorityDialog(
                     modifier = Modifier.padding(bottom = 16.dp),
                 )
 
-                val reorderableState =
-                    rememberReorderableLazyListState(listState) { from, to ->
+                ReorderableColumn(
+                    list = localOrder,
+                    onSettle = { fromIndex, toIndex ->
                         val newMutableList = localOrder.toMutableList()
-                        val item = newMutableList.removeAt(from.index)
-                        newMutableList.add(to.index, item)
+                        val item = newMutableList.removeAt(fromIndex)
+                        newMutableList.add(toIndex, item)
                         localOrder = newMutableList
-                    }
-
-                LazyColumn(
-                    state = listState,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(300.dp),
+                    },
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(localOrder, key = { it.toString() }) { provider ->
-                        ReorderableItem(reorderableState, key = provider.toString()) { isDragging ->
-                            val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                shadowElevation = elevation,
-                                color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
+                ) { _, provider, isDragging ->
+                    ReorderableItem {
+                        val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp, tween(200))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            shadowElevation = elevation,
+                            color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        Icons.Default.DragIndicator,
-                                        contentDescription = "Drag to reorder",
-                                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(20.dp).draggableHandle(),
-                                    )
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(
-                                        lyricsProviderLabel(provider),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+                                Icon(
+                                    Icons.Default.DragIndicator,
+                                    contentDescription = "Drag to reorder",
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(20.dp).draggableHandle(),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    lyricsProviderLabel(provider),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }

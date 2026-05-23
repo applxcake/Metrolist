@@ -2,6 +2,8 @@ package com.metrolist.music
 
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.shared.db.MusicDatabase
 
@@ -9,6 +11,12 @@ import com.metrolist.shared.db.MusicDatabase
  * CompositionLocal for PlayerConnection
  */
 val LocalPlayerConnection: ProvidableCompositionLocal<PlayerConnection?> = compositionLocalOf { null }
+
+/**
+ * Extra space to reserve at the bottom of scrollable content when the floating mini player is visible
+ * (it is drawn above the navigation host and does not affect [androidx.compose.material3.Scaffold] padding).
+ */
+val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
 
 /**
  * CompositionLocal for Database

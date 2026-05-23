@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.metrolist.android.auth.AuthManager
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.viewmodels.AccountViewModel
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -95,12 +96,19 @@ fun AccountScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    top = 16.dp,
+                    end = 16.dp,
+                    bottom = 16.dp + miniPlayerInset,
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (isLoggedIn) {

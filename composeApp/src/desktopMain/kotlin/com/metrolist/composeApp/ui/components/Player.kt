@@ -265,59 +265,103 @@ fun LyricsDrawer(
             color = colorScheme.surfaceContainer,
             tonalElevation = 2.dp,
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Lyrics",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    IconButton(
-                        onClick = { UiState.showLyricsDrawer = false },
-                        modifier = Modifier.size(32.dp),
+                Column(modifier = Modifier.fillMaxSize()) {
+                    var showLyricsMenu by remember { mutableStateOf(false) }
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close",
-                            modifier = Modifier.size(20.dp),
-                            tint = colorScheme.onSurfaceVariant,
+                        Text(
+                            "Lyrics",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                    val lyricsRaw = LyricsState.currentLyrics ?: ""
-                    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-                    val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
-                    var isSelectionMode by remember { mutableStateOf(false) }
-                    val selectedIndices = remember { mutableStateListOf<Int>() }
-
-                    LyricsView(
-                        lyrics = lyrics,
-                        provider = LyricsState.currentLyricsProvider,
-                        currentPosition = playerPos,
-                        onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-                        isLoading = LyricsState.isLyricsLoading,
-                        textSize = Settings.shared.lyricsTextSize,
-                        isSelectionMode = isSelectionMode,
-                        selectedIndices = selectedIndices.toSet(),
-                        onToggleSelection = { idx ->
-                            if (selectedIndices.contains(idx)) {
-                                selectedIndices.remove(idx)
-                                if (selectedIndices.isEmpty()) isSelectionMode = false
-                            } else {
-                                selectedIndices.add(idx)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Box {
+                                IconButton(
+                                    onClick = { showLyricsMenu = !showLyricsMenu },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = "Lyrics menu",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (showLyricsMenu) {
+                                    LyricsActionsMenuCard(
+                                        colorScheme = colorScheme,
+                                        onDismiss = { showLyricsMenu = false },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 40.dp),
+                                    )
+                                }
                             }
-                        },
-                    )
-                }
+                            IconButton(
+                                onClick = {
+                                    showLyricsMenu = false
+                                    UiState.showLyricsDrawer = false
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        val lyricsRaw = LyricsState.currentLyrics ?: ""
+                        val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+                        val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                        var isSelectionMode by remember { mutableStateOf(false) }
+                        val selectedIndices = remember { mutableStateListOf<Int>() }
+
+                        LyricsView(
+                            lyrics = lyrics,
+                            provider = LyricsState.currentLyricsProvider,
+                            currentPosition = playerPos,
+                            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                            isLoading = LyricsState.isLyricsLoading,
+                            textSize = Settings.shared.lyricsTextSize,
+                            isSelectionMode = isSelectionMode,
+                            selectedIndices = selectedIndices.toSet(),
+                            onToggleSelection = { idx ->
+                                if (selectedIndices.contains(idx)) {
+                                    selectedIndices.remove(idx)
+                                    if (selectedIndices.isEmpty()) isSelectionMode = false
+                                } else {
+                                    selectedIndices.add(idx)
+                                }
+                            },
+                        )
+                        if (showLyricsMenu) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) { showLyricsMenu = false },
+                            )
+                        }
+                    }
             }
         }
     }

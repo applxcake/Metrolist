@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import coil3.imageLoader
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
 import com.metrolist.music.ui.utils.formatFileSize
@@ -135,12 +136,13 @@ fun SettingsScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {

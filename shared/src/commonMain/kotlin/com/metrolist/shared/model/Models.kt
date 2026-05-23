@@ -207,7 +207,81 @@ fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
         }
     }
 
-enum class LyricsProvider { AUTO, BETTERLYRICS, SIMPMUSIC, LRCLIB, KUGOU, YOUTUBESUBTITLE, LYRICSPLUS, YOUTUBE }
+enum class LyricsProvider {
+    AUTO,
+    BETTERLYRICS,
+    SIMPMUSIC,
+    LRCLIB,
+    KUGOU,
+    YOUTUBESUBTITLE,
+    LYRICSPLUS,
+    YOUTUBE,
+    ;
+
+    companion object {
+        /** Strips these from persisted user order; they are not shown in lyrics source settings. */
+        val alwaysLastFallbacks: List<LyricsProvider> = listOf(SIMPMUSIC, YOUTUBESUBTITLE)
+
+        /** Shown in lyrics source settings (reorder / enable). [YOUTUBE] is automatic after these. */
+        val userConfigurable: List<LyricsProvider> =
+            entries.filter { it != AUTO && it != YOUTUBE && it !in alwaysLastFallbacks }
+
+        /**
+         * After all user-enabled sources are tried: YouTube Music lyrics, then YouTube subtitles,
+         * then SimpMusic. Not user-toggleable.
+         */
+        val afterUserLyricsFallbacks: List<LyricsProvider> = listOf(YOUTUBE, YOUTUBESUBTITLE, SIMPMUSIC)
+
+        /**
+         * Resolves a token from persisted settings (canonical [name] or legacy CSV labels).
+         */
+        fun parseTokenFromSettings(token: String): LyricsProvider? {
+            val t = token.trim()
+            if (t.isEmpty()) return null
+            entries.find { it.name == t }?.let { return it }
+            return when (t) {
+                "BetterLyrics" -> BETTERLYRICS
+                "LyricsPlus" -> LYRICSPLUS
+                "LrcLib" -> LRCLIB
+                "KuGou" -> KUGOU
+                "SimpMusic" -> SIMPMUSIC
+                "YouTubeSubtitle" -> YOUTUBESUBTITLE
+                "YouTube Music", "YouTube" -> YOUTUBE
+                else -> null
+            }
+        }
+
+        /**
+         * User-configurable order from stored CSV, stripping fixed fallbacks and deduplicating
+         * while preserving order. Appends any missing user-configurable entries in default order.
+         */
+        fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
+            val parsed =
+                csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
+            val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }
+            val seen = LinkedHashSet<LyricsProvider>()
+            for (p in withoutFallbacks) {
+                if (p in userConfigurable) seen.add(p)
+            }
+            val ordered = seen.toMutableList()
+            for (p in userConfigurable) {
+                if (p !in ordered) ordered.add(p)
+            }
+            return ordered
+        }
+
+        fun preferredProvidersForFetch(
+            userOrder: List<LyricsProvider>,
+            enabled: Set<LyricsProvider>,
+        ): List<LyricsProvider> {
+            val userEnabled = userOrder.filter { it in enabled }
+            if (userEnabled.isEmpty()) {
+                return afterUserLyricsFallbacks
+            }
+            return userEnabled + afterUserLyricsFallbacks
+        }
+    }
+}
 
 enum class ArtistSource { YOUTUBE, ITUNES, LASTFM, CUSTOM }
 

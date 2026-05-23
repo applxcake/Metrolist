@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.ui.component.ChipsRow
 import com.metrolist.music.viewmodels.HistoryViewModel
 import org.koin.androidx.compose.koinViewModel
@@ -105,6 +106,7 @@ fun HistoryScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Column(
             modifier =
                 Modifier
@@ -194,7 +196,13 @@ fun HistoryScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding =
+                        PaddingValues(
+                            start = 16.dp,
+                            top = 16.dp,
+                            end = 16.dp,
+                            bottom = 16.dp + miniPlayerInset,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(filteredHistory) { historyItem ->

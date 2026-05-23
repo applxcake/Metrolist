@@ -11,6 +11,152 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+val MIGRATION_38_39 =
+    object : Migration(38, 39) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("PRAGMA foreign_keys = OFF")
+            try {
+                // 1. Handle speed_dial table: standalone uses `speed_dial_item` without `index`.
+                //    KMP already renamed it to `speed_dial` and added `index` in 36→37.
+                val hasOldTable =
+                    db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
+                        .use { it.moveToFirst() }
+                if (hasOldTable) {
+                    // Rename standalone table to KMP name and add missing `index` column
+                    db.execSQL("ALTER TABLE speed_dial_item RENAME TO speed_dial")
+                    var hasIndex = false
+                    db.query("PRAGMA table_info(speed_dial)").use { c ->
+                        val nameIdx = c.getColumnIndexOrThrow("name")
+                        while (c.moveToNext()) {
+                            if (c.getString(nameIdx) == "index") {
+                                hasIndex = true
+                                break
+                            }
+                        }
+                    }
+                    if (!hasIndex) {
+                        db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
+                    }
+                } else {
+                    // KMP user: table already `speed_dial`; just ensure `index` is present
+                    var hasIndex = false
+                    db.query("PRAGMA table_info(speed_dial)").use { c ->
+                        val nameIdx = c.getColumnIndexOrThrow("name")
+                        while (c.moveToNext()) {
+                            if (c.getString(nameIdx) == "index") {
+                                hasIndex = true
+                                break
+                            }
+                        }
+                    }
+                    if (!hasIndex) {
+                        db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
+                    }
+                }
+
+                // Helper to read a column's default value literal
+                fun columnDefaultIs(
+                    table: String,
+                    column: String,
+                    expected: String,
+                ): Boolean {
+                    return db.query("PRAGMA table_info($table)")
+                        .use { c ->
+                            val nameIdx = c.getColumnIndexOrThrow("name")
+                            val dfltIdx = c.getColumnIndexOrThrow("dflt_value")
+                            var match = false
+                            while (c.moveToNext()) {
+                                if (c.getString(nameIdx) == column) {
+                                    match = c.getString(dfltIdx) == expected
+                                    break
+                                }
+                            }
+                            match
+                        }
+                }
+
+                // 2. Fix `song` table: standalone used `DEFAULT 0` for some booleans.
+                //    KMP's 36→37 migration already recreated them with `DEFAULT false`.
+                if (!columnDefaultIs("song", "explicit", "false")) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE song_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            title TEXT NOT NULL,
+                            duration INTEGER NOT NULL,
+                            thumbnailUrl TEXT,
+                            albumId TEXT,
+                            albumName TEXT,
+                            explicit INTEGER NOT NULL DEFAULT false,
+                            year INTEGER,
+                            date INTEGER,
+                            dateModified INTEGER,
+                            liked INTEGER NOT NULL,
+                            likedDate INTEGER,
+                            totalPlayTime INTEGER NOT NULL,
+                            inLibrary INTEGER,
+                            dateDownload INTEGER,
+                            isLocal INTEGER NOT NULL DEFAULT false,
+                            libraryAddToken TEXT,
+                            libraryRemoveToken TEXT,
+                            lyricsOffset INTEGER NOT NULL DEFAULT 0,
+                            romanizeLyrics INTEGER NOT NULL DEFAULT true,
+                            isDownloaded INTEGER NOT NULL DEFAULT false,
+                            isUploaded INTEGER NOT NULL DEFAULT false,
+                            isVideo INTEGER NOT NULL DEFAULT false,
+                            isEpisode INTEGER NOT NULL DEFAULT false,
+                            playbackPosition INTEGER DEFAULT NULL,
+                            uploadEntityId TEXT DEFAULT NULL,
+                            isCached INTEGER NOT NULL DEFAULT false
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("INSERT INTO song_new SELECT * FROM song")
+                    db.execSQL("DROP TABLE song")
+                    db.execSQL("ALTER TABLE song_new RENAME TO song")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_song_albumId ON song(albumId)")
+                }
+
+                // 3. Fix `album` table: same boolean default issue.
+                if (!columnDefaultIs("album", "explicit", "false")) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE album_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            playlistId TEXT,
+                            title TEXT NOT NULL,
+                            year INTEGER,
+                            thumbnailUrl TEXT,
+                            themeColor INTEGER,
+                            songCount INTEGER NOT NULL,
+                            duration INTEGER NOT NULL,
+                            explicit INTEGER NOT NULL DEFAULT false,
+                            lastUpdateTime INTEGER NOT NULL,
+                            bookmarkedAt INTEGER,
+                            likedDate INTEGER,
+                            inLibrary INTEGER,
+                            isLocal INTEGER NOT NULL DEFAULT false,
+                            isUploaded INTEGER NOT NULL DEFAULT false
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("INSERT INTO album_new SELECT * FROM album")
+                    db.execSQL("DROP TABLE album")
+                    db.execSQL("ALTER TABLE album_new RENAME TO album")
+                }
+            } finally {
+                db.execSQL("PRAGMA foreign_keys = ON")
+            }
+        }
+    }
+
+val MIGRATION_37_38 =
+    object : Migration(37, 38) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // No schema changes between 37 and 38; version bump only
+        }
+    }
+
 val MIGRATION_36_37 =
     object : Migration(36, 37) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -152,5 +298,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
         .databaseBuilder<MusicDatabase>(
             context = appContext,
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
 }

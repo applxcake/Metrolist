@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.SongItem
@@ -137,6 +138,7 @@ fun AlbumScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when {
                 isLoading -> {
@@ -159,7 +161,13 @@ fun AlbumScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding =
+                            PaddingValues(
+                                start = 16.dp,
+                                top = 16.dp,
+                                end = 16.dp,
+                                bottom = 16.dp + miniPlayerInset,
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // Header

@@ -739,7 +739,17 @@ object LyricsUtils {
         return primaryIndex
     }
 
-    fun assignLineAlignments(lyrics: List<LyricsEntry>): Map<Int, TextAlign> {
+    fun assignLineAlignments(
+        lyrics: List<LyricsEntry>,
+        respectAgentPositioning: Boolean = true,
+        lyricsTextPosition: String = "CENTER",
+    ): Map<Int, TextAlign> {
+        val base =
+            when (lyricsTextPosition.uppercase()) {
+                "LEFT" -> TextAlign.Start
+                "RIGHT" -> TextAlign.End
+                else -> TextAlign.Center
+            }
         val assignments = mutableMapOf<Int, TextAlign>()
         var currentSideIsLeft = true
         var lastPersonSingerId: String? = null
@@ -748,7 +758,7 @@ object LyricsUtils {
 
         lyrics.forEachIndexed { index, line ->
             val singerId = line.agent
-            var textAlign = TextAlign.Start // Default
+            var textAlign = base
 
             if (singerId != null) {
                 val type =
@@ -760,6 +770,8 @@ object LyricsUtils {
 
                 if (type == "group" || line.isBackground) {
                     textAlign = TextAlign.Center
+                } else if (!respectAgentPositioning) {
+                    textAlign = base
                 } else {
                     if (lastPersonSingerId == null) {
                         currentSideIsLeft = type != "other"
@@ -780,8 +792,8 @@ object LyricsUtils {
             assignments[index] = textAlign
         }
 
-        // Flip logic: if >= 85% are on the right, flip start/end
-        if (totalCount > 0 && (rightCount.toFloat() / totalCount) >= 0.85f) {
+        // Flip logic: if >= 85% are on the right, flip start/end (agent-relative layout only)
+        if (respectAgentPositioning && totalCount > 0 && (rightCount.toFloat() / totalCount) >= 0.85f) {
             assignments.keys.forEach { idx ->
                 assignments[idx] =
                     when (assignments[idx]) {

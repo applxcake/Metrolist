@@ -5,6 +5,7 @@
 
 package com.metrolist.music.ui.player
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -66,6 +67,8 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -79,9 +82,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +103,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
+import com.metrolist.music.R
 import com.metrolist.music.constants.QueuePeekHeight
 import com.metrolist.music.ui.component.BottomSheet
 import com.metrolist.music.ui.component.BottomSheetState
@@ -144,8 +150,7 @@ fun PlayerScreen(
     var showSleepTimer by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
-    var isLyricsVisible by remember { mutableStateOf(false) }
-    var isLyricsExpanded by remember { mutableStateOf(false) }
+    var showLyricsOverflowMenu by remember { mutableStateOf(false) }
 
     BackHandler {
         onClose()
@@ -183,8 +188,8 @@ fun PlayerScreen(
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(currentSong?.id, isLyricsVisible) {
-        if (isLyricsVisible && currentSong != null) {
+    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
+        if (uiState.isLyricsVisible && currentSong != null) {
             if (lastFetchedSongId != currentSong.id) {
                 lastFetchedSongId = currentSong.id
                 viewModel.loadLyrics(
@@ -290,7 +295,7 @@ fun PlayerScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
-                        targetState = isLyricsVisible,
+                        targetState = uiState.isLyricsVisible,
                         transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "lyricsToggle",
                     ) { showLyrics ->
@@ -336,7 +341,7 @@ fun PlayerScreen(
                     ) {
                         // Always show album art next to title if lyrics are visible
                         AnimatedVisibility(
-                            visible = isLyricsVisible && currentSong?.thumbnail != null,
+                            visible = uiState.isLyricsVisible && currentSong?.thumbnail != null,
                             enter = fadeIn() + expandHorizontally(),
                             exit = fadeOut() + shrinkHorizontally(),
                         ) {
@@ -381,10 +386,10 @@ fun PlayerScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (isLyricsVisible) {
+                        if (uiState.isLyricsVisible) {
                             // Expand/Collapse Button
                             FilledIconButton(
-                                onClick = { isLyricsExpanded = !isLyricsExpanded },
+                                onClick = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
                                 shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
@@ -394,27 +399,52 @@ fun PlayerScreen(
                                 modifier = Modifier.size(42.dp),
                             ) {
                                 Icon(
-                                    if (isLyricsExpanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                    if (uiState.isLyricsExpanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                                     contentDescription = "Expand",
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
                             // More Lyrics Options Button
-                            FilledIconButton(
-                                onClick = { /* TODO: Implement options in next iteration */ },
-                                shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
-                                colors =
-                                    IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    ),
-                                modifier = Modifier.size(42.dp),
-                            ) {
-                                Icon(
-                                    Icons.Rounded.MoreVert,
-                                    contentDescription = "More options",
-                                    modifier = Modifier.size(24.dp),
-                                )
+                            Box {
+                                FilledIconButton(
+                                    onClick = { showLyricsOverflowMenu = true },
+                                    shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                    colors =
+                                        IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                    modifier = Modifier.size(42.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MoreVert,
+                                        contentDescription = "More options",
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showLyricsOverflowMenu,
+                                    onDismissRequest = { showLyricsOverflowMenu = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.refetch)) },
+                                        onClick = {
+                                            showLyricsOverflowMenu = false
+                                            currentSong?.let { song ->
+                                                viewModel.loadLyrics(
+                                                    songId = song.id,
+                                                    title = song.title,
+                                                    artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                                    duration = song.duration,
+                                                    album = song.album,
+                                                    providerOrder = Settings.shared.lyricsProviderOrder,
+                                                    enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                                    skipCache = true,
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         } else {
                             // Original Share/Like buttons
@@ -492,8 +522,9 @@ fun PlayerScreen(
                     )
                 }
 
+                val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
                 AnimatedVisibility(
-                    visible = !isLyricsExpanded,
+                    visible = controlsVisible,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut(),
                 ) {
@@ -516,14 +547,14 @@ fun PlayerScreen(
                 }
 
                 // Spacer for queue sheet collapsed content
-                AnimatedVisibility(visible = !isLyricsExpanded) {
+                AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
                     Spacer(modifier = Modifier.height(QueuePeekHeight))
                 }
             }
 
             // Nested Queue BottomSheet
             AnimatedVisibility(
-                visible = !isLyricsExpanded,
+                visible = !uiState.isLyricsExpanded,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
             ) {
@@ -550,8 +581,8 @@ fun PlayerScreen(
                             navigationBarBottomPadding = navigationBarBottomPadding,
                             onOpenQueue = { queueSheetState.expandSoft() },
                             onShowPlayerMenu = { showPlayerMenu = true },
-                            isLyricsVisible = isLyricsVisible,
-                            onIsLyricsVisibleChange = { visible -> isLyricsVisible = visible },
+                            isLyricsVisible = uiState.isLyricsVisible,
+                            onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                         )
                     },
                 ) {

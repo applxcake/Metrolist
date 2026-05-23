@@ -105,6 +105,7 @@ fun ExpandedPlayerView(
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
     var showPlayerMenu by remember { mutableStateOf(false) }
+    var showLyricsMenu by remember { mutableStateOf(false) }
 
     // Gradient colors state
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
@@ -462,8 +463,46 @@ fun ExpandedPlayerView(
                             },
                         )
 
-                        // Close button
-                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)) {
+                        if (showLyricsMenu) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) { showLyricsMenu = false },
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.align(Alignment.TopEnd).padding(32.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box {
+                                IconButton(
+                                    onClick = { showLyricsMenu = !showLyricsMenu },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = "Lyrics menu",
+                                        tint = Color.White.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                if (showLyricsMenu) {
+                                    LyricsActionsMenuCard(
+                                        colorScheme = colorScheme,
+                                        onDismiss = { showLyricsMenu = false },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 44.dp),
+                                    )
+                                }
+                            }
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
@@ -471,7 +510,10 @@ fun ExpandedPlayerView(
                                     Modifier
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable { PlayerState.isExpanded = false }
+                                        .clickable {
+                                            showLyricsMenu = false
+                                            PlayerState.isExpanded = false
+                                        }
                                         .padding(4.dp),
                                 tint = Color.White.copy(alpha = 0.7f),
                             )
@@ -677,23 +719,95 @@ fun ExpandedPlayerView(
                             },
                         )
 
-                        LyricsSelectionActions(
-                            isSelectionMode = isSelectionMode,
-                            selectedIndices = selectedIndices,
-                            lyrics = lyrics,
-                            colorScheme = colorScheme,
-                            onDismiss = {
-                                isSelectionMode = false
-                                selectedIndices.clear()
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp)
-                        )
+                        if (showLyricsMenu) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .clickable(
+                                            indication = null,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                        ) { showLyricsMenu = false },
+                            )
+                        }
+
+                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                            Box {
+                                IconButton(
+                                    onClick = { showLyricsMenu = !showLyricsMenu },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = "Lyrics menu",
+                                        tint = Color.White.copy(alpha = 0.6f),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                if (showLyricsMenu) {
+                                    LyricsActionsMenuCard(
+                                        colorScheme = colorScheme,
+                                        onDismiss = { showLyricsMenu = false },
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 44.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (isSelectionMode) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .padding(bottom = 32.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = {
+                                        isSelectionMode = false
+                                        selectedIndices.clear()
+                                    },
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.surfaceVariant,
+                                            contentColor = colorScheme.onSurfaceVariant,
+                                        ),
+                                    shape = RoundedCornerShape(16.dp),
+                                ) {
+                                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                                    Text("Cancel")
+                                }
+                                Button(
+                                    onClick = {
+                                        val text =
+                                            selectedIndices
+                                                .sorted()
+                                                .mapNotNull { lyrics.getOrNull(it)?.text }
+                                                .joinToString("\n")
+                                        AppState.copyToClipboard(text)
+                                        isSelectionMode = false
+                                        selectedIndices.clear()
+                                    },
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor = colorScheme.primaryContainer,
+                                            contentColor = colorScheme.onPrimaryContainer,
+                                        ),
+                                    shape = RoundedCornerShape(16.dp),
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                                    Text("Copy")
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Player Menu Panel for expanded view
         if (showPlayerMenu) {
             PlayerMenuPanel(
                 colorScheme = MaterialTheme.colorScheme,

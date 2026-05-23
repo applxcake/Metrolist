@@ -6,6 +6,20 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import java.io.File
 
+val MIGRATION_38_39 =
+    object : Migration(38, 39) {
+        override fun migrate(connection: SQLiteConnection) {
+            // Desktop uses a separate database file; no legacy standalone data to migrate
+        }
+    }
+
+val MIGRATION_37_38 =
+    object : Migration(37, 38) {
+        override fun migrate(connection: SQLiteConnection) {
+            // No schema changes between 37 and 38; version bump only
+        }
+    }
+
 val MIGRATION_36_37 =
     object : Migration(36, 37) {
         override fun migrate(connection: SQLiteConnection) {
@@ -19,5 +33,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     return Room
         .databaseBuilder<MusicDatabase>(
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
 }

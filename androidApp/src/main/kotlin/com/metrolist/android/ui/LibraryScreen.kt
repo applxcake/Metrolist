@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.constants.NavigationBarHeight
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,6 +34,7 @@ fun LibraryScreen() {
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Column(
             modifier =
                 Modifier
@@ -40,7 +42,7 @@ fun LibraryScreen() {
                     .padding(
                         PaddingValues(
                             top = paddingValues.calculateTopPadding(),
-                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight,
+                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight + miniPlayerInset,
                         ),
                     ).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

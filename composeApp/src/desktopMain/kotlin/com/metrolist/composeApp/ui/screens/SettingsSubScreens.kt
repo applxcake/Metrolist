@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -57,8 +55,8 @@ import com.metrolist.composeApp.ui.screens.settings.IntegrationsSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.shared.model.LyricsProvider
+import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun ThemeColorGrid(colorScheme: ColorScheme) {
@@ -160,27 +158,27 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
 
 @Composable
 fun LyricsProviderList(colorScheme: ColorScheme) {
-    val lazyListState = rememberLazyListState()
-    val reorderableLazyListState =
-        rememberReorderableLazyListState(lazyListState) { from, to ->
-            val currentOrder = LyricsState.lyricsProviderOrder
-            val newOrder = mutableListOf<LyricsProvider>()
-            newOrder.addAll(currentOrder)
-            val item = newOrder.removeAt(from.index)
-            newOrder.add(to.index, item)
+    val order = LyricsState.lyricsProviderOrder
+    ReorderableColumn(
+        list = order,
+        onSettle = { from, to ->
+            val newOrder = order.toMutableList().apply { add(to, removeAt(from)) }
             LyricsState.updateLyricsProviderOrder(newOrder)
-        }
-
-    LazyColumn(
-        state = lazyListState,
-        modifier = Modifier.height(300.dp),
-    ) {
-        items(LyricsState.lyricsProviderOrder, { provider: LyricsProvider -> provider.toString() }) { provider: LyricsProvider ->
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) { _, provider, isDragging ->
+        ReorderableItem {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = colorScheme.surface,
+                        containerColor =
+                            if (isDragging) {
+                                colorScheme.surfaceContainerHigh
+                            } else {
+                                colorScheme.surface
+                            },
                     ),
             ) {
                 Row(
@@ -194,53 +192,51 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                         Icons.Filled.DragIndicator,
                         contentDescription = "Drag to reorder",
                         tint = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(20.dp).draggableHandle(),
                     )
 
-                        Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(12.dp))
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                provider.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurface,
-                            )
-                            Text(
-                                when (provider) {
-                                    LyricsProvider.LRCLIB -> "LRCLib (recommended)"
-                                    LyricsProvider.BETTERLYRICS -> "BetterLyrics"
-                                    LyricsProvider.SIMPMUSIC -> "SimpMusic"
-                                    LyricsProvider.KUGOU -> "KuGou"
-                                    LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
-                                    LyricsProvider.LYRICSPLUS -> "LyricsPlus"
-                                    LyricsProvider.YOUTUBE -> "YouTube"
-                                    LyricsProvider.AUTO -> "Auto (detect best)"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        Switch(
-                            checked = provider in LyricsState.lyricsEnabledProviders,
-                            onCheckedChange = { enabled ->
-                                LyricsState.toggleLyricsProvider(provider, enabled)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            provider.toString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurface,
+                        )
+                        Text(
+                            when (provider) {
+                                LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+                                LyricsProvider.LRCLIB -> "LRCLib"
+                                LyricsProvider.KUGOU -> "KuGou"
+                                LyricsProvider.LYRICSPLUS -> "LyricsPlus"
+                                LyricsProvider.YOUTUBE -> "YouTube"
+                                LyricsProvider.SIMPMUSIC -> "SimpMusic"
+                                LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
+                                LyricsProvider.AUTO -> "Auto (detect best)"
                             },
-                            colors =
-                                SwitchDefaults.colors(
-                                    checkedThumbColor = colorScheme.primary,
-                                    checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f),
-                                    uncheckedThumbColor = colorScheme.outline,
-                                    uncheckedTrackColor = colorScheme.surfaceVariant,
-                                ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colorScheme.onSurfaceVariant,
                         )
                     }
+
+                    Switch(
+                        checked = provider in LyricsState.lyricsEnabledProviders,
+                        onCheckedChange = { enabled ->
+                            LyricsState.toggleLyricsProvider(provider, enabled)
+                        },
+                        colors =
+                            SwitchDefaults.colors(
+                                checkedThumbColor = colorScheme.primary,
+                                checkedTrackColor = colorScheme.primary.copy(alpha = 0.3f),
+                                uncheckedThumbColor = colorScheme.outline,
+                                uncheckedTrackColor = colorScheme.surfaceVariant,
+                            ),
+                    )
                 }
             }
         }
     }
-
-
+}
 @Composable
 fun AppearanceSettingsWrapper(colorScheme: ColorScheme) {
     AppearanceSettingsScreen(colorScheme)

@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.Navigator
 import com.metrolist.android.ui.Screen
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.component.InteractiveAlbumItem
@@ -121,6 +122,8 @@ fun SearchScreen(
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
 
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -135,7 +138,7 @@ fun SearchScreen(
                     .padding(
                         PaddingValues(
                             top = paddingValues.calculateTopPadding(),
-                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight,
+                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight + miniPlayerInset,
                         ),
                     ),
         ) {

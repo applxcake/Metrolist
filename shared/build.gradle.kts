@@ -68,6 +68,7 @@ kotlin {
         }
         val androidMain by getting {
             dependencies {
+                implementation(libs.multiplatform.settings.coroutines)
                 api(libs.room.runtime)
                 implementation(libs.appcompat)
                 implementation(libs.activity)
@@ -125,7 +126,6 @@ val generateBuildConfig by tasks.registering {
             .filter { it.isNotEmpty() }
             .orElse(providers.environmentVariable("LASTFM_SECRET").filter { it.isNotEmpty() })
             .orElse(localProperties.getProperty("LASTFM_SECRET").orEmpty())
-
     inputs.property("lastFmKey", lastFmKeyProvider)
     inputs.property("lastFmSecret", lastFmSecretProvider)
     outputs.dir(outputDir)

@@ -19,10 +19,11 @@ import com.metrolist.music.playback.PlayerConnection
 import com.metrolist.music.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.music.ui.theme.extractGradientColors
-import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -204,6 +205,14 @@ class PlayerViewModel(
         _uiState.value = _uiState.value.copy(isLiked = !currentIsLiked)
     }
 
+    fun setLyricsExpanded(expanded: Boolean) {
+        _uiState.value = _uiState.value.copy(isLyricsExpanded = expanded)
+    }
+
+    fun setLyricsVisible(visible: Boolean) {
+        _uiState.value = _uiState.value.copy(isLyricsVisible = visible)
+    }
+
     fun shareSong() {
         // TODO: Implement share functionality
         _uiState.value.currentSong ?: return
@@ -244,22 +253,25 @@ class PlayerViewModel(
         artist: String,
         duration: Long,
         album: String? = null,
-        providerOrder: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
-        enabledProviders: String = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder()),
+        providerOrder: String = Settings.shared.lyricsProviderOrder,
+        enabledProviders: String = Settings.shared.lyricsEnabledProviders,
+        skipCache: Boolean = false,
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
-            val order =
-                LyricsProviderRegistry
-                    .deserializeProviderOrder(providerOrder)
-            val enabled = enabledProviders.split(",").toSet()
+            val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
 
-            val providers =
-                order.filter { it in enabled }.mapNotNull { name ->
-                    com.metrolist.shared.model.LyricsProvider.entries
-                        .find { it.name.equals(name, ignoreCase = true) }
-                }
+            val enabledParsed =
+                enabledProviders
+                    .split(",")
+                    .map { it.trim() }
+                    .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+                    .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
+                    .toSet()
+
+            val preferredProviders =
+                LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)
 
             val result =
                 lyricsRepository.getLyrics(
@@ -268,7 +280,8 @@ class PlayerViewModel(
                     artist = artist,
                     duration = duration,
                     album = album,
-                    preferredProviders = providers.ifEmpty { listOf(com.metrolist.shared.model.LyricsProvider.YOUTUBE) },
+                    preferredProviders = preferredProviders,
+                    skipCache = skipCache,
                 )
 
             if (_uiState.value.currentSong?.id != songId) return@launch
@@ -312,6 +325,8 @@ class PlayerViewModel(
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
         val currentLyricLine: Int = 0,
+        val isLyricsVisible: Boolean = false,
+        val isLyricsExpanded: Boolean = false,
         val dominantColor: Color = Color(0xFF4ECDC4),
         val gradientColors: List<Color> = emptyList(),
         val isLiked: Boolean = false,

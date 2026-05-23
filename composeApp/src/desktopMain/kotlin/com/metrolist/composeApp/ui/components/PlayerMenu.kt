@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,6 +58,32 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.LibraryState
+import com.metrolist.composeApp.state.LyricsState
+
+@Composable
+fun LyricsActionsMenuCard(
+    colorScheme: ColorScheme,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.width(280.dp),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            MenuActionRow(
+                icon = Icons.Outlined.Refresh,
+                title = "Refetch",
+                subtitle = "Reload lyrics from your configured sources",
+                colorScheme = colorScheme,
+            ) {
+                PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
+                onDismiss()
+            }
+        }
+    }
+}
 
 @Composable
 fun PlayerMenuPanel(

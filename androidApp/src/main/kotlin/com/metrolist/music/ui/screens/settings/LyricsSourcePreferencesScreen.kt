@@ -1,0 +1,170 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.music.ui.screens.settings
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.metrolist.music.R
+import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
+import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.Settings
+import sh.calvin.reorderable.ReorderableColumn
+import sh.calvin.reorderable.ReorderableItem
+
+private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
+    val p = LyricsProvider.parseTokenFromSettings(canonicalName) ?: return canonicalName
+    return when (p) {
+        LyricsProvider.LYRICSPLUS -> "LyricsPlus"
+        LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+        LyricsProvider.LRCLIB -> "LrcLib"
+        LyricsProvider.KUGOU -> "KuGou"
+        else -> p.name
+    }
+}
+
+@Composable
+fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
+    val orderKey = Settings.shared.lyricsProviderOrder
+    val enabledKey = Settings.shared.lyricsEnabledProviders
+
+    var providerOrder by remember { mutableStateOf(LyricsProviderRegistry.normalizedProviderOrder(orderKey)) }
+    var enabledProviders by remember {
+        mutableStateOf(
+            enabledKey
+                .split(",")
+                .map { it.trim() }
+                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+                .filter { it in LyricsProvider.userConfigurable }
+                .map { it.name }
+                .filter { it.isNotBlank() }
+                .toSet(),
+        )
+    }
+
+    LaunchedEffect(orderKey, enabledKey) {
+        providerOrder = LyricsProviderRegistry.normalizedProviderOrder(orderKey)
+        enabledProviders =
+            enabledKey
+                .split(",")
+                .map { it.trim() }
+                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+                .filter { it in LyricsProvider.userConfigurable }
+                .map { it.name }
+                .filter { it.isNotBlank() }
+                .toSet()
+    }
+
+    SettingsSubScreen(
+        title = stringResource(R.string.lyrics_source_preference),
+        onNavigateBack = onNavigateBack,
+    ) {
+        SettingsSubScreenGroup(
+            description = stringResource(R.string.lyrics_upstream_providers_desc),
+        ) {
+            ReorderableColumn(
+                list = providerOrder,
+                onSettle = { fromIndex, toIndex ->
+                    providerOrder =
+                        providerOrder.toMutableList().apply {
+                            add(toIndex, removeAt(fromIndex))
+                        }
+                    Settings.shared.lyricsProviderOrder =
+                        LyricsProviderRegistry.serializeProviderOrder(providerOrder)
+                },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { _, providerName, isDragging ->
+                ReorderableItem {
+                    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, tween(200))
+                    val checked = providerName in enabledProviders
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = elevation,
+                        color =
+                            if (isDragging) {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Filled.DragIndicator,
+                                contentDescription = stringResource(R.string.lyrics_drag_to_reorder),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(24.dp).draggableHandle(),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                lyricsUpstreamDisplayLabel(providerName),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    enabledProviders =
+                                        if (isChecked) {
+                                            enabledProviders + providerName
+                                        } else {
+                                            enabledProviders - providerName
+                                        }
+                                    Settings.shared.lyricsEnabledProviders = enabledProviders.joinToString(",")
+                                },
+                                thumbContent = {
+                                    if (checked) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

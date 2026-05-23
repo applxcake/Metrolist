@@ -93,6 +93,15 @@ sealed class Screen(
     data object Lyrics : Screen()
 
     @Serializable
+    data object LyricsSource : Screen()
+
+    @Serializable
+    data object LyricsAiTranslation : Screen()
+
+    @Serializable
+    data object LyricsRomanization : Screen()
+
+    @Serializable
     data object Privacy : Screen()
 
     @Serializable
@@ -106,6 +115,17 @@ sealed class Screen(
 
     @Serializable
     data object About : Screen()
+}
+
+/** True when the bottom mini player strip should be hidden so it does not cover the screen. */
+fun NavKey.shouldHideMiniPlayerOverlay(): Boolean {
+    if (this !is Screen) return false
+    return when (this) {
+        Screen.TokenLogin,
+        Screen.Discord,
+        -> true
+        else -> false
+    }
 }
 
 /**

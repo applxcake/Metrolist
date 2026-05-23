@@ -46,6 +46,7 @@ import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.NavigationBarHeight
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.ui.component.BottomSheet
 import com.metrolist.music.ui.component.dismissedAnchor
@@ -60,7 +61,10 @@ import com.metrolist.music.ui.screens.SearchScreen
 import com.metrolist.music.ui.screens.SettingsScreen
 import com.metrolist.music.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.music.ui.screens.settings.DiscordSettingsScreen
+import com.metrolist.music.ui.screens.settings.LyricsAiTranslationSettingsScreen
+import com.metrolist.music.ui.screens.settings.LyricsRomanizationSettingsScreen
 import com.metrolist.music.ui.screens.settings.LyricsSettingsScreen
+import com.metrolist.music.ui.screens.settings.LyricsSourcePreferencesScreen
 import com.metrolist.music.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.music.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.music.ui.screens.settings.StorageSettingsScreen
@@ -135,6 +139,7 @@ fun MetrolistApp() {
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val showBottomBar = currentRoute in topLevelRoutes
+        val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val miniPlayerBottomOffset =
@@ -145,12 +150,25 @@ fun MetrolistApp() {
                     0.dp
                 } +
                 MiniPlayerBottomSpacing
-        val miniPlayerCollapsedBound = if (hasMedia) MiniPlayerHeight + miniPlayerBottomOffset else 0.dp
+        val miniPlayerCollapsedBound =
+            if (!hasMedia || hideMiniPlayer) {
+                0.dp
+            } else {
+                MiniPlayerHeight + miniPlayerBottomOffset
+            }
+
+        val miniPlayerContentInset =
+            if (hasMedia && !hideMiniPlayer) {
+                MiniPlayerHeight + MiniPlayerBottomSpacing
+            } else {
+                0.dp
+            }
 
         val coroutineScope = rememberCoroutineScope()
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
+            LocalMiniPlayerBottomInset provides miniPlayerContentInset,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val maxHeight = this.maxHeight
@@ -163,11 +181,19 @@ fun MetrolistApp() {
                         initialAnchor = dismissedAnchor,
                     )
 
-                LaunchedEffect(hasMedia) {
-                    if (hasMedia) {
-                        playerBottomSheetState.collapseSoft()
-                    } else {
-                        playerBottomSheetState.dismiss()
+                LaunchedEffect(hasMedia, hideMiniPlayer) {
+                    when {
+                        !hasMedia -> playerBottomSheetState.dismiss()
+                        hasMedia && hideMiniPlayer -> {
+                            if (!playerBottomSheetState.isExpanded) {
+                                playerBottomSheetState.snapTo(0.dp)
+                            }
+                        }
+                        else -> {
+                            if (hasMedia && !playerBottomSheetState.isExpanded) {
+                                playerBottomSheetState.collapseSoft()
+                            }
+                        }
                     }
                 }
 
@@ -229,7 +255,7 @@ fun MetrolistApp() {
                     isCollapsedContentClickable = false,
                     isExpandable = !playerBottomSheetState.isCollapsed,
                     collapsedContent = {
-                        if (hasMedia) {
+                        if (hasMedia && !hideMiniPlayer) {
                             Box(
                                 modifier =
                                     Modifier
@@ -448,7 +474,24 @@ fun getEntryProvider(
         }
 
         entry<Screen.Lyrics>(metadata = navTabMetadata) {
-            LyricsSettingsScreen(onNavigateBack = { navigator.goBack() })
+            LyricsSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToLyricsSource = { navigator.navigate(Screen.LyricsSource) },
+                onNavigateToLyricsAiTranslation = { navigator.navigate(Screen.LyricsAiTranslation) },
+                onNavigateToLyricsRomanization = { navigator.navigate(Screen.LyricsRomanization) },
+            )
+        }
+
+        entry<Screen.LyricsSource>(metadata = navTabMetadata) {
+            LyricsSourcePreferencesScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.LyricsAiTranslation>(metadata = navTabMetadata) {
+            LyricsAiTranslationSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.LyricsRomanization>(metadata = navTabMetadata) {
+            LyricsRomanizationSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Updates>(metadata = navTabMetadata) {

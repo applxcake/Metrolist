@@ -22,17 +22,26 @@ class LyricsRepository(
         duration: Long?,
         album: String? = null,
         preferredProviders: List<LyricsProvider> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO },
+        skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
         // 1. Try to load from database first
-        databaseDao?.lyrics(videoId)?.firstOrNull()?.let { entity ->
-            return LyricsWithProviderModel(entity.lyrics, entity.provider)
+        if (!skipCache) {
+            databaseDao?.lyrics(videoId)?.firstOrNull()?.let { entity ->
+                return LyricsWithProviderModel(entity.lyrics, entity.provider)
+            }
         }
 
-        // 2. Fetch from providers in order
+        val upstream =
+            preferredProviders
+                .asSequence()
+                .filter { it != LyricsProvider.AUTO }
+                .distinct()
+                .toList()
+
         var bestResult: LyricsWithProviderModel? = null
         var fallbackResult: LyricsWithProviderModel? = null
 
-        for (provider in preferredProviders) {
+        suspend fun tryProvider(provider: LyricsProvider) {
             try {
                 val result =
                     youtubeRepository.getLyrics(
@@ -43,21 +52,23 @@ class LyricsRepository(
                         videoId = videoId,
                         provider = provider,
                     )
-
                 if (result.lyrics != null) {
                     val parsed = LyricsUtils.parseLyrics(result.lyrics)
                     val hasWordSync = parsed.any { it.words != null }
-
+                    val model = LyricsWithProviderModel(result.lyrics, result.provider)
                     if (hasWordSync) {
-                        bestResult = LyricsWithProviderModel(result.lyrics, result.provider)
-                        break // Found best possible lyrics
+                        bestResult = model
                     } else if (fallbackResult == null) {
-                        fallbackResult = LyricsWithProviderModel(result.lyrics, result.provider)
+                        fallbackResult = model
                     }
                 }
-            } catch (e: Exception) {
-                // Continue to next provider
+            } catch (_: Exception) {
             }
+        }
+
+        for (provider in upstream) {
+            tryProvider(provider)
+            if (bestResult != null) break
         }
 
         val finalResult = bestResult ?: fallbackResult

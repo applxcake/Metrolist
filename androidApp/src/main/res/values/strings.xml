@@ -256,7 +256,9 @@
     <string name="customize_navigation_tabs">Customize navigation tabs</string>
     <string name="player">Player</string>
     <string name="player_text_alignment">Player text alignment</string>
+    <string name="lyrics_provided_by">Lyrics provided by %s</string>
     <string name="lyrics_text_position">Lyrics text position</string>
+    <string name="lyrics_auto_scroll_btn">Auto scroll</string>
     <string name="sided">Sided</string>
     <string name="left">Left</string>
     <string name="center">Center</string>
@@ -478,6 +480,25 @@
     <!-- Lyrics Settings -->
     <string name="lyrics_settings_title">Lyrics</string>
     <string name="lyrics_fetching">Lyrics fetching</string>
+    <string name="lyrics_upstream_providers">Lyrics sources</string>
+    <string name="lyrics_upstream_providers_desc">Drag to set priority. Toggle to enable or disable each source. The app tries enabled sources in this order.</string>
+    <string name="lyrics_drag_to_reorder">Drag to reorder</string>
+    <string name="lyrics_text_position_left">Left</string>
+    <string name="lyrics_text_position_center">Center</string>
+    <string name="lyrics_text_position_right">Right</string>
+    <string name="lyrics_respect_agent_positioning">Respect agent positioning</string>
+    <string name="lyrics_respect_agent_positioning_desc">Align lyrics based on the agent role (e.g. background vocals).</string>
+    <string name="lyrics_alignment">Lyrics alignment</string>
+    <string name="lyrics_behavior">Behavior</string>
+    <string name="lyrics_section_more">Lyrics</string>
+    <string name="lyrics_source_preference">Lyrics source preference</string>
+    <string name="lyrics_hide_status_bar_fullscreen">Hide playback controls when fullscreen</string>
+    <string name="lyrics_hide_status_bar_fullscreen_desc">Hide the back, play/pause, and next buttons when lyrics fullscreen mode is active.</string>
+    <string name="lyrics_subscreen_placeholder">More options for this feature will arrive in a future update.</string>
+    <string name="lyrics_change_on_tap">Change lyrics on tap</string>
+    <string name="lyrics_change_on_tap_desc">When on, tapping a line seeks to the start of that line. When off, taps do nothing.</string>
+    <string name="lyrics_auto_scroll">Auto-scroll lyrics</string>
+    <string name="lyrics_auto_scroll_desc">Scroll synced lyrics automatically with playback.</string>
     <string name="lyrics_providers">Lyrics providers</string>
     <string name="lyrics_providers_description">Configure and reorder lyrics sources</string>
     <string name="lyrics_display">Display</string>

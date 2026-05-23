@@ -1,20 +1,19 @@
 package com.metrolist.composeApp.ui.screens.settings
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,243 +25,477 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.shadow
-import com.metrolist.shared.settings.Settings
-import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.LyricsState
+import com.metrolist.composeApp.state.UiState
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.Settings
+import kotlin.math.roundToInt
+import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun LyricsSettingsScreen(colorScheme: ColorScheme) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+    val orderKey = Settings.shared.lyricsProviderOrder
+    val enabledKey = Settings.shared.lyricsEnabledProviders
+
+    var localOrder by remember { mutableStateOf(LyricsProvider.parseUserOrderFromStoredCsv(orderKey)) }
+    var localEnabled by remember {
+        mutableStateOf(
+            enabledKey.split(",")
+                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+                .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
+                .toSet(),
+        )
+    }
+
+    LaunchedEffect(orderKey, enabledKey) {
+        localOrder = LyricsProvider.parseUserOrderFromStoredCsv(orderKey)
+        localEnabled =
+            enabledKey.split(",")
+                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
+                .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
+                .toSet()
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { UiState.showLyricsSettings = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                "Lyrics",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-
-        SettingsGroup(
-            title = "Lyrics Providers",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("lyrics", "providers", "priority", "reorder"),
-        ) {
-            var showProviderDialog by remember { mutableStateOf(false) }
-
-            SettingsActionRow(
-                title = "Configure lyrics providers",
-                subtitle = "Reorder and enable/disable providers",
-                colorScheme = colorScheme,
-                onClick = { showProviderDialog = true },
-            )
-
-            if (showProviderDialog) {
-                UnifiedLyricsProviderDialog(
-                    onDismiss = { showProviderDialog = false },
-                    colorScheme = colorScheme,
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { UiState.showLyricsSettings = false }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text(
+                    "Lyrics",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Lyrics Display",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("lyrics", "display", "show"),
-        ) {
-            SettingsToggle(
-                title = "Show lyrics",
-                subtitle = "Displays lyrics in the player when available",
-                checked = Settings.shared.showLyrics,
-                onCheckedChange = { Settings.shared.showLyrics = it },
+        item {
+            SettingsGroup(
+                title = "Lyrics sources",
                 colorScheme = colorScheme,
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "AI Translation",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("ai", "translation", "lyrics", "model", "api"),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+                searchKeywords = listOf("lyrics", "providers", "priority", "reorder"),
+            ) {
                 Text(
-                    "AI-powered lyrics translation",
+                    "Drag to set priority. Toggle to enable or disable each source.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
-                Text(
-                    "Coming soon - AI translation features will be available in a future update",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colorScheme.onSurface,
-                )
+
+                ReorderableColumn(
+                    list = localOrder,
+                    onSettle = { fromIndex, toIndex ->
+                        val newMutableList = localOrder.toMutableList()
+                        val item = newMutableList.removeAt(fromIndex)
+                        newMutableList.add(toIndex, item)
+                        localOrder = newMutableList
+                        LyricsState.updateLyricsProviderOrder(newMutableList)
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { _, provider, isDragging ->
+                    ReorderableItem {
+                        val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
+                        Surface(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .shadow(elevation, RoundedCornerShape(12.dp)),
+                            shape = RoundedCornerShape(12.dp),
+                            color =
+                                if (isDragging) {
+                                    colorScheme.surfaceContainerHigh
+                                } else {
+                                    colorScheme.surfaceContainerLow
+                                },
+                        ) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Default.DragIndicator,
+                                    contentDescription = "Drag to reorder",
+                                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    modifier =
+                                        Modifier
+                                            .size(24.dp)
+                                            .draggableHandle(),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = lyricsProviderLabel(provider),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Switch(
+                                    checked = provider in localEnabled,
+                                    onCheckedChange = { enabled ->
+                                        localEnabled =
+                                            if (enabled) {
+                                                localEnabled + provider
+                                            } else {
+                                                localEnabled - provider
+                                            }
+                                        LyricsState.updateLyricsEnabledProviders(localEnabled.toList())
+                                    },
+                                    thumbContent = {
+                                        Icon(
+                                            imageVector = if (provider in localEnabled) Icons.Filled.Check else Icons.Filled.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Lyrics display",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("lyrics", "display", "show"),
+            ) {
+                LyricsDisplayGroupContent(colorScheme)
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "AI Translation",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("ai", "translation", "lyrics", "model", "api"),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "AI-powered lyrics translation",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    Text(
+                        "Coming soon - AI translation features will be available in a future update",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurface,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-fun UnifiedLyricsProviderDialog(
-    onDismiss: () -> Unit,
-    colorScheme: ColorScheme,
-) {
-    val listState = rememberLazyListState()
-
-    // Initialize local state with current provider order and enabled states
-    val allProviders = remember { 
-        LyricsProvider.entries.filter { it != LyricsProvider.AUTO } 
-    }
-    
-    var localOrder by remember { mutableStateOf(LyricsState.lyricsProviderOrder) }
-    var localEnabledProviders by remember { mutableStateOf(LyricsState.lyricsEnabledProviders.toSet()) }
-    
-    // Sync with current settings when dialog opens
-    LaunchedEffect(Unit) {
-        localOrder = LyricsState.lyricsProviderOrder
-        localEnabledProviders = LyricsState.lyricsEnabledProviders.toSet()
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    // Apply changes
-                    LyricsState.updateLyricsProviderOrder(localOrder)
-                    LyricsState.updateLyricsEnabledProviders(localEnabledProviders.toList())
-                    onDismiss()
-                },
-            ) {
-                Text("Save")
+private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
+    SettingsToggle(
+        title = "Show lyrics",
+        subtitle = "Displays lyrics in the player when available",
+        checked = Settings.shared.showLyrics,
+        onCheckedChange = { Settings.shared.showLyrics = it },
+        colorScheme = colorScheme,
+    )
+    Text(
+        "Lyrics text position",
+        style = MaterialTheme.typography.titleSmall,
+        color = colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
+    )
+    listOf("LEFT", "CENTER", "RIGHT").forEach { value ->
+        val label =
+            when (value) {
+                "LEFT" -> "Left"
+                "RIGHT" -> "Right"
+                else -> "Center"
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        title = {
-            Text("Configure Lyrics Providers")
-        },
-        text = {
-            Column {
-                Text(
-                    "Drag to reorder providers and toggle switches to enable/disable. Higher position = higher priority.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { Settings.shared.lyricsTextPosition = value },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(
+                selected = Settings.shared.lyricsTextPosition.uppercase() == value,
+                onClick = { Settings.shared.lyricsTextPosition = value },
+            )
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp))
+        }
+    }
+    SettingsToggle(
+        title = "Respect agent positioning",
+        subtitle =
+            "When on, first agent is left and second is right. When off, both agents follow the lyrics text position.",
+        checked = Settings.shared.respectAgentPositioning,
+        onCheckedChange = { Settings.shared.respectAgentPositioning = it },
+        colorScheme = colorScheme,
+    )
+    SettingsToggle(
+        title = "Change lyrics on tap",
+        subtitle = "When on, tapping a line seeks to the start of that line. When off, taps do nothing.",
+        checked = Settings.shared.lyricsClickToSeek,
+        onCheckedChange = { Settings.shared.lyricsClickToSeek = it },
+        colorScheme = colorScheme,
+    )
+    SettingsToggle(
+        title = "Auto-scroll lyrics",
+        subtitle = "Scroll synced lyrics automatically with playback.",
+        checked = Settings.shared.lyricsAutoScroll,
+        onCheckedChange = { Settings.shared.lyricsAutoScroll = it },
+        colorScheme = colorScheme,
+    )
+    SettingsToggle(
+        title = "Glow effect",
+        subtitle = "Add glowing animation and bounce effect to active lyrics",
+        checked = Settings.shared.lyricsGlowEffect,
+        onCheckedChange = { Settings.shared.lyricsGlowEffect = it },
+        colorScheme = colorScheme,
+    )
+    AnimationStyleSelector(colorScheme)
+    TextSizeSelector(colorScheme)
+    LineSpacingSelector(colorScheme)
+}
 
-                val reorderableState =
-                    rememberReorderableLazyListState(listState) { from, to ->
-                        val newMutableList = localOrder.toMutableList()
-                        val item = newMutableList.removeAt(from.index)
-                        newMutableList.add(to.index, item)
-                        localOrder = newMutableList
-                    }
+@Composable
+private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
+    var showDialog by remember { mutableStateOf(false) }
+    val options = listOf("APPLE", "FADE", "GLOW", "SLIDE", "KARAOKE", "NONE")
+    val labels =
+        mapOf(
+            "APPLE" to "Apple Music",
+            "FADE" to "Fade",
+            "GLOW" to "Glow",
+            "SLIDE" to "Slide",
+            "KARAOKE" to "Karaoke",
+            "NONE" to "None",
+        )
 
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth().height(400.dp),
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
-                ) {
-                    items(localOrder, key = { it.toString() }) { provider ->
-                        ReorderableItem(reorderableState, key = provider.toString()) { isDragging ->
-                            val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
-                            
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .shadow(elevation, RoundedCornerShape(12.dp)),
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isDragging) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainerLow,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    // Drag handle
-                                    Icon(
-                                        Icons.Default.DragIndicator,
-                                        contentDescription = "Drag to reorder",
-                                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .draggableHandle(),
-                                    )
-                                    
-                                    Spacer(Modifier.width(12.dp))
-                                    
-                                    // Provider name
-                                    Text(
-                                        text = lyricsProviderLabel(provider),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    
-                                    Spacer(Modifier.width(12.dp))
-                                    
-                                    // Enable/disable toggle
-                                    Switch(
-                                        checked = localEnabledProviders.contains(provider),
-                                        onCheckedChange = { enabled ->
-                                            if (enabled) {
-                                                localEnabledProviders = localEnabledProviders + provider
-                                            } else {
-                                                localEnabledProviders = localEnabledProviders - provider
-                                            }
-                                        },
-                                        thumbContent = {
-                                            Icon(
-                                                imageVector = if (localEnabledProviders.contains(provider)) Icons.Filled.Check else Icons.Filled.Close,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                                            )
-                                        },
-                                    )
-                                }
-                            }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Done")
+                }
+            },
+            title = { Text("Word-by-word animation style") },
+            text = {
+                Column {
+                    options.forEach { value ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                Settings.shared.lyricsAnimationStyle = value
+                                showDialog = false
+                            }.padding(vertical = 12.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = Settings.shared.lyricsAnimationStyle == value,
+                                onClick = {
+                                    Settings.shared.lyricsAnimationStyle = value
+                                    showDialog = false
+                                },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(labels[value] ?: value, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
-            }
-        },
-        containerColor = colorScheme.surface,
-        modifier = Modifier.widthIn(max = 500.dp),
-    )
+            },
+            containerColor = colorScheme.surface,
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Word-by-word animation style",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                labels[Settings.shared.lyricsAnimationStyle] ?: Settings.shared.lyricsAnimationStyle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.TextSizeSelector(colorScheme: ColorScheme) {
+    var showDialog by remember { mutableStateOf(false) }
+    var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsTextSize) }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.shared.lyricsTextSize = sliderValue
+                    showDialog = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            title = { Text("Lyrics text size") },
+            text = {
+                Column {
+                    Text(
+                        "${sliderValue.roundToInt()}sp",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        valueRange = 10f..40f,
+                        steps = 30,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = colorScheme.primary,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.outline,
+                        ),
+                    )
+                }
+            },
+            containerColor = colorScheme.surface,
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Lyrics text size",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                "${Settings.shared.lyricsTextSize.roundToInt()}sp",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.LineSpacingSelector(colorScheme: ColorScheme) {
+    var showDialog by remember { mutableStateOf(false) }
+    var sliderValue by remember { mutableFloatStateOf(Settings.shared.lyricsLineSpacing * 10f) }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.shared.lyricsLineSpacing = sliderValue / 10f
+                    showDialog = false
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+            title = { Text("Lyrics line spacing") },
+            text = {
+                Column {
+                    Text(
+                        "%.1fx".format(sliderValue / 10f),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 16.dp),
+                    )
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        valueRange = 10f..25f,
+                        steps = 15,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = colorScheme.primary,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.outline,
+                        ),
+                    )
+                }
+            },
+            containerColor = colorScheme.surface,
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Lyrics line spacing",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+            )
+            Text(
+                "%.1fx".format(Settings.shared.lyricsLineSpacing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

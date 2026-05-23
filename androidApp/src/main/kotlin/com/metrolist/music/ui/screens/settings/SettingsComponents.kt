@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
@@ -293,10 +294,10 @@ fun SwitchSettingsItem(
     )
 
 /**
- * Material 3 Expressive Switch with checkmark icon when enabled.
+ * Material 3 Expressive Switch with checkmark when enabled and close when disabled.
  */
 @Composable
-private fun ExpressiveSwitch(
+internal fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
@@ -323,6 +324,13 @@ private fun ExpressiveSwitch(
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                     tint = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

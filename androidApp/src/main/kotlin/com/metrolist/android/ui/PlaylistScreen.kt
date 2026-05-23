@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
+import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.playback.LocalPlayerConnection
 import com.metrolist.music.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
@@ -87,6 +88,7 @@ fun PlaylistScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(
             modifier =
                 Modifier
@@ -124,7 +126,7 @@ fun PlaylistScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 120.dp),
+                        contentPadding = PaddingValues(bottom = 120.dp + miniPlayerInset),
                     ) {
                         // Header with playlist info
                         item {

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.WavyCircularProgressIndicator
 import com.metrolist.shared.ui.utils.fadingEdge
@@ -193,8 +194,26 @@ fun LyricsView(
         }
 
     val lineAlignments =
-        remember(lyrics) {
-            LyricsUtils.assignLineAlignments(lyrics)
+        remember(lyrics, Settings.shared.respectAgentPositioning, Settings.shared.lyricsTextPosition) {
+            LyricsUtils.assignLineAlignments(
+                lyrics,
+                respectAgentPositioning = Settings.shared.respectAgentPositioning,
+                lyricsTextPosition = Settings.shared.lyricsTextPosition,
+            )
+        }
+
+    val providerTextAlign =
+        when (Settings.shared.lyricsTextPosition.uppercase()) {
+            "LEFT" -> TextAlign.Start
+            "RIGHT" -> TextAlign.End
+            else -> TextAlign.Center
+        }
+
+    val lyricsHAlign =
+        when (Settings.shared.lyricsTextPosition.uppercase()) {
+            "LEFT" -> Alignment.Start
+            "RIGHT" -> Alignment.End
+            else -> Alignment.CenterHorizontally
         }
 
     val activeLineIndices =
@@ -255,7 +274,7 @@ fun LyricsView(
     var isAutoScrolling by remember { mutableStateOf(false) }
     val isDragged by lazyListState.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(isDragged, lazyListState.isScrollInProgress) {
-        if (isLrcSynced && (isDragged || (lazyListState.isScrollInProgress && !isAutoScrolling))) {
+        if (Settings.shared.lyricsAutoScroll && isLrcSynced && (isDragged || (lazyListState.isScrollInProgress && !isAutoScrolling))) {
             isAutoScrollEnabled = false
         }
     }
@@ -271,7 +290,8 @@ fun LyricsView(
 
         val layoutInfo by remember { derivedStateOf { lazyListState.layoutInfo } }
 
-        LaunchedEffect(activeListIndex, isAutoScrollEnabled) {
+        LaunchedEffect(activeListIndex, isAutoScrollEnabled, Settings.shared.lyricsAutoScroll) {
+            if (!Settings.shared.lyricsAutoScroll) return@LaunchedEffect
             if (activeListIndex >= 0) {
                 if (lastActiveListIndex >= 0 && activeListIndex != lastActiveListIndex) {
                     scrollDirection = if (activeListIndex > lastActiveListIndex) 1 else -1
@@ -313,7 +333,8 @@ fun LyricsView(
             }
         }
 
-        LaunchedEffect(layoutInfo, isAutoScrollEnabled) {
+        LaunchedEffect(layoutInfo, isAutoScrollEnabled, Settings.shared.lyricsAutoScroll) {
+            if (!Settings.shared.lyricsAutoScroll) return@LaunchedEffect
             val target = if (activeListIndex >= 0) activeListIndex else lastActiveListIndex
             if (target < 0 || !isLrcSynced || !isAutoScrollEnabled || isAutoScrolling || isSelectionMode) return@LaunchedEffect
             val absoluteTargetIndex = target + 1
@@ -329,7 +350,9 @@ fun LyricsView(
         }
 
         LaunchedEffect(lyrics) {
-            isAutoScrollEnabled = true
+            if (Settings.shared.lyricsAutoScroll) {
+                isAutoScrollEnabled = true
+            }
             lastActiveListIndex = 0
             lastActiveLineIndex = 0
             jumpTrigger = 0
@@ -354,6 +377,7 @@ fun LyricsView(
                         LazyColumn(
                             state = lazyListState,
                             contentPadding = PaddingValues(top = 0.dp, bottom = 0.dp),
+                            horizontalAlignment = lyricsHAlign,
                             modifier =
                                 Modifier
                                     .fillMaxSize()
@@ -438,7 +462,7 @@ fun LyricsView(
                                 val staggerModifier =
                                     Modifier.graphicsLayer {
                                         translationY =
-                                            if (isAutoScrollEnabled) {
+                                            if (Settings.shared.lyricsAutoScroll && isAutoScrollEnabled) {
                                                 staggerOffsetPx.value + jumpOffsetState.floatValue
                                             } else {
                                                 0f
@@ -449,7 +473,8 @@ fun LyricsView(
                                     when (item) {
                                         is ProcessedItem.Gap -> {
                                             val visible =
-                                                isAutoScrollEnabled &&
+                                                Settings.shared.lyricsAutoScroll &&
+                                                    isAutoScrollEnabled &&
                                                     currentPosition >= item.startMs &&
                                                     currentPosition <= item.endMs - 650L
 
@@ -462,7 +487,7 @@ fun LyricsView(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .wrapContentWidth(Alignment.CenterHorizontally),
+                                                        .wrapContentWidth(lyricsHAlign),
                                             )
                                         }
 
@@ -482,14 +507,16 @@ fun LyricsView(
                                                 isActive = isActive,
                                                 distance = lineDistance,
                                                 currentPosition = currentPosition,
-                                                isAutoScrollEnabled = isAutoScrollEnabled,
+                                                isAutoScrollEnabled = Settings.shared.lyricsAutoScroll && isAutoScrollEnabled,
                                                 isLrcSynced = isLrcSynced,
                                                 onSeek = {
                                                     if (isSelectionMode) {
                                                         onToggleSelection(idx)
-                                                    } else {
+                                                    } else if (Settings.shared.lyricsClickToSeek) {
                                                         onSeek(entry.time)
-                                                        isAutoScrollEnabled = true
+                                                        if (Settings.shared.lyricsAutoScroll) {
+                                                            isAutoScrollEnabled = true
+                                                        }
                                                     }
                                                 },
                                                 textSize = textSize,
@@ -509,7 +536,7 @@ fun LyricsView(
                                                         .fillMaxWidth()
                                                         .padding(horizontal = 12.dp)
                                                         .padding(top = 8.dp, bottom = 32.dp),
-                                                textAlign = TextAlign.Start,
+                                                textAlign = providerTextAlign,
                                             )
                                         }
                                     }
@@ -522,7 +549,7 @@ fun LyricsView(
                         }
 
                         AnimatedVisibility(
-                            visible = !isAutoScrollEnabled && isLrcSynced,
+                            visible = Settings.shared.lyricsAutoScroll && !isAutoScrollEnabled && isLrcSynced,
                             enter = slideInVertically { it } + fadeIn(),
                             exit = slideOutVertically { it } + fadeOut(),
                             modifier =

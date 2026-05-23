@@ -18,8 +18,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -36,11 +36,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.android.auth.AuthManager
 import com.metrolist.music.R
 import com.metrolist.music.ui.component.ExpressiveSwitch
@@ -111,6 +113,9 @@ private fun buildTokenText(
     cookie: String,
     visitorData: String,
     dataSyncId: String,
+    accountName: String = "",
+    accountEmail: String = "",
+    accountChannelHandle: String = "",
 ): String =
     buildList {
         val sanitizedCookie = sanitizeCookie(cookie)
@@ -118,15 +123,18 @@ private fun buildTokenText(
         val sanitizedDataSyncId = sanitizeDataSyncId(dataSyncId)
 
         if (sanitizedCookie.isNotBlank()) {
-            add("***INNERTUBE COOKIE***\n$sanitizedCookie")
+            add("***INNERTUBE COOKIE*** =$sanitizedCookie")
         }
         if (sanitizedVisitorData.isNotBlank()) {
-            add("***VISITOR DATA*** = $sanitizedVisitorData")
+            add("***VISITOR DATA*** =$sanitizedVisitorData")
         }
         if (sanitizedDataSyncId.isNotBlank()) {
-            add("***DATASYNC ID*** = $sanitizedDataSyncId")
+            add("***DATASYNC ID*** =$sanitizedDataSyncId")
         }
-    }.joinToString("\n\n")
+        add("***ACCOUNT NAME*** =$accountName")
+        add("***ACCOUNT EMAIL*** =$accountEmail")
+        add("***ACCOUNT CHANNEL HANDLE*** =$accountChannelHandle")
+    }.joinToString("\n")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,7 +177,15 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
         cookie = savedCookie
         visitorData = savedVisitorData
         dataSyncId = savedDataSyncId
-        rawToken = buildTokenText(savedCookie, savedVisitorData, savedDataSyncId)
+        rawToken =
+            buildTokenText(
+                savedCookie,
+                savedVisitorData,
+                savedDataSyncId,
+                accountName = authManager.accountName,
+                accountEmail = authManager.accountEmail,
+                accountChannelHandle = authManager.accountChannelHandle,
+            )
         hasStoredToken = savedCookie.isNotBlank()
         showToken = true
         showSensitiveWarning = savedCookie.isNotBlank()
@@ -178,9 +194,16 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.token_login_title)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.token_login_title),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 32.sp,
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(onClick = onNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back),
@@ -190,6 +213,10 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        navigationIconContentColor = Color.Unspecified,
+                        titleContentColor = Color.Unspecified,
+                        actionIconContentColor = Color.Unspecified,
                     ),
             )
         },
