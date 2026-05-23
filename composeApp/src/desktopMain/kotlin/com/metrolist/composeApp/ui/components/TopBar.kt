@@ -177,15 +177,27 @@ fun WindowScope.CustomTitleBar(
                     )
                 }
             }
-            Row(
+            Box(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.align(Alignment.CenterStart),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (getEffectiveOS() == OperatingSystem.MACOS) {
+                        WindowControls(
+                            onClose = onClose,
+                            onMinimize = onMinimize,
+                            onMaximize = onMaximize,
+                            colorScheme = colorScheme,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     Box {
                         IconButton(
                             onClick = { showAccountPanel = !showAccountPanel },
@@ -413,11 +425,13 @@ fun WindowScope.CustomTitleBar(
                         }
                     }
                 }
+                }
 
-                if (hideSearch) {
-                    Spacer(Modifier.weight(2f))
-                } else {
-                    Box(Modifier.weight(2f), contentAlignment = Alignment.Center) {
+                if (!hideSearch) {
+                    Box(
+                        modifier = Modifier.align(Alignment.Center),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box {
                             BasicTextField(
                                 value = searchText,
@@ -551,22 +565,16 @@ fun WindowScope.CustomTitleBar(
                     }
                 }
 
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                if (getEffectiveOS() != OperatingSystem.MACOS) {
+                    Box(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        contentAlignment = Alignment.CenterEnd,
                     ) {
-                        Spacer(Modifier.width(12.dp))
-
-                        Spacer(Modifier.width(8.dp))
-
-                        WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(
-                            Icons.Default.CropSquare,
-                            onMaximize,
-                            colorScheme.onSurfaceVariant,
-                        )
-                        WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                            WindowControlButton(Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                            WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                        }
                     }
                 }
             }

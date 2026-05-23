@@ -196,6 +196,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var homeSectionVisibility by preference("")
 
     // Desktop-specific settings
+    var macosWindowButtons by preference(false)
     var windowPlacement by preference("Maximized")
     var windowX by preference(100)
     var windowY by preference(100)

@@ -81,23 +81,12 @@ fun AppearanceSettingsScreen(
             searchKeywords =
                 listOf(
                     "display",
-                    "refresh",
-                    "rate",
-                    "high",
                     "theme",
                     "dynamic",
                     "black",
                     "contrast",
                 ),
         ) {
-            SettingsToggle(
-                title = "Enable high refresh rate",
-                subtitle = "Higher refresh rates provide smoother visual experience",
-                checked = Settings.shared.enableHighRefreshRate,
-                onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
-                colorScheme = colorScheme,
-            )
-
             // Only show dynamic theme when using default color
             val isUsingDefaultColor =
                 Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
@@ -153,6 +142,14 @@ fun AppearanceSettingsScreen(
                 subtitle = "Opens search into a spotlight popup",
                 checked = Settings.shared.floatingSearch,
                 onCheckedChange = { Settings.shared.floatingSearch = it },
+                colorScheme = colorScheme,
+            )
+
+            SettingsToggle(
+                title = "macOS window buttons",
+                subtitle = "Show macOS-style traffic light buttons on the title bar",
+                checked = Settings.shared.macosWindowButtons,
+                onCheckedChange = { Settings.shared.macosWindowButtons = it },
                 colorScheme = colorScheme,
             )
         }
