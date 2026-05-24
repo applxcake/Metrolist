@@ -145,7 +145,6 @@ fun WindowScope.App(
             modifier =
                     Modifier
                         .fillMaxSize()
-                        .padding(if (UiState.isMaximized || isLinux) 0.dp else 1.dp)
                         .focusRequester(rootFocusRequester)
                         .focusable()
                         .clip(RoundedCornerShape(windowCornerRadius)),
@@ -535,8 +534,63 @@ fun main() {
                 ComposeTrayManager.initialize(windowState)
             }
 
-            DisposableEffect(Unit) {
-                onDispose {
+            LaunchedEffect(Unit) {
+                if (!isLinux) {
+                    try {
+                        window.background = java.awt.Color(0, 0, 0, 0)
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+
+            // Apply native window shape clipping for rounded corners on Windows/Mac
+            if (!isLinux) {
+                LaunchedEffect(UiState.isMaximized, window) {
+                    try {
+                        window.shape =
+                            if (UiState.isMaximized) {
+                                null
+                            } else {
+                                java.awt.geom.RoundRectangle2D.Double(
+                                    0.0,
+                                    0.0,
+                                    window.width.toDouble(),
+                                    window.height.toDouble(),
+                                    24.0,
+                                    24.0,
+                                )
+                            }
+                    } catch (_: Exception) {
+                    }
+                }
+
+                DisposableEffect(window) {
+                    fun applyShape() {
+                        try {
+                            window.shape =
+                                if (UiState.isMaximized) {
+                                    null
+                                } else {
+                                    java.awt.geom.RoundRectangle2D.Double(
+                                        0.0,
+                                        0.0,
+                                        window.width.toDouble(),
+                                        window.height.toDouble(),
+                                        24.0,
+                                        24.0,
+                                    )
+                                }
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    val resizeListener =
+                        object : java.awt.event.ComponentAdapter() {
+                            override fun componentResized(e: java.awt.event.ComponentEvent?) = applyShape()
+                        }
+                    window.addComponentListener(resizeListener)
+                    applyShape()
+                    onDispose { window.removeComponentListener(resizeListener) }
                 }
             }
 
