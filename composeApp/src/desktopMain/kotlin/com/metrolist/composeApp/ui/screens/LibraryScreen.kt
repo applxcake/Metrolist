@@ -140,15 +140,13 @@ fun LibraryScreen(
             currentFilter = currentFilter,
         )
 
-        Spacer(Modifier.height(8.dp))
-
         FilterChipsRow(
             currentFilter = currentFilter,
             onFilterChange = { currentFilter = it },
             colorScheme = colorScheme,
         )
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
 
         LibraryContent(
             currentFilter = currentFilter,
@@ -175,7 +173,7 @@ private fun LibraryHeader(
     currentFilter: LibraryFilter,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -185,30 +183,32 @@ private fun LibraryHeader(
             color = colorScheme.onSurface,
         )
 
-        Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.weight(1f))
 
         if (currentFilter != LibraryFilter.LIBRARY) {
             Box {
-                ElevatedButton(
+                Surface(
                     onClick = { onShowSortMenuChange(true) },
-                    colors =
-                        ButtonDefaults.elevatedButtonColors(
-                            containerColor = colorScheme.surfaceContainer,
-                        ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = colorScheme.surfaceContainer,
                 ) {
-                    Text(
-                        sortType.displayName,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Outlined.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            sortType.displayName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 DropdownMenu(
@@ -238,7 +238,7 @@ private fun LibraryHeader(
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
         }
 
         Surface(
@@ -280,7 +280,7 @@ private fun FilterChipsRow(
             ),
         currentValue = currentFilter,
         onValueUpdate = onFilterChange,
-        modifier = Modifier.padding(vertical = 8.dp),
+        horizontalPadding = 16.dp,
     )
 }
 

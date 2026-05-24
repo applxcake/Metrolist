@@ -38,7 +38,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pureBlack by preference(false)
     var pureBlackMiniPlayer by preference(false)
     var useGoogleSans by preference(false)
-    var useFrostedGlassChrome by preference(false)
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(false)
     var enableDynamicIcon by preference(false)

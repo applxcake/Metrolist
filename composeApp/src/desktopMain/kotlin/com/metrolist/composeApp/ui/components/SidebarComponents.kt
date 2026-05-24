@@ -172,7 +172,7 @@ fun SidebarContent(
             )
         } else if (!LibraryState.isEditingSidebar && !isSidebarExpanded) {
             CollapsedLibrarySection(colorScheme = colorScheme)
-        } else if (isSidebarExpanded && !LibraryState.isEditingSidebar) {
+        } else {
             Spacer(Modifier.weight(1f))
         }
 
@@ -534,7 +534,9 @@ private fun ColumnScope.SidebarLibrarySection(
         } else {
             LazyColumn(modifier = Modifier.weight(1f).alpha(expansionProgress)) {
                 items(sortedPlaylists) { playlist ->
-                    SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() })
+                    // Scale thumbnail size between 40dp (collapsed feel) and 56dp (expanded) based on expansionProgress
+                    val thumbSize = androidx.compose.ui.unit.lerp(40.dp, 56.dp, expansionProgress)
+                    SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() }, thumbSize = thumbSize)
                 }
             }
         }

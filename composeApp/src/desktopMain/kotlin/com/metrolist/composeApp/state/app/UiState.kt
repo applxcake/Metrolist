@@ -12,7 +12,7 @@ import com.metrolist.shared.ui.theme.DefaultThemeColor
 
 object UiState {
     var seedColor by mutableStateOf(DefaultThemeColor)
-    var isWindowFocused by mutableStateOf(true)
+    var isWindowFocused by mutableStateOf(false)
     var isMaximized by mutableStateOf(false)
 
     var showSettings by mutableStateOf(false)

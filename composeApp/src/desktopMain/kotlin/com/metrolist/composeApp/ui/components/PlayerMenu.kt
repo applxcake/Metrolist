@@ -42,6 +42,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,20 +67,28 @@ fun LyricsActionsMenuCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.width(280.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(12.dp),
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(-8, 8),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            MenuActionRow(
-                icon = Icons.Outlined.Refresh,
-                title = "Refetch",
-                subtitle = "Reload lyrics from your configured sources",
-                colorScheme = colorScheme,
-            ) {
-                PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
-                onDismiss()
+        Surface(
+            modifier = modifier.width(280.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = colorScheme.surfaceContainer,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                MenuActionRow(
+                    icon = Icons.Outlined.Refresh,
+                    title = "Refetch",
+                    colorScheme = colorScheme,
+                ) {
+                    PlayerState.currentTrack?.let { LyricsState.fetchLyrics(it, skipCache = true) }
+                    onDismiss()
+                }
             }
         }
     }
@@ -356,8 +365,8 @@ private fun AndroidStyleActionButton(
 private fun MenuActionRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     colorScheme: ColorScheme,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -397,13 +406,15 @@ private fun MenuActionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

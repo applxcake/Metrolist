@@ -108,8 +108,7 @@ object LibraryState {
     fun togglePlaylistVisibility(playlistId: String) {
         val newSet = hiddenPlaylistIds.toMutableSet()
         if (playlistId in newSet) newSet.remove(playlistId) else newSet.add(playlistId)
-        // hiddenPlaylistIds = newSet
-        // Settings.shared.settings.putString("HIDDEN_PLAYLIST_IDS", newSet.joinToString(","))
+        hiddenPlaylistIds = newSet.toList()
     }
 
     fun getOrderedPlaylists(playlists: List<PlaylistItem>): List<PlaylistItem> {

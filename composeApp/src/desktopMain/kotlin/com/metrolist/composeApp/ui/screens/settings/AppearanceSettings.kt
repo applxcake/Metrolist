@@ -49,6 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,12 +103,112 @@ fun AppearanceSettingsScreen(
                 )
             }
 
-            SettingsActionRow(
+            var themeExpanded by remember { mutableStateOf(false) }
+
+            SettingsExpandableActionRow(
                 title = "Theme",
                 subtitle = "Color palette and theme customization",
                 colorScheme = colorScheme,
-                onClick = onNavigateToTheme,
-            )
+                expanded = themeExpanded,
+                onToggle = { themeExpanded = !themeExpanded },
+            ) {
+                // Inline theme controls: Theme mode buttons
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ThemeModeButton(
+                        mode = ThemeMode.AUTO,
+                        isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
+                        colorScheme = colorScheme,
+                        onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
+                    )
+                    ThemeModeButton(
+                        mode = ThemeMode.LIGHT,
+                        isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
+                        colorScheme = colorScheme,
+                        onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
+                    )
+                    ThemeModeButton(
+                        mode = ThemeMode.DARK,
+                        isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
+                        colorScheme = colorScheme,
+                        onClick = {
+                            Settings.shared.themeMode = ThemeMode.DARK
+                            Settings.shared.pureBlack = false
+                        },
+                    )
+                    ThemeModeButton(
+                        mode = ThemeMode.PURE_BLACK,
+                        isSelected = Settings.shared.pureBlack,
+                        colorScheme = colorScheme,
+                        onClick = {
+                            Settings.shared.themeMode = ThemeMode.DARK
+                            Settings.shared.pureBlack = true
+                        },
+                    )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                // Color palette
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(
+                        "Choose your preferred color scheme",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+
+                    val colors =
+                        listOf(
+                            "Dynamic" to androidx.compose.ui.graphics.Color.Transparent,
+                            "Red" to androidx.compose.ui.graphics.Color(0xFFED5564),
+                            "Blue" to androidx.compose.ui.graphics.Color(0xFF1E88E5),
+                            "Green" to androidx.compose.ui.graphics.Color(0xFF43A047),
+                            "Purple" to androidx.compose.ui.graphics.Color(0xFF8E24AA),
+                            "Orange" to androidx.compose.ui.graphics.Color(0xFFFB8C00),
+                        )
+
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(colors) { (name, color) ->
+                            PaletteItem(
+                                name = name,
+                                color = color,
+                                isSelected =
+                                    if (name == "Dynamic") {
+                                        Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
+                                    } else {
+                                        Settings.shared.selectedThemeColor == color.value.toLong()
+                                    },
+                                colorScheme = colorScheme,
+                                onClick = {
+                                    if (name == "Dynamic") {
+                                        Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
+                                        if (!Settings.shared.dynamicTheme) {
+                                            UiState.seedColor = DefaultThemeColor
+                                        }
+                                        Settings.shared.dynamicTheme = true
+                                    } else {
+                                        Settings.shared.selectedThemeColor = color.value.toLong()
+                                        if (!Settings.shared.dynamicTheme) {
+                                            UiState.seedColor = color
+                                        }
+                                        Settings.shared.dynamicTheme = false
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(32.dp))

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -103,207 +105,229 @@ private fun AlbumDesktopLayout(
 ) {
     var showAlbumMenu by remember { mutableStateOf(false) }
 
-    Box {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(32.dp),
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.widthIn(max = 1200.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = colorScheme.surface,
+            tonalElevation = 0.dp,
         ) {
-            // Left Panel - Album Art and Info
             Column(
-                modifier = Modifier.width(320.dp),
-                horizontalAlignment = Alignment.Start,
+                modifier = Modifier.padding(32.dp),
             ) {
-                // Back Button
-                IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                // Album Artwork
-                Surface(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .shadow(
-                                elevation = 24.dp,
-                                shape = RoundedCornerShape(12.dp),
-                                spotColor = colorScheme.primary.copy(alpha = 0.3f),
-                            ),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    AsyncImage(
-                        url = album.thumbnail ?: "",
-                        modifier = Modifier.fillMaxSize(),
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                // Album Type Label
-                Text(
-                    text = "ALBUM",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    letterSpacing =
-                        androidx.compose.ui.unit
-                            .TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                // Album Title
-                Text(
-                    text = album.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                // Artist Names
-                val artistNames by remember(album.artists) {
-                    derivedStateOf { album.artists.joinToString { it.name } }
-                }
-                Text(
-                    text = artistNames,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                // Album Details
-                Text(
-                    text =
-                        buildString {
-                            if (album.year != null) {
-                                append(album.year!!)
-                                append("  •  ")
-                            }
-                            append("${songs.size} song${if (songs.size != 1) "s" else ""}")
-                        },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-
-                Spacer(Modifier.height(32.dp))
-
-                // Action Buttons
+                // Header with back button
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Like Button
-                    val isAlbumLiked by remember(album.id) {
-                        derivedStateOf { AlbumLikeState.isAlbumLiked(album.id) }
-                    }
-                    Surface(
-                        onClick = { AlbumLikeState.toggleAlbumLike(album) },
-                        shape = CircleShape,
-                        color = colorScheme.surfaceVariant,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isAlbumLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = "Like",
-                                tint = if (isAlbumLiked) colorScheme.error else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-
-                    // Play Button - Larger, filled icon
-                    Surface(
-                        onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
-                        color = colorScheme.primary,
-                        shape = CircleShape,
-                        modifier = Modifier.size(72.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = "Play",
-                                tint = colorScheme.onPrimary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
-                    }
-
-                    // Shuffle Button
-                    Surface(
-                        onClick = {
-                            if (songs.isNotEmpty()) {
-                                val shuffled = songs.shuffled()
-                                PlayerState.playTrack(shuffled[0], shuffled)
-                            }
-                        },
-                        shape = CircleShape,
-                        color = colorScheme.surfaceVariant,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
-                    }
-
-                    // Menu Button
-                    Surface(
-                        onClick = { showAlbumMenu = true },
-                        shape = CircleShape,
-                        color = colorScheme.surfaceVariant,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Menu",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+                    IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
                 }
-            }
 
-            // Right Panel - Track List
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = 84.dp, bottom = 32.dp),
-            ) {
-                itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                    AlbumTrackRow(
-                        index = index,
-                        song = song,
-                        songs = songs,
-                        colorScheme = colorScheme,
-                        isCompact = false,
-                    )
+                Spacer(Modifier.height(24.dp))
+
+                // Main content: album art + info on left, song list on right
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                ) {
+                    // Left Panel - Album Art and Buttons
+                    Column(
+                        modifier = Modifier.width(400.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        // Album Artwork
+                        Surface(
+                            modifier = Modifier.size(350.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            tonalElevation = 0.dp,
+                        ) {
+                            AsyncImage(
+                                url = album.thumbnail ?: "",
+                                modifier = Modifier.fillMaxSize(),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                        }
+
+                        Spacer(Modifier.height(24.dp))
+
+                        // Album Title
+                        Text(
+                            album.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // Artist Names
+                        val artistNames by remember(album.artists) {
+                            derivedStateOf { album.artists.joinToString { it.name } }
+                        }
+                        Text(
+                            artistNames,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        // Song count and total duration
+                        val totalDuration by remember(songs) {
+                            derivedStateOf { songs.sumOf { it.duration ?: 0L } }
+                        }
+                        val durationText by remember(totalDuration) {
+                            derivedStateOf {
+                                val hours = totalDuration / 3600
+                                val minutes = (totalDuration % 3600) / 60
+                                if (hours > 0) {
+                                    "${hours}h ${minutes}m"
+                                } else {
+                                    "${minutes}m"
+                                }
+                            }
+                        }
+                        Text(
+                            "${songs.size} songs • $durationText",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            textAlign = TextAlign.Center,
+                        )
+
+                        Spacer(Modifier.height(24.dp))
+
+                        // Buttons
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            // Like Button
+                            val isAlbumLiked by remember(album.id) {
+                                derivedStateOf { AlbumLikeState.isAlbumLiked(album.id) }
+                            }
+                            Surface(
+                                onClick = { AlbumLikeState.toggleAlbumLike(album) },
+                                shape = CircleShape,
+                                color = colorScheme.surfaceVariant,
+                                modifier = Modifier.size(56.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = if (isAlbumLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = "Like",
+                                        tint = if (isAlbumLiked) colorScheme.error else colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+
+                            // Play Button - Pill shape with text
+                            Surface(
+                                onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
+                                color = colorScheme.primary,
+                                shape = RoundedCornerShape(28.dp),
+                                modifier = Modifier.height(56.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayArrow,
+                                        contentDescription = "Play",
+                                        tint = colorScheme.onPrimary,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Text(
+                                        "Play",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onPrimary,
+                                    )
+                                }
+                            }
+
+                            // Shuffle Button - Pill shape with text (from redesign)
+                            Surface(
+                                onClick = {
+                                    if (songs.isNotEmpty()) {
+                                        val shuffled = songs.shuffled()
+                                        PlayerState.playTrack(shuffled[0], shuffled)
+                                    }
+                                },
+                                color = colorScheme.secondaryContainer,
+                                shape = RoundedCornerShape(28.dp),
+                                modifier = Modifier.height(56.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Shuffle,
+                                        contentDescription = "Shuffle",
+                                        tint = colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Text(
+                                        "Shuffle",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            }
+
+                            // Menu Button
+                            Surface(
+                                onClick = { showAlbumMenu = true },
+                                shape = CircleShape,
+                                color = colorScheme.surfaceVariant,
+                                modifier = Modifier.size(56.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "Menu",
+                                        tint = colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Right Panel - Track List
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = PaddingValues(bottom = 32.dp),
+                    ) {
+                        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                            AlbumTrackRow(
+                                index = index,
+                                song = song,
+                                songs = songs,
+                                colorScheme = colorScheme,
+                                isCompact = false,
+                            )
+                        }
+                    }
                 }
             }
         }

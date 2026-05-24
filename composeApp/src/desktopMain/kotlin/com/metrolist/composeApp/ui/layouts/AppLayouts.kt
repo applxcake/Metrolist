@@ -628,14 +628,12 @@ private fun ColumnScope.SidebarSearchLayoutContent(
     isSidebarVisible: Boolean,
     expansionProgress: Float,
 ) {
-    val frosted = Settings.shared.useFrostedGlassChrome
-
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Row(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+                    .background(colorScheme.surfaceContainer),
         ) {
             // Sidebar with search
             AnimatedVisibility(
@@ -646,7 +644,7 @@ private fun ColumnScope.SidebarSearchLayoutContent(
                 Row {
                     Surface(
                         modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                        color = colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.75f else 1f),
+                        color = colorScheme.surfaceContainer,
                     ) {
                         SidebarContent(
                             selectedNavIndex = layoutState.selectedNavIndex,
@@ -827,7 +825,6 @@ private fun FloatingContentLayout(
     val visibleItems by LayoutUtils.rememberVisibleNavItems()
     val pageKey by LayoutUtils.rememberPageKey(layoutState.searchText, visibleItems, layoutState.selectedNavIndex)
 
-    val frosted = Settings.shared.useFrostedGlassChrome
     val showPlayer = PlayerState.currentTrack != null && !PlayerState.isExpanded
 
     Column(Modifier.fillMaxSize()) {
@@ -843,13 +840,13 @@ private fun FloatingContentLayout(
                 Modifier
                     .weight(1f)
                     .fillMaxSize()
-                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+                    .background(colorScheme.surfaceContainer),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 // Expanded sidebar
                 Surface(
                     modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                    color = colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.75f else 1f),
+                    color = colorScheme.surfaceContainer,
                 ) {
                     sidebarContent(colorScheme)
                 }
@@ -967,15 +964,13 @@ private fun ColumnScope.MainLayoutContent(
     showDragHandle: Boolean,
     showPlayer: Boolean = false,
 ) {
-    val frosted = Settings.shared.useFrostedGlassChrome
-
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         // Main content area with bottom padding for player
         Row(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.7f else 1f)),
+                    .background(colorScheme.surfaceContainer),
         ) {
             // Sidebar with animation
             AnimatedVisibility(
@@ -986,7 +981,7 @@ private fun ColumnScope.MainLayoutContent(
                 Row {
                     Surface(
                         modifier = Modifier.fillMaxHeight().width(layoutState.sidebarWidth.dp),
-                        color = colorScheme.surfaceContainer.copy(alpha = if (frosted) 0.75f else 1f),
+                        color = colorScheme.surfaceContainer,
                     ) {
                         SidebarContent(
                             selectedNavIndex = layoutState.selectedNavIndex,

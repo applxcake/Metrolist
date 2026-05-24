@@ -74,6 +74,7 @@ import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.HomeState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.ui.components.AsyncImage
+import com.metrolist.composeApp.ui.components.ArtistBanner
 import com.metrolist.composeApp.ui.components.YTGridItem
 import com.metrolist.composeApp.ui.components.YTListItem
 import com.metrolist.shared.model.AlbumItem
@@ -157,15 +158,12 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             modifier = Modifier.fillMaxSize(),
                             label = "BannerCrossfade",
                         ) { url ->
-                            if (url != null) {
-                                AsyncImage(
-                                    url = url,
-                                    modifier = Modifier.fillMaxSize(),
-                                    shape = RoundedCornerShape(0.dp),
-                                )
-                            } else {
-                                Box(Modifier.fillMaxSize().background(colorScheme.surfaceVariant))
-                            }
+                            // Use centered ArtistBanner for wide-screen friendliness
+                            ArtistBanner(
+                                imageUrl = url ?: "",
+                                modifier = Modifier.fillMaxSize(),
+                                height = 420.dp,
+                            )
                         }
 
                         // Gradient overlay
@@ -196,7 +194,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                             modifier =
                                 Modifier
                                     .align(Alignment.TopStart)
-                                    .padding(start = 12.dp, top = 60.dp),
+                                    .padding(start = 12.dp, top = 12.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                         }

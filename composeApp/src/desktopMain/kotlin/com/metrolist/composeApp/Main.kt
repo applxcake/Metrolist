@@ -109,9 +109,7 @@ fun WindowScope.App(
     onMaximize: () -> Unit,
     isLinux: Boolean = false,
 ) {
-    val animatedPrimary by animateColorAsState(targetValue = UiState.seedColor, animationSpec = tween(1000))
-
-    MetrolistTheme(seedColor = animatedPrimary) {
+    MetrolistTheme(seedColor = UiState.seedColor) {
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
@@ -268,30 +266,31 @@ fun WindowScope.App(
                             else -> ExpressLayout(onClose, onMinimize, onMaximize)
                         }
                     }
+                }
+            }
 
-                    if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            FullscreenPlayerView(
-                                onMinimize = {
-                                    println("DEBUG: Minimize button clicked")
-                                    onMinimize()
-                                },
-                                onMaximize = {
-                                    println("DEBUG: Maximize button clicked")
-                                    onMaximize()
-                                },
-                                onFocus = {
-                                    println("DEBUG: Focus button clicked")
-                                    try {
-                                        window.toFront()
-                                        window.requestFocus()
-                                    } catch (e: Exception) {
-                                        println("Could not bring window to front: ${e.message}")
-                                    }
-                                },
-                            )
-                        }
-                    }
+            if (PlayerState.currentTrack != null && PlayerState.isExpanded) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    FullscreenPlayerView(
+                        seedColor = UiState.seedColor,
+                        onMinimize = {
+                            println("DEBUG: Minimize button clicked")
+                            onMinimize()
+                        },
+                        onMaximize = {
+                            println("DEBUG: Maximize button clicked")
+                            onMaximize()
+                        },
+                        onFocus = {
+                            println("DEBUG: Focus button clicked")
+                            try {
+                                window.toFront()
+                                window.requestFocus()
+                            } catch (e: Exception) {
+                                println("Could not bring window to front: ${e.message}")
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -432,6 +431,7 @@ fun main() {
             WindowPlacement.Fullscreen.name -> WindowPlacement.Fullscreen
             else -> WindowPlacement.Maximized
         }
+        UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
 
         val windowState =
             rememberWindowState(
@@ -588,6 +588,7 @@ fun main() {
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
+
             App(
                 onClose = {
                     AppLogger.info("Main", "Application shutting down")

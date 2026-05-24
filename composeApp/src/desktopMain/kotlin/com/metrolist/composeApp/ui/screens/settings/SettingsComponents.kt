@@ -8,6 +8,9 @@ package com.metrolist.composeApp.ui.screens.settings
 import com.metrolist.composeApp.state.PlayerState
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,15 +33,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,8 +61,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +78,9 @@ import com.metrolist.composeApp.state.LanguageCodeToName
 import com.metrolist.composeApp.state.LyricsState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
 
@@ -304,6 +316,58 @@ fun SettingsActionRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+fun SettingsExpandableActionRow(
+    title: String,
+    subtitle: String? = null,
+    colorScheme: ColorScheme,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val rotation by animateFloatAsState(targetValue = if (expanded) 90f else 0f, animationSpec = tween(200))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggle() }
+                .padding(16.dp)
+                .animateContentSize(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                )
+                subtitle?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                modifier = Modifier.graphicsLayer { rotationZ = rotation },
+                tint = colorScheme.onSurfaceVariant,
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                content()
+            }
         }
     }
 }
@@ -704,6 +768,7 @@ fun SliderStyleDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SliderStyleOption(
     style: SliderStyle,
@@ -713,6 +778,13 @@ fun SliderStyleOption(
     onClick: () -> Unit,
 ) {
     val borderColor = if (isSelected) colorScheme.primary else colorScheme.outlineVariant
+    var previewValue by remember { mutableStateOf(0.6f) }
+    val sliderColors =
+        SliderDefaults.colors(
+            thumbColor = colorScheme.primary,
+            activeTrackColor = colorScheme.primary,
+            inactiveTrackColor = colorScheme.outline.copy(alpha = 0.4f),
+        )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -735,81 +807,54 @@ fun SliderStyleOption(
         ) {
             when (style) {
                 SliderStyle.DEFAULT -> {
-                    // Standard Material3 slider
+                    // Standard Material3 slider with vertical pill thumb
                     Slider(
-                        value = 0.6f,
-                        onValueChange = { /* preview only */ },
-                        enabled = false,
-                        colors =
-                            SliderDefaults.colors(
-                                thumbColor = colorScheme.primary,
-                                activeTrackColor = colorScheme.primary,
-                                inactiveTrackColor = colorScheme.outlineVariant,
-                            ),
+                        value = previewValue,
+                        onValueChange = { previewValue = it },
+                        colors = sliderColors,
+                        modifier = Modifier.fillMaxWidth().height(32.dp),
                     )
                 }
 
                 SliderStyle.WAVY -> {
-                    // Wavy slider preview - simplified representation
-                    Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
-                        val path =
-                            androidx.compose.ui.graphics.Path().apply {
-                                val width = size.width
-                                val height = size.height
-                                moveTo(0f, height / 2)
-                                // Create wavy pattern
-                                for (i in 0..10) {
-                                    val x = width * i / 10f
-                                    val y = height / 2 + kotlin.math.sin(i * 0.8) * height / 4
-                                    lineTo(x, y.toFloat())
-                                }
-                            }
-                        drawPath(
-                            path,
-                            color = colorScheme.primary,
-                            style =
-                                androidx.compose.ui.graphics.drawscope
-                                    .Stroke(width = 4.dp.toPx()),
-                        )
-                    }
+                    // Wavy slider preview
+                    WavySlider(
+                        value = previewValue,
+                        onValueChange = { previewValue = it },
+                        colors = sliderColors,
+                        modifier = Modifier.fillMaxWidth().height(36.dp),
+                        isPlaying = true,
+                        strokeWidth = 3.dp,
+                        thumbRadius = 6.dp,
+                    )
                 }
 
                 SliderStyle.SLIM -> {
-                    // Slim slider preview
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(2.dp)
-                                .background(colorScheme.outlineVariant, RoundedCornerShape(1.dp)),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(0.6f)
-                                    .height(2.dp)
-                                    .background(colorScheme.primary, RoundedCornerShape(1.dp)),
-                        )
-                    }
+                    // Slim slider preview - no thumb, only track
+                    Slider(
+                        value = previewValue,
+                        onValueChange = { previewValue = it },
+                        thumb = { },
+                        track = { sliderState ->
+                            PlayerSliderTrack(
+                                sliderState = sliderState,
+                                colors = sliderColors,
+                                trackHeight = 6.dp,
+                            )
+                        },
+                        modifier = Modifier.height(32.dp),
+                    )
                 }
 
                 SliderStyle.SQUIGGLY -> {
                     // Squiggly slider preview
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .background(colorScheme.outlineVariant, RoundedCornerShape(4.dp)),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(0.6f)
-                                    .height(8.dp)
-                                    .background(colorScheme.primary, RoundedCornerShape(4.dp)),
-                        )
-                    }
+                    SquigglySlider(
+                        value = previewValue,
+                        onValueChange = { previewValue = it },
+                        colors = sliderColors,
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        isPlaying = true,
+                    )
                 }
             }
         }

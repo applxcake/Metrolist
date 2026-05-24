@@ -18,7 +18,9 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseInBack
+import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -188,13 +190,13 @@ fun PersistentPlayerDrawer(
         enter =
             slideInHorizontally(
                 initialOffsetX = { it },
-                animationSpec = tween(350),
-            ) + fadeIn(animationSpec = tween(350)),
+                animationSpec = tween(300, easing = EaseOutCubic),
+            ) + fadeIn(animationSpec = tween(300, easing = EaseOutCubic)),
         exit =
             slideOutHorizontally(
                 targetOffsetX = { it },
-                animationSpec = tween(350),
-            ) + fadeOut(animationSpec = tween(350)),
+                animationSpec = tween(250, easing = EaseInCubic),
+            ) + fadeOut(animationSpec = tween(250, easing = EaseInCubic)),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -251,13 +253,13 @@ fun LyricsDrawer(
         enter =
             slideInHorizontally(
                 initialOffsetX = { it },
-                animationSpec = tween(350),
-            ) + fadeIn(animationSpec = tween(350)),
+                animationSpec = tween(300, easing = EaseOutCubic),
+            ) + fadeIn(animationSpec = tween(300, easing = EaseOutCubic)),
         exit =
             slideOutHorizontally(
                 targetOffsetX = { it },
-                animationSpec = tween(350),
-            ) + fadeOut(animationSpec = tween(350)),
+                animationSpec = tween(250, easing = EaseInCubic),
+            ) + fadeOut(animationSpec = tween(250, easing = EaseInCubic)),
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -301,10 +303,6 @@ fun LyricsDrawer(
                                     LyricsActionsMenuCard(
                                         colorScheme = colorScheme,
                                         onDismiss = { showLyricsMenu = false },
-                                        modifier =
-                                            Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(top = 40.dp),
                                     )
                                 }
                             }
@@ -682,184 +680,6 @@ private fun formatQueueTime(durationMs: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "$minutes:${seconds.toString().padStart(2, '0')}"
-}
-
-@Composable
-private fun PersistentRelatedContent(colorScheme: ColorScheme) {
-    val videoId = PlayerState.currentTrack?.id
-    LaunchedEffect(videoId) {
-        if (videoId != null) PlayerState.fetchRelated(videoId)
-    }
-
-    when {
-        PlayerState.isRelatedLoading -> {
-            LoadingScreen()
-        }
-
-        PlayerState.relatedSongs.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "No related songs",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        else -> {
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(PlayerState.relatedSongs) { song ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { PlayerState.playTrack(song, PlayerState.relatedSongs) }
-                                .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(
-                            url = song.thumbnail ?: "",
-                            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                song.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                song.artists.joinToString { it.name },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpNextContent() {
-    val queueItems by PlayerState.queue.items.collectAsState()
-    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
-    val upNext =
-        if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else queueItems
-
-    if (upNext.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "No songs in queue",
-                color = Color.White.copy(alpha = 0.5f),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        return
-    }
-
-    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        items(upNext) { song ->
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { PlayerState.playTrack(song, queueItems) }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AsyncImage(url = song.thumbnail ?: "", modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)))
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        song.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        song.artists.joinToString { it.name },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RelatedContent() {
-    val videoId = PlayerState.currentTrack?.id
-    LaunchedEffect(videoId) {
-        if (videoId != null) PlayerState.fetchRelated(videoId)
-    }
-
-    when {
-        PlayerState.isRelatedLoading -> {
-            LoadingScreen()
-        }
-
-        PlayerState.relatedSongs.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "No related songs",
-                    color = Color.White.copy(alpha = 0.5f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-
-        else -> {
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(PlayerState.relatedSongs) { song ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { PlayerState.playTrack(song, PlayerState.relatedSongs) }
-                                .padding(horizontal = 4.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(
-                            url = song.thumbnail ?: "",
-                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                song.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                song.artists.joinToString { it.name },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1252,20 +1072,19 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
             }
 
             val songInfo = @Composable {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.wrapContentWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     AsyncImage(
                         url = PlayerState.currentTrack?.thumbnail ?: "",
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                         extractColor = true,
                     )
                     Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.widthIn(max = 200.dp)) {
+                    Column {
                         Text(
                             PlayerState.currentTrack?.title ?: "Not Playing",
                             style = if (isNarrow) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             color = colorScheme.onSurface,
                         )
                         val artists = PlayerState.currentTrack?.artists ?: emptyList()
@@ -1276,7 +1095,6 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colorScheme.onSurfaceVariant,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                     modifier =
                                         Modifier.clickable(
                                             enabled = artist.id != null,
@@ -1288,7 +1106,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 )
                                 if (idx < artists.lastIndex) {
                                     Text(
-                                        " / ",
+                                        ", ",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colorScheme.onSurfaceVariant,
                                     )
@@ -1296,199 +1114,45 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             }
                         }
                     }
-
-                    Spacer(Modifier.width(16.dp))
-
-                    // Heart and Share buttons - no backgrounds, only color changes
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.height(40.dp),
-                    ) {
-                        // Heart button - only color changes when pressed
-                        val isCurrentLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true
-                        IconButton(
-                            onClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                if (isCurrentLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = "Like",
-                                tint = if (isCurrentLiked) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        // Share button - only color changes when pressed
-                        IconButton(
-                            onClick = {
-                                PlayerState.currentTrack?.let { track ->
-                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                                }
-                            },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Share,
-                                contentDescription = "Share",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
+                    Spacer(Modifier.width(12.dp))
+                    PlayerLikeShareButtons(
+                        isLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true,
+                        onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                        onShareClick = {
+                            PlayerState.currentTrack?.let { track ->
+                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                            }
+                        },
+                    )
                 }
             }
 
             val playbackControls = @Composable {
-                val backInteractionSource = remember { MutableInteractionSource() }
-                val nextInteractionSource = remember { MutableInteractionSource() }
-                val playPauseInteractionSource = remember { MutableInteractionSource() }
-
-                val isBackPressed by backInteractionSource.collectIsPressedAsState()
-                val isNextPressed by nextInteractionSource.collectIsPressedAsState()
-                val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
-
-                val playPauseWeight by animateFloatAsState(
-                    targetValue =
-                        if (isPlayPausePressed) {
-                            2.2f
-                        } else if (isBackPressed || isNextPressed) {
-                            1.2f
-                        } else {
-                            1.8f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                )
-                val backButtonWeight by animateFloatAsState(
-                    targetValue =
-                        if (isBackPressed) {
-                            0.65f
-                        } else if (isPlayPausePressed) {
-                            0.35f
-                        } else {
-                            0.45f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                )
-                val nextButtonWeight by animateFloatAsState(
-                    targetValue =
-                        if (isNextPressed) {
-                            0.65f
-                        } else if (isPlayPausePressed) {
-                            0.35f
-                        } else {
-                            0.45f
-                        },
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-                )
-
-                Row(
-                    modifier =
-                        Modifier
-                            .width(280.dp)
-                            .wrapContentWidth(Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    // Previous button - weight animation
-                    FilledTonalButton(
-                        onClick = { PlayerState.skipPrevious() },
-                        shape = RoundedCornerShape(28.dp),
-                        interactionSource = backInteractionSource,
-                        colors =
-                            ButtonDefaults.filledTonalButtonColors(
-                                containerColor = colorScheme.surfaceContainerHighest,
-                                contentColor = colorScheme.onSurface,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        modifier =
-                            Modifier
-                                .height(52.dp)
-                                .weight(backButtonWeight),
-                    ) {
-                        Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    // Play/Pause - pill button with weight animation
-                    val playButtonShape =
-                        if (Settings.shared.useRoundedRectPlayButton) {
-                            RoundedCornerShape(16.dp)
-                        } else {
-                            RoundedCornerShape(28.dp)
-                        }
-
-                    FilledTonalButton(
-                        onClick = { PlayerState.togglePlay() },
-                        shape = playButtonShape,
-                        interactionSource = playPauseInteractionSource,
-                        colors =
-                            ButtonDefaults.filledTonalButtonColors(
-                                containerColor = colorScheme.primary,
-                                contentColor = colorScheme.onPrimary,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 0.dp),
-                        modifier =
-                            Modifier
-                                .height(56.dp)
-                                .widthIn(min = 160.dp)
-                                .weight(playPauseWeight),
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                if (PlayerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                null,
-                                modifier = Modifier.size(28.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                if (PlayerState.isPlaying) "Pause" else "Play",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    // Next button - weight animation
-                    FilledTonalButton(
-                        onClick = { PlayerState.skipNext() },
-                        shape = RoundedCornerShape(28.dp),
-                        interactionSource = nextInteractionSource,
-                        colors =
-                            ButtonDefaults.filledTonalButtonColors(
-                                containerColor = colorScheme.surfaceContainerHighest,
-                                contentColor = colorScheme.onSurface,
-                            ),
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                        modifier =
-                            Modifier
-                                .height(52.dp)
-                                .weight(nextButtonWeight),
-                    ) {
-                        Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
-                    }
+                Box(Modifier.width(280.dp)) {
+                    PlayerPrimaryControls(
+                        isPlaying = PlayerState.isPlaying,
+                        onSkipPrevious = { PlayerState.skipPrevious() },
+                        onTogglePlay = { PlayerState.togglePlay() },
+                        onSkipNext = { PlayerState.skipNext() },
+                        buttonHeight = 52.dp,
+                        showLabels = true,
+                    )
                 }
             }
 
-            // Fixed Layout: Left (Song Info), Middle (Controls), Right (Actions)
+            // Layout: [Song Info] [Controls] [Actions]
             Row(
                 modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Section 1: Left - Song Info
+                // Section 1: Song Info (includes like/share buttons)
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                     if (PlayerState.swapPlayerControls) playbackControls() else songInfo()
                 }
 
-                // Section 2: Middle - Playback Controls
+                // Section 2: Playback Controls
                 Box(
-                    Modifier.wrapContentWidth().fillMaxHeight().padding(horizontal = 16.dp),
+                    Modifier.wrapContentWidth().fillMaxHeight().padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (PlayerState.swapPlayerControls) songInfo() else playbackControls()
@@ -1498,188 +1162,52 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        // Volume control with functional slider (separate from group)
-                        if (isWide) {
-                            var isVolumeHovered by remember { mutableStateOf(false) }
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .onPointerEvent(PointerEventType.Enter) { isVolumeHovered = true }
-                                        .onPointerEvent(PointerEventType.Exit) { isVolumeHovered = false },
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    AnimatedVisibility(
-                                        visible = isVolumeHovered,
-                                        enter = fadeIn() + expandHorizontally(expandFrom = Alignment.End),
-                                        exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.End),
-                                    ) {
-                                        MetrolistVolumeSlider(
-                                            value = PlayerState.volume,
-                                            onValueChange = { PlayerState.setVolumeLevel(it) },
-                                            modifier = Modifier.width(100.dp).padding(horizontal = 4.dp),
-                                            accentColor = colorScheme.primary,
-                                            showIconInside = false,
-                                        )
-                                    }
-                                    // Volume icon button - only color changes when hovered
-                                    IconButton(
-                                        onClick = { },
-                                        modifier = Modifier.size(32.dp),
-                                    ) {
-                                        Icon(
-                                            if (PlayerState.volume >
-                                                0.66f
-                                            ) {
-                                                Icons.Default.VolumeUp
-                                            } else if (PlayerState.volume >
-                                                0.33f
-                                            ) {
-                                                Icons.Default.VolumeDown
-                                            } else if (PlayerState.volume >
-                                                0f
-                                            ) {
-                                                Icons.Default.VolumeMute
-                                            } else {
-                                                Icons.Default.VolumeOff
-                                            },
-                                            contentDescription = "Volume",
-                                            tint = if (isVolumeHovered) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-                            }
+                        PlayerConnectedButtonGroup(
+                            onQueueClick = {
+                                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                            },
+                            onVolumeClick = { },
+                            onLyricsClick = {
+                                UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                            },
+                            isLyricsActive = UiState.showLyricsDrawer,
+                            isQueueActive = UiState.showPersistentPlayerDrawer,
+                            compact = true,
+                            volume = PlayerState.volume,
+                            onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                            onMiniplayerClick = if (isWide) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
+                            showMiniplayer = PlayerState.showMiniplayer,
+                            onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                            isFullscreen = PlayerState.isExpanded,
+                            onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
+                            isShuffled = PlayerState.shuffleEnabled,
+                            onRepeatClick = {
+                                PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
+                            },
+                            repeatMode = PlayerState.repeatMode,
+                        )
 
-                            // Miniplayer toggle button - add after volume
+                        Spacer(Modifier.width(4.dp))
+
+                        // Three dot menu
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(28.dp),
+                        ) {
                             IconButton(
-                                onClick = { PlayerState.showMiniplayer = !PlayerState.showMiniplayer },
-                                modifier = Modifier.size(32.dp),
+                                onClick = { showPlayerMenu = true },
+                                modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
-                                    if (PlayerState.showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
-                                    contentDescription = if (PlayerState.showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                                    tint = if (PlayerState.showMiniplayer) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    Icons.Outlined.MoreVert,
+                                    contentDescription = "More",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                        }
-
-                        // Main action buttons (like Android) - no backgrounds, only color changes
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.height(40.dp),
-                        ) {
-                            // Lyrics button - only color changes when pressed
-                            val isLyricsOpen = UiState.showLyricsDrawer
-                            IconButton(
-                                onClick = {
-                                    if (UiState.showLyricsDrawer) {
-                                        UiState.showLyricsDrawer = false
-                                    } else {
-                                        UiState.showPersistentPlayerDrawer = false
-                                        UiState.showLyricsDrawer = true
-                                    }
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.FormatAlignCenter,
-                                    contentDescription = "Lyrics",
-                                    tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-
-                            // Queue button - only color changes when pressed
-                            val isQueueOpen = UiState.showPersistentPlayerDrawer
-                            IconButton(
-                                onClick = {
-                                    if (UiState.showPersistentPlayerDrawer) {
-                                        UiState.showPersistentPlayerDrawer = false
-                                    } else {
-                                        UiState.showLyricsDrawer = false
-                                        UiState.showPersistentPlayerDrawer = true
-                                    }
-                                },
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.QueueMusic,
-                                    contentDescription = "Queue",
-                                    tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-
-                            if (!isNarrow) {
-                                // Repeat button - only color changes when pressed
-                                IconButton(
-                                    onClick = {
-                                        PlayerState.repeatMode = RepeatMode.entries[(PlayerState.repeatMode.ordinal + 1) % 3]
-                                    },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        when (PlayerState.repeatMode) {
-                                            RepeatMode.OFF -> Icons.Outlined.Repeat
-                                            RepeatMode.ALL -> Icons.Outlined.Repeat
-                                            RepeatMode.ONE -> Icons.Outlined.RepeatOne
-                                        },
-                                        contentDescription = "Repeat",
-                                        tint =
-                                            if (PlayerState.repeatMode !=
-                                                RepeatMode.OFF
-                                            ) {
-                                                colorScheme.primary
-                                            } else {
-                                                colorScheme.onSurfaceVariant
-                                            },
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-
-                                // Shuffle button - only color changes when pressed
-                                IconButton(
-                                    onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Shuffle,
-                                        contentDescription = "Shuffle",
-                                        tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-
-                        // Fullscreen toggle button (separate) - only color changes when pressed
-                        IconButton(
-                            onClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                if (PlayerState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                                contentDescription = if (PlayerState.isExpanded) "Exit fullscreen" else "Fullscreen",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        // Three dot menu button (separate) - only color changes when pressed
-                        IconButton(
-                            onClick = { showPlayerMenu = !showPlayerMenu },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.MoreVert,
-                                contentDescription = "More options",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
                         }
                     }
                 }

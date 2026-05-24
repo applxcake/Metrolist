@@ -2,10 +2,6 @@ package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.UiState
-import com.metrolist.composeApp.state.LyricsState
-import com.metrolist.composeApp.constants.RepeatMode
-import com.metrolist.composeApp.utils.formatDuration
-
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,43 +10,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,67 +31,81 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.getGradientColors
-import com.metrolist.shared.api.lyrics.LyricsUtils
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import org.jetbrains.skia.Image
-import java.net.URI
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
 @Composable
 fun FullscreenPlayerView(
+    seedColor: Color,
     onMinimize: (() -> Unit)? = null,
     onMaximize: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
 ) {
-    val seedColor = UiState.seedColor
     val playerBackgroundStyle = Settings.shared.playerBackgroundStyle
-
     val currentTrack = PlayerState.currentTrack
     val isPlaying = PlayerState.isPlaying
     var showPlayerMenu by remember { mutableStateOf(false) }
 
-    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-
-    LaunchedEffect(currentTrack?.thumbnail, playerBackgroundStyle) {
-        if (playerBackgroundStyle == PlayerBackgroundStyle.GRADIENT ||
-            playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
-        ) {
-            gradientColors = getGradientColors(seedColor)
-        } else {
-            gradientColors = emptyList()
-        }
+    LaunchedEffect(Unit) {
+        UiState.showLyricsDrawer = true
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val width = maxWidth
-            val height = maxHeight
-            val isCompact = width < 600.dp
-            val artworkDim = (minOf(width, height) * (if (isCompact) 0.4f else 0.35f))
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val maxW = maxWidth
+            val maxH = maxHeight
+            val isWide = maxW > 900.dp
+            val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+
+            val content = @Composable {
+                FullscreenContentLayout(
+                    currentTrack = currentTrack,
+                    isPlaying = isPlaying,
+                    artworkSize = artworkSize,
+                    isWide = isWide,
+                    showPlayerMenu = { showPlayerMenu = true },
+                )
+            }
+
+            val closeButton = @Composable {
+                if (isWide) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(24.dp)
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { PlayerState.isExpanded = false },
+                            )
+                            .padding(4.dp),
+                        tint = Color.White.copy(alpha = 0.7f),
+                    )
+                }
+            }
 
             when (playerBackgroundStyle) {
+                PlayerBackgroundStyle.GRADIENT -> GradientBackground(seedColor) {
+                    content()
+                    closeButton()
+                }
+
+                PlayerBackgroundStyle.ANIMATED_GRADIENT -> AnimatedGradientBackground(seedColor) {
+                    content()
+                    closeButton()
+                }
+
                 PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f),
-                    ) {
+                    Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
                         AsyncImage(
                             url = currentTrack?.thumbnail ?: "",
                             modifier = Modifier.fillMaxSize(),
@@ -127,72 +113,9 @@ fun FullscreenPlayerView(
                         )
                     }
                     Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                    content()
+                    closeButton()
                 }
-
-                PlayerBackgroundStyle.GRADIENT -> {
-                    val colors = remember(gradientColors, seedColor) {
-                        if (gradientColors.isNotEmpty()) gradientColors else getGradientColors(seedColor)
-                    }
-                    if (colors.isNotEmpty()) {
-                        val stops = if (colors.size >= 3) {
-                            arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
-                        } else {
-                            arrayOf(0.0f to colors[0], 0.6f to colors[0].copy(alpha = 0.7f), 1.0f to Color.Black)
-                        }
-                        Box(
-                            Modifier.fillMaxSize()
-                                .background(Brush.verticalGradient(colorStops = stops))
-                        )
-                    }
-                }
-
-                PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
-                    val colors = remember(gradientColors, seedColor) {
-                        if (gradientColors.isNotEmpty()) gradientColors else getGradientColors(seedColor)
-                    }
-                    if (colors.isNotEmpty()) {
-                        val transition = rememberInfiniteTransition(label = "animatedGradient")
-                        val phase by transition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
-                                AnimationRepeatMode.Reverse,
-                            ),
-                            label = "phase",
-                        )
-                        Box(
-                            Modifier.fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + phase * 0.5f),
-                                            0.5f to colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + phase * 0.3f),
-                                            1.0f to colors.getOrElse(2) { Color.Black },
-                                        )
-                                    )
-                                )
-                        )
-                    }
-                }
-            }
-
-            if (isCompact) {
-                CompactContent(
-                    currentTrack = currentTrack,
-                    isPlaying = isPlaying,
-                    artworkDim = artworkDim,
-                    onClose = { PlayerState.isExpanded = false },
-                    showPlayerMenu = { showPlayerMenu = true },
-                )
-            } else {
-                WideContent(
-                    currentTrack = currentTrack,
-                    isPlaying = isPlaying,
-                    artworkDim = artworkDim,
-                    onClose = { PlayerState.isExpanded = false },
-                    showPlayerMenu = { showPlayerMenu = true },
-                )
             }
         }
 
@@ -215,327 +138,57 @@ fun FullscreenPlayerView(
 }
 
 @Composable
-private fun WideContent(
-    currentTrack: SongItem?,
-    isPlaying: Boolean,
-    artworkDim: Dp,
-    onClose: () -> Unit,
-    showPlayerMenu: () -> Unit,
+private fun GradientBackground(
+    seedColor: Color,
+    content: @Composable () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 48.dp, vertical = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(
-                    modifier = Modifier.size(artworkDim).aspectRatio(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AsyncImage(
-                        url = currentTrack?.thumbnail ?: "",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(16.dp))
-                            .shadow(24.dp, RoundedCornerShape(16.dp)),
-                        extractColor = true,
-                    )
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(0.9f),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            currentTrack?.title ?: "Not Playing",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            currentTrack?.artists?.joinToString { it.name } ?: "",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    IconButton(
-                        onClick = showPlayerMenu,
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            Icons.Outlined.MoreVert,
-                            contentDescription = "More options",
-                            tint = Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
-                PlayerProgressSection()
-
-                Spacer(Modifier.height(24.dp))
-
-                ExpandedControls(
-                    isPlaying = isPlaying,
-                    onPrevious = { PlayerState.skipPrevious() },
-                    onPlayPause = { PlayerState.togglePlay() },
-                    onNext = { PlayerState.skipNext() },
-                )
-            }
-
-            Box(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().widthIn(max = 500.dp)) {
-                    LyricsSection()
-                }
-            }
+    val colors = remember(seedColor) { getGradientColors(seedColor) }
+    if (colors.isNotEmpty()) {
+        val stops = if (colors.size >= 3) {
+            arrayOf(0.0f to colors[0], 0.5f to colors[1], 1.0f to colors[2])
+        } else {
+            arrayOf(0.0f to colors[0], 0.6f to colors[0].copy(alpha = 0.7f), 1.0f to Color.Black)
         }
-
-        Icon(
-            imageVector = Icons.Default.Close,
-            contentDescription = "Close",
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(24.dp)
-                .size(32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClose,
-                )
-                .padding(4.dp),
-            tint = Color.White.copy(alpha = 0.7f),
-        )
+        Box(
+            Modifier.fillMaxSize()
+                .background(Brush.verticalGradient(colorStops = stops))
+        ) {
+            content()
+        }
+    } else {
+        content()
     }
 }
 
 @Composable
-private fun CompactContent(
-    currentTrack: SongItem?,
-    isPlaying: Boolean,
-    artworkDim: Dp,
-    onClose: () -> Unit,
-    showPlayerMenu: () -> Unit,
+private fun AnimatedGradientBackground(
+    seedColor: Color,
+    content: @Composable () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(32.dp))
-
-            Box(
-                modifier = Modifier.size(artworkDim).aspectRatio(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    url = currentTrack?.thumbnail ?: "",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .shadow(24.dp, RoundedCornerShape(12.dp)),
-                    extractColor = false,
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                currentTrack?.title ?: "Not Playing",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                currentTrack?.artists?.joinToString { it.name } ?: "",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.7f),
-                maxLines = 1,
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            PlayerProgressSection()
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled }) {
-                    Icon(Icons.Outlined.Shuffle, "Shuffle", tint = Color.White.copy(alpha = 0.7f))
-                }
-                IconButton(onClick = { PlayerState.skipPrevious() }) {
-                    Icon(Icons.Rounded.SkipPrevious, "Previous", tint = Color.White, modifier = Modifier.size(28.dp))
-                }
-                FilledIconButton(
-                    onClick = { PlayerState.togglePlay() },
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                ) {
-                    Icon(
-                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        "Play",
-                        modifier = Modifier.size(28.dp),
+    val colors = remember(seedColor) { getGradientColors(seedColor) }
+    if (colors.isNotEmpty()) {
+        val transition = rememberInfiniteTransition(label = "animatedGradient")
+        val phase by transition.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(20000, easing = CubicBezierEasing(0.4f, 0f, 0.6f, 1f)),
+                AnimationRepeatMode.Reverse,
+            ), label = "phase",
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to colors.getOrElse(0) { seedColor }.copy(alpha = 0.5f + phase * 0.5f),
+                        0.5f to colors.getOrElse(1) { seedColor.copy(alpha = 0.7f) }.copy(alpha = 0.7f + phase * 0.3f),
+                        1.0f to colors.getOrElse(2) { Color.Black },
                     )
-                }
-                IconButton(onClick = { PlayerState.skipNext() }) {
-                    Icon(Icons.Rounded.SkipNext, "Next", tint = Color.White, modifier = Modifier.size(28.dp))
-                }
-                IconButton(onClick = {
-                    PlayerState.repeatMode = when (PlayerState.repeatMode) {
-                        RepeatMode.OFF -> RepeatMode.ALL
-                        RepeatMode.ALL -> RepeatMode.ONE
-                        RepeatMode.ONE -> RepeatMode.OFF
-                    }
-                }) {
-                    Icon(Icons.Outlined.Repeat, "Repeat", tint = Color.White.copy(alpha = 0.7f))
-                }
-            }
-        }
-
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.align(Alignment.TopEnd),
+                )
+            )
         ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = "Exit",
-                tint = Color.White.copy(alpha = 0.7f),
-            )
+            content()
         }
-    }
-}
-
-@Composable
-private fun PlayerProgressSection() {
-    val position by PlayerState.player.currentPosition.collectAsState()
-    val duration by PlayerState.player.duration.collectAsState()
-    val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
-
-    var extrapolatedProgress by remember { mutableStateOf(progress) }
-    LaunchedEffect(position, duration, PlayerState.isPlaying) {
-        if (duration <= 0) {
-            extrapolatedProgress = 0f
-            return@LaunchedEffect
-        }
-        if (!PlayerState.isPlaying) {
-            extrapolatedProgress = progress
-            return@LaunchedEffect
-        }
-        val startPos = position
-        val startTime = System.currentTimeMillis()
-        while (isActive) {
-            val elapsed = System.currentTimeMillis() - startTime
-            extrapolatedProgress = ((startPos + elapsed).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-            delay(16L)
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(0.9f),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        PlayerSlider(
-            value = extrapolatedProgress,
-            onValueChange = { newValue -> PlayerState.seekTo(newValue) },
-            onValueChangeFinished = {},
-            style = Settings.shared.sliderStyle,
-            isPlaying = PlayerState.isPlaying,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth().height(32.dp),
-            isFocused = true,
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                formatDuration(position),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
-            )
-            Text(
-                formatDuration(duration),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.7f),
-            )
-        }
-    }
-}
-
-@Composable
-private fun LyricsSection() {
-    val lyricsRaw = LyricsState.currentLyrics ?: ""
-    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-    val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
-    val colorScheme = MaterialTheme.colorScheme
-    var isSelectionMode by remember { mutableStateOf(false) }
-    val selectedIndices = remember { mutableStateListOf<Int>() }
-    val textSize = Settings.shared.lyricsTextSize * 1.5f
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        LyricsView(
-            lyrics = lyrics,
-            provider = LyricsState.currentLyricsProvider,
-            currentPosition = playerPos,
-            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-            isLoading = LyricsState.isLyricsLoading,
-            textSize = textSize,
-            isSelectionMode = isSelectionMode,
-            selectedIndices = selectedIndices.toSet(),
-            onToggleSelection = { idx ->
-                if (selectedIndices.contains(idx)) {
-                    selectedIndices.remove(idx)
-                    if (selectedIndices.isEmpty()) isSelectionMode = false
-                } else {
-                    selectedIndices.add(idx)
-                }
-            },
-        )
-
-        LyricsSelectionActions(
-            isSelectionMode = isSelectionMode,
-            selectedIndices = selectedIndices,
-            lyrics = lyrics,
-            colorScheme = colorScheme,
-            onDismiss = {
-                isSelectionMode = false
-                selectedIndices.clear()
-            },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 32.dp),
-        )
+    } else {
+        content()
     }
 }

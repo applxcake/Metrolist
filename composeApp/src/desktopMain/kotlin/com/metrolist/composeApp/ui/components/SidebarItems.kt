@@ -151,6 +151,7 @@ fun SidebarPlaylistEntry(
     colorScheme: ColorScheme,
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier,
+    thumbSize: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
     val isLikedMusic = playlist.title.contains("Liked", ignoreCase = true)
     val hoverIS = remember { MutableInteractionSource() }
@@ -176,7 +177,7 @@ fun SidebarPlaylistEntry(
         PlaylistThumbnailWithOverlay(
             thumbnailUrl = playlist.thumbnail,
             shape = thumbShape,
-            size = 48.dp,
+            size = thumbSize,
             hoverAlpha = hoverAlpha,
             colorScheme = colorScheme,
         )

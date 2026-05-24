@@ -104,85 +104,88 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("lyrics", "providers", "priority", "reorder"),
             ) {
-                Text(
-                    "Drag to set priority. Toggle to enable or disable each source.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                var sourcesExpanded by remember { mutableStateOf(false) }
 
-                ReorderableColumn(
-                    list = localOrder,
-                    onSettle = { fromIndex, toIndex ->
-                        val newMutableList = localOrder.toMutableList()
-                        val item = newMutableList.removeAt(fromIndex)
-                        newMutableList.add(toIndex, item)
-                        localOrder = newMutableList
-                        LyricsState.updateLyricsProviderOrder(newMutableList)
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) { _, provider, isDragging ->
-                    ReorderableItem {
-                        val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
-                        Surface(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .shadow(elevation, RoundedCornerShape(12.dp)),
-                            shape = RoundedCornerShape(12.dp),
-                            color =
-                                if (isDragging) {
-                                    colorScheme.surfaceContainerHigh
-                                } else {
-                                    colorScheme.surfaceContainerLow
-                                },
-                        ) {
-                            Row(
+                SettingsExpandableActionRow(
+                    title = "Sources",
+                    subtitle = "Drag to set priority. Toggle to enable or disable each source.",
+                    colorScheme = colorScheme,
+                    expanded = sourcesExpanded,
+                    onToggle = { sourcesExpanded = !sourcesExpanded },
+                ) {
+                    ReorderableColumn(
+                        list = localOrder,
+                        onSettle = { fromIndex, toIndex ->
+                            val newMutableList = localOrder.toMutableList()
+                            val item = newMutableList.removeAt(fromIndex)
+                            newMutableList.add(toIndex, item)
+                            localOrder = newMutableList
+                            LyricsState.updateLyricsProviderOrder(newMutableList)
+                        },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { _, provider, isDragging ->
+                        ReorderableItem {
+                            val elevation by animateDpAsState(if (isDragging) 8.dp else 2.dp, tween(200))
+                            Surface(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                        .shadow(elevation, RoundedCornerShape(12.dp)),
+                                shape = RoundedCornerShape(12.dp),
+                                color =
+                                    if (isDragging) {
+                                        colorScheme.surfaceContainerHigh
+                                    } else {
+                                        colorScheme.surfaceContainerLow
+                                    },
                             ) {
-                                Icon(
-                                    Icons.Default.DragIndicator,
-                                    contentDescription = "Drag to reorder",
-                                    tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                Row(
                                     modifier =
                                         Modifier
-                                            .size(24.dp)
-                                            .draggableHandle(),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = lyricsProviderLabel(provider),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Switch(
-                                    checked = provider in localEnabled,
-                                    onCheckedChange = { enabled ->
-                                        localEnabled =
-                                            if (enabled) {
-                                                localEnabled + provider
-                                            } else {
-                                                localEnabled - provider
-                                            }
-                                        LyricsState.updateLyricsEnabledProviders(localEnabled.toList())
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (provider in localEnabled) Icons.Filled.Check else Icons.Filled.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                                        )
-                                    },
-                                )
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Default.DragIndicator,
+                                        contentDescription = "Drag to reorder",
+                                        tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        modifier =
+                                            Modifier
+                                                .size(24.dp)
+                                                .draggableHandle(),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = lyricsProviderLabel(provider),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Switch(
+                                        checked = provider in localEnabled,
+                                        onCheckedChange = { enabled ->
+                                            localEnabled =
+                                                if (enabled) {
+                                                    localEnabled + provider
+                                                } else {
+                                                    localEnabled - provider
+                                                }
+                                            LyricsState.updateLyricsEnabledProviders(localEnabled.toList())
+                                        },
+                                        thumbContent = {
+                                            Icon(
+                                                imageVector = if (provider in localEnabled) Icons.Filled.Check else Icons.Filled.Close,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

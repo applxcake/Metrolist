@@ -228,7 +228,7 @@ fun FloatingAccountPanel(
             androidx.compose.ui.window
                 .PopupProperties(focusable = false),
     ) {
-        com.metrolist.composeApp.ui.layouts.FullAccountMenuPanel(
+        com.metrolist.composeApp.ui.layouts.AccountMenu(
             colorScheme = colorScheme,
             onDismiss = onDismiss,
         )

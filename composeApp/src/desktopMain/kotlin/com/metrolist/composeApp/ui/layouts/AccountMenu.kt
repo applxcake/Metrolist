@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Cached
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Upgrade
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,7 +73,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.composeApp.state.UiState
 
 @Composable
-fun FullAccountMenuPanel(
+fun AccountMenu(
     colorScheme: ColorScheme,
     onDismiss: () -> Unit,
 ) {
@@ -387,6 +388,52 @@ fun FullAccountMenuPanel(
                                 Icons.AutoMirrored.Outlined.NavigateNext,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+
+                val pendingUpdate = UiState.availableUpdate
+                if (pendingUpdate != null) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        try {
+                                            java.awt.Desktop
+                                                .getDesktop()
+                                                .browse(
+                                                    java.net.URI(
+                                                        "https://github.com/LampDelivery/Metrolist-Desktop/releases/latest",
+                                                    ),
+                                                )
+                                        } catch (_: Exception) {
+                                        }
+                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Upgrade,
+                                null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                "v$pendingUpdate available",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                null,
+                                tint = colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }

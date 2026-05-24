@@ -13,7 +13,6 @@ import com.metrolist.composeApp.state.PlaylistAlbumState
 import com.metrolist.composeApp.state.AuthState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,7 +102,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -122,12 +121,14 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.composeApp.constants.RepeatMode
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.ui.layouts.AccountMenu
 import com.metrolist.composeApp.ui.layouts.TokenEditDialog
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.SearchState
+import com.metrolist.composeApp.utils.WindowRestore
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -149,51 +150,31 @@ fun WindowScope.CustomTitleBar(
 ) {
     var isSearchFocused by remember { mutableStateOf(false) }
     var showAccountPanel by remember { mutableStateOf(false) }
-    var showAuthDialog by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
     val searchWidth = 420.dp
 
     WindowDraggableArea {
-        val frosted = Settings.shared.useFrostedGlassChrome
-        val topColor = colorScheme.surface.copy(alpha = 0.88f)
-        val midColor = colorScheme.surface.copy(alpha = 0.78f)
-        val bgColor =
-            when {
-                PlayerState.isExpanded -> Color.Transparent
-                frosted -> Color.Transparent
-                else -> colorScheme.surfaceContainer
-            }
         Box(
-            modifier = Modifier.fillMaxWidth().height(48.dp).background(bgColor),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(colorScheme.surfaceContainer)
+                    .then(
+                        WindowRestore.dragModifier(
+                            window = window,
+                            isMaximized = UiState.isMaximized,
+                            onRestoreFromMaximized = onMaximize,
+                        ),
+                    ),
         ) {
-            if (frosted) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawRect(
-                        brush =
-                            Brush.verticalGradient(
-                                colors = listOf(topColor, midColor, Color.Transparent),
-                            ),
-                    )
-                }
-            }
             Box(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
             ) {
-                Row(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (getEffectiveOS() == OperatingSystem.MACOS) {
-                        WindowControls(
-                            onClose = onClose,
-                            onMinimize = onMinimize,
-                            onMaximize = onMaximize,
-                            colorScheme = colorScheme,
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                    }
+                val isMacOS = getEffectiveOS() == OperatingSystem.MACOS
 
+                val navItems: @Composable () -> Unit = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -212,219 +193,68 @@ fun WindowScope.CustomTitleBar(
                         }
 
                         if (showAccountPanel) {
-                            AccountMenuPanel(
+                            AccountMenu(
                                 colorScheme = colorScheme,
                                 onDismiss = { showAccountPanel = false },
-                                onShowAuthDialog = {
-                                    showAccountPanel = false
-                                    showAuthDialog = true
-                                },
                             )
                         }
                     }
 
-                    if (showAuthDialog) {
-                        var tokenText by remember { mutableStateOf("") }
-                        var errorText by remember { mutableStateOf("") }
+                    NavigationButtons(colorScheme)
+                }
+                }
 
-                        fun parseToken(token: String): Triple<String, String, String> {
-                            val cookieRegex =
-                                Regex(
-                                    """\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""",
-                                    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
-                                )
-                            val visitorDataRegex =
-                                Regex(
-                                    """\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""",
-                                    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
-                                )
-                            val dataSyncIdRegex =
-                                Regex(
-                                    """\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""",
-                                    setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
-                                )
-
-                            val cookie =
-                                cookieRegex
-                                    .find(
-                                        token,
-                                    )?.groupValues
-                                    ?.get(1)
-                                    ?.trim()
-                                    ?.removePrefix("Cookie:")
-                                    ?.trim()
-                                    ?.removeSuffix(";")
-                                    ?.trim()
-                                    ?: ""
-                            val visitorData =
-                                visitorDataRegex
-                                    .find(token)
-                                    ?.groupValues
-                                    ?.get(1)
-                                    ?.trim()
-                                    ?.removePrefix("=")
-                                    ?.trim() ?: ""
-                            val dataSyncId =
-                                dataSyncIdRegex
-                                    .find(token)
-                                    ?.groupValues
-                                    ?.get(1)
-                                    ?.trim()
-                                    ?.substringBefore("||")
-                                    ?.trim() ?: ""
-
-                            return Triple(cookie, visitorData, dataSyncId)
-                        }
-
-                        fun hasAuthCookie(cookie: String): Boolean {
-                            val cookieMap = parseCookieString(cookie)
-                            return cookieMap.containsKey("SAPISID") ||
-                                cookieMap.containsKey("APISID") ||
-                                cookieMap.containsKey("__Secure-3PAPISID") ||
-                                cookieMap.containsKey("__Secure-1PAPISID")
-                        }
-
-                        AlertDialog(
-                            onDismissRequest = { showAuthDialog = false },
-                            title = { Text("Login with Token") },
-                            text = {
-                                Column {
-                                    Text(
-                                        "Paste your full token below. It should contain INNERTUBE COOKIE, VISITOR DATA, and DATASYNC ID sections.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    OutlinedTextField(
-                                        value = tokenText,
-                                        onValueChange = {
-                                            tokenText = it
-                                            errorText = ""
-                                        },
-                                        label = { Text("Token") },
-                                        placeholder = { Text("Paste token here...") },
-                                        singleLine = false,
-                                        modifier = Modifier.fillMaxWidth().height(120.dp),
-                                    )
-                                    if (errorText.isNotEmpty()) {
-                                        Spacer(Modifier.height(8.dp))
-                                        Text(errorText, color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            },
-                            confirmButton = {
-                                Button(onClick = {
-                                    val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(tokenText)
-                                    if (parsedCookie.isBlank()) {
-                                        errorText = "No valid cookie found in token."
-                                        return@Button
-                                    }
-                                    if (!hasAuthCookie(parsedCookie)) {
-                                        errorText = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."
-                                        return@Button
-                                    }
-                                    AuthState.updateAuth(parsedCookie, parsedVisitorData, parsedDataSyncId)
-                                    showAuthDialog = false
-                                }) { Text("Login") }
-                            },
-                            dismissButton = {
-                                OutlinedButton(onClick = { showAuthDialog = false }) { Text("Cancel") }
-                            },
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            NavigationState.goBack()?.let { entry ->
-
-                                PlayerState.isExpanded = false
-                                UiState.showSignIn = false
-                                UiState.showSettings = false
-                                UiState.showIntegrations = false
-
-                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                                ArtistState.selectedArtistId = entry.artistId
-                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                            }
-                        },
-                        enabled = NavigationState.canGoBack,
-                        modifier = Modifier.size(32.dp),
+                val sidebarItems: @Composable () -> Unit = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Go back",
-                            tint =
-                                if (NavigationState.canGoBack) {
-                                    colorScheme.onSurfaceVariant
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(
-                                        alpha = 0.38f,
-                                    )
-                                },
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            NavigationState.goForward()?.let { entry ->
-
-                                PlayerState.isExpanded = false
-                                UiState.showSignIn = false
-                                UiState.showSettings = false
-                                UiState.showIntegrations = false
-
-                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                                ArtistState.selectedArtistId = entry.artistId
-                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                            }
-                        },
-                        enabled = NavigationState.canGoForward,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Go forward",
-                            tint =
-                                if (NavigationState.canGoForward) {
-                                    colorScheme.onSurfaceVariant
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(
-                                        alpha = 0.38f,
-                                    )
-                                },
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onToggleSidebar,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            if (isSidebarExpanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
-                            contentDescription = "Toggle Sidebar",
-                            tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    if (isSidebarExpanded) {
                         IconButton(
-                            onClick = onToggleEdit,
+                            onClick = onToggleSidebar,
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                if (isEditingSidebar) Icons.Default.Check else Icons.Default.Edit,
-                                contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
-                                tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                if (isSidebarExpanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
+                                contentDescription = "Toggle Sidebar",
+                                tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
+
+                        if (isSidebarExpanded) {
+                            IconButton(
+                                onClick = onToggleEdit,
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    if (isEditingSidebar) Icons.Default.Check else Icons.Default.Edit,
+                                    contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
+                                    tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 }
+
+                Row(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isMacOS) {
+                        WindowControls(
+                            onClose = onClose,
+                            onMinimize = onMinimize,
+                            onMaximize = onMaximize,
+                            colorScheme = colorScheme,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        sidebarItems()
+                    }
+                    if (!isMacOS) {
+                        navItems()
+                        sidebarItems()
+                    }
                 }
 
                 if (!hideSearch) {
@@ -565,384 +395,16 @@ fun WindowScope.CustomTitleBar(
                     }
                 }
 
-                if (getEffectiveOS() != OperatingSystem.MACOS) {
-                    Box(
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                            WindowControlButton(Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
-                            WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccountMenuPanel(
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    onShowAuthDialog: () -> Unit,
-) {
-    var showToken by remember { mutableStateOf(false) }
-
-    Popup(
-        alignment = Alignment.BottomEnd,
-        offset = IntOffset(0, 4),
-        onDismissRequest = onDismiss,
-        properties =
-            androidx.compose.ui.window
-                .PopupProperties(focusable = false),
-    ) {
-        Card(
-            modifier =
-                Modifier
-                    .width(360.dp)
-                    .heightIn(max = 640.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .padding(12.dp)
-                        .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.align(Alignment.CenterEnd),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(
-                        "Metrolist",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary,
-                    )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Default.Close,
-                            null,
-                            modifier = Modifier.size(16.dp),
-                            tint = colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainerHighest) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (AuthState.isSignedIn && AuthState.profilePicUrl != null) {
-                            AsyncImage(
-                                url = AuthState.profilePicUrl ?: "",
-                                modifier = Modifier.size(46.dp).clip(CircleShape),
-                                shape = CircleShape,
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier.size(46.dp).background(colorScheme.surfaceVariant, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Outlined.AccountCircle,
-                                    null,
-                                    tint = colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (AuthState.isSignedIn) {
-                                Text(
-                                    text = GlobalYouTubeRepository.instance.lastAccountInfo?.name ?: "User",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val email = GlobalYouTubeRepository.instance.lastAccountInfo?.email
-                                if (email != null) {
-                                    Text(
-                                        text = email,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    "Not signed in",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (AuthState.isSignedIn) {
-                            OutlinedButton(
-                                onClick = {
-                                    onDismiss()
-                                    AuthState.signOut()
-                                },
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            ) {
-                                Text("Log out", style = MaterialTheme.typography.labelMedium)
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = {
-                                    onDismiss()
-                                    UiState.showSignIn = true
-                                    UiState.showSettings = false
-                                    UiState.showIntegrations = false
-                                    PlayerState.isExpanded = false
-                                },
-                                modifier = Modifier.height(32.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                            ) {
-                                Text("Sign in", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
-
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                    Column {
-                        var showTokenEditor by remember { mutableStateOf(false) }
-
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (!AuthState.isSignedIn) {
-                                            onShowAuthDialog()
-                                        } else {
-                                            showTokenEditor = true
-                                        }
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.VpnKey,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                text = if (!AuthState.isSignedIn) "Login with token" else "Tap to view or edit tokens",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-
-                        if (showTokenEditor && AuthState.isSignedIn) {
-                            val currentCookie = Settings.shared.innerTubeCookie
-                            val currentVisitorData = Settings.shared.visitorData
-                            val currentDataSyncId = Settings.shared.dataSyncId
-
-                            TokenEditDialog(
-                                initialCookie = currentCookie,
-                                initialVisitorData = currentVisitorData,
-                                initialDataSyncId = currentDataSyncId,
-                                onDismiss = { showTokenEditor = false },
-                                onSave = { cookie, visitorData, dataSyncId ->
-                                    AuthState.updateAuth(cookie, visitorData, dataSyncId)
-                                    showTokenEditor = false
-                                },
-                            )
-                        }
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
-                            Icon(
-                                Icons.Outlined.Cached,
-                                null,
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "More content",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface.copy(alpha = enabledAlpha),
-                            )
-                            Switch(
-                                checked = Settings.shared.useLoginForBrowse,
-                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.useLoginForBrowse = it },
-                                enabled = AuthState.isSignedIn,
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (Settings.shared.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        }
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
-                            Icon(
-                                Icons.Outlined.Sync,
-                                null,
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Auto sync with account",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                                color = colorScheme.onSurface.copy(alpha = enabledAlpha),
-                            )
-                            Switch(
-                                checked = Settings.shared.ytmSync,
-                                onCheckedChange = { if (AuthState.isSignedIn) Settings.shared.ytmSync = it },
-                                enabled = AuthState.isSignedIn,
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (Settings.shared.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Surface(shape = RoundedCornerShape(12.dp), color = colorScheme.surfaceContainer) {
-                    Column {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        UiState.showIntegrationsSettings = true
-                                        UiState.showSettings =
-                                            false
-                                        UiState.showSignIn = false
-                                        PlayerState.isExpanded = false
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Extension,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Integrations",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                Icons.AutoMirrored.Outlined.NavigateNext,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onDismiss()
-                                        UiState.showSettings = true
-                                        UiState.showSignIn =
-                                            false
-                                        UiState.showIntegrations = false
-                                        PlayerState.isExpanded = false
-                                    }.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Settings,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Text(
-                                "Settings",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Icon(
-                                Icons.AutoMirrored.Outlined.NavigateNext,
-                                null,
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        val pendingUpdate = UiState.availableUpdate
-                        if (pendingUpdate != null) {
-                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onDismiss()
-                                            try {
-                                                java.awt.Desktop
-                                                    .getDesktop()
-                                                    .browse(
-                                                        java.net.URI(
-                                                            "https://github.com/LampDelivery/Metrolist-Desktop/releases/latest",
-                                                        ),
-                                                    )
-                                            } catch (_: Exception) {
-                                            }
-                                        }.padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Upgrade,
-                                    null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    "v$pendingUpdate available",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.NavigateNext,
-                                    null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
+                    if (isMacOS) {
+                        navItems()
+                    } else {
+                        WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
                     }
                 }
             }
@@ -1005,6 +467,27 @@ fun WindowScope.TopBarWithPlayer(
     val duration by PlayerState.player.duration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
+    val isMacOS = getEffectiveOS() == OperatingSystem.MACOS
+    val navItems: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onShowAccountPanel,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    Icons.Filled.MoreHoriz,
+                    contentDescription = "Menu",
+                    tint = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            NavigationButtons(colorScheme)
+        }
+    }
 
     val backInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -1047,11 +530,21 @@ fun WindowScope.TopBarWithPlayer(
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
-
     WindowDraggableArea {
         val bgColor = colorScheme.surfaceContainer
         Box(
-            modifier = Modifier.fillMaxWidth().height(48.dp).background(bgColor),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(bgColor)
+                    .then(
+                        WindowRestore.dragModifier(
+                            window = window,
+                            isMaximized = UiState.isMaximized,
+                            onRestoreFromMaximized = onMaximize,
+                        ),
+                    ),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -1062,72 +555,15 @@ fun WindowScope.TopBarWithPlayer(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
-                        onClick = onShowAccountPanel,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.MoreHoriz,
-                            contentDescription = "Menu",
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                    if (isMacOS) {
+                        WindowControls(
+                            onClose = onClose,
+                            onMinimize = onMinimize,
+                            onMaximize = onMaximize,
+                            colorScheme = colorScheme,
                         )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            NavigationState.goBack()?.let { entry ->
-                                PlayerState.isExpanded = false
-                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                                ArtistState.selectedArtistId = entry.artistId
-                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                            }
-                        },
-                        enabled = NavigationState.canGoBack,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Back",
-                            tint =
-                                if (NavigationState.canGoBack) {
-                                    colorScheme.onSurfaceVariant
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(
-                                        alpha = 0.38f,
-                                    )
-                                },
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            NavigationState.goForward()?.let { entry ->
-                                PlayerState.isExpanded = false
-                                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
-                                ArtistState.selectedArtistId = entry.artistId
-                                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
-                                PlaylistAlbumState.selectedAlbumId = entry.albumId
-                            }
-                        },
-                        enabled = NavigationState.canGoForward,
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Forward",
-                            tint =
-                                if (NavigationState.canGoForward) {
-                                    colorScheme.onSurfaceVariant
-                                } else {
-                                    colorScheme.onSurfaceVariant.copy(
-                                        alpha = 0.38f,
-                                    )
-                                },
-                            modifier = Modifier.size(20.dp),
-                        )
+                    } else {
+                        navItems()
                     }
                 }
 
@@ -1450,12 +886,7 @@ fun WindowScope.TopBarWithPlayer(
                             val isLyricsOpen = UiState.showLyricsDrawer
                             IconButton(
                                 onClick = {
-                                    if (UiState.showLyricsDrawer) {
-                                        UiState.showLyricsDrawer = false
-                                    } else {
-                                        UiState.showPersistentPlayerDrawer = false
-                                        UiState.showLyricsDrawer = true
-                                    }
+                                    UiState.showLyricsDrawer = !UiState.showLyricsDrawer
                                 },
                                 modifier = Modifier.size(28.dp),
                             ) {
@@ -1470,12 +901,7 @@ fun WindowScope.TopBarWithPlayer(
                             val isQueueOpen = UiState.showPersistentPlayerDrawer
                             IconButton(
                                 onClick = {
-                                    if (UiState.showPersistentPlayerDrawer) {
-                                        UiState.showPersistentPlayerDrawer = false
-                                    } else {
-                                        UiState.showLyricsDrawer = false
-                                        UiState.showPersistentPlayerDrawer = true
-                                    }
+                                    UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
                                 },
                                 modifier = Modifier.size(28.dp),
                             ) {
@@ -1509,16 +935,82 @@ fun WindowScope.TopBarWithPlayer(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Spacer(Modifier.weight(1f))
-                    WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                    WindowControlButton(
-                        Icons.Default.CropSquare,
-                        onMaximize,
-                        colorScheme.onSurfaceVariant,
-                    )
-                    WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                    if (isMacOS) {
+                        navItems()
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                        WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(
+                            Icons.Default.CropSquare,
+                            onMaximize,
+                            colorScheme.onSurfaceVariant,
+                        )
+                        WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun RowScope.NavigationButtons(
+    colorScheme: ColorScheme,
+) {
+    IconButton(
+        onClick = {
+            NavigationState.goBack()?.let { entry ->
+                PlayerState.isExpanded = false
+                UiState.showSignIn = false
+                UiState.showSettings = false
+                UiState.showIntegrations = false
+                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
+                ArtistState.selectedArtistId = entry.artistId
+                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                PlaylistAlbumState.selectedAlbumId = entry.albumId
+            }
+        },
+        enabled = NavigationState.canGoBack,
+        modifier = Modifier.size(32.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            contentDescription = "Go back",
+            tint =
+                if (NavigationState.canGoBack) {
+                    colorScheme.onSurfaceVariant
+                } else {
+                    colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                },
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    IconButton(
+        onClick = {
+            NavigationState.goForward()?.let { entry ->
+                PlayerState.isExpanded = false
+                UiState.showSignIn = false
+                UiState.showSettings = false
+                UiState.showIntegrations = false
+                PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
+                ArtistState.selectedArtistId = entry.artistId
+                PlaylistAlbumState.selectedPlaylistId = entry.playlistId
+                PlaylistAlbumState.selectedAlbumId = entry.albumId
+            }
+        },
+        enabled = NavigationState.canGoForward,
+        modifier = Modifier.size(32.dp),
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = "Go forward",
+            tint =
+                if (NavigationState.canGoForward) {
+                    colorScheme.onSurfaceVariant
+                } else {
+                    colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                },
+            modifier = Modifier.size(20.dp),
+        )
     }
 }

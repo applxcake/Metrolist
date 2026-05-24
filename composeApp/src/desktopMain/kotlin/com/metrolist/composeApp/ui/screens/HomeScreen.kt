@@ -26,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
@@ -107,6 +108,14 @@ private fun CarouselSection(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
+    // Calculate how many items are visible to scroll by a full page
+    val visibleItemCount = remember {
+        // Approximate visible items based on item width and spacing
+        // Item width: 160.dp + 8.dp spacing = 168.dp
+        // Screen width varies, but we can estimate ~4-5 items visible
+        4
+    }
+
     NavigationTitleWithCarousel(
         title = section.title,
         onClick =
@@ -115,8 +124,18 @@ private fun CarouselSection(
             } else {
                 null
             },
-        onPrevious = { scope.launch { listState.animateScrollToItem(listState.firstVisibleItemIndex - 1) } },
-        onNext = { scope.launch { listState.animateScrollToItem(listState.firstVisibleItemIndex + 1) } },
+        onPrevious = { 
+            scope.launch { 
+                val newIndex = (listState.firstVisibleItemIndex - visibleItemCount).coerceAtLeast(0)
+                listState.animateScrollToItem(newIndex) 
+            } 
+        },
+        onNext = { 
+            scope.launch { 
+                val newIndex = (listState.firstVisibleItemIndex + visibleItemCount).coerceAtMost(section.items.size - 1)
+                listState.animateScrollToItem(newIndex) 
+            } 
+        },
     )
 
     LazyRow(
@@ -129,7 +148,7 @@ private fun CarouselSection(
             YTGridItem(
                 item = item,
                 colorScheme = colorScheme,
-                modifier = Modifier.width(160.dp).clip(RoundedCornerShape(12.dp)),
+                modifier = Modifier.width(160.dp),
                 imageShape = RoundedCornerShape(12.dp),
             ) {
                 if (item is SongItem) {
