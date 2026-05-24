@@ -79,6 +79,8 @@ kotlin {
         }
         val desktopMain by getting {
             dependencies {
+                implementation("org.jetbrains.skiko:skiko:0.144.6")
+
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.jna)

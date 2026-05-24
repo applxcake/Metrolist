@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.gradle.jvm.toolchain.JvmVendorSpec
 import java.util.Properties
 
 val platformClassifier =
@@ -44,7 +45,10 @@ kotlin {
     jvm("desktop") {
     }
 
-    jvmToolchain(21)
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+        vendor.set(JvmVendorSpec.JETBRAINS)
+    }
 
     sourceSets {
         all {
@@ -68,6 +72,8 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
+                implementation("org.jetbrains.skiko:skiko:0.144.6")
+
                 implementation(libs.material.icons.extended.desktop)
 
                 implementation(libs.materialKolor)
@@ -90,13 +96,13 @@ kotlin {
                 implementation(libs.koin.compose)
 
                 implementation(libs.protobuf.java)
-                
+
                 // System theme detection
                 implementation("org.openani.jsystemthemedetector:jSystemThemeDetector:3.9")
-                
+
                 // Better Linux system tray support with ComposeNativeTray
                 implementation("io.github.kdroidfilter:composenativetray:1.3.0")
-                
+
                 // Add proto bytecode for compilation
                 implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
             }
@@ -234,6 +240,10 @@ compose.desktop {
 
         mainClass = "com.metrolist.composeApp.MainKt"
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
+        javaHome = javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+            vendor.set(JvmVendorSpec.JETBRAINS)
+        }.get().metadata.installationPath.asFile.absolutePath
 
         nativeDistributions {
             val formats =

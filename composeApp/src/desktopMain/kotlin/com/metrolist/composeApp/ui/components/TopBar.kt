@@ -128,7 +128,7 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.composeApp.state.UiState
 import com.metrolist.composeApp.state.SearchState
-import com.metrolist.composeApp.utils.WindowRestore
+
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -160,14 +160,7 @@ fun WindowScope.CustomTitleBar(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(colorScheme.surfaceContainer)
-                    .then(
-                        WindowRestore.dragModifier(
-                            window = window,
-                            isMaximized = UiState.isMaximized,
-                            onRestoreFromMaximized = onMaximize,
-                        ),
-                    ),
+                    .background(colorScheme.surfaceContainer),
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -381,7 +374,7 @@ fun WindowScope.CustomTitleBar(
                                             Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                         }
                                         IconButton(
-                                            onClick = { 
+                                            onClick = {
                                                 SearchState.removeSearchQuery(query)
                                             },
                                             modifier = Modifier.size(32.dp),
@@ -537,14 +530,7 @@ fun WindowScope.TopBarWithPlayer(
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(bgColor)
-                    .then(
-                        WindowRestore.dragModifier(
-                            window = window,
-                            isMaximized = UiState.isMaximized,
-                            onRestoreFromMaximized = onMaximize,
-                        ),
-                    ),
+                    .background(bgColor),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
