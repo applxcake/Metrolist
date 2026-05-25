@@ -124,10 +124,9 @@ fun WindowScope.App(
             } catch (_: Exception) {
             }
         }
-        val isFullscreen = UiState.isMaximized
-        val windowCornerRadius = if (isFullscreen) 0.dp else 12.dp
+        val windowCornerRadius = if (UiState.isMaximized) 0.dp else 12.dp
         val outlineColor =
-            if (!isFullscreen) {
+            if (!UiState.isMaximized) {
                 if (isLinux) {
                     if (UiState.isWindowFocused) {
                         colorScheme.outlineVariant
@@ -147,7 +146,8 @@ fun WindowScope.App(
                     Modifier
                         .fillMaxSize()
                         .focusRequester(rootFocusRequester)
-                        .focusable(),
+                        .focusable()
+                        .clip(RoundedCornerShape(windowCornerRadius)),
         ) {
             if (UiState.showIntegrationsSettings) {
                 IntegrationsOverlay(colorScheme)
@@ -253,7 +253,7 @@ fun WindowScope.App(
                             Modifier
                                 .fillMaxSize()
                                 .border(
-                                    if (isFullscreen) 0.dp else 1.dp,
+                                    if (UiState.isMaximized) 0.dp else 1.dp,
                                     outlineColor,
                                     RoundedCornerShape(windowCornerRadius),
                                 ),
@@ -530,10 +530,6 @@ fun main() {
                 onDispose { window.removeWindowListener(listener) }
             }
 
-            val isFullscreen =
-                windowState.placement == WindowPlacement.Maximized ||
-                    windowState.placement == WindowPlacement.Fullscreen
-
             LaunchedEffect(window) {
                 ComposeTrayManager.initialize(windowState)
             }
@@ -598,7 +594,51 @@ fun main() {
                 }
             }
 
+            // On Linux: use window.shape to clip rounded corners instead of transparency.
+            // This lets tiling WMs (i3, sway, Hyprland, etc.) treat the window as a normal
+            // tileable window rather than force-floating it.
+            if (isLinux) {
+                DisposableEffect(window) {
+                    fun applyShape() {
+                        window.shape =
+                            if (UiState.isMaximized) {
+                                null
+                            } else {
+                                java.awt.geom.RoundRectangle2D.Double(
+                                    0.0,
+                                    0.0,
+                                    window.width.toDouble(),
+                                    window.height.toDouble(),
+                                    24.0,
+                                    24.0,
+                                )
+                            }
+                    }
 
+                    val resizeListener =
+                        object : java.awt.event.ComponentAdapter() {
+                            override fun componentResized(e: java.awt.event.ComponentEvent?) = applyShape()
+                        }
+                    window.addComponentListener(resizeListener)
+                    applyShape()
+                    onDispose { window.removeComponentListener(resizeListener) }
+                }
+                LaunchedEffect(UiState.isMaximized) {
+                    window.shape =
+                        if (UiState.isMaximized) {
+                            null
+                        } else {
+                            java.awt.geom.RoundRectangle2D.Double(
+                                0.0,
+                                0.0,
+                                window.width.toDouble(),
+                                window.height.toDouble(),
+                                24.0,
+                                24.0,
+                            )
+                        }
+                }
+            }
             LaunchedEffect(windowState.placement) {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
@@ -632,7 +672,7 @@ fun main() {
 
             MiniplayerWindow()
         }
-
+        
         // ComposeNativeTray is a composable that handles its own state
         with(ComposeTrayManager) {
             TrayIcon()
