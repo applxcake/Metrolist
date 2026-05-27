@@ -130,7 +130,7 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Player Interface",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("interface", "player", "visualizer", "waveform", "lyrics", "progress"),
+                searchKeywords = listOf("interface", "player", "visualizer", "waveform", "progress"),
             ) {
                 SettingsToggle(
                     title = "New player design",
@@ -141,34 +141,10 @@ fun PlayerSettingsScreen(colorScheme: ColorScheme) {
                 )
 
                 SettingsToggle(
-                    title = "Hide player thumbnail",
-                    subtitle = "Hides album artwork thumbnail in player",
-                    checked = Settings.shared.hidePlayerThumbnail,
-                    onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Crop album art",
-                    subtitle = "Crops album artwork to fit player dimensions",
-                    checked = Settings.shared.cropAlbumArt,
-                    onCheckedChange = { Settings.shared.cropAlbumArt = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
                     title = "Rounded rectangle play button",
                     subtitle = "Uses a rounded rectangle shape for the main play/pause button instead of pill",
                     checked = Settings.shared.useRoundedRectPlayButton,
                     onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
-                    colorScheme = colorScheme,
-                )
-
-                SettingsToggle(
-                    title = "Show lyrics",
-                    subtitle = "Displays lyrics in the player when available",
-                    checked = Settings.shared.showLyrics,
-                    onCheckedChange = { Settings.shared.showLyrics = it },
                     colorScheme = colorScheme,
                 )
             }

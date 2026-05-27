@@ -7,6 +7,8 @@ package com.metrolist.composeApp.ui.screens.settings
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -39,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,24 +97,48 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     )
                 }
 
-                var showCountryDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
+                var countryExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
                     title = "Default content country",
                     subtitle = CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
                     colorScheme = colorScheme,
-                    onClick = { showCountryDialog = true },
-                )
-                if (showCountryDialog) {
-                    CountryDialog(
-                        onDismiss = { showCountryDialog = false },
-                        onSelect = {
-                            Settings.shared.contentCountry = it
-                            showCountryDialog = false
-                        },
-                        title = "Default Content Country",
-                        current = Settings.shared.contentCountry,
-                        colorScheme = colorScheme,
-                    )
+                    expanded = countryExpanded,
+                    onToggle = { countryExpanded = !countryExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        val sortedCountries = CountryCodeToName.toList().sortedBy { it.second }
+                        sortedCountries.forEach { (code, name) ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Settings.shared.contentCountry = code
+                                            countryExpanded = false
+                                        }
+                                        .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = Settings.shared.contentCountry == code,
+                                    onClick = {
+                                        Settings.shared.contentCountry = code
+                                        countryExpanded = false
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -401,8 +430,8 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     )
                 }
 
-                var showQuickPicksDialog by remember { mutableStateOf(false) }
-                SettingsActionRow(
+                var quickPicksExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
                     title = "Quick picks",
                     subtitle =
                         Settings.shared.quickPicksMode
@@ -410,18 +439,47 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                             .lowercase()
                             .replaceFirstChar { it.uppercase() },
                     colorScheme = colorScheme,
-                    onClick = { showQuickPicksDialog = true },
-                )
-                if (showQuickPicksDialog) {
-                    QuickPicksDialog(
-                        onDismiss = { showQuickPicksDialog = false },
-                        onSelect = {
-                            Settings.shared.quickPicksMode = it
-                            showQuickPicksDialog = false
-                        },
-                        current = Settings.shared.quickPicksMode,
-                        colorScheme = colorScheme,
-                    )
+                    expanded = quickPicksExpanded,
+                    onToggle = { quickPicksExpanded = !quickPicksExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val options =
+                            listOf(
+                                "QUICK_PICKS" to "Quick Picks",
+                                "LAST_LISTEN" to "Last Listen",
+                            )
+                        options.forEach { (code, name) ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Settings.shared.quickPicksMode = code
+                                            quickPicksExpanded = false
+                                        }
+                                        .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = Settings.shared.quickPicksMode == code,
+                                    onClick = {
+                                        Settings.shared.quickPicksMode = code
+                                        quickPicksExpanded = false
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -294,18 +296,61 @@ fun AppearanceSettingsScreen(
                         "cider",
                     ),
             ) {
-                SettingsActionRow(
+                var appLayoutExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
                     title = "App Layout",
                     subtitle =
                         when (Settings.shared.appLayout) {
-                            AppLayout.EXPRESS -> "Canvas - Clean foundation"
-                            AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
-                            AppLayout.FOCUSED -> "Stage - Performance focused"
-                            AppLayout.DYNAMIC -> "Flow - Streamlined experience"
+                            AppLayout.EXPRESS -> "Canvas"
+                            AppLayout.COMFORTABLE -> "Studio"
+                            AppLayout.FOCUSED -> "Stage"
+                            AppLayout.DYNAMIC -> "Flow"
                         },
                     colorScheme = colorScheme,
-                    onClick = { UiState.showLayoutDialog = true },
-                )
+                    expanded = appLayoutExpanded,
+                    onToggle = { appLayoutExpanded = !appLayoutExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val layouts =
+                            listOf(
+                                AppLayout.EXPRESS to "Canvas",
+                                AppLayout.COMFORTABLE to "Studio",
+                                AppLayout.FOCUSED to "Stage",
+                                AppLayout.DYNAMIC to "Flow",
+                            )
+                        layouts.forEach { (layout, label) ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Settings.shared.appLayout = layout
+                                            appLayoutExpanded = false
+                                        }
+                                        .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = Settings.shared.appLayout == layout,
+                                    onClick = {
+                                        Settings.shared.appLayout = layout
+                                        appLayoutExpanded = false
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 SettingsToggle(
                     title = "Floating search",
@@ -357,14 +402,84 @@ fun AppearanceSettingsScreen(
                     colorScheme = colorScheme,
                 )
 
-                SettingsActionRow(
+                var sliderStyleExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
                     title = "Slider Style",
-                    subtitle = "Choose your preferred slider appearance",
+                    subtitle =
+                        when (Settings.shared.sliderStyle) {
+                            SliderStyle.DEFAULT -> "Default"
+                            SliderStyle.WAVY -> "Wavy"
+                            SliderStyle.SLIM -> "Slim"
+                            SliderStyle.SQUIGGLY -> "Squiggly"
+                        },
                     colorScheme = colorScheme,
-                    onClick = { UiState.showSliderStyleDialog = true },
-                )
+                    expanded = sliderStyleExpanded,
+                    onToggle = { sliderStyleExpanded = !sliderStyleExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        // First row: Default and Wavy
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SliderStyleOption(
+                                style = SliderStyle.DEFAULT,
+                                isSelected = Settings.shared.sliderStyle == SliderStyle.DEFAULT,
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    Settings.shared.sliderStyle = SliderStyle.DEFAULT
+                                    sliderStyleExpanded = false
+                                },
+                            )
+                            SliderStyleOption(
+                                style = SliderStyle.WAVY,
+                                isSelected = Settings.shared.sliderStyle == SliderStyle.WAVY,
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    Settings.shared.sliderStyle = SliderStyle.WAVY
+                                    sliderStyleExpanded = false
+                                },
+                            )
+                        }
 
-                SettingsActionRow(
+                        // Second row: Slim and Squiggly
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SliderStyleOption(
+                                style = SliderStyle.SLIM,
+                                isSelected = Settings.shared.sliderStyle == SliderStyle.SLIM,
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    Settings.shared.sliderStyle = SliderStyle.SLIM
+                                    sliderStyleExpanded = false
+                                },
+                            )
+                            if (SliderStyle.entries.contains(SliderStyle.SQUIGGLY)) {
+                                SliderStyleOption(
+                                    style = SliderStyle.SQUIGGLY,
+                                    isSelected = Settings.shared.sliderStyle == SliderStyle.SQUIGGLY,
+                                    colorScheme = colorScheme,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        Settings.shared.sliderStyle = SliderStyle.SQUIGGLY
+                                        sliderStyleExpanded = false
+                                    },
+                                )
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                var playerBackgroundExpanded by remember { mutableStateOf(false) }
+                SettingsExpandableActionRow(
                     title = "Player background style",
                     subtitle =
                         when (Settings.shared.playerBackgroundStyle) {
@@ -373,8 +488,49 @@ fun AppearanceSettingsScreen(
                             PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
                         },
                     colorScheme = colorScheme,
-                    onClick = { UiState.showPlayerBackgroundStyleDialog = true },
-                )
+                    expanded = playerBackgroundExpanded,
+                    onToggle = { playerBackgroundExpanded = !playerBackgroundExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PlayerBackgroundStyle.entries.forEach { style ->
+                            val label =
+                                when (style) {
+                                    PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                                    PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                                }
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Settings.shared.playerBackgroundStyle = style
+                                            playerBackgroundExpanded = false
+                                        }
+                                        .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = Settings.shared.playerBackgroundStyle == style,
+                                    onClick = {
+                                        Settings.shared.playerBackgroundStyle = style
+                                        playerBackgroundExpanded = false
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 SettingsToggle(
                     title = "Swap player buttons and song info",
@@ -386,40 +542,6 @@ fun AppearanceSettingsScreen(
             }
         }
 
-        item {
-            if (UiState.showLayoutDialog) {
-                AppLayoutDialog(
-                    colorScheme = colorScheme,
-                    onDismiss = { UiState.showLayoutDialog = false },
-                    onLayoutSelected = { layout ->
-                        Settings.shared.appLayout = layout
-                        UiState.showLayoutDialog = false
-                    },
-                )
-            }
-
-            if (UiState.showSliderStyleDialog) {
-                SliderStyleDialog(
-                    colorScheme = colorScheme,
-                    onDismiss = { UiState.showSliderStyleDialog = false },
-                    onStyleSelected = { style: SliderStyle ->
-                        Settings.shared.sliderStyle = style
-                        UiState.showSliderStyleDialog = false
-                    },
-                )
-            }
-
-            if (UiState.showPlayerBackgroundStyleDialog) {
-                PlayerBackgroundStyleDialog(
-                    colorScheme = colorScheme,
-                    onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
-                    onStyleSelected = { style: PlayerBackgroundStyle ->
-                        Settings.shared.playerBackgroundStyle = style
-                        UiState.showPlayerBackgroundStyleDialog = false
-                    },
-                )
-            }
-        }
     }
 }
 

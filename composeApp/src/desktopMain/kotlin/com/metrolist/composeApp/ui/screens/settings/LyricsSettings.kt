@@ -2,6 +2,7 @@ package com.metrolist.composeApp.ui.screens.settings
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,7 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.LyricsState
@@ -232,31 +235,58 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
         onCheckedChange = { Settings.shared.showLyrics = it },
         colorScheme = colorScheme,
     )
-    Text(
-        "Lyrics text position",
-        style = MaterialTheme.typography.titleSmall,
-        color = colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
-    )
-    listOf("LEFT", "CENTER", "RIGHT").forEach { value ->
-        val label =
-            when (value) {
+
+    var textPositionExpanded by remember { mutableStateOf(false) }
+    SettingsExpandableActionRow(
+        title = "Lyrics text position",
+        subtitle =
+            when (Settings.shared.lyricsTextPosition.uppercase()) {
                 "LEFT" -> "Left"
                 "RIGHT" -> "Right"
                 else -> "Center"
-            }
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { Settings.shared.lyricsTextPosition = value },
-            verticalAlignment = Alignment.CenterVertically,
+            },
+        colorScheme = colorScheme,
+        expanded = textPositionExpanded,
+        onToggle = { textPositionExpanded = !textPositionExpanded },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            RadioButton(
-                selected = Settings.shared.lyricsTextPosition.uppercase() == value,
-                onClick = { Settings.shared.lyricsTextPosition = value },
-            )
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp))
+            listOf("LEFT", "CENTER", "RIGHT").forEach { value ->
+                val label =
+                    when (value) {
+                        "LEFT" -> "Left"
+                        "RIGHT" -> "Right"
+                        else -> "Center"
+                    }
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                Settings.shared.lyricsTextPosition = value
+                                textPositionExpanded = false
+                            }
+                            .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = Settings.shared.lyricsTextPosition.uppercase() == value,
+                        onClick = {
+                            Settings.shared.lyricsTextPosition = value
+                            textPositionExpanded = false
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
     SettingsToggle(
@@ -295,7 +325,7 @@ private fun ColumnScope.LyricsDisplayGroupContent(colorScheme: ColorScheme) {
 
 @Composable
 private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
-    var showDialog by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
     val options = listOf("APPLE", "FADE", "GLOW", "SLIDE", "KARAOKE", "NONE")
     val labels =
         mapOf(
@@ -307,58 +337,45 @@ private fun ColumnScope.AnimationStyleSelector(colorScheme: ColorScheme) {
             "NONE" to "None",
         )
 
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {
-                TextButton(onClick = { showDialog = false }) {
-                    Text("Done")
-                }
-            },
-            title = { Text("Word-by-word animation style") },
-            text = {
-                Column {
-                    options.forEach { value ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                Settings.shared.lyricsAnimationStyle = value
-                                showDialog = false
-                            }.padding(vertical = 12.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = Settings.shared.lyricsAnimationStyle == value,
-                                onClick = {
-                                    Settings.shared.lyricsAnimationStyle = value
-                                    showDialog = false
-                                },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(labels[value] ?: value, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            },
-            containerColor = colorScheme.surface,
-        )
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { showDialog = true }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    SettingsExpandableActionRow(
+        title = "Word-by-word animation style",
+        subtitle = labels[Settings.shared.lyricsAnimationStyle] ?: Settings.shared.lyricsAnimationStyle,
+        colorScheme = colorScheme,
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "Word-by-word animation style",
-                style = MaterialTheme.typography.bodyLarge,
-                color = colorScheme.onSurface,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                labels[Settings.shared.lyricsAnimationStyle] ?: Settings.shared.lyricsAnimationStyle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colorScheme.onSurfaceVariant,
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { value ->
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                Settings.shared.lyricsAnimationStyle = value
+                                expanded = false
+                            }
+                            .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = Settings.shared.lyricsAnimationStyle == value,
+                        onClick = {
+                            Settings.shared.lyricsAnimationStyle = value
+                            expanded = false
+                        },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        labels[value] ?: value,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
