@@ -402,9 +402,10 @@ fun main() {
 
     AuthState.loadSession()
 
-    // Enable system window frame by default on Wayland
-    if (WaylandScale.isWayland()) {
+    // Enable system window frame by default on Wayland (only first launch)
+    if (WaylandScale.isWayland() && !Settings.shared.waylandDefaultFrameApplied) {
         Settings.shared.enableSystemWindowFrame = true
+        Settings.shared.waylandDefaultFrameApplied = true
     }
 
     application {
@@ -502,6 +503,20 @@ fun main() {
                 try {
                     window.minimumSize = java.awt.Dimension(640, 480)
                 } catch (_: Exception) {
+                }
+            }
+
+            LaunchedEffect(PlayerState.isExpanded) {
+                if (PlayerState.isExpanded) {
+                    windowState.placement = WindowPlacement.Fullscreen
+                } else {
+                    windowState.placement = WindowPlacement.Floating
+                }
+            }
+
+            LaunchedEffect(windowState.placement) {
+                if (windowState.placement != WindowPlacement.Fullscreen && PlayerState.isExpanded) {
+                    PlayerState.isExpanded = false
                 }
             }
 

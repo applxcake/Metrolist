@@ -694,7 +694,7 @@ fun YTListItem(
                         }
                     }
 
-                // TODO: dont use deprecated text
+                @Suppress("DEPRECATION")
                 ClickableText(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),

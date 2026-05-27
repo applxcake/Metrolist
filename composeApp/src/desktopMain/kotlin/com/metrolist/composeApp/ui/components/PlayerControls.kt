@@ -241,30 +241,17 @@ fun PlayerConnectedButtonGroup(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (onMiniplayerClick != null) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-                color = if (showMiniplayer) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (!showMiniplayer) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-                modifier = Modifier.size(width = btnSize, height = groupHeight),
-            ) {
-                IconButton(
-                    onClick = onMiniplayerClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        if (showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
-                        contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                        tint = if (showMiniplayer) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
-        }
+        VolumeButtonWithSlider(
+            volume = volume,
+            onVolumeChange = onVolumeChange,
+            btnSize = btnSize,
+            iconSize = iconSize,
+            groupHeight = groupHeight,
+            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
+        )
 
         Surface(
-            shape = if (onMiniplayerClick == null) RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(4.dp),
+            shape = RoundedCornerShape(4.dp),
             color = if (isQueueActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
             border = if (!isQueueActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
             modifier = Modifier.size(width = btnSize, height = groupHeight),
@@ -303,13 +290,27 @@ fun PlayerConnectedButtonGroup(
             }
         }
 
-        VolumeButtonWithSlider(
-            volume = volume,
-            onVolumeChange = onVolumeChange,
-            btnSize = btnSize,
-            iconSize = iconSize,
-            groupHeight = groupHeight,
-        )
+        if (onMiniplayerClick != null) {
+            Surface(
+                shape = RoundedCornerShape(4.dp),
+                color = if (showMiniplayer) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                border = if (!showMiniplayer) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                modifier = Modifier.size(width = btnSize, height = groupHeight),
+            ) {
+                IconButton(
+                    onClick = onMiniplayerClick,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Icon(
+                        if (showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
+                        contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                        tint = if (showMiniplayer) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+        }
 
         if (onShuffleClick != null) {
             Surface(
@@ -389,6 +390,7 @@ private fun VolumeButtonWithSlider(
     btnSize: Dp,
     iconSize: Dp,
     groupHeight: Dp,
+    shape: RoundedCornerShape = RoundedCornerShape(4.dp),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -424,7 +426,7 @@ private fun VolumeButtonWithSlider(
         modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
         Surface(
-            shape = RoundedCornerShape(4.dp),
+            shape = shape,
             color = Color.Transparent,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier

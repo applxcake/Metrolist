@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -102,31 +104,43 @@ private fun PlaylistWideLayout(
 ) {
     var showPlaylistMenu by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 1600.dp),
-            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.widthIn(max = 1200.dp),
+            shape = RoundedCornerShape(18.dp),
             color = colorScheme.surface,
-            tonalElevation = 1.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
             ) {
+                // Header with back button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { PlaylistAlbumState.selectedPlaylistId = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
                 // Main content: playlist art + info on left, song list on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
                     // Left Panel - Playlist Art and Buttons
                     Column(
-                        modifier = Modifier.weight(0.35f),
+                        modifier = Modifier.width(400.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Playlist Artwork
                         Surface(
-                            modifier = Modifier.fillMaxWidth(0.9f).aspectRatio(1f),
-                            shape = RoundedCornerShape(16.dp),
-                            tonalElevation = 2.dp,
+                            modifier = Modifier.size(350.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            tonalElevation = 0.dp,
                         ) {
                             val thumbnailUrl =
                                 playlistInfo?.thumbnail?.takeIf { it.isNotEmpty() }
@@ -288,7 +302,7 @@ private fun PlaylistWideLayout(
                     // Right Panel - Track List
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.weight(0.65f).fillMaxHeight(),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
                         itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
@@ -501,24 +515,27 @@ private fun PlaylistTrackRow(
                     .padding(horizontal = if (isCompact) 12.dp else 16.dp, vertical = if (isCompact) 8.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Track number or playing indicator
+            // Album art thumbnail with playing overlay
             Box(
-                modifier = Modifier.width(if (isCompact) 40.dp else 32.dp),
-                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(if (isCompact) 44.dp else 40.dp),
             ) {
+                AsyncImage(
+                    url = song.thumbnail ?: "",
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)),
+                    shape = RoundedCornerShape(8.dp),
+                )
                 if (isCurrentTrack) {
-                    NowPlayingBars(PlayerState.isPlaying, colorScheme.primary)
-                } else {
-                    Text(
-                        text = (index + 1).toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        textAlign = TextAlign.Center,
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NowPlayingBars(PlayerState.isPlaying, Color.White)
+                    }
                 }
             }
 
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(12.dp))
 
             // Song info
             Column(Modifier.weight(1f)) {

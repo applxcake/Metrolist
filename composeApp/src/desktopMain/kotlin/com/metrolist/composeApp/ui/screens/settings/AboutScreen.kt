@@ -23,7 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.QuestionAnswer
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -182,7 +182,7 @@ fun AboutScreen(colorScheme: ColorScheme) {
             SettingsNavigationWithIcon(
                 title = "Telegram Channel",
                 subtitle = "Get latest news and updates",
-                icon = Icons.Default.Send,
+                icon = Icons.AutoMirrored.Filled.Send,
                 colorScheme = colorScheme,
                 onClick = { uriHandler.openUri(telegramUrl) },
             )

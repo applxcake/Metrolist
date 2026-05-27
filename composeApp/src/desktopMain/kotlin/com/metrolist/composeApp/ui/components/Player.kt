@@ -537,8 +537,8 @@ private fun QueueContent(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun QueueListItem(
-    song: com.metrolist.shared.model.SongItem,
+internal fun QueueListItem(
+    song: SongItem,
     colorScheme: ColorScheme,
     index: Int?,
     isActive: Boolean,
@@ -675,7 +675,7 @@ private fun QueueListItem(
     }
 }
 
-private fun formatQueueTime(durationSec: Long): String {
+internal fun formatQueueTime(durationSec: Long): String {
     val totalSeconds = durationSec
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60

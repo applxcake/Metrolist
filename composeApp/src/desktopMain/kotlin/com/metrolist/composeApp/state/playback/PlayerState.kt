@@ -874,34 +874,24 @@ import kotlinx.serialization.json.Json
 
     fun toggleLike(song: SongItem) {
         scope.launch {
-            var addToken = song.libraryAddToken
-            var removeToken = song.libraryRemoveToken
-
-            // If tokens are missing (common for songs not fetched from library context),
-            // fetch them dynamically from the /next endpoint.
-            if (addToken == null && removeToken == null && AuthState.isSignedIn) {
-                val tokens = GlobalYouTubeRepository.instance.getSongLibraryTokens(song.id)
-                addToken = tokens.first
-                removeToken = tokens.second
-            }
-
             val isCurrentlyLiked = isLiked(song.id)
-            val token = if (isCurrentlyLiked) removeToken else addToken
-            if (token != null) {
-                GlobalYouTubeRepository.instance.sendFeedback(listOf(token))
+
+            if (AuthState.isSignedIn) {
+                if (isCurrentlyLiked) {
+                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
+                } else {
+                    GlobalYouTubeRepository.instance.likeVideo(song.id)
+                }
             }
 
-            // Update local liked songs list
             val newLikedSongs = likedSongs.toMutableList()
             if (isCurrentlyLiked) {
                 newLikedSongs.removeAll { it.id == song.id }
             } else {
-                // Add the song with complete metadata
                 newLikedSongs.add(song)
             }
             likedSongs = newLikedSongs
 
-            // Persist the updated list
             saveLikedSongs()
         }
     }

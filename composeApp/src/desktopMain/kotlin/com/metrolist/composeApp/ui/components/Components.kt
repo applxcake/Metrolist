@@ -53,10 +53,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
-import androidx.compose.material.icons.filled.VolumeDown
-import androidx.compose.material.icons.filled.VolumeMute
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeMute
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.Dispatchers
@@ -78,10 +78,10 @@ fun MetrolistVolumeSlider(
 ) {
     var isInteracting by remember { mutableStateOf(false) }
 
-    val volumeOffIcon = rememberVectorPainter(Icons.Default.VolumeOff)
-    val volumeMuteIcon = rememberVectorPainter(Icons.Default.VolumeMute)
-    val volumeDownIcon = rememberVectorPainter(Icons.Default.VolumeDown)
-    val volumeUpIcon = rememberVectorPainter(Icons.Default.VolumeUp)
+    val volumeOffIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeOff)
+    val volumeMuteIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeMute)
+    val volumeDownIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeDown)
+    val volumeUpIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeUp)
 
     val currentIcon =
         when {

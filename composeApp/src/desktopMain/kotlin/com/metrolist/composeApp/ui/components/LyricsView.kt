@@ -487,7 +487,7 @@ fun LyricsView(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .wrapContentWidth(lyricsHAlign),
+                                                        .wrapContentWidth(Alignment.CenterHorizontally),
                                             )
                                         }
 

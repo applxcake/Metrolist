@@ -2,26 +2,52 @@ package com.metrolist.composeApp.ui.components
 
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.theme.getGradientColors
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,10 +59,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.getGradientColors
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 
 @Composable
@@ -133,6 +158,173 @@ fun FullscreenPlayerView(
                 onShowDetailsDialog = { showPlayerMenu = false },
                 onShowSleepTimerDialog = { showPlayerMenu = false },
             )
+        }
+
+        QueueSideSheet(
+            visible = UiState.showPersistentPlayerDrawer,
+            onDismiss = { UiState.showPersistentPlayerDrawer = false },
+            colorScheme = MaterialTheme.colorScheme,
+        )
+    }
+}
+
+@Composable
+internal fun QueueSideSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    colorScheme: androidx.compose.material3.ColorScheme = MaterialTheme.colorScheme,
+) {
+    val queueItems by PlayerState.queue.items.collectAsState()
+    val currentIndex by PlayerState.queue.currentIndex.collectAsState()
+    val drawerWidth = 380.dp
+    val upNext =
+        if (currentIndex >= 0 && currentIndex < queueItems.size) queueItems.drop(currentIndex + 1) else emptyList()
+
+    val videoId = PlayerState.currentTrack?.id
+    LaunchedEffect(videoId) {
+        if (videoId != null) PlayerState.fetchRelated(videoId)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it } + fadeIn(animationSpec = tween(300)),
+            exit = slideOutHorizontally { it } + fadeOut(animationSpec = tween(250)),
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxHeight().width(drawerWidth),
+                shape = RectangleShape,
+                color = colorScheme.surfaceContainer,
+                tonalElevation = 2.dp,
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Queue",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "Close",
+                                modifier = Modifier.size(20.dp),
+                                tint = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (upNext.isNotEmpty()) {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Up Next",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        "${upNext.size} songs",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+
+                            itemsIndexed(
+                                upNext,
+                                key = { index, song -> "upnext_${currentIndex + index + 1}_${song.id}" },
+                            ) { index, song ->
+                                QueueListItem(
+                                    song = song,
+                                    colorScheme = colorScheme,
+                                    index = index + 1,
+                                    isActive = false,
+                                    onClick = {
+                                        PlayerState.playTrack(song, queueItems)
+                                        onDismiss()
+                                    },
+                                )
+                            }
+
+                            item { Spacer(Modifier.height(24.dp)) }
+                        }
+
+                        item {
+                            Text(
+                                "Recommended",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        }
+
+                        when {
+                            PlayerState.isRelatedLoading -> {
+                                item {
+                                    Box(
+                                        Modifier.fillMaxWidth().padding(24.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        ContainedLoadingIndicator(color = colorScheme.primary, modifier = Modifier.width(100.dp))
+                                    }
+                                }
+                            }
+
+                            PlayerState.relatedSongs.isEmpty() -> {
+                                item {
+                                    Box(
+                                        Modifier.fillMaxWidth().padding(24.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            "No recommendations",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+
+                            else -> {
+                                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { index, song ->
+                                    QueueListItem(
+                                        song = song,
+                                        colorScheme = colorScheme,
+                                        index = null,
+                                        isActive = false,
+                                        showAddIcon = true,
+                                        onClick = {
+                                            PlayerState.playTrack(song, PlayerState.relatedSongs)
+                                            onDismiss()
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

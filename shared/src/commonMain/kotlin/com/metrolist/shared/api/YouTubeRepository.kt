@@ -1784,6 +1784,20 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun likeVideo(videoId: String) {
+        try {
+            innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId)
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun unlikeVideo(videoId: String) {
+        try {
+            innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId)
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun sendFeedback(tokens: List<String>) {
         try {
             innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)

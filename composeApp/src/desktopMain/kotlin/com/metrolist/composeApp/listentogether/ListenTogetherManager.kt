@@ -1103,6 +1103,10 @@ class ListenTogetherManager(
         username.value = name
     }
 
+    fun copyRoomCode(roomCode: String) {
+        println("[$TAG] Room code copied: $roomCode")
+    }
+
     // Extension to convert TrackInfo to SongItem
     private fun TrackInfo.toSongItem(): SongItem =
         SongItem(

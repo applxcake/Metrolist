@@ -141,7 +141,6 @@ object MemoryMonitor {
         try {
             val beforeGc = memoryBean.heapMemoryUsage.used
             System.gc()
-            System.runFinalization()
             Thread.sleep(100) // Give GC time to work
             val afterGc = memoryBean.heapMemoryUsage.used
             val freed = beforeGc - afterGc

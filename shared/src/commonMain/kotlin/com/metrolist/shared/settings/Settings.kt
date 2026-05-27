@@ -204,6 +204,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // Desktop-specific settings
     var macosWindowButtons by preference(false)
     var enableSystemWindowFrame by preference(false)
+    var waylandDefaultFrameApplied by preference(false)
     var windowPlacement by preference("Maximized")
     var windowX by preference(100)
     var windowY by preference(100)
