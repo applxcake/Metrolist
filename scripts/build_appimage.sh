@@ -5,6 +5,17 @@ set -euo pipefail
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app_image="$root_dir/dist/Metrolist.AppImage"
 app_dir="$root_dir/composeApp/build/compose/binaries/main/app/Metrolist"
+tools_dir="$root_dir/tools"
+appimagetool="$tools_dir/appimagetool.AppImage"
+
+# Download appimagetool if missing
+if [[ ! -f "$appimagetool" ]]; then
+    echo "Downloading appimagetool..."
+    mkdir -p "$tools_dir"
+    wget -q --show-progress "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" -O "$appimagetool"
+    chmod +x "$appimagetool"
+    echo "appimagetool downloaded successfully"
+fi
 
 cat >"$app_dir/AppRun" <<'EOF'
 #!/bin/sh
