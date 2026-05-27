@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -107,163 +108,167 @@ fun AppearanceSettingsScreen(
     colorScheme: ColorScheme,
     onNavigateToTheme: () -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
     ) {
-        Text(
-            "Appearance",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp),
-        )
+        item {
+            Text(
+                "Appearance",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 24.dp),
+            )
+        }
 
-        SettingsGroup(
-            title = "Display",
-            colorScheme = colorScheme,
-            searchKeywords =
-                listOf(
-                    "display",
-                    "theme",
-                    "dynamic",
-                    "black",
-                    "contrast",
-                    "palette",
-                    "color",
-                ),
-        ) {
-            val isUsingDefaultColor =
-                Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
-            if (isUsingDefaultColor) {
-                SettingsToggle(
-                    title = "Enable dynamic theme",
-                    subtitle = "Uses colors from album artwork and system accent color",
-                    checked = Settings.shared.dynamicTheme,
-                    onCheckedChange = { Settings.shared.dynamicTheme = it },
-                    colorScheme = colorScheme,
-                )
-            }
-
-            var themeExpanded by remember { mutableStateOf(false) }
-
-            SettingsExpandableActionRow(
-                title = "Theme",
-                subtitle = "Color palette and theme customization",
+        item {
+            SettingsGroup(
+                title = "Display",
                 colorScheme = colorScheme,
-                expanded = themeExpanded,
-                onToggle = { themeExpanded = !themeExpanded },
+                searchKeywords =
+                    listOf(
+                        "display",
+                        "theme",
+                        "dynamic",
+                        "black",
+                        "contrast",
+                        "palette",
+                        "color",
+                    ),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    Text(
-                        text = "Theme mode",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colorScheme.onSurface,
+                val isUsingDefaultColor =
+                    Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
+                if (isUsingDefaultColor) {
+                    SettingsToggle(
+                        title = "Enable dynamic theme",
+                        subtitle = "Uses colors from album artwork and system accent color",
+                        checked = Settings.shared.dynamicTheme,
+                        onCheckedChange = { Settings.shared.dynamicTheme = it },
+                        colorScheme = colorScheme,
                     )
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                var themeExpanded by remember { mutableStateOf(false) }
+
+                SettingsExpandableActionRow(
+                    title = "Theme",
+                    subtitle = "Color palette and theme customization",
+                    colorScheme = colorScheme,
+                    expanded = themeExpanded,
+                    onToggle = { themeExpanded = !themeExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        ModeCircle(
-                            mode = ThemeMode.AUTO,
-                            pureBlack = Settings.shared.pureBlack,
-                            showIcon = true,
-                            isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
-                            onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
-                        )
-
-
-
-                        ModeCircle(
-                            mode = ThemeMode.LIGHT,
-                            pureBlack = false,
-                            showIcon = false,
-                            isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
-                            onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
-                        )
-
-                        ModeCircle(
-                            mode = ThemeMode.DARK,
-                            pureBlack = false,
-                            showIcon = false,
-                            isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
-                            onClick = {
-                                Settings.shared.themeMode = ThemeMode.DARK
-                                Settings.shared.pureBlack = false
-                            },
-                        )
-
-                        ModeCircle(
-                            mode = ThemeMode.DARK,
-                            pureBlack = true,
-                            showIcon = false,
-                            isSelected = Settings.shared.pureBlack,
-                            onClick = {
-                                Settings.shared.themeMode = ThemeMode.DARK
-                                Settings.shared.pureBlack = true
-                            },
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "Color palette",
+                            text = "Theme mode",
                             style = MaterialTheme.typography.titleMedium,
                             color = colorScheme.onSurface,
                         )
 
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            items(desktopPaletteColors) { palette ->
-                                val isDynamicPalette = palette.seedColor == Color.Transparent
-                                val isSelected =
-                                    if (isDynamicPalette) {
-                                        Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
-                                    } else {
-                                        Settings.shared.selectedThemeColor == palette.seedColor.value.toLong()
-                                    }
+                            ModeCircle(
+                                mode = ThemeMode.AUTO,
+                                pureBlack = Settings.shared.pureBlack,
+                                showIcon = true,
+                                isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
+                                onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
+                            )
 
-                                PalettePreviewItem(
-                                    palette = palette,
-                                    isSelected = isSelected,
-                                    onClick = {
-                                        if (isDynamicPalette) {
-                                            Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
-                                            Settings.shared.dynamicTheme = true
-                                            UiState.seedColor = DefaultThemeColor
-                                        } else {
-                                            Settings.shared.selectedThemeColor = palette.seedColor.value.toLong()
-                                            Settings.shared.dynamicTheme = false
-                                            UiState.seedColor = palette.seedColor
-                                        }
-                                    },
-                                )
-                            }
+
+
+                            ModeCircle(
+                                mode = ThemeMode.LIGHT,
+                                pureBlack = false,
+                                showIcon = false,
+                                isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
+                                onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
+                            )
+
+                            ModeCircle(
+                                mode = ThemeMode.DARK,
+                                pureBlack = false,
+                                showIcon = false,
+                                isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
+                                onClick = {
+                                    Settings.shared.themeMode = ThemeMode.DARK
+                                    Settings.shared.pureBlack = false
+                                },
+                            )
+
+                            ModeCircle(
+                                mode = ThemeMode.DARK,
+                                pureBlack = true,
+                                showIcon = false,
+                                isSelected = Settings.shared.pureBlack,
+                                onClick = {
+                                    Settings.shared.themeMode = ThemeMode.DARK
+                                    Settings.shared.pureBlack = true
+                                },
+                            )
                         }
 
-                        if (Settings.shared.dynamicTheme) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "Dynamic palette style",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colorScheme.onSurface,
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Color palette",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colorScheme.onSurface,
+                            )
 
-                                LazyRow(
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                ) {
-                                    items(ThemePaletteStyle.entries.toList()) { paletteStyle ->
-                                        ThemePaletteStyleChip(
-                                            paletteStyle = paletteStyle,
-                                            isSelected = Settings.shared.themePaletteStyle == paletteStyle,
-                                            onClick = { Settings.shared.themePaletteStyle = paletteStyle },
-                                        )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                            ) {
+                                items(desktopPaletteColors) { palette ->
+                                    val isDynamicPalette = palette.seedColor == Color.Transparent
+                                    val isSelected =
+                                        if (isDynamicPalette) {
+                                            Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
+                                        } else {
+                                            Settings.shared.selectedThemeColor == palette.seedColor.value.toLong()
+                                        }
+
+                                    PalettePreviewItem(
+                                        palette = palette,
+                                        isSelected = isSelected,
+                                        onClick = {
+                                            if (isDynamicPalette) {
+                                                Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
+                                                Settings.shared.dynamicTheme = true
+                                                UiState.seedColor = DefaultThemeColor
+                                            } else {
+                                                Settings.shared.selectedThemeColor = palette.seedColor.value.toLong()
+                                                Settings.shared.dynamicTheme = false
+                                                UiState.seedColor = palette.seedColor
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+
+                            if (Settings.shared.dynamicTheme) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        text = "Dynamic palette style",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colorScheme.onSurface,
+                                    )
+
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 4.dp),
+                                    ) {
+                                        items(ThemePaletteStyle.entries.toList()) { paletteStyle ->
+                                            ThemePaletteStyleChip(
+                                                paletteStyle = paletteStyle,
+                                                isSelected = Settings.shared.themePaletteStyle == paletteStyle,
+                                                onClick = { Settings.shared.themePaletteStyle = paletteStyle },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -273,141 +278,147 @@ fun AppearanceSettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        item { Spacer(Modifier.height(32.dp)) }
 
-        SettingsGroup(
-            title = "Layouts",
-            colorScheme = colorScheme,
-            searchKeywords =
-                listOf(
-                    "layout",
-                    "drawer",
-                    "sidebar",
-                    "gradient",
-                    "persistent",
-                    "cider",
-                ),
-        ) {
-            SettingsActionRow(
-                title = "App Layout",
-                subtitle =
-                    when (Settings.shared.appLayout) {
-                        AppLayout.EXPRESS -> "Canvas - Clean foundation"
-                        AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
-                        AppLayout.FOCUSED -> "Stage - Performance focused"
-                        AppLayout.DYNAMIC -> "Flow - Streamlined experience"
+        item {
+            SettingsGroup(
+                title = "Layouts",
+                colorScheme = colorScheme,
+                searchKeywords =
+                    listOf(
+                        "layout",
+                        "drawer",
+                        "sidebar",
+                        "gradient",
+                        "persistent",
+                        "cider",
+                    ),
+            ) {
+                SettingsActionRow(
+                    title = "App Layout",
+                    subtitle =
+                        when (Settings.shared.appLayout) {
+                            AppLayout.EXPRESS -> "Canvas - Clean foundation"
+                            AppLayout.COMFORTABLE -> "Studio - Expanded workspace"
+                            AppLayout.FOCUSED -> "Stage - Performance focused"
+                            AppLayout.DYNAMIC -> "Flow - Streamlined experience"
+                        },
+                    colorScheme = colorScheme,
+                    onClick = { UiState.showLayoutDialog = true },
+                )
+
+                SettingsToggle(
+                    title = "Floating search",
+                    subtitle = "Opens search into a spotlight popup",
+                    checked = Settings.shared.floatingSearch,
+                    onCheckedChange = { Settings.shared.floatingSearch = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "macOS window buttons",
+                    subtitle = "Show macOS-style traffic light buttons on the title bar",
+                    checked = Settings.shared.macosWindowButtons,
+                    onCheckedChange = { Settings.shared.macosWindowButtons = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "System window frame",
+                    subtitle = "Use the system window frame instead of custom decorations (requires restart)",
+                    checked = Settings.shared.enableSystemWindowFrame,
+                    onCheckedChange = { Settings.shared.enableSystemWindowFrame = it },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Player",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("player", "panel", "card", "artist", "art"),
+            ) {
+                SettingsToggle(
+                    title = "Hide player thumbnail",
+                    subtitle = "Hide album artwork in the player interface",
+                    checked = Settings.shared.hidePlayerThumbnail,
+                    onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Crop album art",
+                    subtitle = "Crop album artwork to fit player interface",
+                    checked = Settings.shared.cropAlbumArt,
+                    onCheckedChange = { Settings.shared.cropAlbumArt = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsActionRow(
+                    title = "Slider Style",
+                    subtitle = "Choose your preferred slider appearance",
+                    colorScheme = colorScheme,
+                    onClick = { UiState.showSliderStyleDialog = true },
+                )
+
+                SettingsActionRow(
+                    title = "Player background style",
+                    subtitle =
+                        when (Settings.shared.playerBackgroundStyle) {
+                            PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                            PlayerBackgroundStyle.GRADIENT -> "Gradient"
+                            PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+                        },
+                    colorScheme = colorScheme,
+                    onClick = { UiState.showPlayerBackgroundStyleDialog = true },
+                )
+
+                SettingsToggle(
+                    title = "Swap player buttons and song info",
+                    subtitle = "Places the player controls in the middle and song info on the left",
+                    checked = Settings.shared.swapPlayerControls,
+                    onCheckedChange = { Settings.shared.swapPlayerControls = it },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item {
+            if (UiState.showLayoutDialog) {
+                AppLayoutDialog(
+                    colorScheme = colorScheme,
+                    onDismiss = { UiState.showLayoutDialog = false },
+                    onLayoutSelected = { layout ->
+                        Settings.shared.appLayout = layout
+                        UiState.showLayoutDialog = false
                     },
-                colorScheme = colorScheme,
-                onClick = { UiState.showLayoutDialog = true },
-            )
+                )
+            }
 
-            SettingsToggle(
-                title = "Floating search",
-                subtitle = "Opens search into a spotlight popup",
-                checked = Settings.shared.floatingSearch,
-                onCheckedChange = { Settings.shared.floatingSearch = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "macOS window buttons",
-                subtitle = "Show macOS-style traffic light buttons on the title bar",
-                checked = Settings.shared.macosWindowButtons,
-                onCheckedChange = { Settings.shared.macosWindowButtons = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "System window frame",
-                subtitle = "Use the system window frame instead of custom decorations (requires restart)",
-                checked = Settings.shared.enableSystemWindowFrame,
-                onCheckedChange = { Settings.shared.enableSystemWindowFrame = it },
-                colorScheme = colorScheme,
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Player",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("player", "panel", "card", "artist", "art"),
-        ) {
-            SettingsToggle(
-                title = "Hide player thumbnail",
-                subtitle = "Hide album artwork in the player interface",
-                checked = Settings.shared.hidePlayerThumbnail,
-                onCheckedChange = { Settings.shared.hidePlayerThumbnail = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "Crop album art",
-                subtitle = "Crop album artwork to fit player interface",
-                checked = Settings.shared.cropAlbumArt,
-                onCheckedChange = { Settings.shared.cropAlbumArt = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsActionRow(
-                title = "Slider Style",
-                subtitle = "Choose your preferred slider appearance",
-                colorScheme = colorScheme,
-                onClick = { UiState.showSliderStyleDialog = true },
-            )
-
-            SettingsActionRow(
-                title = "Player background style",
-                subtitle =
-                    when (Settings.shared.playerBackgroundStyle) {
-                        PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
-                        PlayerBackgroundStyle.GRADIENT -> "Gradient"
-                        PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
+            if (UiState.showSliderStyleDialog) {
+                SliderStyleDialog(
+                    colorScheme = colorScheme,
+                    onDismiss = { UiState.showSliderStyleDialog = false },
+                    onStyleSelected = { style: SliderStyle ->
+                        Settings.shared.sliderStyle = style
+                        UiState.showSliderStyleDialog = false
                     },
-                colorScheme = colorScheme,
-                onClick = { UiState.showPlayerBackgroundStyleDialog = true },
-            )
+                )
+            }
 
-            SettingsToggle(
-                title = "Swap player buttons and song info",
-                subtitle = "Places the player controls in the middle and song info on the left",
-                checked = Settings.shared.swapPlayerControls,
-                onCheckedChange = { Settings.shared.swapPlayerControls = it },
-                colorScheme = colorScheme,
-            )
-        }
-
-        if (UiState.showLayoutDialog) {
-            AppLayoutDialog(
-                colorScheme = colorScheme,
-                onDismiss = { UiState.showLayoutDialog = false },
-                onLayoutSelected = { layout ->
-                    Settings.shared.appLayout = layout
-                    UiState.showLayoutDialog = false
-                },
-            )
-        }
-
-        if (UiState.showSliderStyleDialog) {
-            SliderStyleDialog(
-                colorScheme = colorScheme,
-                onDismiss = { UiState.showSliderStyleDialog = false },
-                onStyleSelected = { style: SliderStyle ->
-                    Settings.shared.sliderStyle = style
-                    UiState.showSliderStyleDialog = false
-                },
-            )
-        }
-
-        if (UiState.showPlayerBackgroundStyleDialog) {
-            PlayerBackgroundStyleDialog(
-                colorScheme = colorScheme,
-                onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
-                onStyleSelected = { style: PlayerBackgroundStyle ->
-                    Settings.shared.playerBackgroundStyle = style
-                    UiState.showPlayerBackgroundStyleDialog = false
-                },
-            )
+            if (UiState.showPlayerBackgroundStyleDialog) {
+                PlayerBackgroundStyleDialog(
+                    colorScheme = colorScheme,
+                    onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
+                    onStyleSelected = { style: PlayerBackgroundStyle ->
+                        Settings.shared.playerBackgroundStyle = style
+                        UiState.showPlayerBackgroundStyleDialog = false
+                    },
+                )
+            }
         }
     }
 }

@@ -90,8 +90,9 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
                 val playlistData = GlobalYouTubeRepository.instance.getPlaylist(ytmPlaylist.id)
                 val songs = playlistData.values.flatten().filterIsInstance<SongItem>()
                 if (songs.isNotEmpty()) {
-                    ytmSongs = songs
-                    PlayerState.likedSongs = songs.distinctBy { it.id }
+                    val distinctSongs = songs.distinctBy { it.id }
+                    ytmSongs = distinctSongs
+                    PlayerState.likedSongs = distinctSongs
                     PlayerState.saveLikedSongs()
                 }
             } catch (_: Exception) {
@@ -417,7 +418,7 @@ private fun LocalPlaylistDesktopLayout(
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                             contentPadding = PaddingValues(bottom = 32.dp),
                         ) {
-                            itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                            itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                                 LocalTrackRow(index, song, songs, colorScheme, false, extraInfoProvider)
                             }
                         }
@@ -515,7 +516,7 @@ private fun LocalPlaylistCompactLayout(
             if (songs.isEmpty()) {
                 item { EmptyState(icon, emptyMessage, emptyHint, colorScheme, Modifier.fillMaxWidth().padding(top = 64.dp)) }
             } else {
-                itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                     LocalTrackRow(index, song, songs, colorScheme, true, extraInfoProvider)
                 }
             }

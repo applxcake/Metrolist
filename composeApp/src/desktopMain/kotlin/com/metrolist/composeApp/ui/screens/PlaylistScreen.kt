@@ -303,7 +303,7 @@ private fun PlaylistWideLayout(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
-                        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+                        itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                             PlaylistTrackRow(
                                 index = index,
                                 song = song,
@@ -444,7 +444,7 @@ private fun PlaylistNarrowLayout(
                     }
                 }
             }
-            itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+            itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
                 PlaylistTrackRow(
                     index = index,
                     song = song,

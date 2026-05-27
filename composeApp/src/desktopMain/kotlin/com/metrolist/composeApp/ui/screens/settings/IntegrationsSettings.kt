@@ -44,14 +44,10 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { UiState.showIntegrationsSettings = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
             Text(
                 "Integrations",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp),
             )
         }
 
