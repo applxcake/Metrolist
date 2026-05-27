@@ -1,5 +1,8 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
+import java.net.URL
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
@@ -308,5 +311,67 @@ kotlin {
         val desktopMain by getting {
             // BuildConfig is now generated in shared module
         }
+    }
+}
+
+// Helper task: create a reproducible AppImage locally using appimagetool
+tasks.register("createAppImageLocal") {
+    group = "distribution"
+    description = "Creates an AppImage using local appimagetool (downloads it if missing)."
+    notCompatibleWithConfigurationCache("This task launches appimagetool directly and is intentionally untracked for local packaging runs.")
+    dependsOn("packageAppImage")
+
+    val toolsDir = rootProject.file("tools")
+    val appImageTool = rootProject.file("tools/appimagetool.AppImage")
+    val appDir = file("${buildDir}/compose/binaries/main/app/Metrolist")
+    val outFile = rootProject.file("dist/Metrolist.AppImage")
+
+    doFirst {
+        toolsDir.mkdirs()
+
+        if (!appImageTool.exists()) {
+            throw GradleException("tools/appimagetool.AppImage not found. Run ./scripts/build_appimage.sh to download it, or place appimagetool.AppImage in tools/")
+        }
+
+        // ensure minimal desktop file (always overwrite to avoid Compose-generated variants that lack AudioVideo)
+        val desktopFile = file("${appDir.absolutePath}/Metrolist.desktop")
+        desktopFile.parentFile.mkdirs()
+        desktopFile.writeText(
+            """
+[Desktop Entry]
+Type=Application
+Name=Metrolist
+Exec=bin/Metrolist
+Icon=Metrolist
+Comment=Metrolist music client
+Categories=AudioVideo;Player;
+Terminal=false
+""".trimIndent(),
+        )
+
+        val appRunFile = file("${appDir.absolutePath}/AppRun")
+        appRunFile.writeText(
+            """#!/bin/sh
+    exec "${'$'}APPDIR/bin/Metrolist" "${'$'}@"
+""".trimIndent(),
+        )
+        appRunFile.setExecutable(true, false)
+
+        // ensure output directory exists so appimagetool can create the AppImage
+        outFile.parentFile.mkdirs()
+    }
+
+    doLast {
+        val process =
+            ProcessBuilder(appImageTool.absolutePath, appDir.absolutePath, outFile.absolutePath)
+                .inheritIO()
+                .start()
+
+        val exitCode = process.waitFor()
+        if (exitCode != 0) {
+            throw GradleException("appimagetool failed with exit code $exitCode")
+        }
+
+        outFile.setExecutable(true, false)
     }
 }

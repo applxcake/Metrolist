@@ -84,10 +84,19 @@ Recommended IDEs:
 ./gradlew :composeApp:run
 ```
 
+### Build AppImage
+
+Copy and paste these commands from the repository root to build an AppImage in `dist/Metrolist.AppImage`:
+
+```bash
+chmod +x gradlew scripts/build_appimage.sh && ./scripts/build_appimage.sh
+```
+
 ### Build Outputs
 
 - **Android APK**: `androidApp/build/outputs/apk/debug/androidApp-debug.apk`
 - **Desktop JAR**: `composeApp/build/libs/`
+- **AppImage**: `dist/Metrolist.AppImage`
 
 ### Clean Build
 
