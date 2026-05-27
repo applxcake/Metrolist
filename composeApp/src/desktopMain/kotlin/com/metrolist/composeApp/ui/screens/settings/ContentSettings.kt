@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.AlertDialog
@@ -45,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.ArtistState
-import com.metrolist.composeApp.state.AppState
 import com.metrolist.composeApp.state.CountryCodeToName
 import com.metrolist.composeApp.state.LanguageCodeToName
 import com.metrolist.composeApp.state.HomeState
@@ -57,365 +54,377 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 fun ContentSettingsScreen(colorScheme: ColorScheme) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
     ) {
-        Text(
-            "Content & Filters",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp),
-        )
-
-        SettingsGroup(
-            title = "Localization",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("language", "country", "local", "region"),
-        ) {
-            var showLanguageDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Default content language",
-                subtitle = LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage,
-                colorScheme = colorScheme,
-                onClick = { showLanguageDialog = true },
-            )
-            if (showLanguageDialog) {
-                LanguageDialog(
-                    onDismiss = { showLanguageDialog = false },
-                    onSelect = {
-                        Settings.shared.contentLanguage = it
-                        showLanguageDialog = false
-                    },
-                    title = "Default Content Language",
-                    current = Settings.shared.contentLanguage,
-                    colorScheme = colorScheme,
-                )
-            }
-
-            var showCountryDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Default content country",
-                subtitle = CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
-                colorScheme = colorScheme,
-                onClick = { showCountryDialog = true },
-            )
-            if (showCountryDialog) {
-                CountryDialog(
-                    onDismiss = { showCountryDialog = false },
-                    onSelect = {
-                        Settings.shared.contentCountry = it
-                        showCountryDialog = false
-                    },
-                    title = "Default Content Country",
-                    current = Settings.shared.contentCountry,
-                    colorScheme = colorScheme,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Content Filtering",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden"),
-        ) {
-            SettingsToggle(
-                title = "Hide explicit content",
-                subtitle = "Filters songs marked as explicit from search and recommendations",
-                checked = Settings.shared.hideExplicit,
-                onCheckedChange = { Settings.shared.hideExplicit = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "Hide video songs",
-                subtitle = "Hides songs that are music videos rather than audio tracks",
-                checked = Settings.shared.hideVideoSongs,
-                onCheckedChange = { Settings.shared.hideVideoSongs = it },
-                colorScheme = colorScheme,
+        item {
+            Text(
+                "Content & Filters",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 24.dp),
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Artist Page Display",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("artist", "page", "display", "sort", "layout"),
-        ) {
-            SettingsToggle(
-                title = "Show artist description",
-                subtitle = "Displays artist biography and description on artist pages",
-                checked = Settings.shared.showArtistDescription,
-                onCheckedChange = { Settings.shared.showArtistDescription = it },
+        item {
+            SettingsGroup(
+                title = "Localization",
                 colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "Show subscriber count",
-                subtitle = "Displays subscriber count with 'subscribers' text on artist pages",
-                checked = Settings.shared.showArtistSubscriberCount,
-                onCheckedChange = { Settings.shared.showArtistSubscriberCount = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsToggle(
-                title = "Show monthly listeners",
-                subtitle = "Displays monthly listener count on artist pages",
-                checked = Settings.shared.showMonthlyListeners,
-                onCheckedChange = { Settings.shared.showMonthlyListeners = it },
-                colorScheme = colorScheme,
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Artist Sources",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("artist", "source", "icon", "banner"),
-        ) {
-            var showIconSourceDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Artist icon source",
-                subtitle =
-                    ArtistState.artistIconSource.name
-                        .lowercase()
-                        .replaceFirstChar { it.uppercase() },
-                colorScheme = colorScheme,
-                onClick = { showIconSourceDialog = true },
-            )
-            if (showIconSourceDialog) {
-                EnumDialog(
-                    onDismiss = { showIconSourceDialog = false },
-                    onSelect = {
-                        ArtistState.updateArtistIconSource(it)
-                        showIconSourceDialog = false
-                    },
-                    title = "Artist Icon Source",
-                    current = ArtistState.artistIconSource,
-                    values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
-                    valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                searchKeywords = listOf("language", "country", "local", "region"),
+            ) {
+                var showLanguageDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Default content language",
+                    subtitle = LanguageCodeToName[Settings.shared.contentLanguage] ?: Settings.shared.contentLanguage,
                     colorScheme = colorScheme,
+                    onClick = { showLanguageDialog = true },
                 )
-            }
+                if (showLanguageDialog) {
+                    LanguageDialog(
+                        onDismiss = { showLanguageDialog = false },
+                        onSelect = {
+                            Settings.shared.contentLanguage = it
+                            showLanguageDialog = false
+                        },
+                        title = "Default Content Language",
+                        current = Settings.shared.contentLanguage,
+                        colorScheme = colorScheme,
+                    )
+                }
 
-            var showBannerSourceDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Artist banner source",
-                subtitle =
-                    ArtistState.artistBannerSource.name
-                        .lowercase()
-                        .replaceFirstChar { it.uppercase() },
-                colorScheme = colorScheme,
-                onClick = { showBannerSourceDialog = true },
-            )
-            if (showBannerSourceDialog) {
-                EnumDialog(
-                    onDismiss = { showBannerSourceDialog = false },
-                    onSelect = {
-                        ArtistState.updateArtistBannerSource(it)
-                        showBannerSourceDialog = false
-                    },
-                    title = "Artist Banner Source",
-                    current = ArtistState.artistBannerSource,
-                    values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
-                    valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                var showCountryDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Default content country",
+                    subtitle = CountryCodeToName[Settings.shared.contentCountry] ?: Settings.shared.contentCountry,
                     colorScheme = colorScheme,
+                    onClick = { showCountryDialog = true },
                 )
-            }
-
-            if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
-                SettingsToggle(
-                    title = "Auto-cycle Last.fm photos",
-                    subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds (this does NOT work since we haven't implemented room yet)",
-                    checked = ArtistState.lastFmPhotoAutoCycle,
-                    onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
-                    colorScheme = colorScheme,
-                )
-
-                if (ArtistState.lastFmPhotoAutoCycle) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Text(
-                            "Auto-cycle interval",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                "2s",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                            Slider(
-                                value = ArtistState.lastFmPhotoCycleInterval,
-                                onValueChange = { ArtistState.updateLastFmPhotoCycleInterval(it) },
-                                valueRange = 2f..15f,
-                                steps = 12,
-                                modifier = Modifier.weight(1f),
-                                colors =
-                                    SliderDefaults.colors(
-                                        thumbColor = colorScheme.primary,
-                                        activeTrackColor = colorScheme.primary,
-                                        inactiveTrackColor = colorScheme.outline,
-                                    ),
-                            )
-                            Text(
-                                "15s",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 4.dp),
-                        )
-                    }
+                if (showCountryDialog) {
+                    CountryDialog(
+                        onDismiss = { showCountryDialog = false },
+                        onSelect = {
+                            Settings.shared.contentCountry = it
+                            showCountryDialog = false
+                        },
+                        title = "Default Content Country",
+                        current = Settings.shared.contentCountry,
+                        colorScheme = colorScheme,
+                    )
                 }
             }
+        }
 
-            if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Content Filtering",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("filter", "content", "explicit", "blocked", "hidden"),
+            ) {
                 SettingsToggle(
-                    title = "Show artist photos",
-                    subtitle = "Shows photo section in artist pages",
-                    checked = Settings.shared.showArtistPhotos,
-                    onCheckedChange = { Settings.shared.showArtistPhotos = it },
+                    title = "Hide explicit content",
+                    subtitle = "Filters songs marked as explicit from search and recommendations",
+                    checked = Settings.shared.hideExplicit,
+                    onCheckedChange = { Settings.shared.hideExplicit = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Hide video songs",
+                    subtitle = "Hides songs that are music videos rather than audio tracks",
+                    checked = Settings.shared.hideVideoSongs,
+                    onCheckedChange = { Settings.shared.hideVideoSongs = it },
                     colorScheme = colorScheme,
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        item { Spacer(Modifier.height(16.dp)) }
 
-        SettingsGroup(
-            title = "Language & Proxy",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("language", "proxy", "vpn", "region"),
-        ) {
-            SettingsActionRow(
-                title = "App language",
-                subtitle = "Coming Soon - UI language settings",
+        item {
+            SettingsGroup(
+                title = "Artist Page Display",
                 colorScheme = colorScheme,
-                onClick = { },
-            )
-
-            SettingsActionRow(
-                title = "Proxy settings",
-                subtitle = "Coming Soon - Network proxy configuration",
-                colorScheme = colorScheme,
-                onClick = { },
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Home Page",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("home", "page", "sections", "quick", "picks"),
-        ) {
-            SettingsToggle(
-                title = "Randomize home order",
-                subtitle = "Randomizes the order of content sections on the home screen",
-                checked = Settings.shared.randomizeHomeOrder,
-                onCheckedChange = { Settings.shared.randomizeHomeOrder = it },
-                colorScheme = colorScheme,
-            )
-
-            if (!Settings.shared.randomizeHomeOrder && HomeState.homePageData.sections.isNotEmpty()) {
+                searchKeywords = listOf("artist", "page", "display", "sort", "layout"),
+            ) {
                 SettingsToggle(
-                    title = "Customize section order",
-                    subtitle = "Drag to reorder home page sections",
-                    checked = Settings.shared.getHomeSectionOrderList().isNotEmpty(),
-                    onCheckedChange = { enabled ->
-                        if (enabled) {
-                            Settings.shared.setHomeSectionOrderList(HomeState.homePageData.sections.indices.toList())
-                        } else {
-                            Settings.shared.setHomeSectionOrderList(emptyList())
-                        }
-                    },
+                    title = "Show artist description",
+                    subtitle = "Displays artist biography and description on artist pages",
+                    checked = Settings.shared.showArtistDescription,
+                    onCheckedChange = { Settings.shared.showArtistDescription = it },
                     colorScheme = colorScheme,
                 )
 
-                if (Settings.shared.getHomeSectionOrderList().isNotEmpty()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "Drag to reorder sections",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                        HomeSectionOrderList(colorScheme)
+                SettingsToggle(
+                    title = "Show subscriber count",
+                    subtitle = "Displays subscriber count with 'subscribers' text on artist pages",
+                    checked = Settings.shared.showArtistSubscriberCount,
+                    onCheckedChange = { Settings.shared.showArtistSubscriberCount = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Show monthly listeners",
+                    subtitle = "Displays monthly listener count on artist pages",
+                    checked = Settings.shared.showMonthlyListeners,
+                    onCheckedChange = { Settings.shared.showMonthlyListeners = it },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Artist Sources",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("artist", "source", "icon", "banner"),
+            ) {
+                var showIconSourceDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Artist icon source",
+                    subtitle =
+                        ArtistState.artistIconSource.name
+                            .lowercase()
+                            .replaceFirstChar { it.uppercase() },
+                    colorScheme = colorScheme,
+                    onClick = { showIconSourceDialog = true },
+                )
+                if (showIconSourceDialog) {
+                    EnumDialog(
+                        onDismiss = { showIconSourceDialog = false },
+                        onSelect = {
+                            ArtistState.updateArtistIconSource(it)
+                            showIconSourceDialog = false
+                        },
+                        title = "Artist Icon Source",
+                        current = ArtistState.artistIconSource,
+                        values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
+                        valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                        colorScheme = colorScheme,
+                    )
+                }
+
+                var showBannerSourceDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Artist banner source",
+                    subtitle =
+                        ArtistState.artistBannerSource.name
+                            .lowercase()
+                            .replaceFirstChar { it.uppercase() },
+                    colorScheme = colorScheme,
+                    onClick = { showBannerSourceDialog = true },
+                )
+                if (showBannerSourceDialog) {
+                    EnumDialog(
+                        onDismiss = { showBannerSourceDialog = false },
+                        onSelect = {
+                            ArtistState.updateArtistBannerSource(it)
+                            showBannerSourceDialog = false
+                        },
+                        title = "Artist Banner Source",
+                        current = ArtistState.artistBannerSource,
+                        values = ArtistSource.entries.filter { it != ArtistSource.ITUNES },
+                        valueText = { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } },
+                        colorScheme = colorScheme,
+                    )
+                }
+
+                if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
+                    SettingsToggle(
+                        title = "Auto-cycle Last.fm photos",
+                        subtitle = "Automatically cycles through Last.fm artist photos every ${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds (this does NOT work since we haven't implemented room yet)",
+                        checked = ArtistState.lastFmPhotoAutoCycle,
+                        onCheckedChange = { ArtistState.toggleLastFmAutoCycle() },
+                        colorScheme = colorScheme,
+                    )
+
+                    if (ArtistState.lastFmPhotoAutoCycle) {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(
+                                "Auto-cycle interval",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    "2s",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                                Slider(
+                                    value = ArtistState.lastFmPhotoCycleInterval,
+                                    onValueChange = { ArtistState.updateLastFmPhotoCycleInterval(it) },
+                                    valueRange = 2f..15f,
+                                    steps = 12,
+                                    modifier = Modifier.weight(1f),
+                                    colors =
+                                        SliderDefaults.colors(
+                                            thumbColor = colorScheme.primary,
+                                            activeTrackColor = colorScheme.primary,
+                                            inactiveTrackColor = colorScheme.outline,
+                                        ),
+                                )
+                                Text(
+                                    "15s",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                "${ArtistState.lastFmPhotoCycleInterval.toInt()} seconds",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                            )
+                        }
                     }
                 }
-            }
 
-            var showTopListDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Top list length",
-                subtitle = "${Settings.shared.topListLength.toInt()} items",
+                if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
+                    SettingsToggle(
+                        title = "Show artist photos",
+                        subtitle = "Shows photo section in artist pages",
+                        checked = Settings.shared.showArtistPhotos,
+                        onCheckedChange = { Settings.shared.showArtistPhotos = it },
+                        colorScheme = colorScheme,
+                    )
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Language & Proxy",
                 colorScheme = colorScheme,
-                onClick = { showTopListDialog = true },
-            )
-            if (showTopListDialog) {
-                TopListLengthDialog(
-                    onDismiss = { showTopListDialog = false },
-                    onSelect = {
-                        Settings.shared.topListLength = it
-                        showTopListDialog = false
-                    },
-                    current = Settings.shared.topListLength,
+                searchKeywords = listOf("language", "proxy", "vpn", "region"),
+            ) {
+                SettingsActionRow(
+                    title = "App language",
+                    subtitle = "Coming Soon - UI language settings",
                     colorScheme = colorScheme,
+                    onClick = { },
                 )
-            }
 
-            var showSectionVisibilityDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Section visibility",
-                subtitle = "Show or hide home page sections",
-                colorScheme = colorScheme,
-                onClick = { showSectionVisibilityDialog = true },
-            )
-            if (showSectionVisibilityDialog) {
-                SectionVisibilityDialog(
-                    onDismiss = { showSectionVisibilityDialog = false },
+                SettingsActionRow(
+                    title = "Proxy settings",
+                    subtitle = "Coming Soon - Network proxy configuration",
                     colorScheme = colorScheme,
-                )
-            }
-
-            var showQuickPicksDialog by remember { mutableStateOf(false) }
-            SettingsActionRow(
-                title = "Quick picks",
-                subtitle =
-                    Settings.shared.quickPicksMode
-                        .replace("_", " ")
-                        .lowercase()
-                        .replaceFirstChar { it.uppercase() },
-                colorScheme = colorScheme,
-                onClick = { showQuickPicksDialog = true },
-            )
-            if (showQuickPicksDialog) {
-                QuickPicksDialog(
-                    onDismiss = { showQuickPicksDialog = false },
-                    onSelect = {
-                        Settings.shared.quickPicksMode = it
-                        showQuickPicksDialog = false
-                    },
-                    current = Settings.shared.quickPicksMode,
-                    colorScheme = colorScheme,
+                    onClick = { },
                 )
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        item { Spacer(Modifier.height(16.dp)) }
+
+        item {
+            SettingsGroup(
+                title = "Home Page",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("home", "page", "sections", "quick", "picks"),
+            ) {
+                SettingsToggle(
+                    title = "Randomize home order",
+                    subtitle = "Randomizes the order of content sections on the home screen",
+                    checked = Settings.shared.randomizeHomeOrder,
+                    onCheckedChange = { Settings.shared.randomizeHomeOrder = it },
+                    colorScheme = colorScheme,
+                )
+
+                if (!Settings.shared.randomizeHomeOrder && HomeState.homePageData.sections.isNotEmpty()) {
+                    SettingsToggle(
+                        title = "Customize section order",
+                        subtitle = "Drag to reorder home page sections",
+                        checked = Settings.shared.getHomeSectionOrderList().isNotEmpty(),
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                Settings.shared.setHomeSectionOrderList(HomeState.homePageData.sections.indices.toList())
+                            } else {
+                                Settings.shared.setHomeSectionOrderList(emptyList())
+                            }
+                        },
+                        colorScheme = colorScheme,
+                    )
+
+                    if (Settings.shared.getHomeSectionOrderList().isNotEmpty()) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                "Drag to reorder sections",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                            HomeSectionOrderList(colorScheme)
+                        }
+                    }
+                }
+
+                var showTopListDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Top list length",
+                    subtitle = "${Settings.shared.topListLength.toInt()} items",
+                    colorScheme = colorScheme,
+                    onClick = { showTopListDialog = true },
+                )
+                if (showTopListDialog) {
+                    TopListLengthDialog(
+                        onDismiss = { showTopListDialog = false },
+                        onSelect = {
+                            Settings.shared.topListLength = it
+                            showTopListDialog = false
+                        },
+                        current = Settings.shared.topListLength,
+                        colorScheme = colorScheme,
+                    )
+                }
+
+                var showSectionVisibilityDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Section visibility",
+                    subtitle = "Show or hide home page sections",
+                    colorScheme = colorScheme,
+                    onClick = { showSectionVisibilityDialog = true },
+                )
+                if (showSectionVisibilityDialog) {
+                    SectionVisibilityDialog(
+                        onDismiss = { showSectionVisibilityDialog = false },
+                        colorScheme = colorScheme,
+                    )
+                }
+
+                var showQuickPicksDialog by remember { mutableStateOf(false) }
+                SettingsActionRow(
+                    title = "Quick picks",
+                    subtitle =
+                        Settings.shared.quickPicksMode
+                            .replace("_", " ")
+                            .lowercase()
+                            .replaceFirstChar { it.uppercase() },
+                    colorScheme = colorScheme,
+                    onClick = { showQuickPicksDialog = true },
+                )
+                if (showQuickPicksDialog) {
+                    QuickPicksDialog(
+                        onDismiss = { showQuickPicksDialog = false },
+                        onSelect = {
+                            Settings.shared.quickPicksMode = it
+                            showQuickPicksDialog = false
+                        },
+                        current = Settings.shared.quickPicksMode,
+                        colorScheme = colorScheme,
+                    )
+                }
+            }
+        }
     }
 }
 
