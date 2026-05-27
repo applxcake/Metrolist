@@ -375,3 +375,30 @@ Terminal=false
         outFile.setExecutable(true, false)
     }
 }
+
+// Helper task: create a portable Windows zip package
+tasks.register("createWindowsPortable") {
+    group = "distribution"
+    description = "Creates a portable Windows zip package."
+    notCompatibleWithConfigurationCache("This task creates a zip file and is intentionally untracked for local packaging runs.")
+    dependsOn("packageMsi", "packageExe")
+
+    val appDir = file("${buildDir}/compose/binaries/main/app/Metrolist")
+    val outFile = rootProject.file("dist/Metrolist-Windows-Portable.zip")
+
+    doFirst {
+        if (!appDir.exists()) {
+            throw GradleException("App directory not found at $appDir. Make sure the distribution was built successfully.")
+        }
+        outFile.parentFile.mkdirs()
+    }
+
+    doLast {
+        ant.withGroovyBuilder {
+            "zip"(
+                "destfile" to outFile.absolutePath,
+                "basedir" to appDir.absolutePath
+            )
+        }
+    }
+}
