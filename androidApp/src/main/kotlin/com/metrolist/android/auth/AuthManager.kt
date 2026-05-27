@@ -3,6 +3,7 @@ package com.metrolist.android.auth
 import android.content.Context
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.utils.parseCookieString
+import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -42,7 +43,8 @@ class AuthManager(
         dataSyncId: String,
         accountInfo: AccountInfo,
     ) {
-        Settings.shared.innerTubeCookie = cookie
+        val sanitizedCookie = sanitizeCookieString(cookie)
+        Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
         Settings.shared.accountName = accountInfo.name
@@ -51,7 +53,7 @@ class AuthManager(
         Settings.shared.accountThumbnail = accountInfo.thumbnailUrl ?: ""
         Settings.shared.useLoginForBrowse = true
 
-        syncToInnerTube(cookie, visitorData, dataSyncId, useLoginForBrowse = true)
+        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, useLoginForBrowse = true)
     }
 
     fun setUseLoginForBrowse(enabled: Boolean) {

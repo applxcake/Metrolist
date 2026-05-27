@@ -1,7 +1,10 @@
 package com.metrolist.shared.api.innertube.utils
 
+fun sanitizeCookieString(cookie: String): String =
+    cookie.filterNot { it.isISOControl() }.trim()
+
 fun parseCookieString(cookie: String): Map<String, String> =
-    cookie.split(";").map { it.trim() }.filter { it.isNotEmpty() }.associate {
+    sanitizeCookieString(cookie).split(";").map { it.trim() }.filter { it.isNotEmpty() }.associate {
         val parts = it.split("=", limit = 2)
         val rawKey = parts.getOrNull(0)?.trim() ?: ""
         val key = rawKey.removePrefix("Cookie:").removePrefix("cookie:").trim()

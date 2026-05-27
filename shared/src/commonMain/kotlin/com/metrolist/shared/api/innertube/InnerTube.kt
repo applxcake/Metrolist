@@ -17,6 +17,7 @@ import com.metrolist.shared.api.innertube.models.body.PlayerBody
 import com.metrolist.shared.api.innertube.models.body.SearchBody
 import com.metrolist.shared.api.innertube.models.body.SubscribeBody
 import com.metrolist.shared.api.innertube.utils.parseCookieString
+import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.api.innertube.utils.sha1
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
@@ -61,8 +62,9 @@ class InnerTube(
     var dataSyncId: String? = null
     var cookie: String? = null
         set(value) {
-            field = value
-            cookieMap = if (value == null) emptyMap() else parseCookieString(value)
+            val sanitizedValue = value?.let(::sanitizeCookieString)
+            field = sanitizedValue
+            cookieMap = if (sanitizedValue == null) emptyMap() else parseCookieString(sanitizedValue)
         }
     private var cookieMap = emptyMap<String, String>()
 

@@ -5,6 +5,7 @@
 
 package com.metrolist.composeApp.state
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +32,12 @@ object AuthState {
         visitorData: String,
         dataSyncId: String,
     ) {
-        Settings.shared.innerTubeCookie = cookie
+        val sanitizedCookie = sanitizeCookieString(cookie)
+        Settings.shared.innerTubeCookie = sanitizedCookie
         Settings.shared.visitorData = visitorData
         Settings.shared.dataSyncId = dataSyncId
 
-        GlobalYouTubeRepository.instance.setCookie(cookie)
+        GlobalYouTubeRepository.instance.setCookie(sanitizedCookie)
         GlobalInnerTube.instance.visitorData = visitorData
         GlobalInnerTube.instance.dataSyncId = dataSyncId
 
