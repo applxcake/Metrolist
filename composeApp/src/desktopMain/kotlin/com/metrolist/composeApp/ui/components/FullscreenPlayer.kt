@@ -80,93 +80,101 @@ fun FullscreenPlayerView(
         UiState.showLyricsDrawer = true
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val maxW = maxWidth
-            val maxH = maxHeight
-            val isWide = maxW > 900.dp
-            val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
+    // Smooth fade transition for fullscreen enter/exit
+    AnimatedVisibility(
+        visible = PlayerState.isExpanded,
+        enter = fadeIn(animationSpec = tween(300)),
+        exit = fadeOut(animationSpec = tween(300)),
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val maxW = maxWidth
+                val maxH = maxHeight
+                val isWide = maxW > 900.dp
+                val artworkSize = (minOf(maxW, maxH) * 0.45f).coerceIn(320.dp, 600.dp)
 
-            val content = @Composable {
-                FullscreenContentLayout(
-                    currentTrack = currentTrack,
-                    isPlaying = isPlaying,
-                    artworkSize = artworkSize,
-                    isWide = isWide,
-                    showPlayerMenu = { showPlayerMenu = true },
+                val content = @Composable {
+                    FullscreenContentLayout(
+                        currentTrack = currentTrack,
+                        isPlaying = isPlaying,
+                        artworkSize = artworkSize,
+                        isWide = isWide,
+                        showPlayerMenu = { showPlayerMenu = true },
+                    )
+                }
+
+                val closeButton = @Composable {
+                    if (isWide) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = Color.White.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(24.dp)
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { PlayerState.isExpanded = false },
+                                )
+                                .padding(4.dp),
+                        )
+                    }
+                }
+
+                when (playerBackgroundStyle) {
+                    PlayerBackgroundStyle.GRADIENT -> GradientBackground(seedColor) {
+                        content()
+                        closeButton()
+                    }
+
+                    PlayerBackgroundStyle.ANIMATED_GRADIENT -> AnimatedGradientBackground(seedColor) {
+                        content()
+                        closeButton()
+                    }
+
+                    PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                        Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
+                            AsyncImage(
+                                url = currentTrack?.thumbnail ?: "",
+                                modifier = Modifier.fillMaxSize(),
+                                extractColor = true,
+                            )
+                        }
+                        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                        content()
+                        closeButton()
+                    }
+                }
+            }
+
+            if (showPlayerMenu) {
+                PlayerMenuPanel(
+                    colorScheme = MaterialTheme.colorScheme,
+                    onDismiss = { showPlayerMenu = false },
+                    onShowAddToPlaylistDialog = {
+                        PlayerState.currentTrack?.let { song ->
+                            PlayerState.showAddToPlaylistSong = song
+                            PlayerState.fetchUserPlaylists()
+                        }
+                        showPlayerMenu = false
+                    },
+                    onShowDetailsDialog = { showPlayerMenu = false },
+                    onShowSleepTimerDialog = { showPlayerMenu = false },
                 )
             }
 
-            val closeButton = @Composable {
-                if (isWide) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(24.dp)
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { PlayerState.isExpanded = false },
-                            )
-                            .padding(4.dp),
-                        tint = Color.White.copy(alpha = 0.7f),
-                    )
-                }
-            }
-
-            when (playerBackgroundStyle) {
-                PlayerBackgroundStyle.GRADIENT -> GradientBackground(seedColor) {
-                    content()
-                    closeButton()
-                }
-
-                PlayerBackgroundStyle.ANIMATED_GRADIENT -> AnimatedGradientBackground(seedColor) {
-                    content()
-                    closeButton()
-                }
-
-                PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                    Box(modifier = Modifier.fillMaxSize().blur(60.dp).scale(1.2f)) {
-                        AsyncImage(
-                            url = currentTrack?.thumbnail ?: "",
-                            modifier = Modifier.fillMaxSize(),
-                            extractColor = true,
-                        )
-                    }
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-                    content()
-                    closeButton()
-                }
-            }
-        }
-
-        if (showPlayerMenu) {
-            PlayerMenuPanel(
+            QueueSideSheet(
+                visible = UiState.showPersistentPlayerDrawer,
+                onDismiss = { UiState.showPersistentPlayerDrawer = false },
                 colorScheme = MaterialTheme.colorScheme,
-                onDismiss = { showPlayerMenu = false },
-                onShowAddToPlaylistDialog = {
-                    PlayerState.currentTrack?.let { song ->
-                        PlayerState.showAddToPlaylistSong = song
-                        PlayerState.fetchUserPlaylists()
-                    }
-                    showPlayerMenu = false
-                },
-                onShowDetailsDialog = { showPlayerMenu = false },
-                onShowSleepTimerDialog = { showPlayerMenu = false },
             )
         }
-
-        QueueSideSheet(
-            visible = UiState.showPersistentPlayerDrawer,
-            onDismiss = { UiState.showPersistentPlayerDrawer = false },
-            colorScheme = MaterialTheme.colorScheme,
-        )
     }
-}
+     }
+
 
 @Composable
 internal fun QueueSideSheet(

@@ -44,8 +44,6 @@ kotlin {
     jvm("desktop") {
     }
 
-    jvmToolchain(21)
-
     sourceSets {
         all {
             languageSettings.optIn("kotlin.RequiresOptIn")

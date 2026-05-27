@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -113,7 +114,6 @@ fun WindowScope.App(
         val colorScheme = MaterialTheme.colorScheme
         val rootFocusRequester = remember { FocusRequester() }
         LaunchedEffect(Unit) { rootFocusRequester.requestFocus() }
-        LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
         LaunchedEffect(colorScheme) {
             try {
                 val bg = colorScheme.background.toArgb()
@@ -121,9 +121,13 @@ fun WindowScope.App(
                 val border = colorScheme.outline.toArgb()
                 val dark = colorScheme.background.luminance() < 0.5f
                 ComposeTrayManager.setThemeColors(bg, fg, border, dark)
+                if (!isLinux) {
+                    window.background = colorScheme.background.toAwtColor()
+                }
             } catch (_: Exception) {
             }
         }
+        LaunchedEffect(UiState.showFloatingSearch) { if (!UiState.showFloatingSearch) rootFocusRequester.requestFocus() }
         val windowCornerRadius = if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 12.dp
         val outlineColor =
             if (!UiState.isMaximized) {
@@ -320,6 +324,9 @@ private fun saveWindowState(state: WindowState) {
     Settings.shared.savedHeight = state.size.height.value.toInt()
 }
 
+private fun Color.toAwtColor(): java.awt.Color =
+    java.awt.Color(red, green, blue, alpha)
+
 fun main() {
     val isLinux = System.getProperty("os.name").contains("Linux", ignoreCase = true)
 
@@ -437,6 +444,16 @@ fun main() {
             else -> WindowPlacement.Maximized
         }
         UiState.isMaximized = windowPlacement == WindowPlacement.Maximized
+        val placementBeforeFullscreen =
+            remember {
+                mutableStateOf(
+                    if (windowPlacement == WindowPlacement.Fullscreen) {
+                        WindowPlacement.Maximized
+                    } else {
+                        windowPlacement
+                    },
+                )
+            }
 
         val windowState =
             rememberWindowState(
@@ -508,9 +525,17 @@ fun main() {
 
             LaunchedEffect(PlayerState.isExpanded) {
                 if (PlayerState.isExpanded) {
+                    if (windowState.placement != WindowPlacement.Fullscreen) {
+                        placementBeforeFullscreen.value = windowState.placement
+                    }
                     windowState.placement = WindowPlacement.Fullscreen
-                } else {
-                    windowState.placement = WindowPlacement.Floating
+                } else if (windowState.placement == WindowPlacement.Fullscreen) {
+                    val restorePlacement = placementBeforeFullscreen.value
+                    try {
+                        window.graphicsConfiguration.device.fullScreenWindow = null
+                    } catch (_: Exception) {
+                    }
+                    windowState.placement = restorePlacement
                 }
             }
 
@@ -537,15 +562,6 @@ fun main() {
 
             LaunchedEffect(window) {
                 ComposeTrayManager.initialize(windowState)
-            }
-
-            LaunchedEffect(Unit) {
-                if (!isLinux) {
-                    try {
-                        window.background = java.awt.Color(0, 0, 0, 0)
-                    } catch (_: Exception) {
-                    }
-                }
             }
 
             // Apply native window shape clipping for rounded corners on Windows/Mac
