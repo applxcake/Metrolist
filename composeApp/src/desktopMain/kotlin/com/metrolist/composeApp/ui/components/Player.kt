@@ -675,8 +675,8 @@ private fun QueueListItem(
     }
 }
 
-private fun formatQueueTime(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
+private fun formatQueueTime(durationSec: Long): String {
+    val totalSeconds = durationSec
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return "$minutes:${seconds.toString().padStart(2, '0')}"
@@ -1310,8 +1310,8 @@ private fun MediaDetailsDialog(
                             DetailRow("Album", album.name)
                         }
                         song.duration?.let { duration ->
-                            val minutes = (duration / 1000) / 60
-                            val seconds = (duration / 1000) % 60
+                            val minutes = duration / 60
+                            val seconds = duration % 60
                             DetailRow("Duration", "$minutes:${seconds.toString().padStart(2, '0')}")
                         }
                         DetailRow("Video ID", song.id)
