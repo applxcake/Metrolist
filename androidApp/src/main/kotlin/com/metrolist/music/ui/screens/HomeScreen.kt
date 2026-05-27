@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.metrolist.android.HomeViewModel
-import com.metrolist.android.auth.AuthManager
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.constants.NavigationBarHeight
 import com.metrolist.music.playback.LocalPlayerConnection
@@ -95,7 +95,7 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
 ) {
-    val authManager = AuthManager(LocalContext.current)
+    val authManager = AuthManager()
     val accountName = authManager.accountName
     val accountThumbnail = authManager.accountThumbnail
     val uiState by viewModel.uiState.collectAsState()
@@ -106,7 +106,7 @@ fun HomeScreen(
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val isLoggedIn = AuthManager(LocalContext.current).isLoggedIn
+    val isLoggedIn = AuthManager().isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
 
     val greeting =

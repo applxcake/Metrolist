@@ -42,7 +42,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.NavDisplay.transitionSpec
-import com.metrolist.android.auth.AuthManager
+import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.music.constants.MiniPlayerBottomSpacing
 import com.metrolist.music.constants.MiniPlayerHeight
 import com.metrolist.music.constants.NavigationBarHeight
@@ -84,7 +85,7 @@ fun MetrolistApp() {
     val darkTheme = isSystemInDarkTheme()
     val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
-    val authManager = remember { AuthManager(context) }
+    val authManager = remember { AuthManager() }
 
     val pureBlack = Settings.shared.pureBlack
     val dynamicThemeEnabled = Settings.shared.dynamicTheme

@@ -2,6 +2,8 @@ package com.metrolist.shared.db
 
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.getGeneratedDatabaseConstructor
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import java.io.File
@@ -35,3 +37,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
             name = dbFile.absolutePath,
         ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
 }
+
+

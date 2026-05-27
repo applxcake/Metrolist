@@ -52,7 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.metrolist.android.auth.AuthManager
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.music.R
 import com.metrolist.music.ui.component.Material3SettingsGroup
 import com.metrolist.music.ui.component.Material3SettingsItem
@@ -73,7 +73,7 @@ fun AccountPanel(
     onLogout: () -> Unit,
 ) {
     val context = LocalContext.current
-    val authManager = remember(context) { AuthManager(context) }
+    val authManager = remember(context) { AuthManager() }
     val accountName = authManager.accountName
     val accountImageUrl = authManager.accountThumbnail
     val coroutineScope = rememberCoroutineScope()

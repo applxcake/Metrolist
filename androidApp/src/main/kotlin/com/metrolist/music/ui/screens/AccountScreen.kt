@@ -58,7 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.metrolist.android.auth.AuthManager
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.music.LocalMiniPlayerBottomInset
 import com.metrolist.music.viewmodels.AccountViewModel
 import kotlinx.coroutines.launch
@@ -72,7 +72,7 @@ fun AccountScreen(
     viewModel: AccountViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
-    val authManager = AuthManager(context)
+    val authManager = AuthManager()
     val coroutineScope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }

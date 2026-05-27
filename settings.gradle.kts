@@ -41,4 +41,4 @@ dependencyResolutionManagement {
 rootProject.name = "Metrolist"
 include(":shared")
 include(":androidApp")
-include(":composeApp")
+include(":desktopApp")

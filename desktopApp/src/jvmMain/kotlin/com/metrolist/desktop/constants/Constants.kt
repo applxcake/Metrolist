@@ -1,0 +1,22 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.desktop.constants
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+val ListItemHeight = 64.dp
+val ListThumbnailSize = 48.dp
+val ThumbnailCornerRadius = 3.dp
+val ExpandedThumbnailCornerRadius = 8.dp
+
+val SideRailWidth = 240.dp
+val SideRailCollapsedWidth = 56.dp
+val SideRailExpandThreshold = 180.dp
+val TopBarHeight = 64.dp
+val BottomPlayerHeight = 72.dp
+
+enum class RepeatMode { OFF, ALL, ONE }
