@@ -105,43 +105,31 @@ private fun AlbumDesktopLayout(
 ) {
     var showAlbumMenu by remember { mutableStateOf(false) }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.widthIn(max = 1200.dp),
-            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 1600.dp),
+            shape = RoundedCornerShape(24.dp),
             color = colorScheme.surface,
-            tonalElevation = 0.dp,
+            tonalElevation = 1.dp,
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
             ) {
-                // Header with back button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
                 // Main content: album art + info on left, song list on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
                 ) {
                     // Left Panel - Album Art and Buttons
                     Column(
-                        modifier = Modifier.width(400.dp),
+                        modifier = Modifier.weight(0.35f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Album Artwork
                         Surface(
-                            modifier = Modifier.size(350.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            tonalElevation = 0.dp,
+                            modifier = Modifier.fillMaxWidth(0.9f).aspectRatio(1f),
+                            shape = RoundedCornerShape(16.dp),
+                            tonalElevation = 2.dp,
                         ) {
                             AsyncImage(
                                 url = album.thumbnail ?: "",
@@ -315,7 +303,7 @@ private fun AlbumDesktopLayout(
                     // Right Panel - Track List
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(0.65f).fillMaxHeight(),
                         contentPadding = PaddingValues(bottom = 32.dp),
                     ) {
                         itemsIndexed(songs, key = { index, song -> "${song.id}_$index" }) { index, song ->
