@@ -386,7 +386,7 @@ object ArtistState {
             try {
                 val radioSongs = GlobalYouTubeRepository.instance.startArtistRadio(artistInfo.id)
                 if (radioSongs.isNotEmpty()) {
-                    PlayerState.queue.setQueue(radioSongs, 0)
+                    PlayerState.replaceQueue(radioSongs, 0)
                     val resource = PlayerState.fetchPlaybackResource(radioSongs[0])
                     if (resource != null) PlayerState.player.play(radioSongs[0], resource)
                 }
@@ -407,7 +407,7 @@ object ArtistState {
         if (songs.isEmpty()) return
         val shuffled = songs.shuffled()
         AppState.scope.launch {
-            PlayerState.queue.setQueue(shuffled, 0)
+            PlayerState.replaceQueue(shuffled, 0)
             val resource = PlayerState.fetchPlaybackResource(shuffled[0])
             if (resource != null) PlayerState.player.play(shuffled[0], resource)
         }

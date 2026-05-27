@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -62,6 +64,8 @@ import kotlinx.serialization.json.Json
     internal var recommendationPool: List<SongItem> = emptyList()
     internal var recommendationCursor = 0
     internal val queuedSongIds = linkedSetOf<String>()
+    private val recommendationLoadMutex = Mutex()
+    private var recommendationPrefetchJob: Job? = null
 
     var swapPlayerControls by Settings.shared::swapPlayerControls
     var animatedGradient by Settings.shared::animatedGradient
@@ -126,6 +130,7 @@ import kotlinx.serialization.json.Json
                 currentTrack = song
                 ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
+                    maybePrefetchRecommendationsForCurrentQueue(song)
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
@@ -262,6 +267,55 @@ import kotlinx.serialization.json.Json
                 if (!isPlaying || currentTrack == null) DiscordRpcState.updateDiscordRpc()
             }
         }
+    }
+
+/* Hope this doesn't break :( */
+    private fun resetRecommendationTracking() {
+        recommendationPool = emptyList()
+        recommendationCursor = 0
+        recommendationPrefetchJob?.cancel()
+        recommendationPrefetchJob = null
+    }
+
+    private fun rebuildQueuedSongIds(songs: List<SongItem> = queue.items.value) {
+        queuedSongIds.clear()
+        queuedSongIds.addAll(
+            songs
+                .asSequence()
+                .map { it.id }
+                .filter { it.isNotBlank() }
+                .toList(),
+        )
+    }
+
+    private fun isSongQueued(songId: String): Boolean {
+        if (songId.isBlank()) return false
+        return queuedSongIds.contains(songId) || queue.items.value.any { it.id == songId }
+    }
+
+    private fun remainingQueuedSongs(): Int {
+        val currentIndex = queue.currentIndex.value
+        if (currentIndex !in queue.items.value.indices) return 0
+        return (queue.items.value.size - currentIndex - 1).coerceAtLeast(0)
+    }
+
+    private fun maybePrefetchRecommendationsForCurrentQueue(song: SongItem) {
+        if (repeatMode != RepeatMode.OFF || isListenTogetherGuest()) return
+        if (queue.currentItem()?.id != song.id) return
+        if (remainingQueuedSongs() > 1) return
+        tryLoadAndQueueRecommendationsAsync()
+    }
+
+    internal fun replaceQueue(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+        resetRecommendations: Boolean = true,
+    ) {
+        if (resetRecommendations) {
+            resetRecommendationTracking()
+        }
+        queue.setQueue(songs, startIndex)
+        rebuildQueuedSongIds(songs)
     }
     private fun loadLikedSongs(): List<SongItem> {
         /* TODO: use room for this */
@@ -474,19 +528,11 @@ import kotlinx.serialization.json.Json
             // Set up queue if list is provided (like Android app)
             if (list != null && list.isNotEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
-                queue.setQueue(list, startIndex)
-                queuedSongIds.clear()
-                queuedSongIds.addAll(list.map { it.id })
-                recommendationPool = emptyList()
-                recommendationCursor = 0
+                replaceQueue(list, startIndex)
                 println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex")
             } else if (list == null) {
                 // Playing a single song - set up a queue with just that song
-                queue.setQueue(listOf(track), 0)
-                queuedSongIds.clear()
-                queuedSongIds.add(track.id)
-                recommendationPool = emptyList()
-                recommendationCursor = 0
+                replaceQueue(listOf(track), 0)
                 println("[PlayerState] Set up single-song queue for: ${track.title}")
             }
 
@@ -526,21 +572,13 @@ import kotlinx.serialization.json.Json
             if (list != null && list.isNotEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 withContext(Dispatchers.Main) {
-                    queue.setQueue(list, startIndex)
-                    queuedSongIds.clear()
-                    queuedSongIds.addAll(list.map { it.id })
-                    recommendationPool = emptyList()
-                    recommendationCursor = 0
+                    replaceQueue(list, startIndex)
                     println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex (suspend)")
                 }
             } else if (list == null) {
                 // Playing a single song - set up a queue with just that song
                 withContext(Dispatchers.Main) {
-                    queue.setQueue(listOf(track), 0)
-                    queuedSongIds.clear()
-                    queuedSongIds.add(track.id)
-                    recommendationPool = emptyList()
-                    recommendationCursor = 0
+                    replaceQueue(listOf(track), 0)
                     println("[PlayerState] Set up single-song queue for: ${track.title} (suspend)")
                 }
             }
@@ -600,14 +638,6 @@ import kotlinx.serialization.json.Json
         scope.launch {
             crossfadeOutTriggered = false // reset for incoming track
 
-            // Prefetch recommendations if queue is running low
-            if (fromEOF && repeatMode != RepeatMode.ALL) {
-                val remainingInQueue = queue.items.value.size - (queue.currentIndex.value + 1)
-                if (remainingInQueue < 1) {
-                    tryLoadAndQueueRecommendationsAsync()
-                }
-            }
-
             // Handle repeat one mode: replay current song when it ends naturally
             if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
                 val resource = fetchPlaybackResource(currentTrack!!)
@@ -628,7 +658,7 @@ import kotlinx.serialization.json.Json
                     if (crossfadeEnabled && fromEOF) triggerCrossfadeIn()
                 }
             } else if (repeatMode == RepeatMode.ALL && queue.items.value.isNotEmpty()) {
-                queue.setQueue(queue.items.value, 0)
+                replaceQueue(queue.items.value, 0, resetRecommendations = false)
                 val first = queue.currentItem()
                 if (first != null) {
                     val resource = fetchPlaybackResource(first)
@@ -645,48 +675,46 @@ import kotlinx.serialization.json.Json
     }
 
     private suspend fun tryLoadAndQueueRecommendations() {
-        val seedSong = currentTrack ?: return
-        if (seedSong.id.isBlank()) return
-
-        try {
-            val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
-            val candidates =
-                radioSongs
-                    .asSequence()
-                    .filter { it.id.isNotBlank() }
-                    .filterNot { queuedSongIds.contains(it.id) }
-                    .distinctBy { it.id }
-                    .take(4)
-                    .toList()
-
-            if (candidates.isEmpty()) return
-
-            for (song in candidates) {
-                val resource = fetchPlaybackResource(song)
-                if (resource != null) {
-                    queue.addToQueue(song)
-                    queuedSongIds.add(song.id)
-                }
-            }
-
-            val firstRecommended = queue.getNext()
-            if (firstRecommended != null) {
-                val resource = fetchPlaybackResource(firstRecommended)
-                if (resource != null) {
-                    if (crossfadeEnabled) player.setVolume(0)
-                    player.play(firstRecommended, resource)
-                    if (crossfadeEnabled) triggerCrossfadeIn()
-                }
-            }
-        } catch (e: Exception) {
-            println("[PlayerState] Failed to load recommendations: ${e.message}")
-        }
+        loadRecommendations(candidateLimit = 4, playImmediately = true)
     }
 
     private fun tryLoadAndQueueRecommendationsAsync() {
-        scope.launch {
-            val seedSong = currentTrack ?: return@launch
-            if (seedSong.id.isBlank()) return@launch
+        if (recommendationPrefetchJob?.isActive == true) return
+
+        var job: Job? = null
+        job =
+            scope.launch {
+                try {
+                    loadRecommendations(candidateLimit = 6, playImmediately = false)
+                } finally {
+                    if (recommendationPrefetchJob === job) {
+                        recommendationPrefetchJob = null
+                    }
+                }
+            }
+        recommendationPrefetchJob = job
+    }
+
+    private suspend fun loadRecommendations(
+        candidateLimit: Int,
+        playImmediately: Boolean,
+    ) {
+        recommendationLoadMutex.withLock {
+            if (playImmediately && queue.currentIndex.value + 1 < queue.items.value.size) {
+                val nextQueuedSong = queue.getNext()
+                if (nextQueuedSong != null) {
+                    val resource = fetchPlaybackResource(nextQueuedSong)
+                    if (resource != null) {
+                        if (crossfadeEnabled) player.setVolume(0)
+                        player.play(nextQueuedSong, resource)
+                        if (crossfadeEnabled) triggerCrossfadeIn()
+                    }
+                }
+                return
+            }
+
+            val seedSong = currentTrack ?: return
+            if (seedSong.id.isBlank()) return
 
             try {
                 val radioSongs = GlobalYouTubeRepository.instance.startRadio(seedSong.id)
@@ -694,22 +722,38 @@ import kotlinx.serialization.json.Json
                     radioSongs
                         .asSequence()
                         .filter { it.id.isNotBlank() }
-                        .filterNot { queuedSongIds.contains(it.id) }
+                        .filterNot { isSongQueued(it.id) }
                         .distinctBy { it.id }
-                        .take(6)
+                        .take(candidateLimit)
                         .toList()
 
-                if (candidates.isEmpty()) return@launch
+                recommendationPool = candidates
+                recommendationCursor = 0
 
                 for (song in candidates) {
+                    if (isSongQueued(song.id)) continue
+
                     val resource = fetchPlaybackResource(song)
                     if (resource != null) {
                         queue.addToQueue(song)
                         queuedSongIds.add(song.id)
                     }
                 }
+
+                if (!playImmediately) return
+
+                val firstRecommended = queue.getNext()
+                if (firstRecommended != null) {
+                    val resource = fetchPlaybackResource(firstRecommended)
+                    if (resource != null) {
+                        if (crossfadeEnabled) player.setVolume(0)
+                        player.play(firstRecommended, resource)
+                        if (crossfadeEnabled) triggerCrossfadeIn()
+                    }
+                }
             } catch (e: Exception) {
-                println("[PlayerState] Failed to prefetch recommendations: ${e.message}")
+                val action = if (playImmediately) "load" else "prefetch"
+                println("[PlayerState] Failed to $action recommendations: ${e.message}")
             }
         }
     }
@@ -745,12 +789,7 @@ import kotlinx.serialization.json.Json
         if (isListenTogetherGuest()) return
 
         queue.addToQueue(songs)
-        // Update tracked song IDs to prevent duplicates in recommendation fetching
-        for (song in songs) {
-            if (song.id.isNotBlank()) {
-                queuedSongIds.add(song.id)
-            }
-        }
+        rebuildQueuedSongIds()
     }
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
@@ -828,6 +867,7 @@ import kotlinx.serialization.json.Json
         if (isListenTogetherGuest()) return
 
         queue.playNext(songs)
+        rebuildQueuedSongIds()
     }
 
     fun playNext(song: SongItem) = playNext(listOf(song))
@@ -873,7 +913,7 @@ import kotlinx.serialization.json.Json
         scope.launch {
             val radioSongs = GlobalYouTubeRepository.instance.startRadio(song.id)
             if (radioSongs.isNotEmpty()) {
-                queue.setQueue(radioSongs, 0)
+                replaceQueue(radioSongs, 0)
                 val resource = fetchPlaybackResource(radioSongs[0])
                 if (resource != null) player.play(radioSongs[0], resource)
             }
@@ -885,7 +925,7 @@ import kotlinx.serialization.json.Json
             try {
                 val songs = GlobalYouTubeRepository.instance.startRadio(videoId)
                 if (songs.isNotEmpty()) {
-                    queue.setQueue(songs, 0)
+                    replaceQueue(songs, 0)
                     val resource = fetchPlaybackResource(songs[0])
                     if (resource != null) player.play(songs[0], resource)
                 }

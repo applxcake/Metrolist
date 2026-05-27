@@ -712,7 +712,7 @@ class ListenTogetherManager(
                                             0
                                         }
                                     val indexToUse = if (currentIndex >= 0) currentIndex else 0
-                                    PlayerState.queue.setQueue(queueSongs, indexToUse)
+                                    PlayerState.replaceQueue(queueSongs, indexToUse)
                                 }
                             }
                         }
@@ -767,7 +767,7 @@ class ListenTogetherManager(
                     // Find the index of the current track in the queue
                     val currentIndex = queueSongs.indexOfFirst { it.id == currentTrack.id }
                     val indexToUse = if (currentIndex >= 0) currentIndex else 0
-                    PlayerState.queue.setQueue(queueSongs, indexToUse)
+                    PlayerState.replaceQueue(queueSongs, indexToUse)
                 }
 
                 // Then play the current track
