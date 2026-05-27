@@ -42,3 +42,5 @@ stuff/
 *.txt
 skills
 stuff/*
+dist/
+tools/
