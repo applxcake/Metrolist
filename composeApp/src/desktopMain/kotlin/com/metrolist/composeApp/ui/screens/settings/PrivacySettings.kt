@@ -5,15 +5,18 @@
 
 package com.metrolist.composeApp.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,15 +25,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.composeApp.state.AppState
-import com.metrolist.shared.settings.Settings
 import com.metrolist.composeApp.state.PlayerState
 import com.metrolist.composeApp.state.SearchState
-import com.metrolist.composeApp.utils.AppLogger
 import com.metrolist.composeApp.state.UiState
+import com.metrolist.composeApp.utils.AppLogger
+import com.metrolist.shared.settings.Settings
 
 @Composable
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
@@ -86,7 +89,7 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                     options.forEach { option ->
                         TextButton(
                             onClick = {
-                                Settings.shared.historyDuration = option.toFloat()
+                                Settings.shared.historyDuration = option
                                 showDurationPicker = false
                             },
                         ) {
@@ -104,96 +107,107 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
         )
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            "Privacy",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp),
-        )
-
-        SettingsGroup(
-            title = "History & Data",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("history", "data", "privacy", "cache", "analytics"),
-        ) {
-            SettingsToggle(
-                title = "Pause listen history",
-                subtitle = "Stops recording played songs to your local history",
-                checked = Settings.shared.pauseListenHistory,
-                onCheckedChange = { Settings.shared.pauseListenHistory = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsActionRow(
-                title = "History save delay",
-                subtitle = "${Settings.shared.historyDuration.toInt()} seconds",
-                colorScheme = colorScheme,
-                onClick = { showDurationPicker = true },
-            )
-
-            SettingsActionRow(
-                title = "Clear listen history",
-                subtitle = "Permanently deletes all locally stored play history",
-                colorScheme = colorScheme,
-                onClick = { showClearListenConfirm = true },
-            )
-
-            SettingsToggle(
-                title = "Pause search history",
-                subtitle = "Stops saving your search queries",
-                checked = Settings.shared.pauseSearchHistory,
-                onCheckedChange = { Settings.shared.pauseSearchHistory = it },
-                colorScheme = colorScheme,
-            )
-
-            SettingsActionRow(
-                title = "Clear search history",
-                subtitle = "Removes all saved search queries",
-                colorScheme = colorScheme,
-                onClick = { showClearSearchConfirm = true },
-            )
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Privacy",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
 
-        SettingsGroup(
-            title = "Logs & Debugging",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("logs", "debug", "export", "crash"),
-        ) {
-            SettingsToggle(
-                title = "Enable application logging",
-                subtitle = "Save app logs to disk for debugging (disabled by default)",
-                checked = Settings.shared.enableLogging,
-                onCheckedChange = {
-                    Settings.shared.enableLogging = it
-                    AppLogger.setEnabled(it)
-                },
+        item {
+            SettingsGroup(
+                title = "History & Data",
                 colorScheme = colorScheme,
-            )
+                searchKeywords = listOf("history", "data", "privacy", "cache", "analytics"),
+            ) {
+                SettingsToggle(
+                    title = "Pause listen history",
+                    subtitle = "Stops recording played songs to your local history",
+                    checked = Settings.shared.pauseListenHistory,
+                    onCheckedChange = { Settings.shared.pauseListenHistory = it },
+                    colorScheme = colorScheme,
+                )
 
-            SettingsActionRow(
-                title = "View application logs",
-                subtitle = "View and export app logs for debugging",
-                colorScheme = colorScheme,
-                onClick = {
-                    UiState.showLogViewer = true
-                },
-            )
+                SettingsActionRow(
+                    title = "History save delay",
+                    subtitle = "${Settings.shared.historyDuration.toInt()} seconds",
+                    colorScheme = colorScheme,
+                    onClick = { showDurationPicker = true },
+                )
 
-            SettingsActionRow(
-                title = "Open log folder",
-                subtitle = "Open the directory containing log files",
+                SettingsActionRow(
+                    title = "Clear listen history",
+                    subtitle = "Permanently deletes all locally stored play history",
+                    colorScheme = colorScheme,
+                    onClick = { showClearListenConfirm = true },
+                )
+
+                SettingsToggle(
+                    title = "Pause search history",
+                    subtitle = "Stops saving your search queries",
+                    checked = Settings.shared.pauseSearchHistory,
+                    onCheckedChange = { Settings.shared.pauseSearchHistory = it },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsActionRow(
+                    title = "Clear search history",
+                    subtitle = "Removes all saved search queries",
+                    colorScheme = colorScheme,
+                    onClick = { showClearSearchConfirm = true },
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Logs & Debugging",
                 colorScheme = colorScheme,
-                onClick = {
-                    try {
-                        java.awt.Desktop.getDesktop().open(AppLogger.getLogDirectory())
-                    } catch (e: Exception) {
-                        AppLogger.warning("PrivacySettings", "Could not open log directory", e)
-                    }
-                },
-            )
+                searchKeywords = listOf("logs", "debug", "export", "crash"),
+            ) {
+                SettingsToggle(
+                    title = "Enable application logging",
+                    subtitle = "Save app logs to disk for debugging (disabled by default)",
+                    checked = Settings.shared.enableLogging,
+                    onCheckedChange = {
+                        Settings.shared.enableLogging = it
+                        AppLogger.setEnabled(it)
+                    },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsActionRow(
+                    title = "View application logs",
+                    subtitle = "View and export app logs for debugging",
+                    colorScheme = colorScheme,
+                    onClick = {
+                        UiState.showLogViewer = true
+                    },
+                )
+
+                SettingsActionRow(
+                    title = "Open log folder",
+                    subtitle = "Open the directory containing log files",
+                    colorScheme = colorScheme,
+                    onClick = {
+                        try {
+                            java.awt.Desktop.getDesktop().open(AppLogger.getLogDirectory())
+                        } catch (e: Exception) {
+                            AppLogger.warning("PrivacySettings", "Could not open log directory", e)
+                        }
+                    },
+                )
+            }
         }
     }
 }

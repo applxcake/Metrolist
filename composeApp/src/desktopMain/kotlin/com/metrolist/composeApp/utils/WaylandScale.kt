@@ -22,7 +22,7 @@ object WaylandScale {
         }
     }
 
-    private fun isWayland(): Boolean {
+    fun isWayland(): Boolean {
         val sessionType = System.getenv("XDG_SESSION_TYPE")
         val waylandDisplay = System.getenv("WAYLAND_DISPLAY")
         return sessionType == "wayland" || waylandDisplay != null

@@ -68,6 +68,9 @@ fun WindowControls(
     colorScheme: ColorScheme,
     modifier: Modifier = Modifier,
 ) {
+    if (Settings.shared.enableSystemWindowFrame) {
+        return
+    }
     MacOSWindowControls(
         onClose = onClose,
         onMinimize = onMinimize,

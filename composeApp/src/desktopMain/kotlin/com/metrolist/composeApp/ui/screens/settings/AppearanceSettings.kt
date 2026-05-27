@@ -5,20 +5,31 @@
 
 package com.metrolist.composeApp.ui.screens.settings
 
-import com.metrolist.shared.settings.Settings
+import com.materialkolor.PaletteStyle
+import com.materialkolor.rememberDynamicColorScheme
+import com.metrolist.composeApp.state.UiState
 import com.metrolist.shared.settings.AppLayout
-import com.metrolist.shared.settings.ThemeMode
-import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.PlayerBackgroundStyle
-
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
+import com.metrolist.shared.settings.ThemeMode
+import com.metrolist.shared.settings.ThemePaletteStyle
+import com.metrolist.shared.ui.theme.DefaultThemeColor
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +37,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +57,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,13 +66,41 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.theme.DefaultThemeColor
-import com.metrolist.composeApp.state.AppState
-import com.metrolist.composeApp.state.UiState
+
+data class DesktopThemePalette(
+    val name: String,
+    val seedColor: Color,
+)
+
+private val desktopPaletteColors = listOf(
+    DesktopThemePalette("Dynamic", Color.Transparent),
+    DesktopThemePalette("Crimson", Color(0xFFEC5464)),
+    DesktopThemePalette("Rose", Color(0xFFD81B60)),
+    DesktopThemePalette("Purple", Color(0xFF8E24AA)),
+    DesktopThemePalette("Deep Purple", Color(0xFF5E35B1)),
+    DesktopThemePalette("Indigo", Color(0xFF3949AB)),
+    DesktopThemePalette("Blue", Color(0xFF1E88E5)),
+    DesktopThemePalette("Sky Blue", Color(0xFF039BE5)),
+    DesktopThemePalette("Cyan", Color(0xFF00ACC1)),
+    DesktopThemePalette("Teal", Color(0xFF00897B)),
+    DesktopThemePalette("Green", Color(0xFF43A047)),
+    DesktopThemePalette("Light Green", Color(0xFF7CB342)),
+    DesktopThemePalette("Lime", Color(0xFFC0CA33)),
+    DesktopThemePalette("Yellow", Color(0xFFFDD835)),
+    DesktopThemePalette("Amber", Color(0xFFFFB300)),
+    DesktopThemePalette("Orange", Color(0xFFFB8C00)),
+    DesktopThemePalette("Deep Orange", Color(0xFFF4511E)),
+    DesktopThemePalette("Brown", Color(0xFF6D4C41)),
+    DesktopThemePalette("Grey", Color(0xFF757575)),
+    DesktopThemePalette("Blue Grey", Color(0xFF546E7A)),
+)
 
 @Composable
 fun AppearanceSettingsScreen(
@@ -88,9 +127,10 @@ fun AppearanceSettingsScreen(
                     "dynamic",
                     "black",
                     "contrast",
+                    "palette",
+                    "color",
                 ),
         ) {
-            // Only show dynamic theme when using default color
             val isUsingDefaultColor =
                 Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
             if (isUsingDefaultColor) {
@@ -112,99 +152,121 @@ fun AppearanceSettingsScreen(
                 expanded = themeExpanded,
                 onToggle = { themeExpanded = !themeExpanded },
             ) {
-                // Inline theme controls: Theme mode buttons
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    ThemeModeButton(
-                        mode = ThemeMode.AUTO,
-                        isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
-                        colorScheme = colorScheme,
-                        onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
-                    )
-                    ThemeModeButton(
-                        mode = ThemeMode.LIGHT,
-                        isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
-                        colorScheme = colorScheme,
-                        onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
-                    )
-                    ThemeModeButton(
-                        mode = ThemeMode.DARK,
-                        isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
-                        colorScheme = colorScheme,
-                        onClick = {
-                            Settings.shared.themeMode = ThemeMode.DARK
-                            Settings.shared.pureBlack = false
-                        },
-                    )
-                    ThemeModeButton(
-                        mode = ThemeMode.PURE_BLACK,
-                        isSelected = Settings.shared.pureBlack,
-                        colorScheme = colorScheme,
-                        onClick = {
-                            Settings.shared.themeMode = ThemeMode.DARK
-                            Settings.shared.pureBlack = true
-                        },
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // Color palette
-                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(
-                        "Choose your preferred color scheme",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        text = "Theme mode",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colorScheme.onSurface,
                     )
 
-                    val colors =
-                        listOf(
-                            "Dynamic" to androidx.compose.ui.graphics.Color.Transparent,
-                            "Red" to androidx.compose.ui.graphics.Color(0xFFED5564),
-                            "Blue" to androidx.compose.ui.graphics.Color(0xFF1E88E5),
-                            "Green" to androidx.compose.ui.graphics.Color(0xFF43A047),
-                            "Purple" to androidx.compose.ui.graphics.Color(0xFF8E24AA),
-                            "Orange" to androidx.compose.ui.graphics.Color(0xFFFB8C00),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ModeCircle(
+                            mode = ThemeMode.AUTO,
+                            pureBlack = Settings.shared.pureBlack,
+                            showIcon = true,
+                            isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
+                            onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
                         )
 
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(colors) { (name, color) ->
-                            PaletteItem(
-                                name = name,
-                                color = color,
-                                isSelected =
-                                    if (name == "Dynamic") {
+
+
+                        ModeCircle(
+                            mode = ThemeMode.LIGHT,
+                            pureBlack = false,
+                            showIcon = false,
+                            isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
+                            onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
+                        )
+
+                        ModeCircle(
+                            mode = ThemeMode.DARK,
+                            pureBlack = false,
+                            showIcon = false,
+                            isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
+                            onClick = {
+                                Settings.shared.themeMode = ThemeMode.DARK
+                                Settings.shared.pureBlack = false
+                            },
+                        )
+
+                        ModeCircle(
+                            mode = ThemeMode.DARK,
+                            pureBlack = true,
+                            showIcon = false,
+                            isSelected = Settings.shared.pureBlack,
+                            onClick = {
+                                Settings.shared.themeMode = ThemeMode.DARK
+                                Settings.shared.pureBlack = true
+                            },
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Color palette",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colorScheme.onSurface,
+                        )
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
+                        ) {
+                            items(desktopPaletteColors) { palette ->
+                                val isDynamicPalette = palette.seedColor == Color.Transparent
+                                val isSelected =
+                                    if (isDynamicPalette) {
                                         Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
                                     } else {
-                                        Settings.shared.selectedThemeColor == color.value.toLong()
-                                    },
-                                colorScheme = colorScheme,
-                                onClick = {
-                                    if (name == "Dynamic") {
-                                        Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
-                                        if (!Settings.shared.dynamicTheme) {
-                                            UiState.seedColor = DefaultThemeColor
-                                        }
-                                        Settings.shared.dynamicTheme = true
-                                    } else {
-                                        Settings.shared.selectedThemeColor = color.value.toLong()
-                                        if (!Settings.shared.dynamicTheme) {
-                                            UiState.seedColor = color
-                                        }
-                                        Settings.shared.dynamicTheme = false
+                                        Settings.shared.selectedThemeColor == palette.seedColor.value.toLong()
                                     }
-                                },
-                            )
+
+                                PalettePreviewItem(
+                                    palette = palette,
+                                    isSelected = isSelected,
+                                    onClick = {
+                                        if (isDynamicPalette) {
+                                            Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
+                                            Settings.shared.dynamicTheme = true
+                                            UiState.seedColor = DefaultThemeColor
+                                        } else {
+                                            Settings.shared.selectedThemeColor = palette.seedColor.value.toLong()
+                                            Settings.shared.dynamicTheme = false
+                                            UiState.seedColor = palette.seedColor
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        if (Settings.shared.dynamicTheme) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = "Dynamic palette style",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colorScheme.onSurface,
+                                )
+
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                ) {
+                                    items(ThemePaletteStyle.entries.toList()) { paletteStyle ->
+                                        ThemePaletteStyleChip(
+                                            paletteStyle = paletteStyle,
+                                            isSelected = Settings.shared.themePaletteStyle == paletteStyle,
+                                            onClick = { Settings.shared.themePaletteStyle = paletteStyle },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -226,7 +288,6 @@ fun AppearanceSettingsScreen(
                     "cider",
                 ),
         ) {
-            // App layout selector
             SettingsActionRow(
                 title = "App Layout",
                 subtitle =
@@ -253,6 +314,14 @@ fun AppearanceSettingsScreen(
                 subtitle = "Show macOS-style traffic light buttons on the title bar",
                 checked = Settings.shared.macosWindowButtons,
                 onCheckedChange = { Settings.shared.macosWindowButtons = it },
+                colorScheme = colorScheme,
+            )
+
+            SettingsToggle(
+                title = "System window frame",
+                subtitle = "Use the system window frame instead of custom decorations (requires restart)",
+                checked = Settings.shared.enableSystemWindowFrame,
+                onCheckedChange = { Settings.shared.enableSystemWindowFrame = it },
                 colorScheme = colorScheme,
             )
         }
@@ -308,7 +377,6 @@ fun AppearanceSettingsScreen(
             )
         }
 
-        // Layout dialog
         if (UiState.showLayoutDialog) {
             AppLayoutDialog(
                 colorScheme = colorScheme,
@@ -320,24 +388,22 @@ fun AppearanceSettingsScreen(
             )
         }
 
-        // Slider style dialog
         if (UiState.showSliderStyleDialog) {
             SliderStyleDialog(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showSliderStyleDialog = false },
-                onStyleSelected = { style ->
+                onStyleSelected = { style: SliderStyle ->
                     Settings.shared.sliderStyle = style
                     UiState.showSliderStyleDialog = false
                 },
             )
         }
 
-        // Player background style dialog
         if (UiState.showPlayerBackgroundStyleDialog) {
             PlayerBackgroundStyleDialog(
                 colorScheme = colorScheme,
                 onDismiss = { UiState.showPlayerBackgroundStyleDialog = false },
-                onStyleSelected = { style ->
+                onStyleSelected = { style: PlayerBackgroundStyle ->
                     Settings.shared.playerBackgroundStyle = style
                     UiState.showPlayerBackgroundStyleDialog = false
                 },
@@ -347,11 +413,246 @@ fun AppearanceSettingsScreen(
 }
 
 @Composable
+private fun ModeCircle(
+    mode: ThemeMode,
+    pureBlack: Boolean,
+    showIcon: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val isSystemDark = isSystemInDarkTheme()
+    val effectiveDark =
+        when (mode) {
+            ThemeMode.AUTO -> isSystemDark
+            ThemeMode.DARK -> true
+            ThemeMode.PURE_BLACK -> true
+            ThemeMode.LIGHT -> false
+        }
+
+    val modeColorScheme =
+        rememberDynamicColorScheme(
+            seedColor = DefaultThemeColor,
+            isDark = effectiveDark,
+            style = PaletteStyle.TonalSpot,
+        )
+
+    val fillColor =
+        when {
+            pureBlack -> Color.Black
+            else -> modeColorScheme.surface
+        }
+
+    val borderWidth by animateDpAsState(
+        targetValue = if (isSelected) 3.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "borderWidth",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected) 1.05f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "scale",
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier =
+            Modifier
+                .size(48.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(CircleShape)
+                .background(fillColor)
+                .then(
+                    if (borderWidth > 0.dp) {
+                        Modifier.border(borderWidth, MaterialTheme.colorScheme.inversePrimary, CircleShape)
+                    } else {
+                        Modifier
+                    },
+                ).clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            showIcon -> {
+                Icon(
+                    imageVector = Icons.Outlined.Sync,
+                    contentDescription = null,
+                    tint = modeColorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            isSelected -> {
+                AnimatedVisibility(visible = true) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.inversePrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            !effectiveDark -> {
+                Icon(
+                    imageVector = Icons.Outlined.LightMode,
+                    contentDescription = null,
+                    tint = modeColorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            pureBlack -> {
+                Icon(
+                    imageVector = Icons.Outlined.Brightness4,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            else -> {
+                Icon(
+                    imageVector = Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = modeColorScheme.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePaletteStyleChip(
+    paletteStyle: ThemePaletteStyle,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(
+                    if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                ).clickable { onClick() }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = paletteStyle.name.lowercase().replace('_', ' ').split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) },
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PalettePreviewItem(
+    palette: DesktopThemePalette,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val isSystemDark = isSystemInDarkTheme()
+    val colorScheme =
+        rememberDynamicColorScheme(
+            seedColor = if (palette.seedColor == Color.Transparent) DefaultThemeColor else palette.seedColor,
+            isDark = isSystemDark,
+            style = PaletteStyle.TonalSpot,
+        )
+
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isSelected) 12.dp else 24.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        label = "cornerRadius",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (isSelected) 3.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "borderWidth",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "scale",
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }.clip(shape)
+                    .then(
+                        if (borderWidth > 0.dp) {
+                            Modifier.border(borderWidth, MaterialTheme.colorScheme.inversePrimary, shape)
+                        } else {
+                            Modifier
+                        },
+                    ).clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        onClick = onClick,
+                    ),
+        ) {
+            if (palette.seedColor == Color.Transparent) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val width = size.width
+                    val height = size.height
+                    drawRect(
+                        color = colorScheme.onPrimary,
+                        topLeft = Offset(0f, 0f),
+                        size = Size(width, height / 2),
+                    )
+                    drawRect(
+                        color = colorScheme.secondary,
+                        topLeft = Offset(0f, height / 2),
+                        size = Size(width / 2, height / 2),
+                    )
+                    drawRect(
+                        color = colorScheme.tertiary,
+                        topLeft = Offset(width / 2, height / 2),
+                        size = Size(width / 2, height / 2),
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = palette.name,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 fun ThemeSettingsScreen(colorScheme: ColorScheme) {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
     ) {
-        // Back button and title row
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -366,124 +667,6 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-
-        SettingsGroup(
-            title = "Theme Mode",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("mode", "dark", "light", "auto", "pure black", "theme"),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThemeModeButton(
-                    mode = ThemeMode.AUTO,
-                    isSelected = Settings.shared.themeMode == ThemeMode.AUTO,
-                    colorScheme = colorScheme,
-                    onClick = { Settings.shared.themeMode = ThemeMode.AUTO },
-                )
-                ThemeModeButton(
-                    mode = ThemeMode.LIGHT,
-                    isSelected = Settings.shared.themeMode == ThemeMode.LIGHT,
-                    colorScheme = colorScheme,
-                    onClick = { Settings.shared.themeMode = ThemeMode.LIGHT },
-                )
-                ThemeModeButton(
-                    mode = ThemeMode.DARK,
-                    isSelected = Settings.shared.themeMode == ThemeMode.DARK && !Settings.shared.pureBlack,
-                    colorScheme = colorScheme,
-                    onClick = {
-                        Settings.shared.themeMode = ThemeMode.DARK
-                        Settings.shared.pureBlack = false
-                    },
-                )
-                ThemeModeButton(
-                    mode = ThemeMode.PURE_BLACK,
-                    isSelected = Settings.shared.pureBlack,
-                    colorScheme = colorScheme,
-                    onClick = {
-                        Settings.shared.themeMode = ThemeMode.DARK
-                        Settings.shared.pureBlack = true
-                    },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        SettingsGroup(
-            title = "Color Palette",
-            colorScheme = colorScheme,
-            searchKeywords = listOf("color", "palette", "accent", "primary"),
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    "Choose your preferred color scheme",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 16.dp),
-                )
-
-                // Color palette grid (like Android app)
-                val colors =
-                    listOf(
-                        "Dynamic" to androidx.compose.ui.graphics.Color.Transparent,
-                        "Red" to
-                            androidx.compose.ui.graphics
-                                .Color(0xFFED5564),
-                        "Blue" to
-                            androidx.compose.ui.graphics
-                                .Color(0xFF1E88E5),
-                        "Green" to
-                            androidx.compose.ui.graphics
-                                .Color(0xFF43A047),
-                        "Purple" to
-                            androidx.compose.ui.graphics
-                                .Color(0xFF8E24AA),
-                        "Orange" to
-                            androidx.compose.ui.graphics
-                                .Color(0xFFFB8C00),
-                    )
-
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(colors) { (name, color) ->
-                        PaletteItem(
-                            name = name,
-                            color = color,
-                            isSelected =
-                                if (name == "Dynamic") {
-                                    Settings.shared.selectedThemeColor == DefaultThemeColor.value.toLong()
-                                } else {
-                                    Settings.shared.selectedThemeColor == color.value.toLong()
-                                },
-                            colorScheme = colorScheme,
-                            onClick = {
-                                if (name == "Dynamic") {
-                                    Settings.shared.selectedThemeColor = DefaultThemeColor.value.toLong()
-                                    if (!Settings.shared.dynamicTheme) {
-                                        UiState.seedColor = DefaultThemeColor
-                                    }
-                                    Settings.shared.dynamicTheme = true
-                                } else {
-                                    Settings.shared.selectedThemeColor = color.value.toLong()
-                                    if (!Settings.shared.dynamicTheme) {
-                                        UiState.seedColor = color
-                                    }
-                                    Settings.shared.dynamicTheme = false
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -494,160 +677,29 @@ fun ThemeModeButton(
     colorScheme: ColorScheme,
     onClick: () -> Unit,
 ) {
-    val borderWidth by animateFloatAsState(
-        targetValue = if (isSelected) 3f else 1f,
-        animationSpec = tween(200),
+    ModeCircle(
+        mode = mode,
+        pureBlack = mode == ThemeMode.PURE_BLACK,
+        showIcon = mode == ThemeMode.AUTO,
+        isSelected = isSelected,
+        onClick = onClick,
     )
-
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.05f else 1f,
-        animationSpec = tween(200),
-    )
-
-    val backgroundColor =
-        when (mode) {
-            ThemeMode.LIGHT -> androidx.compose.ui.graphics.Color.White
-            ThemeMode.DARK -> androidx.compose.ui.graphics.Color.Black
-            ThemeMode.AUTO -> colorScheme.surface
-            ThemeMode.PURE_BLACK -> androidx.compose.ui.graphics.Color.Black
-        }
-
-    val borderColor = if (isSelected) colorScheme.primary else colorScheme.outline
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(48.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }.clip(CircleShape)
-                    .background(backgroundColor)
-                    .border(borderWidth.dp, borderColor, CircleShape)
-                    .clickable { onClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            when (mode) {
-                ThemeMode.AUTO -> {
-                    Icon(
-                        Icons.Outlined.Sync,
-                        contentDescription = "Auto",
-                        tint = colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                ThemeMode.LIGHT -> {
-                    Icon(
-                        Icons.Outlined.LightMode,
-                        contentDescription = "Light",
-                        tint = androidx.compose.ui.graphics.Color.Black,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                ThemeMode.DARK -> {
-                    Icon(
-                        Icons.Outlined.DarkMode,
-                        contentDescription = "Dark",
-                        tint = androidx.compose.ui.graphics.Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                ThemeMode.PURE_BLACK -> {
-                    Icon(
-                        Icons.Outlined.Brightness4,
-                        contentDescription = "Pure Black",
-                        tint = androidx.compose.ui.graphics.Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        Text(
-            text =
-                when (mode) {
-                    ThemeMode.AUTO -> "Auto"
-                    ThemeMode.LIGHT -> "Light"
-                    ThemeMode.DARK -> "Dark"
-                    ThemeMode.PURE_BLACK -> "Pure Black"
-                },
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
 fun PaletteItem(
     name: String,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
     isSelected: Boolean,
     colorScheme: ColorScheme,
     onClick: () -> Unit,
 ) {
-    val cornerRadius by animateFloatAsState(
-        targetValue = if (isSelected) 12f else 24f,
-        animationSpec = tween(200),
+    PalettePreviewItem(
+        palette = DesktopThemePalette(name = name, seedColor = color),
+        isSelected = isSelected,
+        onClick = onClick,
     )
-
-    val borderWidth by animateFloatAsState(
-        targetValue = if (isSelected) 3f else 1f,
-        animationSpec = tween(200),
-    )
-
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.08f else 1f,
-        animationSpec = tween(200),
-    )
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(48.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }.clip(RoundedCornerShape(cornerRadius.dp))
-                    .background(if (name == "Dynamic") colorScheme.primary else color)
-                    .border(
-                        borderWidth.dp,
-                        if (isSelected) colorScheme.primary else colorScheme.outline,
-                        RoundedCornerShape(cornerRadius.dp),
-                    ).clickable { onClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (name == "Dynamic") {
-                Icon(
-                    Icons.Outlined.AutoAwesome,
-                    contentDescription = "Dynamic",
-                    tint = colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-
-        Text(
-            text = name,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
-
-
 
 @Composable
 fun AppLayoutDialog(
@@ -657,19 +709,16 @@ fun AppLayoutDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = colorScheme.surfaceContainerHigh,
         title = {
-            Text("App Layout", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                "Choose App Layout",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Choose your preferred interface layout",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val layouts =
                     listOf(
                         AppLayout.EXPRESS to "Canvas",
@@ -678,29 +727,26 @@ fun AppLayoutDialog(
                         AppLayout.DYNAMIC to "Flow",
                     )
 
-                layouts.forEach { (layout, name) ->
+                layouts.forEach { (layout, label) ->
                     Row(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onLayoutSelected(layout) }
                                 .background(
                                     if (Settings.shared.appLayout == layout) {
                                         colorScheme.secondaryContainer.copy(alpha = 0.5f)
                                     } else {
-                                        colorScheme.surface
+                                        Color.Transparent
                                     },
-                                    RoundedCornerShape(8.dp),
-                                ).padding(12.dp),
+                                ).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            name,
+                            text = label,
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight =
-                                if (Settings.shared.appLayout == layout) FontWeight.SemiBold
-                                else FontWeight.Normal,
+                            fontWeight = if (Settings.shared.appLayout == layout) FontWeight.SemiBold else FontWeight.Normal,
                             color = colorScheme.onSurface,
                         )
                     }
@@ -709,10 +755,8 @@ fun AppLayoutDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done")
+                Text("Close")
             }
         },
     )
 }
-
-

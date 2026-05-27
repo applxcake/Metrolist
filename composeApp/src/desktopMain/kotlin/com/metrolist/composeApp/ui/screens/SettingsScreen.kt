@@ -35,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.composeApp.state.AppState
+import com.metrolist.composeApp.ui.screens.settings.AboutScreen
 import com.metrolist.composeApp.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.ContentSettingsScreen
+import com.metrolist.composeApp.ui.screens.settings.ListenTogetherSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.PrivacySettingsScreen
@@ -78,13 +80,11 @@ fun SettingsScreen(colorScheme: ColorScheme) {
         }
 
         UiState.showAboutSettings -> {
-            com.metrolist.composeApp.ui.screens.settings
-                .AboutScreen()
+            AboutScreen(colorScheme)
         }
 
         UiState.showListenTogetherSettings -> {
-            com.metrolist.composeApp.ui.screens.settings
-                .ListenTogetherSettingsScreen()
+            ListenTogetherSettingsScreen(colorScheme)
         }
 
         else -> {

@@ -27,10 +27,12 @@ object AppState {
     internal val scope = CoroutineScope(Dispatchers.Main + Job())
 
     init {
+        // Commented out updater for now
+        /*
         scope.launch(Dispatchers.IO) {
             try {
                 val conn =
-                    URI("https://api.github.com/repos/LampDelivery/Metrolist-Desktop/releases/latest")
+                    URI("https://api.github.com/repos/MetrolistGroup/Metrolist/releases/latest")
                         .toURL()
                         .openConnection() as HttpURLConnection
                 conn.setRequestProperty("User-Agent", "Metrolist-Desktop/${BuildConfig.APP_VERSION}")
@@ -51,6 +53,7 @@ object AppState {
             } catch (_: Exception) {
             }
         }
+        */
 
         PlayerState.refreshHistory()
     }
@@ -76,7 +79,7 @@ object AppState {
 
     fun openUpdatePage() {
         try {
-            Desktop.getDesktop().browse(URI("https://github.com/LampDelivery/Metrolist-Desktop/releases/latest"))
+            Desktop.getDesktop().browse(URI("https://github.com/MetrolistGroup/Metrolist/releases/latest"))
         } catch (_: Exception) { }
     }
 }

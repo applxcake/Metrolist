@@ -35,6 +35,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var autoNightModeIsBright by preference(false)
     var autoNightModeSeedColor by preference(0L)
     var selectedThemeColor by preference(0L)
+    var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
     var pureBlack by preference(false)
     var pureBlackMiniPlayer by preference(false)
     var useGoogleSans by preference(false)
@@ -202,6 +203,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     // Desktop-specific settings
     var macosWindowButtons by preference(false)
+    var enableSystemWindowFrame by preference(false)
     var windowPlacement by preference("Maximized")
     var windowX by preference(100)
     var windowY by preference(100)

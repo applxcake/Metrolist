@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemePaletteStyle
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
@@ -23,10 +25,21 @@ import org.jetbrains.skia.ImageInfo
 
 @Composable
 actual fun rememberDynamicColorScheme(seedColor: Color, isDark: Boolean): ColorScheme {
+    val paletteStyle =
+        when (Settings.shared.themePaletteStyle) {
+            ThemePaletteStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
+            ThemePaletteStyle.VIBRANT -> PaletteStyle.Vibrant
+            ThemePaletteStyle.EXPRESSIVE -> PaletteStyle.Expressive
+            ThemePaletteStyle.RAINBOW -> PaletteStyle.Rainbow
+            ThemePaletteStyle.FRUIT_SALAD -> PaletteStyle.FruitSalad
+            ThemePaletteStyle.MONOCHROME -> PaletteStyle.Monochrome
+            ThemePaletteStyle.NEUTRAL -> PaletteStyle.Neutral
+        }
+
     return rememberDynamicColorScheme(
         seedColor = seedColor,
         isDark = isDark,
-        style = PaletteStyle.TonalSpot,
+        style = paletteStyle,
     )
 }
 

@@ -401,7 +401,7 @@ fun WindowScope.CustomTitleBar(
                 ) {
                     if (isMacOS) {
                         navItems()
-                    } else {
+                    } else if (!Settings.shared.enableSystemWindowFrame) {
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                         WindowControlButton(Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
                         WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
@@ -937,7 +937,7 @@ fun WindowScope.TopBarWithPlayer(
                 ) {
                     if (isMacOS) {
                         navItems()
-                    } else {
+                    } else if (!Settings.shared.enableSystemWindowFrame) {
                         Spacer(Modifier.weight(1f))
                         WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                         WindowControlButton(

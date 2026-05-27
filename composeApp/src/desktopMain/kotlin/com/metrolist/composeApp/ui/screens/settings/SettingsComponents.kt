@@ -195,11 +195,6 @@ fun SettingsNavigationWithIcon(
                     )
                 }
             }
-            Text(
-                "→",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colorScheme.onSurfaceVariant,
-            )
         }
     }
 }

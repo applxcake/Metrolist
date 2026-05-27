@@ -116,7 +116,7 @@ private enum class SettingsSection(
         Icons.Outlined.Storage,
         { cs -> StorageSettingsScreen(cs) },
     ),
-    ABOUT("About", "App information and updates", Icons.Outlined.Info, { _ -> AboutScreen() }),
+    ABOUT("About", "App information and updates", Icons.Outlined.Info, { cs -> AboutScreen(cs) }),
 }
 
 @Composable

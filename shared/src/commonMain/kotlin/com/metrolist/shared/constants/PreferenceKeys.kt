@@ -16,6 +16,7 @@ import kotlin.time.Clock
 val EnableDynamicIconKey = booleanPreferencesKey("enableDynamicIcon")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
+val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

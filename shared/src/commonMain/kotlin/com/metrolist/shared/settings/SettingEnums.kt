@@ -32,6 +32,17 @@ enum class PlayerBackgroundStyle {
     ANIMATED_GRADIENT,
 }
 
+enum class ThemePaletteStyle {
+    TONAL_SPOT,
+    VIBRANT,
+    EXPRESSIVE,
+    RAINBOW,
+    FRUIT_SALAD,
+    MONOCHROME,
+    NEUTRAL,
+}
+
+
 enum class LibraryViewType {
     LIST,
     GRID,

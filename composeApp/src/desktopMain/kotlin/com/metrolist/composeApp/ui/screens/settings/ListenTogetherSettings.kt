@@ -6,7 +6,6 @@
 package com.metrolist.composeApp.ui.screens.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,12 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
@@ -33,24 +29,20 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,13 +66,13 @@ import com.metrolist.composeApp.listentogether.ListenTogetherManager
 import com.metrolist.composeApp.listentogether.ListenTogetherServers
 import com.metrolist.composeApp.listentogether.LogEntry
 import com.metrolist.composeApp.listentogether.LogLevel
-import com.metrolist.composeApp.state.AppState
-import kotlinx.coroutines.launch
+import com.metrolist.composeApp.state.ListenTogetherState
 import com.metrolist.composeApp.state.UiState
+import kotlinx.coroutines.launch
 
 @Composable
-fun ListenTogetherSettingsScreen() {
-    val manager = com.metrolist.composeApp.state.ListenTogetherState.listenTogetherManager
+fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
+    val manager = ListenTogetherState.listenTogetherManager
     val autoApproveJoins by manager.autoApproveJoins.collectAsState()
     val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
     val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
@@ -92,180 +84,119 @@ fun ListenTogetherSettingsScreen() {
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var showServerUrlDialog by remember { mutableStateOf(false) }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .padding(32.dp)
-                .verticalScroll(rememberScrollState()),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { UiState.showListenTogetherSettings = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                "Listen Together",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-
-        SettingsSection(title = "General") {
-            SettingsCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Username",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                savedUsername.ifBlank { "Not set" },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        SettingsSection(title = "Server") {
-            SettingsCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "Server URL",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                serverUrl,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        TextButton(onClick = { showServerUrlDialog = true }) {
-                            Text("Change")
-                        }
-                    }
-                }
-            }
-        }
-
-        SettingsSection(title = "Host Options") {
-            SettingsCard {
-                Column {
-                    SettingsSwitchItem(
-                        title = "Auto-approve Join Requests",
-                        subtitle = "Automatically allow users to join your room",
-                        checked = autoApproveJoins,
-                        onCheckedChange = { manager.setAutoApproveJoins(it) },
-                    )
-
-                    HorizontalDivider()
-
-                    SettingsSwitchItem(
-                        title = "Auto-approve Suggestions",
-                        subtitle = "Automatically add suggested tracks to the queue",
-                        checked = autoApproveSuggestions,
-                        onCheckedChange = { manager.setAutoApproveSuggestions(it) },
-                    )
-                }
-            }
-        }
-
-        SettingsSection(title = "Guest Options") {
-            SettingsCard {
-                Column {
-                    SettingsSwitchItem(
-                        title = "Sync Volume with Host",
-                        subtitle = "Match your volume level to the host's volume",
-                        checked = syncVolume,
-                        onCheckedChange = { manager.setSyncVolume(it) },
-                    )
-                }
-            }
-        }
-
-        SettingsSection(title = "Privacy") {
-            SettingsCard(
-                onClick = { showBlockedUsersDialog = true },
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.errorContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.Block,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                            )
-                        }
-
-                        Column {
-                            Text(
-                                "Blocked Users",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                "${blockedUsers.size} blocked",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    "Listen Together",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
 
-        SettingsSection(title = "About") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+        item {
+            SettingsGroup(
+                title = "General",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("username", "account", "profile"),
+            ) {
+                SettingsActionRow(
+                    title = "Username",
+                    subtitle = savedUsername.ifBlank { "Not set" },
+                    colorScheme = colorScheme,
+                    onClick = { /* Could add username change dialog here if needed */ },
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Server",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("server", "url", "websocket", "connection"),
+            ) {
+                SettingsActionRow(
+                    title = "Server URL",
+                    subtitle = serverUrl,
+                    colorScheme = colorScheme,
+                    onClick = { showServerUrlDialog = true },
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Host Options",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("host", "approve", "join", "suggestions"),
+            ) {
+                SettingsToggle(
+                    title = "Auto-approve Join Requests",
+                    subtitle = "Automatically allow users to join your room",
+                    checked = autoApproveJoins,
+                    onCheckedChange = { manager.setAutoApproveJoins(it) },
+                    colorScheme = colorScheme,
+                )
+
+                SettingsToggle(
+                    title = "Auto-approve Suggestions",
+                    subtitle = "Automatically add suggested tracks to the queue",
+                    checked = autoApproveSuggestions,
+                    onCheckedChange = { manager.setAutoApproveSuggestions(it) },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Guest Options",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("guest", "sync", "volume"),
+            ) {
+                SettingsToggle(
+                    title = "Sync Volume with Host",
+                    subtitle = "Match your volume level to the host's volume",
+                    checked = syncVolume,
+                    onCheckedChange = { manager.setSyncVolume(it) },
+                    colorScheme = colorScheme,
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "Privacy & Maintenance",
+                colorScheme = colorScheme,
+                searchKeywords = listOf("blocked", "users", "privacy", "logs", "debug"),
+            ) {
+                SettingsActionRow(
+                    title = "Blocked Users",
+                    subtitle = "${blockedUsers.size} users blocked",
+                    colorScheme = colorScheme,
+                    onClick = { showBlockedUsersDialog = true },
+                )
+
+                SettingsActionRow(
+                    title = "View Logs",
+                    subtitle = "Debug and connection logs",
+                    colorScheme = colorScheme,
+                    onClick = { showLogsDialog = true },
+                )
+            }
+        }
+
+        item {
+            SettingsGroup(
+                title = "About",
+                colorScheme = colorScheme,
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -278,7 +209,7 @@ fun ListenTogetherSettingsScreen() {
                         Icon(
                             Icons.Default.Info,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = colorScheme.primary,
                         )
                         Text(
                             "How it works",
@@ -291,7 +222,7 @@ fun ListenTogetherSettingsScreen() {
                         "Listen Together allows you to listen to music in sync with friends. " +
                             "The host controls playback and guests follow along automatically.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -302,69 +233,17 @@ fun ListenTogetherSettingsScreen() {
                             "• Guests can join using the room code\n" +
                             "• Only the host can control playback",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-
-        SettingsCard(
-            onClick = { showLogsDialog = true },
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.List,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            "View Logs",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            "Debug and connection logs",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
     }
 
     if (showLogsDialog) {
         LogsDialog(
             manager = manager,
+            colorScheme = colorScheme,
             onDismiss = { showLogsDialog = false },
         )
     }
@@ -372,6 +251,7 @@ fun ListenTogetherSettingsScreen() {
     if (showBlockedUsersDialog) {
         BlockedUsersDialog(
             manager = manager,
+            colorScheme = colorScheme,
             onDismiss = { showBlockedUsersDialog = false },
         )
     }
@@ -379,323 +259,12 @@ fun ListenTogetherSettingsScreen() {
     if (showServerUrlDialog) {
         ServerUrlDialog(
             currentUrl = serverUrl,
+            colorScheme = colorScheme,
             onDismiss = { showServerUrlDialog = false },
             onSave = { newUrl ->
                 manager.setServerUrl(newUrl)
                 showServerUrlDialog = false
             },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ListenTogetherSettings(
-    manager: ListenTogetherManager,
-    onNavigateBack: () -> Unit = {},
-) {
-    val autoApproveJoins by manager.autoApproveJoins.collectAsState()
-    val autoApproveSuggestions by manager.autoApproveSuggestions.collectAsState()
-    val syncVolume by manager.syncHostVolumeEnabled.collectAsState()
-    val serverUrl by manager.serverUrl.collectAsState()
-    val blockedUsers by manager.blockedUsernames.collectAsState()
-
-    var showLogsDialog by remember { mutableStateOf(false) }
-    var showBlockedUsersDialog by remember { mutableStateOf(false) }
-    var showServerUrlDialog by remember { mutableStateOf(false) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Listen Together Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                actions = {
-                    IconButton(onClick = { showLogsDialog = true }) {
-                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "View Logs")
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            SettingsSection(title = "Server") {
-                SettingsCard {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Server URL",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    serverUrl,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            TextButton(onClick = { showServerUrlDialog = true }) {
-                                Text("Change")
-                            }
-                        }
-                    }
-                }
-            }
-
-            SettingsSection(title = "Host Options") {
-                SettingsCard {
-                    Column {
-                        SettingsSwitchItem(
-                            title = "Auto-approve Join Requests",
-                            subtitle = "Automatically allow users to join your room",
-                            checked = autoApproveJoins,
-                            onCheckedChange = { manager.setAutoApproveJoins(it) },
-                        )
-
-                        HorizontalDivider()
-
-                        SettingsSwitchItem(
-                            title = "Auto-approve Suggestions",
-                            subtitle = "Automatically add suggested tracks to the queue",
-                            checked = autoApproveSuggestions,
-                            onCheckedChange = { manager.setAutoApproveSuggestions(it) },
-                        )
-                    }
-                }
-            }
-
-            SettingsSection(title = "Guest Options") {
-                SettingsCard {
-                    Column {
-                        SettingsSwitchItem(
-                            title = "Sync Volume with Host",
-                            subtitle = "Match your volume level to the host's volume",
-                            checked = syncVolume,
-                            onCheckedChange = { manager.setSyncVolume(it) },
-                        )
-                    }
-                }
-            }
-
-            SettingsSection(title = "Privacy") {
-                SettingsCard(
-                    onClick = { showBlockedUsersDialog = true },
-                ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.errorContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Default.Block,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                            }
-
-                            Column {
-                                Text(
-                                    "Blocked Users",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    "${blockedUsers.size} blocked",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            SettingsSection(title = "About") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                "How it works",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-
-                        Text(
-                            "Listen Together allows you to listen to music in sync with friends. " +
-                                "The host controls playback and guests follow along automatically.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            "• Create a room to become the host\n" +
-                                "• Share your room code with friends\n" +
-                                "• Guests can join using the room code\n" +
-                                "• Only the host can control playback",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    if (showLogsDialog) {
-        LogsDialog(
-            manager = manager,
-            onDismiss = { showLogsDialog = false },
-        )
-    }
-
-    if (showBlockedUsersDialog) {
-        BlockedUsersDialog(
-            manager = manager,
-            onDismiss = { showBlockedUsersDialog = false },
-        )
-    }
-
-    if (showServerUrlDialog) {
-        ServerUrlDialog(
-            currentUrl = serverUrl,
-            onDismiss = { showServerUrlDialog = false },
-            onSave = { newUrl ->
-                manager.setServerUrl(newUrl)
-                showServerUrlDialog = false
-            },
-        )
-    }
-}
-
-@Composable
-private fun SettingsSection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-        )
-        content()
-    }
-}
-
-@Composable
-private fun SettingsCard(
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    Card(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .let { if (onClick != null) it.clickable(onClick = onClick) else it },
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun SettingsSwitchItem(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
         )
     }
 }
@@ -704,6 +273,7 @@ private fun SettingsSwitchItem(
 @Composable
 private fun LogsDialog(
     manager: ListenTogetherManager,
+    colorScheme: ColorScheme,
     onDismiss: () -> Unit,
 ) {
     val logs by manager.logs.collectAsState()
@@ -717,16 +287,16 @@ private fun LogsDialog(
         Card(
             modifier =
                 Modifier
-                    .fillMaxWidth(0.9f)
-                    .heightIn(max = 600.dp),
-            shape = RoundedCornerShape(16.dp),
+                    .size(width = 800.dp, height = 600.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -734,6 +304,7 @@ private fun LogsDialog(
                         "Listen Together Logs",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        color = colorScheme.onSurface,
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -748,33 +319,33 @@ private fun LogsDialog(
                                 }
                             },
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy All")
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy All", tint = colorScheme.onSurfaceVariant)
                         }
 
                         IconButton(onClick = { manager.clearLogs() }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear Logs")
+                            Icon(Icons.Default.Delete, contentDescription = "Clear Logs", tint = colorScheme.onSurfaceVariant)
                         }
 
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
                         }
                     }
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(color = colorScheme.outlineVariant)
 
                 if (logs.isEmpty()) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(200.dp),
+                                .weight(1f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             "No logs available",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
@@ -782,10 +353,10 @@ private fun LogsDialog(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 400.dp),
+                                .weight(1f),
                     ) {
                         items(logs.reversed()) { entry ->
-                            LogEntryItem(entry = entry)
+                            LogEntryItem(entry = entry, colorScheme = colorScheme)
                         }
                     }
                 }
@@ -795,20 +366,20 @@ private fun LogsDialog(
 }
 
 @Composable
-private fun LogEntryItem(entry: LogEntry) {
+private fun LogEntryItem(entry: LogEntry, colorScheme: ColorScheme) {
     val backgroundColor =
         when (entry.level) {
-            LogLevel.ERROR -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-            LogLevel.WARNING -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-            LogLevel.DEBUG -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+            LogLevel.ERROR -> colorScheme.errorContainer.copy(alpha = 0.3f)
+            LogLevel.WARNING -> colorScheme.secondaryContainer.copy(alpha = 0.3f)
+            LogLevel.DEBUG -> colorScheme.surfaceContainerHighest.copy(alpha = 0.3f)
             else -> Color.Transparent
         }
 
     val textColor =
         when (entry.level) {
-            LogLevel.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-            LogLevel.WARNING -> MaterialTheme.colorScheme.onSecondaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
+            LogLevel.ERROR -> colorScheme.onErrorContainer
+            LogLevel.WARNING -> colorScheme.onSecondaryContainer
+            else -> colorScheme.onSurface
         }
 
     Column(
@@ -816,7 +387,7 @@ private fun LogEntryItem(entry: LogEntry) {
             Modifier
                 .fillMaxWidth()
                 .background(backgroundColor)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -825,7 +396,7 @@ private fun LogEntryItem(entry: LogEntry) {
             Text(
                 entry.timestamp,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Medium,
             )
 
@@ -834,10 +405,10 @@ private fun LogEntryItem(entry: LogEntry) {
                 style = MaterialTheme.typography.bodySmall,
                 color =
                     when (entry.level) {
-                        LogLevel.ERROR -> MaterialTheme.colorScheme.error
-                        LogLevel.WARNING -> MaterialTheme.colorScheme.secondary
-                        LogLevel.INFO -> MaterialTheme.colorScheme.primary
-                        LogLevel.DEBUG -> MaterialTheme.colorScheme.onSurfaceVariant
+                        LogLevel.ERROR -> colorScheme.error
+                        LogLevel.WARNING -> colorScheme.secondary
+                        LogLevel.INFO -> colorScheme.primary
+                        LogLevel.DEBUG -> colorScheme.onSurfaceVariant
                     },
                 fontWeight = FontWeight.Bold,
             )
@@ -853,7 +424,7 @@ private fun LogEntryItem(entry: LogEntry) {
             Text(
                 details,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -862,6 +433,7 @@ private fun LogEntryItem(entry: LogEntry) {
 @Composable
 private fun BlockedUsersDialog(
     manager: ListenTogetherManager,
+    colorScheme: ColorScheme,
     onDismiss: () -> Unit,
 ) {
     val blockedUsers by manager.blockedUsernames.collectAsState()
@@ -901,7 +473,7 @@ private fun BlockedUsersDialog(
                     Text(
                         "No blocked users",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp),
                     )
                 } else {
@@ -911,7 +483,7 @@ private fun BlockedUsersDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors =
                                     CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
+                                        containerColor = colorScheme.errorContainer.copy(alpha = 0.2f),
                                     ),
                             ) {
                                 Row(
@@ -923,17 +495,24 @@ private fun BlockedUsersDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Icon(
-                                            Icons.Default.Person,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error,
-                                        )
+                                        Box(
+                                            modifier = Modifier.size(32.dp).clip(CircleShape).background(colorScheme.errorContainer),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Person,
+                                                contentDescription = null,
+                                                tint = colorScheme.onErrorContainer,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                         Text(
                                             username,
                                             style = MaterialTheme.typography.bodyLarge,
+                                            color = colorScheme.onSurface,
                                         )
                                     }
 
@@ -943,7 +522,7 @@ private fun BlockedUsersDialog(
                                         Icon(
                                             Icons.Default.Close,
                                             contentDescription = "Unblock",
-                                            tint = MaterialTheme.colorScheme.error,
+                                            tint = colorScheme.error,
                                         )
                                     }
                                 }
@@ -964,6 +543,7 @@ private fun BlockedUsersDialog(
 @Composable
 private fun ServerUrlDialog(
     currentUrl: String,
+    colorScheme: ColorScheme,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
@@ -985,7 +565,7 @@ private fun ServerUrlDialog(
                 Text(
                     "Use the default server or enter a custom WebSocket URL",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colorScheme.onSurfaceVariant,
                 )
 
                 TextButton(

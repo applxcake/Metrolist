@@ -408,7 +408,7 @@ fun AccountMenu(
                                                 .getDesktop()
                                                 .browse(
                                                     java.net.URI(
-                                                        "https://github.com/LampDelivery/Metrolist-Desktop/releases/latest",
+                                                        "https://github.com/MetrolistGroup/Metrolist/releases/latest",
                                                     ),
                                                 )
                                         } catch (_: Exception) {

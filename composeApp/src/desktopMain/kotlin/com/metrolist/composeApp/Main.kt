@@ -124,7 +124,7 @@ fun WindowScope.App(
             } catch (_: Exception) {
             }
         }
-        val windowCornerRadius = if (UiState.isMaximized) 0.dp else 12.dp
+        val windowCornerRadius = if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 12.dp
         val outlineColor =
             if (!UiState.isMaximized) {
                 if (isLinux) {
@@ -253,7 +253,7 @@ fun WindowScope.App(
                             Modifier
                                 .fillMaxSize()
                                 .border(
-                                    if (UiState.isMaximized) 0.dp else 1.dp,
+                                    if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 1.dp,
                                     outlineColor,
                                     RoundedCornerShape(windowCornerRadius),
                                 ),
@@ -402,6 +402,11 @@ fun main() {
 
     AuthState.loadSession()
 
+    // Enable system window frame by default on Wayland
+    if (WaylandScale.isWayland()) {
+        Settings.shared.enableSystemWindowFrame = true
+    }
+
     application {
 
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
@@ -490,27 +495,12 @@ fun main() {
             },
             title = "Metrolist",
             state = windowState,
-            undecorated = true,
+            undecorated = !Settings.shared.enableSystemWindowFrame,
             icon = dynamicIcon,
         ) {
             LaunchedEffect(Unit) {
                 try {
-                    val geLocal = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                    val gd = geLocal.defaultScreenDevice
-                    val gc = gd.defaultConfiguration
-                    val insets =
-                        java.awt.Toolkit
-                            .getDefaultToolkit()
-                            .getScreenInsets(gc)
-                    val bounds = gc.bounds
-                    val maxBounds =
-                        Rectangle(
-                            bounds.x + insets.left,
-                            bounds.y + insets.top,
-                            bounds.width - (insets.left + insets.right),
-                            bounds.height - (insets.top + insets.bottom),
-                        )
-                    window.maximizedBounds = maxBounds
+                    window.minimumSize = java.awt.Dimension(640, 480)
                 } catch (_: Exception) {
                 }
             }
@@ -544,9 +534,10 @@ fun main() {
             }
 
             // Apply native window shape clipping for rounded corners on Windows/Mac
-            if (!isLinux) {
+            if (!isLinux && !Settings.shared.enableSystemWindowFrame) {
                 LaunchedEffect(UiState.isMaximized, window) {
                     try {
+                        if (!window.isUndecorated) return@LaunchedEffect
                         window.shape =
                             if (UiState.isMaximized) {
                                 null
@@ -567,6 +558,7 @@ fun main() {
                 DisposableEffect(window) {
                     fun applyShape() {
                         try {
+                            if (!window.isUndecorated) return
                             window.shape =
                                 if (UiState.isMaximized) {
                                     null
@@ -597,9 +589,39 @@ fun main() {
             // On Linux: use window.shape to clip rounded corners instead of transparency.
             // This lets tiling WMs (i3, sway, Hyprland, etc.) treat the window as a normal
             // tileable window rather than force-floating it.
-            if (isLinux) {
+            if (isLinux && !Settings.shared.enableSystemWindowFrame) {
                 DisposableEffect(window) {
                     fun applyShape() {
+                        try {
+                            if (!window.isUndecorated) return
+                            window.shape =
+                                if (UiState.isMaximized) {
+                                    null
+                                } else {
+                                    java.awt.geom.RoundRectangle2D.Double(
+                                        0.0,
+                                        0.0,
+                                        window.width.toDouble(),
+                                        window.height.toDouble(),
+                                        24.0,
+                                        24.0,
+                                    )
+                                }
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    val resizeListener =
+                        object : java.awt.event.ComponentAdapter() {
+                            override fun componentResized(e: java.awt.event.ComponentEvent?) = applyShape()
+                        }
+                    window.addComponentListener(resizeListener)
+                    applyShape()
+                    onDispose { window.removeComponentListener(resizeListener) }
+                }
+                LaunchedEffect(UiState.isMaximized) {
+                    try {
+                        if (!window.isUndecorated) return@LaunchedEffect
                         window.shape =
                             if (UiState.isMaximized) {
                                 null
@@ -613,30 +635,8 @@ fun main() {
                                     24.0,
                                 )
                             }
+                    } catch (_: Exception) {
                     }
-
-                    val resizeListener =
-                        object : java.awt.event.ComponentAdapter() {
-                            override fun componentResized(e: java.awt.event.ComponentEvent?) = applyShape()
-                        }
-                    window.addComponentListener(resizeListener)
-                    applyShape()
-                    onDispose { window.removeComponentListener(resizeListener) }
-                }
-                LaunchedEffect(UiState.isMaximized) {
-                    window.shape =
-                        if (UiState.isMaximized) {
-                            null
-                        } else {
-                            java.awt.geom.RoundRectangle2D.Double(
-                                0.0,
-                                0.0,
-                                window.width.toDouble(),
-                                window.height.toDouble(),
-                                24.0,
-                                24.0,
-                            )
-                        }
                 }
             }
             LaunchedEffect(windowState.placement) {
