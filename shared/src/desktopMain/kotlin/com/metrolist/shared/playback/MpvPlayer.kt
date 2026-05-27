@@ -184,6 +184,7 @@ class MpvPlayer {
                     handle = lib.mpv_create()
                     handle?.let {
                         lib.mpv_set_property_string(it, "vo", "null")
+                        lib.mpv_set_property_string(it, "input-terminal", "no")
                         val aoList =
                             when {
                                 System.getProperty("os.name").lowercase().contains("win") -> "wasapi,directsound,sdl2"
@@ -197,8 +198,8 @@ class MpvPlayer {
                         lib.mpv_set_property_string(it, "keep-open", "no")
                         lib.mpv_set_property_string(it, "volume", "100")
 
-                        lib.mpv_set_property_string(it, "terminal", "yes")
-                        lib.mpv_set_property_string(it, "msg-level", "all=v")
+                        lib.mpv_set_property_string(it, "terminal", "no")
+                        lib.mpv_set_property_string(it, "msg-level", "all=no")
 
                         val initResult = lib.mpv_initialize(it)
                         println("[MpvPlayer] mpv_initialize result=$initResult")
