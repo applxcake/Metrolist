@@ -8,8 +8,6 @@ package com.metrolist.shared.db
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.getGeneratedDatabaseConstructor
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 

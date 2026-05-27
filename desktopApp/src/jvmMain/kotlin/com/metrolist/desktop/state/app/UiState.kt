@@ -43,4 +43,6 @@ object UiState {
     var showLastFmSettings by mutableStateOf(false)
 
     var showFloatingSearch by mutableStateOf(false)
+
+    var pageKey by mutableStateOf("home")
 }

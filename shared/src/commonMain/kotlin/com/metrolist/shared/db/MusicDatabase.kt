@@ -70,7 +70,6 @@ const val DATABASE_VERSION = 39
     ],
 )
 @TypeConverters(Converters::class)
-@ConstructedBy(MusicDatabaseConstructor::class)
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun dao(): DatabaseDao
 
@@ -79,6 +78,3 @@ abstract class MusicDatabase : RoomDatabase() {
 
 // Expect factory for the database
 expect fun getDatabaseBuilder(context: Any? = null): RoomDatabase.Builder<MusicDatabase>
-
-// Database constructor for Room multiplatform
-expect object MusicDatabaseConstructor : RoomDatabaseConstructor<MusicDatabase>
