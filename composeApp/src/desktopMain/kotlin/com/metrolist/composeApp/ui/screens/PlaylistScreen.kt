@@ -104,14 +104,26 @@ private fun PlaylistWideLayout(
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.widthIn(max = 1200.dp).padding(vertical = 32.dp),
+            modifier = Modifier.widthIn(max = 1200.dp),
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surface,
-            tonalElevation = 2.dp,
+            tonalElevation = 0.dp,
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
             ) {
+                // Header with back button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { PlaylistAlbumState.selectedPlaylistId = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                    }
+                }
+
+                Spacer(Modifier.height(24.dp))
+
                 // Main content: playlist art + info on left, song list on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),

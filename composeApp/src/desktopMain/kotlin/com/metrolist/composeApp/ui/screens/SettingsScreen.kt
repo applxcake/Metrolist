@@ -45,11 +45,16 @@ import com.metrolist.composeApp.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.composeApp.ui.screens.settings.SettingsGroup
 import com.metrolist.composeApp.ui.screens.settings.SettingsNavigationWithIcon
 import com.metrolist.composeApp.ui.screens.settings.StorageSettingsScreen
+import com.metrolist.composeApp.ui.screens.settings.ThemeSettingsScreen
 import com.metrolist.composeApp.state.UiState
 
 @Composable
 fun SettingsScreen(colorScheme: ColorScheme) {
     when {
+        UiState.showThemeSettings -> {
+            ThemeSettingsScreen(colorScheme)
+        }
+
         UiState.showAppearanceSettings -> {
             AppearanceSettingsScreen(colorScheme)
         }

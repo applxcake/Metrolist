@@ -264,25 +264,40 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            androidx.compose.animation.AnimatedContent(
-                                targetState = selectedSection,
-                                transitionSpec = {
-                                    val isForward = targetState.ordinal > initialState.ordinal
-                                    (
-                                        slideInVertically(
-                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                            initialOffsetY = { if (isForward) it else -it },
-                                        ) + fadeIn(animationSpec = tween(300))
-                                    ) togetherWith (
-                                        slideOutVertically(
-                                            animationSpec = tween(300, easing = FastOutSlowInEasing),
-                                            targetOffsetY = { if (isForward) -it else it },
-                                        ) + fadeOut(animationSpec = tween(200))
-                                    )
-                                },
-                                label = "settingsContent",
-                            ) { section ->
-                                section.screen(colorScheme)
+                            if (UiState.showThemeSettings) {
+                                ThemeSettingsScreen(colorScheme)
+                            } else {
+                                androidx.compose.animation.AnimatedContent(
+                                    targetState = selectedSection,
+                                    transitionSpec = {
+                                        val isForward = targetState.ordinal > initialState.ordinal
+                                        (
+                                            slideInVertically(
+                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                initialOffsetY = { if (isForward) it else -it },
+                                            ) + fadeIn(animationSpec = tween(300))
+                                        ) togetherWith (
+                                            slideOutVertically(
+                                                animationSpec = tween(300, easing = FastOutSlowInEasing),
+                                                targetOffsetY = { if (isForward) -it else it },
+                                            ) + fadeOut(animationSpec = tween(200))
+                                        )
+                                    },
+                                    label = "settingsContent",
+                                ) { section ->
+                                    when (section) {
+                                        SettingsSection.APPEARANCE -> {
+                                            AppearanceSettingsScreen(
+                                                colorScheme = colorScheme,
+                                                onNavigateToTheme = { UiState.showThemeSettings = true },
+                                            )
+                                        }
+
+                                        else -> {
+                                            section.screen(colorScheme)
+                                        }
+                                    }
+                                }
                             }
 
                             if (searchQuery.isNotEmpty()) {
