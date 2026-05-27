@@ -106,7 +106,6 @@ private val desktopPaletteColors = listOf(
 @Composable
 fun AppearanceSettingsScreen(
     colorScheme: ColorScheme,
-    onNavigateToTheme: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -659,27 +658,6 @@ private fun PalettePreviewItem(
     }
 }
 
-@Composable
-fun ThemeSettingsScreen(colorScheme: ColorScheme) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { UiState.showThemeSettings = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                "Theme & Colors",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
-}
 
 @Composable
 fun ThemeModeButton(

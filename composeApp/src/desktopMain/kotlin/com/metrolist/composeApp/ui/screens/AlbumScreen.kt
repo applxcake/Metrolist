@@ -107,26 +107,14 @@ private fun AlbumDesktopLayout(
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.widthIn(max = 1200.dp),
+            modifier = Modifier.widthIn(max = 1200.dp).padding(vertical = 32.dp),
             shape = RoundedCornerShape(18.dp),
             color = colorScheme.surface,
-            tonalElevation = 0.dp,
+            tonalElevation = 2.dp,
         ) {
             Column(
                 modifier = Modifier.padding(32.dp),
             ) {
-                // Header with back button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
-                    }
-                }
-
-                Spacer(Modifier.height(24.dp))
-
                 // Main content: album art + info on left, song list on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
