@@ -134,6 +134,16 @@ class SearchViewModel : ViewModel() {
         _searchHistory.value = emptyList()
     }
 
+    fun resetSearch() {
+        _query.value = ""
+        _isQuerySubmitted.value = false
+        _hasSearched.value = false
+        _songs.value = emptyList()
+        _albums.value = emptyList()
+        _artists.value = emptyList()
+        _playlists.value = emptyList()
+    }
+
     private fun clearResults() {
         _songs.value = emptyList()
         _albums.value = emptyList()

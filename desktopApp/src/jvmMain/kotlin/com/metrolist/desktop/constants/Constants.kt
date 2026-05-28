@@ -19,4 +19,4 @@ val SideRailExpandThreshold = 180.dp
 val TopBarHeight = 64.dp
 val BottomPlayerHeight = 72.dp
 
-enum class RepeatMode { OFF, ALL, ONE }
+

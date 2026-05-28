@@ -149,7 +149,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
-import com.metrolist.desktop.constants.RepeatMode
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.desktop.state.AppState
 import androidx.compose.material.icons.filled.Share
@@ -164,6 +164,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.PlayerLikeShareButtons
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import kotlinx.coroutines.delay

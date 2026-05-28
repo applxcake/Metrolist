@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -74,14 +76,18 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -115,6 +121,7 @@ import com.metrolist.music.ui.components.lyrics.LyricsView
 import com.metrolist.music.ui.menu.PlayerMenu
 import com.metrolist.music.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import org.koin.compose.viewmodel.koinViewModel
 
 enum class PlayerBackgroundStyle {
@@ -531,14 +538,14 @@ fun PlayerScreen(
                     Column {
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        PlaybackControlCluster(
+                        PlayerPrimaryControls(
                             isPlaying = isPlaying,
+                            onSkipPrevious = viewModel::previous,
+                            onTogglePlay = viewModel::togglePlayPause,
+                            onSkipNext = viewModel::next,
+                            showLabels = true,
                             sideButtonContainerColor = sideButtonContainerColor,
                             sideButtonContentColor = sideButtonContentColor,
-                            onPrevious = viewModel::previous,
-                            onTogglePlayPause = viewModel::togglePlayPause,
-                            onNext = viewModel::next,
-                            showLabel = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -607,7 +614,6 @@ fun PlayerScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BottomControlButtons(
     showSleepTimer: Boolean,
@@ -623,8 +629,9 @@ private fun BottomControlButtons(
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bottomSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val bottomBarInteractionSource = remember { MutableInteractionSource() }
+    val btnSize = 42.dp
+    val groupHeight = 40.dp
 
     Box(
         modifier =
@@ -646,173 +653,73 @@ private fun BottomControlButtons(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ButtonGroup(
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            Row(
+                modifier = Modifier.height(groupHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                val queueInteractionSource = remember { MutableInteractionSource() }
-                val sleepInteractionSource = remember { MutableInteractionSource() }
-                val shuffleInteractionSource = remember { MutableInteractionSource() }
-                val lyricsInteractionSource = remember { MutableInteractionSource() }
-                val repeatInteractionSource = remember { MutableInteractionSource() }
-
-                val isQueuePressed by queueInteractionSource.collectIsPressedAsState()
-                val queueScale by animateFloatAsState(
-                    targetValue = if (isQueuePressed) 0.9f else 1f,
-                    animationSpec = bottomSpatialSpec,
-                    label = "queueScale",
-                )
-                val isSleepPressed by sleepInteractionSource.collectIsPressedAsState()
-                val sleepScale by animateFloatAsState(
-                    targetValue = if (isSleepPressed) 0.9f else 1f,
-                    animationSpec = bottomSpatialSpec,
-                    label = "sleepScale",
-                )
-                val isShufflePressed by shuffleInteractionSource.collectIsPressedAsState()
-                val shuffleScale by animateFloatAsState(
-                    targetValue = if (isShufflePressed) 0.9f else 1f,
-                    animationSpec = bottomSpatialSpec,
-                    label = "shuffleScale",
-                )
-                val isLyricsPressed by lyricsInteractionSource.collectIsPressedAsState()
-                val lyricsScale by animateFloatAsState(
-                    targetValue = if (isLyricsPressed) 0.9f else 1f,
-                    animationSpec = bottomSpatialSpec,
-                    label = "lyricsScale",
-                )
-                val isRepeatPressed by repeatInteractionSource.collectIsPressedAsState()
-                val repeatScale by animateFloatAsState(
-                    targetValue = if (isRepeatPressed) 0.9f else 1f,
-                    animationSpec = bottomSpatialSpec,
-                    label = "repeatScale",
-                )
-
-                ToggleButton(
-                    checked = false,
-                    onCheckedChange = { onOpenQueue() },
-                    modifier =
-                        Modifier
-                            .height(40.dp)
-                            .animateWidth(queueInteractionSource)
-                            .graphicsLayer {
-                                scaleX = queueScale
-                                scaleY = queueScale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    interactionSource = queueInteractionSource,
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                    colors =
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                ConnectedButton(
+                    onClick = onOpenQueue,
+                    active = false,
+                    shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
+                    btnSize = btnSize,
+                    groupHeight = groupHeight,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = "Queue",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
-                ToggleButton(
-                    checked = showSleepTimer,
-                    onCheckedChange = onShowSleepTimerChange,
-                    modifier =
-                        Modifier
-                            .height(40.dp)
-                            .animateWidth(sleepInteractionSource)
-                            .graphicsLayer {
-                                scaleX = sleepScale
-                                scaleY = sleepScale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    interactionSource = sleepInteractionSource,
-                    shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                    colors =
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                ConnectedButton(
+                    onClick = { onShowSleepTimerChange(!showSleepTimer) },
+                    active = showSleepTimer,
+                    shape = RoundedCornerShape(4.dp),
+                    btnSize = btnSize,
+                    groupHeight = groupHeight,
                 ) {
                     Icon(
                         Icons.Rounded.Timer,
                         contentDescription = "Sleep Timer",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
-                ToggleButton(
-                    checked = isShuffleOn,
-                    onCheckedChange = { onToggleShuffle() },
-                    modifier =
-                        Modifier
-                            .height(40.dp)
-                            .animateWidth(shuffleInteractionSource)
-                            .graphicsLayer {
-                                scaleX = shuffleScale
-                                scaleY = shuffleScale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    interactionSource = shuffleInteractionSource,
-                    shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                    colors =
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                ConnectedButton(
+                    onClick = onToggleShuffle,
+                    active = isShuffleOn,
+                    shape = RoundedCornerShape(4.dp),
+                    btnSize = btnSize,
+                    groupHeight = groupHeight,
                 ) {
                     Icon(
                         Icons.Rounded.Shuffle,
                         contentDescription = "Shuffle",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
-                ToggleButton(
-                    checked = isLyricsVisible,
-                    onCheckedChange = onIsLyricsVisibleChange,
-                    modifier =
-                        Modifier
-                            .height(40.dp)
-                            .animateWidth(lyricsInteractionSource)
-                            .graphicsLayer {
-                                scaleX = lyricsScale
-                                scaleY = lyricsScale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    interactionSource = lyricsInteractionSource,
-                    shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                    colors =
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                ConnectedButton(
+                    onClick = { onIsLyricsVisibleChange(!isLyricsVisible) },
+                    active = isLyricsVisible,
+                    shape = RoundedCornerShape(4.dp),
+                    btnSize = btnSize,
+                    groupHeight = groupHeight,
                 ) {
                     Icon(
                         Icons.Rounded.Lyrics,
                         contentDescription = "Lyrics",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
 
-                ToggleButton(
-                    checked = repeatMode > 0,
-                    onCheckedChange = { onToggleRepeat() },
-                    modifier =
-                        Modifier
-                            .height(40.dp)
-                            .animateWidth(repeatInteractionSource)
-                            .graphicsLayer {
-                                scaleX = repeatScale
-                                scaleY = repeatScale
-                                transformOrigin = TransformOrigin.Center
-                            },
-                    interactionSource = repeatInteractionSource,
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                    colors =
-                        ToggleButtonDefaults.toggleButtonColors(
-                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
+                ConnectedButton(
+                    onClick = onToggleRepeat,
+                    active = repeatMode > 0,
+                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
+                    btnSize = btnSize,
+                    groupHeight = groupHeight,
                 ) {
                     Icon(
                         when (repeatMode) {
@@ -820,195 +727,56 @@ private fun BottomControlButtons(
                             else -> Icons.Rounded.Repeat
                         },
                         contentDescription = "Repeat",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
 
-            val moreInteractionSource = remember { MutableInteractionSource() }
-            val isMorePressed by moreInteractionSource.collectIsPressedAsState()
-            val moreScale by animateFloatAsState(
-                targetValue = if (isMorePressed) 0.9f else 1f,
-                animationSpec = bottomSpatialSpec,
-                label = "moreScale",
-            )
-            FilledTonalIconButton(
-                onClick = onShowPlayerMenu,
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .graphicsLayer {
-                            scaleX = moreScale
-                            scaleY = moreScale
-                            transformOrigin = TransformOrigin.Center
-                        },
-                interactionSource = moreInteractionSource,
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.size(btnSize),
             ) {
-                Icon(
-                    Icons.Rounded.MoreVert,
-                    contentDescription = "More",
-                    modifier = Modifier.size(20.dp),
-                )
+                IconButton(
+                    onClick = onShowPlayerMenu,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription = "More",
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlaybackControlCluster(
-    isPlaying: Boolean,
-    sideButtonContainerColor: Color,
-    sideButtonContentColor: Color,
-    centerButtonContainerColor: Color = MaterialTheme.colorScheme.primary,
-    centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    onPrevious: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier,
-    showLabel: Boolean = false,
-    buttonHeight: Dp = 92.dp,
-    sideIconSize: Dp = 32.dp,
-    centerIconSize: Dp = 32.dp,
-    sideWeight: Float = 0.8f,
-    centerWeight: Float = 2.2f,
+private fun ConnectedButton(
+    onClick: () -> Unit,
+    active: Boolean,
+    shape: RoundedCornerShape,
+    btnSize: Dp,
+    groupHeight: Dp,
+    content: @Composable () -> Unit,
 ) {
-    val sideShape = RoundedCornerShape(buttonHeight / 2f)
-    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-
-    ButtonGroup(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween, Alignment.CenterHorizontally),
+    Surface(
+        shape = shape,
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        border = if (!active) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
-        val backInteractionSource = remember { MutableInteractionSource() }
-        val playPauseInteractionSource = remember { MutableInteractionSource() }
-        val nextInteractionSource = remember { MutableInteractionSource() }
-
-        val isBackPressed by backInteractionSource.collectIsPressedAsState()
-        val backScale by animateFloatAsState(
-            targetValue = if (isBackPressed) 0.92f else 1f,
-            animationSpec = spatialSpec,
-            label = "backScale",
-        )
-
-        val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
-        val playPauseScale by animateFloatAsState(
-            targetValue = if (isPlayPausePressed) 0.92f else 1f,
-            animationSpec = spatialSpec,
-            label = "playPauseScale",
-        )
-
-        val isNextPressed by nextInteractionSource.collectIsPressedAsState()
-        val nextScale by animateFloatAsState(
-            targetValue = if (isNextPressed) 0.92f else 1f,
-            animationSpec = spatialSpec,
-            label = "nextScale",
-        )
-
-        FilledTonalButton(
-            onClick = onPrevious,
-            modifier =
-                Modifier
-                    .height(buttonHeight)
-                    .weight(sideWeight)
-                    .animateWidth(backInteractionSource)
-                    .graphicsLayer {
-                        scaleX = backScale
-                        scaleY = backScale
-                        transformOrigin = TransformOrigin.Center
-                    },
-            shape = sideShape,
-            colors =
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = sideButtonContainerColor,
-                    contentColor = sideButtonContentColor,
-                ),
-            interactionSource = backInteractionSource,
-            contentPadding = PaddingValues(0.dp),
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Icon(
-                Icons.Rounded.SkipPrevious,
-                contentDescription = "Previous",
-                modifier = Modifier.size(sideIconSize),
-                tint = sideButtonContentColor,
-            )
-        }
-
-        ToggleButton(
-            checked = isPlaying,
-            onCheckedChange = { onTogglePlayPause() },
-            modifier =
-                Modifier
-                    .height(buttonHeight)
-                    .weight(centerWeight)
-                    .animateWidth(playPauseInteractionSource)
-                    .graphicsLayer {
-                        scaleX = playPauseScale
-                        scaleY = playPauseScale
-                        transformOrigin = TransformOrigin.Center
-                    },
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-            colors =
-                ToggleButtonDefaults.toggleButtonColors(
-                    checkedContainerColor = centerButtonContainerColor,
-                    checkedContentColor = centerButtonContentColor,
-                    containerColor = centerButtonContainerColor,
-                    contentColor = centerButtonContentColor,
-                ),
-            interactionSource = playPauseInteractionSource,
-        ) {
-            if (showLabel) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Icon(
-                        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(centerIconSize),
-                        tint = centerButtonContentColor,
-                    )
-
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (isPlaying) "Pause" else "Play",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            } else {
-                Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    modifier = Modifier.size(centerIconSize),
-                    tint = centerButtonContentColor,
-                )
+            val tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+            CompositionLocalProvider(LocalContentColor provides tint) {
+                content()
             }
-        }
-
-        FilledTonalButton(
-            onClick = onNext,
-            modifier =
-                Modifier
-                    .height(buttonHeight)
-                    .weight(sideWeight)
-                    .animateWidth(nextInteractionSource)
-                    .graphicsLayer {
-                        scaleX = nextScale
-                        scaleY = nextScale
-                        transformOrigin = TransformOrigin.Center
-                    },
-            shape = sideShape,
-            colors =
-                ButtonDefaults.filledTonalButtonColors(
-                    containerColor = sideButtonContainerColor,
-                    contentColor = sideButtonContentColor,
-                ),
-            interactionSource = nextInteractionSource,
-            contentPadding = PaddingValues(0.dp),
-        ) {
-            Icon(
-                Icons.Rounded.SkipNext,
-                contentDescription = "Next",
-                modifier = Modifier.size(sideIconSize),
-                tint = sideButtonContentColor,
-            )
         }
     }
 }

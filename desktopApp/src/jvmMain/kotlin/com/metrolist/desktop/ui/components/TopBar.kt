@@ -119,7 +119,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.WindowScope
-import com.metrolist.desktop.constants.RepeatMode
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.layouts.AccountMenu
 import com.metrolist.desktop.ui.layouts.TokenEditDialog

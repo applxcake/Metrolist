@@ -48,14 +48,14 @@ import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.launch
 
-private val COOKIE_REGEX =
+val COOKIE_REGEX =
     Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val VISITOR_DATA_REGEX =
+val VISITOR_DATA_REGEX =
     Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val DATASYNC_ID_REGEX =
+val DATASYNC_ID_REGEX =
     Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
 
-private fun sanitizeCookie(cookie: String): String {
+fun sanitizeCookie(cookie: String): String {
     val withoutPrefix =
         cookie
             .trim()
@@ -65,7 +65,7 @@ private fun sanitizeCookie(cookie: String): String {
     return withoutPrefix.removeSuffix(";").trim()
 }
 
-private fun sanitizeDataSyncId(dataSyncId: String): String =
+fun sanitizeDataSyncId(dataSyncId: String): String =
     dataSyncId
         .trim()
         .substringBefore("||")
@@ -73,9 +73,9 @@ private fun sanitizeDataSyncId(dataSyncId: String): String =
             dataSyncId.trim().substringAfter("||", "").trim()
         }
 
-private fun sanitizeVisitorData(visitorData: String): String = visitorData.trim().removePrefix("=").trim()
+fun sanitizeVisitorData(visitorData: String): String = visitorData.trim().removePrefix("=").trim()
 
-private fun hasAuthCookie(cookie: String): Boolean {
+fun hasAuthCookie(cookie: String): Boolean {
     val cookieMap = parseCookieString(cookie)
     return cookieMap.containsKey("SAPISID") ||
         cookieMap.containsKey("APISID") ||
@@ -83,7 +83,7 @@ private fun hasAuthCookie(cookie: String): Boolean {
         cookieMap.containsKey("__Secure-1PAPISID")
 }
 
-private fun parseToken(token: String): Triple<String, String, String> {
+fun parseToken(token: String): Triple<String, String, String> {
     val cookie =
         COOKIE_REGEX
             .find(token)
@@ -105,7 +105,7 @@ private fun parseToken(token: String): Triple<String, String, String> {
     return Triple(cookie, visitorData, dataSyncId)
 }
 
-private fun buildTokenText(
+fun buildTokenText(
     cookie: String,
     visitorData: String,
     dataSyncId: String,
@@ -216,185 +216,214 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (showSensitiveWarning) {
-                ElevatedCard(
-                    colors =
-                        CardDefaults.elevatedCardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            text = Strings.token_login_sensitive_warning_title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = Strings.token_login_sensitive_warning,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(
-                                onClick = { showSensitiveWarning = false },
-                            ) {
-                                Text(
-                                    Strings.dismiss,
-                                    fontWeight = FontWeight.SemiBold,
+            TokenLoginBody(
+                rawToken = rawToken,
+                onRawTokenChange = { newValue ->
+                    rawToken = newValue
+                    errorMessage = null
+                    val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(newValue)
+                    cookie = parsedCookie
+                    visitorData = parsedVisitorData
+                    dataSyncId = parsedDataSyncId
+
+                    if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
+                        errorMessage = Strings.token_login_error_parsed_missing_auth
+                    }
+                },
+                showToken = showToken,
+                onShowTokenChange = { showToken = it },
+                showSensitiveWarning = showSensitiveWarning,
+                onDismissSensitiveWarning = { showSensitiveWarning = false },
+                errorMessage = errorMessage,
+                onSave = {
+                    val normalizedCookie = sanitizeCookie(cookie)
+                    if (normalizedCookie.isBlank()) {
+                        errorMessage = Strings.token_login_error_empty_cookie
+                        return@TokenLoginBody
+                    }
+
+                    if (!hasAuthCookie(normalizedCookie)) {
+                        errorMessage = Strings.token_login_error_missing_auth_cookie
+                        return@TokenLoginBody
+                    }
+
+                    coroutineScope.launch {
+                        try {
+                            authManager.saveCredentials(
+                                cookie = normalizedCookie,
+                                visitorData = sanitizeVisitorData(visitorData),
+                                dataSyncId = sanitizeDataSyncId(dataSyncId),
+                                accountInfo = AccountInfo("Loading...", null, null, null),
+                            )
+
+                            authManager.fetchAndSaveAccountInfo()
+                            restartApp()
+                        } catch (e: Exception) {
+                            errorMessage = Strings.token_login_error_failed.format(
+                                    e.message ?: e.javaClass.simpleName,
                                 )
-                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun TokenLoginBody(
+    modifier: Modifier = Modifier,
+    rawToken: String,
+    onRawTokenChange: (String) -> Unit,
+    showToken: Boolean,
+    onShowTokenChange: (Boolean) -> Unit,
+    showSensitiveWarning: Boolean,
+    onDismissSensitiveWarning: () -> Unit,
+    errorMessage: String?,
+    onSave: () -> Unit,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (showSensitiveWarning) {
+            ElevatedCard(
+                colors =
+                    CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Text(
+                        text = Strings.token_login_sensitive_warning_title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = Strings.token_login_sensitive_warning,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = onDismissSensitiveWarning,
+                        ) {
+                            Text(
+                                Strings.dismiss,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
             }
+        }
 
-            Column(
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = Strings.token_adv_login_description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = Strings.token_login_do_not_share,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            ElevatedCard(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                shape = RoundedCornerShape(16.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = Strings.token_adv_login_description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = Strings.token_login_do_not_share,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = Strings.token_login_show_token,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExpressiveSwitch(
+                        checked = showToken,
+                        onCheckedChange = onShowTokenChange,
+                    )
+                }
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
+            if (showToken) {
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = Strings.token_login_show_token,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ExpressiveSwitch(
-                            checked = showToken,
-                            onCheckedChange = { showToken = it },
-                        )
-                    }
+                    OutlinedTextField(
+                        value = rawToken,
+                        onValueChange = onRawTokenChange,
+                        label = { Text(Strings.token_login_token_label) },
+                        placeholder = { Text(Strings.token_login_token_placeholder) },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                        minLines = 8,
+                        maxLines = 12,
+                        shape = RoundedCornerShape(5.dp),
+                    )
                 }
 
-                if (showToken) {
-                    ElevatedCard(
+                errorMessage?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                val topRadius = 8.dp
+                val bottomRadius = 24.dp
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape =
+                        RoundedCornerShape(
+                            topStart = topRadius,
+                            topEnd = topRadius,
+                            bottomStart = bottomRadius,
+                            bottomEnd = bottomRadius,
+                        ),
+                ) {
+                    Text(
+                        text = Strings.save_changes,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = rawToken,
-                            onValueChange = { newValue ->
-                                rawToken = newValue
-                                errorMessage = null
-                                val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(newValue)
-                                cookie = parsedCookie
-                                visitorData = parsedVisitorData
-                                dataSyncId = parsedDataSyncId
-
-                                if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
-                                    errorMessage = Strings.token_login_error_parsed_missing_auth
-                                }
-                            },
-                            label = { Text(Strings.token_login_token_label) },
-                            placeholder = { Text(Strings.token_login_token_placeholder) },
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                            minLines = 8,
-                            maxLines = 12,
-                            shape = RoundedCornerShape(5.dp),
-                        )
-                    }
-
-                    errorMessage?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-
-                    val topRadius = 8.dp
-                    val bottomRadius = 24.dp
-                    Button(
-                        onClick = {
-                            val normalizedCookie = sanitizeCookie(cookie)
-                            if (normalizedCookie.isBlank()) {
-                                errorMessage = Strings.token_login_error_empty_cookie
-                                return@Button
-                            }
-
-                            if (!hasAuthCookie(normalizedCookie)) {
-                                errorMessage = Strings.token_login_error_missing_auth_cookie
-                                return@Button
-                            }
-
-                            coroutineScope.launch {
-                                try {
-                                    authManager.saveCredentials(
-                                        cookie = normalizedCookie,
-                                        visitorData = sanitizeVisitorData(visitorData),
-                                        dataSyncId = sanitizeDataSyncId(dataSyncId),
-                                        accountInfo = AccountInfo("Loading...", null, null, null),
-                                    )
-
-                                    authManager.fetchAndSaveAccountInfo()
-                                    restartApp()
-                                } catch (e: Exception) {
-                                    errorMessage = Strings.token_login_error_failed.format(
-                                            e.message ?: e.javaClass.simpleName,
-                                        )
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape =
-                            RoundedCornerShape(
-                                topStart = topRadius,
-                                topEnd = topRadius,
-                                bottomStart = bottomRadius,
-                                bottomEnd = bottomRadius,
-                            ),
-                    ) {
-                        Text(
-                            text = Strings.save_changes,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Start,
-                        )
-                    }
+                        textAlign = TextAlign.Start,
+                    )
                 }
             }
         }

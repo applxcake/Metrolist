@@ -1,0 +1,364 @@
+package com.metrolist.shared.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.model.RepeatMode
+
+@Composable
+fun PlayerPrimaryControls(
+    isPlaying: Boolean,
+    onSkipPrevious: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onSkipNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttonHeight: Dp = 96.dp,
+    showLabels: Boolean = true,
+    sideButtonContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    sideButtonContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    centerButtonContainerColor: Color = MaterialTheme.colorScheme.primary,
+    centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
+) {
+    val prevInteractionSource = remember { MutableInteractionSource() }
+    val nextInteractionSource = remember { MutableInteractionSource() }
+    val playPauseInteractionSource = remember { MutableInteractionSource() }
+
+    val isPrevPressed by prevInteractionSource.collectIsPressedAsState()
+    val isNextPressed by nextInteractionSource.collectIsPressedAsState()
+    val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
+
+    val playPauseWeight by animateFloatAsState(
+        targetValue =
+            if (isPlayPausePressed) 2.2f
+            else if (isPrevPressed || isNextPressed) 1.2f
+            else 1.8f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+    val backButtonWeight by animateFloatAsState(
+        targetValue =
+            if (isPrevPressed) 0.65f
+            else if (isPlayPausePressed) 0.35f
+            else 0.45f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+    val nextButtonWeight by animateFloatAsState(
+        targetValue =
+            if (isNextPressed) 0.65f
+            else if (isPlayPausePressed) 0.35f
+            else 0.45f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+    )
+
+    val isCompact = buttonHeight < 56.dp
+    val sideShape = if (isCompact) RoundedCornerShape(24.dp) else RoundedCornerShape(48.dp)
+    val playShape = if (isCompact) {
+        if (isPlaying) RoundedCornerShape(14.dp) else RoundedCornerShape(28.dp)
+    } else {
+        if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
+    }
+    val iconSize = if (isCompact) 20.dp else 24.dp
+
+    Row(
+        modifier = modifier.wrapContentWidth(Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        FilledTonalButton(
+            onClick = onSkipPrevious,
+            shape = sideShape,
+            interactionSource = prevInteractionSource,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = sideButtonContainerColor,
+                contentColor = sideButtonContentColor,
+            ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier = Modifier
+                .height(buttonHeight)
+                .weight(backButtonWeight),
+        ) {
+            Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(iconSize))
+        }
+
+        Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
+
+        FilledTonalButton(
+            onClick = onTogglePlay,
+            shape = playShape,
+            interactionSource = playPauseInteractionSource,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = centerButtonContainerColor,
+                contentColor = centerButtonContentColor,
+            ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier = Modifier
+                .height(buttonHeight)
+                .widthIn(min = if (isCompact) 100.dp else 160.dp)
+                .weight(playPauseWeight),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    null,
+                    modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
+                )
+                if (showLabels) {
+                    Spacer(Modifier.width(if (isCompact) 6.dp else 10.dp))
+                    Text(
+                        if (isPlaying) "Pause" else "Play",
+                        style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
+
+        FilledTonalButton(
+            onClick = onSkipNext,
+            shape = sideShape,
+            interactionSource = nextInteractionSource,
+            colors = ButtonDefaults.filledTonalButtonColors(
+                containerColor = sideButtonContainerColor,
+                contentColor = sideButtonContentColor,
+            ),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            modifier = Modifier
+                .height(buttonHeight)
+                .weight(nextButtonWeight),
+        ) {
+            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(iconSize))
+        }
+    }
+}
+
+@Composable
+fun PlayerUtilityControls(
+    isLiked: Boolean,
+    onLikeClick: () -> Unit,
+    onShareClick: () -> Unit,
+    isShuffled: Boolean,
+    onShuffleClick: () -> Unit,
+    repeatMode: RepeatMode,
+    onRepeatClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showLikeShare: Boolean = true,
+) {
+    val iconSize = if (compact) 18.dp else 20.dp
+    val btnSize = if (compact) 32.dp else 40.dp
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp),
+    ) {
+        if (showLikeShare) {
+            Surface(
+                shape = RoundedCornerShape(
+                    topStart = 20.dp,
+                    bottomStart = 20.dp,
+                    topEnd = 4.dp,
+                    bottomEnd = 4.dp
+                ),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.size(width = btnSize, height = btnSize),
+            ) {
+                IconButton(
+                    onClick = onShareClick,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Icon(
+                        Icons.Outlined.Share,
+                        contentDescription = "Share",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(
+                    topStart = 4.dp,
+                    bottomStart = 4.dp,
+                    topEnd = 20.dp,
+                    bottomEnd = 20.dp
+                ),
+                color = if (isLiked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                border = if (!isLiked) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                modifier = Modifier.size(width = btnSize, height = btnSize),
+            ) {
+                IconButton(
+                    onClick = onLikeClick,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Icon(
+                        if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = "Like",
+                        tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+        }
+
+        IconButton(onClick = onShuffleClick, modifier = Modifier.size(btnSize)) {
+            Icon(
+                Icons.Outlined.Shuffle,
+                contentDescription = "Shuffle",
+                tint = if (isShuffled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+
+        val repeatIcon: ImageVector = when (repeatMode) {
+            RepeatMode.ONE -> Icons.Outlined.RepeatOne
+            else -> Icons.Outlined.Repeat
+        }
+        IconButton(onClick = onRepeatClick, modifier = Modifier.size(btnSize)) {
+            Icon(
+                repeatIcon,
+                contentDescription = "Repeat",
+                tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(iconSize),
+            )
+        }
+
+        Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
+
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            modifier = Modifier.size(btnSize),
+        ) {
+            IconButton(
+                onClick = onMoreClick,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    Icons.Outlined.MoreVert,
+                    contentDescription = "More",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(if (compact) 20.dp else 24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerLikeShareButtons(
+    isLiked: Boolean,
+    onLikeClick: () -> Unit,
+    onShareClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val btnSize = 36.dp
+    val iconSize = 20.dp
+    val groupHeight = 36.dp
+
+    Row(
+        modifier = modifier.height(groupHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 20.dp,
+                bottomStart = 20.dp,
+                topEnd = 4.dp,
+                bottomEnd = 4.dp
+            ),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.size(width = btnSize, height = groupHeight),
+        ) {
+            IconButton(
+                onClick = onShareClick,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    Icons.Outlined.Share,
+                    contentDescription = "Share",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 4.dp,
+                bottomStart = 4.dp,
+                topEnd = 20.dp,
+                bottomEnd = 20.dp
+            ),
+            color = if (isLiked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            border = if (!isLiked) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+            modifier = Modifier.size(width = btnSize, height = groupHeight),
+        ) {
+            IconButton(
+                onClick = onLikeClick,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Icon(
+                    if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = "Like",
+                    tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
+        }
+    }
+}

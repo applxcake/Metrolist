@@ -1,0 +1,154 @@
+package com.metrolist.desktop.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.metrolist.desktop.state.AuthState
+import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.ui.Strings
+import com.metrolist.shared.ui.TokenLoginBody
+import com.metrolist.shared.ui.buildTokenText
+import com.metrolist.shared.ui.hasAuthCookie
+import com.metrolist.shared.ui.parseToken
+import com.metrolist.shared.ui.sanitizeCookie
+import com.metrolist.shared.ui.sanitizeDataSyncId
+import com.metrolist.shared.ui.sanitizeVisitorData
+import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.launch
+
+@Composable
+fun TokenLoginDialog(
+    onDismiss: () -> Unit,
+) {
+    val coroutineScope = rememberCoroutineScope()
+
+    var rawToken by remember { mutableStateOf("") }
+    var cookie by remember { mutableStateOf("") }
+    var visitorData by remember { mutableStateOf("") }
+    var dataSyncId by remember { mutableStateOf("") }
+    var showToken by remember { mutableStateOf(false) }
+    var showSensitiveWarning by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isSaving by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        val savedCookie = Settings.shared.innerTubeCookie
+        var savedVisitorData = Settings.shared.visitorData
+        val savedDataSyncId = Settings.shared.dataSyncId
+
+        if (savedVisitorData.isBlank()) {
+            try {
+                val freshVisitorData = GlobalInnerTube.instance.fetchFreshVisitorData()
+                if (!freshVisitorData.isNullOrBlank()) {
+                    savedVisitorData = freshVisitorData
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        cookie = savedCookie
+        visitorData = savedVisitorData
+        dataSyncId = savedDataSyncId
+        rawToken =
+            buildTokenText(
+                savedCookie,
+                savedVisitorData,
+                savedDataSyncId,
+            )
+        showToken = true
+        showSensitiveWarning = savedCookie.isNotBlank()
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        title = {
+            Text(
+                text = Strings.token_login_title,
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 8.dp),
+            ) {
+                TokenLoginBody(
+                    rawToken = rawToken,
+                    onRawTokenChange = { newValue ->
+                        rawToken = newValue
+                        errorMessage = null
+                        val (parsedCookie, parsedVisitorData, parsedDataSyncId) = parseToken(newValue)
+                        cookie = parsedCookie
+                        visitorData = parsedVisitorData
+                        dataSyncId = parsedDataSyncId
+
+                        if (parsedCookie.isNotEmpty() && !hasAuthCookie(parsedCookie)) {
+                            errorMessage = Strings.token_login_error_parsed_missing_auth
+                        }
+                    },
+                    showToken = showToken,
+                    onShowTokenChange = { showToken = it },
+                    showSensitiveWarning = showSensitiveWarning,
+                    onDismissSensitiveWarning = { showSensitiveWarning = false },
+                    errorMessage = errorMessage,
+                    onSave = {
+                        val normalizedCookie = sanitizeCookie(cookie)
+                        if (normalizedCookie.isBlank()) {
+                            errorMessage = Strings.token_login_error_empty_cookie
+                            return@TokenLoginBody
+                        }
+
+                        if (!hasAuthCookie(normalizedCookie)) {
+                            errorMessage = Strings.token_login_error_missing_auth_cookie
+                            return@TokenLoginBody
+                        }
+
+                        isSaving = true
+                        coroutineScope.launch {
+                            try {
+                                AuthState.updateAuth(
+                                    cookie = normalizedCookie,
+                                    visitorData = sanitizeVisitorData(visitorData),
+                                    dataSyncId = sanitizeDataSyncId(dataSyncId),
+                                )
+                                onDismiss()
+                            } catch (e: Exception) {
+                                errorMessage = Strings.token_login_error_failed.format(
+                                        e.message ?: e.javaClass.simpleName,
+                                    )
+                                isSaving = false
+                            }
+                        }
+                    },
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            OutlinedButton(
+                onClick = { if (!isSaving) onDismiss() },
+                enabled = !isSaving,
+            ) {
+                Text("Cancel")
+            }
+        },
+    )
+}

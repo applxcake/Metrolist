@@ -9,7 +9,7 @@ import com.metrolist.shared.settings.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.constants.RepeatMode
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.desktop.listentogether.ListenTogetherClient
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry

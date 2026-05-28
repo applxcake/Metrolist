@@ -42,6 +42,7 @@ object UiState {
     var showIntegrationsSettings by mutableStateOf(false)
     var showLastFmSettings by mutableStateOf(false)
 
+    var showTokenLogin by mutableStateOf(false)
     var showFloatingSearch by mutableStateOf(false)
 
     var pageKey by mutableStateOf("home")

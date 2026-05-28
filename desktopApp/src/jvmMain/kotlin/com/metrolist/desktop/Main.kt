@@ -159,6 +159,11 @@ fun WindowScope.App(
             if (UiState.showLogViewer) {
                 ApplicationLogsDialog(onDismiss = { UiState.showLogViewer = false })
             }
+            if (UiState.showTokenLogin) {
+                com.metrolist.desktop.ui.components.TokenLoginDialog(
+                    onDismiss = { UiState.showTokenLogin = false },
+                )
+            }
             Surface(
                 modifier =
                     Modifier

@@ -33,7 +33,6 @@ import com.metrolist.desktop.ui.screens.LoginScreen
 import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
-import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.desktop.state.UiState
 
 @Composable
@@ -56,12 +55,6 @@ fun AppContentHost(
                         onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
                             AuthState.updateAuth(cookie, visitorData, dataSyncId)
                         },
-                    )
-                }
-
-                "tokenLogin" -> {
-                    TokenLoginScreen(
-                        onNavigateBack = { UiState.pageKey = "home" }
                     )
                 }
 

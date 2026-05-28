@@ -217,13 +217,8 @@ fun AccountMenu(
                                 Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        if (!AuthState.isSignedIn) {
                                         onDismiss()
-                                        UiState.pageKey = "tokenLogin"
-                                    } else {
-                                        onDismiss()
-                                        UiState.pageKey = "tokenLogin"
-                                    }
+                                        UiState.showTokenLogin = true
                                     }.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

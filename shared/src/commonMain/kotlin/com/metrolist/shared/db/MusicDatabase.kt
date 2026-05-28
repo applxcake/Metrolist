@@ -5,7 +5,6 @@
 
 package com.metrolist.shared.db
 
-import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -65,9 +64,6 @@ const val DATABASE_VERSION = 39
     ],
     version = DATABASE_VERSION,
     exportSchema = true,
-    autoMigrations = [
-        AutoMigration(from = 38, to = 39),
-    ],
 )
 @TypeConverters(Converters::class)
 abstract class MusicDatabase : RoomDatabase() {

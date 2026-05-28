@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +41,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import coil3.compose.AsyncImage
 import com.metrolist.music.playback.PlayerConnection
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.PlayerUtilityControls
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
@@ -202,90 +202,32 @@ fun ExpandedPlayer(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Playback Controls
-            Row(
+            PlayerPrimaryControls(
+                isPlaying = isPlaying,
+                onSkipPrevious = { playerConnection.skipToPrevious() },
+                onTogglePlay = { playerConnection.togglePlayPause() },
+                onSkipNext = { playerConnection.skipToNext() },
+                buttonHeight = 56.dp,
+                showLabels = false,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PlayerUtilityControls(
+                isLiked = false,
+                onLikeClick = { },
+                onShareClick = { },
+                isShuffled = shuffleEnabled,
+                onShuffleClick = { playerConnection.toggleShuffle() },
+                repeatMode = when (repeatMode) {
+                    Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+                    Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+                    else -> RepeatMode.OFF
+                },
+                onRepeatClick = { playerConnection.cycleRepeatMode() },
+                onMoreClick = { },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Shuffle
-                IconButton(
-                    onClick = { playerConnection.toggleShuffle() },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Text(
-                        text = "SHUF",
-                        color =
-                            if (shuffleEnabled) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-
-                // Previous
-                IconButton(
-                    onClick = { playerConnection.skipToPrevious() },
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Text(
-                        text = "|<<",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                // Play/Pause
-                IconButton(
-                    onClick = { playerConnection.togglePlayPause() },
-                    modifier =
-                        Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                ) {
-                    Text(
-                        text = if (isPlaying) "PAUSE" else "PLAY",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                // Next
-                IconButton(
-                    onClick = { playerConnection.skipToNext() },
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Text(
-                        text = ">>|",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                // Repeat
-                IconButton(
-                    onClick = { playerConnection.cycleRepeatMode() },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    val repeatText =
-                        when (repeatMode) {
-                            Player.REPEAT_MODE_ONE -> "RP1"
-                            Player.REPEAT_MODE_ALL -> "RPL"
-                            else -> "RPO"
-                        }
-                    Text(
-                        text = repeatText,
-                        color =
-                            if (repeatMode != Player.REPEAT_MODE_OFF) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
+            )
 
             Spacer(modifier = Modifier.weight(1f))
         }

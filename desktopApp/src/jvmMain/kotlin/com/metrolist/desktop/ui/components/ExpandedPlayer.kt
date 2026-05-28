@@ -9,7 +9,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.utils.formatDuration
-import com.metrolist.desktop.constants.RepeatMode
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings

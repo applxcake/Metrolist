@@ -85,6 +85,7 @@ import com.metrolist.music.R
 import com.metrolist.music.ui.menu.QueueMenu
 import com.metrolist.music.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import kotlinx.coroutines.delay
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -474,21 +475,15 @@ private fun PlaybackControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PlaybackControlCluster(
+    PlayerPrimaryControls(
         isPlaying = isPlaying,
+        onSkipPrevious = onPrevious,
+        onTogglePlay = onTogglePlayPause,
+        onSkipNext = onNext,
+        showLabels = false,
+        buttonHeight = 56.dp,
         sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         sideButtonContentColor = MaterialTheme.colorScheme.onSurface,
-        centerButtonContainerColor = MaterialTheme.colorScheme.primary,
-        centerButtonContentColor = MaterialTheme.colorScheme.onPrimary,
-        onPrevious = onPrevious,
-        onTogglePlayPause = onTogglePlayPause,
-        onNext = onNext,
-        showLabel = false,
-        buttonHeight = 56.dp,
-        sideIconSize = 24.dp,
-        centerIconSize = 28.dp,
-        sideWeight = 0.8f,
-        centerWeight = 2.2f,
         modifier = modifier.width(200.dp),
     )
 }

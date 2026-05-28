@@ -7,7 +7,7 @@
 
 package com.metrolist.music.ui.screens
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,17 +15,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Language
@@ -33,30 +42,32 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +77,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -80,7 +98,6 @@ import com.metrolist.music.ui.component.InteractiveAlbumItem
 import com.metrolist.music.ui.component.InteractiveArtistItem
 import com.metrolist.music.ui.component.InteractivePlaylistItem
 import com.metrolist.music.ui.component.InteractiveSongItem
-import com.metrolist.music.ui.component.SearchFilterChips
 import com.metrolist.music.ui.utils.playSong
 import com.metrolist.music.viewmodels.PlayerViewModel
 import com.metrolist.music.viewmodels.SearchMode
@@ -109,7 +126,6 @@ fun SearchScreen(
     val searchHistory by searchViewModel.searchHistory.collectAsState()
     val hasSearched by searchViewModel.hasSearched.collectAsState()
 
-    // Player state for interactive song items
     val playerUiState by playerViewModel.uiState.collectAsState()
     val currentSong = playerUiState.currentSong
     val isPlaying = playerUiState.isPlaying
@@ -123,269 +139,268 @@ fun SearchScreen(
     var showPlaylistMenu by remember { mutableStateOf<PlaylistItem?>(null) }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val focusRequester = remember { FocusRequester() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Search") },
-            )
-        },
-    ) { paddingValues ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(
-                        PaddingValues(
-                            top = paddingValues.calculateTopPadding(),
-                            bottom = paddingValues.calculateBottomPadding() + NavigationBarHeight + miniPlayerInset,
-                        ),
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(
+                    PaddingValues(
+                        bottom = NavigationBarHeight + miniPlayerInset,
                     ),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = searchViewModel::onQueryChange,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = {
-                    Text(
-                        if (searchMode == SearchMode.ONLINE) {
-                            "Search YouTube Music…"
-                        } else {
-                            "Search library…"
+                ),
+    ) {
+        SearchBar(
+            query = query,
+            onQueryChange = searchViewModel::onQueryChange,
+            onSearch = { (searchViewModel::searchQuery)(query) },
+            onClear = {
+                searchViewModel.onQueryChange("")
+            },
+            onBack = {
+                selectedFilter = "ALL"
+                searchViewModel.resetSearch()
+            },
+            onModeToggle = searchViewModel::toggleSearchMode,
+            searchMode = searchMode,
+            isQuerySubmitted = isQuerySubmitted,
+            focusRequester = focusRequester,
+        )
+
+        SearchModeTabs(
+            searchMode = searchMode,
+            onModeToggle = searchViewModel::toggleSearchMode,
+        )
+
+        when {
+            isSearching -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    SearchLoadingIndicator()
+                }
+            }
+
+            !isQuerySubmitted -> {
+                SearchEmptyState(
+                    searchHistory = searchHistory,
+                    onHistoryItemClick = searchViewModel::searchFromHistory,
+                    onClearHistory = searchViewModel::clearSearchHistory,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
+            else -> {
+                Column {
+                    SearchFilterChips(
+                        selectedFilter = selectedFilter,
+                        onFilterSelected = { selectedFilter = it },
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+
+                    SearchResultsList(
+                        songs = songs,
+                        albums = albums,
+                        artists = artists,
+                        playlists = playlists,
+                        selectedFilter = selectedFilter,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        hasSearched = hasSearched,
+                        query = query,
+                        onSongClick = { song ->
+                            playSong(song, playerConnection, scope)
                         },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                },
-                leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { searchViewModel.onQueryChange("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear")
-                            }
-                        }
-
-                        IconButton(onClick = searchViewModel::toggleSearchMode) {
-                            Icon(
-                                imageVector =
-                                    if (searchMode == SearchMode.ONLINE) {
-                                        Icons.Default.Language
-                                    } else {
-                                        Icons.Default.LibraryMusic
-                                    },
-                                contentDescription = "Toggle search mode",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                colors =
-                    OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                    ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { (searchViewModel::searchQuery)(query) }),
-            )
-
-            when {
-                isSearching -> {
-                    // Loading state
-                    SearchLoadingState(
+                        onSongMenuClick = { showSongMenu = it },
+                        onAlbumClick = { album ->
+                            navigator.navigate(Screen.Album(album.id))
+                        },
+                        onAlbumMenuClick = { showAlbumMenu = it },
+                        onArtistClick = { artist ->
+                            navigator.navigate(Screen.Artist(artist.id))
+                        },
+                        onArtistMenuClick = { showArtistMenu = it },
+                        onPlaylistClick = { playlist ->
+                            navigator.navigate(Screen.Playlist(playlist.id))
+                        },
+                        onPlaylistMenuClick = { showPlaylistMenu = it },
                         modifier = Modifier.fillMaxSize(),
                     )
-                }
-
-                !isQuerySubmitted -> {
-                    // Empty state with search history
-                    SearchEmptyState(
-                        searchHistory = searchHistory,
-                        onHistoryItemClick = searchViewModel::searchFromHistory,
-                        onClearHistory = searchViewModel::clearSearchHistory,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                else -> {
-                    // Search results with filter chips
-                    Column {
-                        SearchFilterChips(
-                            selectedFilter = selectedFilter,
-                            onFilterSelected = { selectedFilter = it },
-                            modifier = Modifier.padding(vertical = 8.dp),
-                        )
-
-                        SearchResultsList(
-                            songs = songs,
-                            albums = albums,
-                            artists = artists,
-                            playlists = playlists,
-                            selectedFilter = selectedFilter,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            hasSearched = hasSearched,
-                            query = query,
-                            onSongClick = { song ->
-                                playSong(song, playerConnection, scope)
-                            },
-                            onSongMenuClick = { showSongMenu = it },
-                            onAlbumClick = { album ->
-                                navigator.navigate(Screen.Album(album.id))
-                            },
-                            onAlbumMenuClick = { showAlbumMenu = it },
-                            onArtistClick = { artist ->
-                                navigator.navigate(Screen.Artist(artist.id))
-                            },
-                            onArtistMenuClick = { showArtistMenu = it },
-                            onPlaylistClick = { playlist ->
-                                navigator.navigate(Screen.Playlist(playlist.id))
-                            },
-                            onPlaylistMenuClick = { showPlaylistMenu = it },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                 }
             }
         }
     }
+}
 
-    // Context menus for different item types
-    showSongMenu?.let { song ->
-        SongContextMenu(
-            song = song,
-            onDismiss = { showSongMenu = null },
-            onPlayNext = {
-                // TODO: Add to queue next
-                showSongMenu = null
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchModeTabs(
+    searchMode: SearchMode,
+    onModeToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tabIndex = if (searchMode == SearchMode.ONLINE) 0 else 1
+
+    PrimaryTabRow(
+        selectedTabIndex = tabIndex,
+        modifier = modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.primary,
+        divider = {},
+    ) {
+        Tab(
+            selected = tabIndex == 0,
+            onClick = { if (tabIndex != 0) onModeToggle() },
+            text = {
+                Text(
+                    "YouTube Music",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (tabIndex == 0) FontWeight.Medium else FontWeight.Normal,
+                )
             },
-            onAddToQueue = {
-                // TODO: Add to queue
-                showSongMenu = null
-            },
-            onAddToPlaylist = {
-                // TODO: Show playlist selector
-                showSongMenu = null
-            },
+            selectedContentColor = MaterialTheme.colorScheme.primary,
+            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
 
-    showAlbumMenu?.let { album ->
-        AlbumContextMenu(
-            album = album,
-            onDismiss = { showAlbumMenu = null },
-            onPlayAlbum = {
-                // TODO: Play album
-                showAlbumMenu = null
+        Tab(
+            selected = tabIndex == 1,
+            onClick = { if (tabIndex != 1) onModeToggle() },
+            text = {
+                Text(
+                    "Library",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (tabIndex == 1) FontWeight.Medium else FontWeight.Normal,
+                )
             },
-            onAddToQueue = {
-                // TODO: Add album to queue
-                showAlbumMenu = null
-            },
-        )
-    }
-
-    showArtistMenu?.let { artist ->
-        ArtistContextMenu(
-            artist = artist,
-            onDismiss = { showArtistMenu = null },
-            onPlayArtistRadio = {
-                // TODO: Play artist radio
-                showArtistMenu = null
-            },
-            onShuffleArtist = {
-                // TODO: Shuffle artist songs
-                showArtistMenu = null
-            },
-        )
-    }
-
-    showPlaylistMenu?.let { playlist ->
-        PlaylistContextMenu(
-            playlist = playlist,
-            onDismiss = { showPlaylistMenu = null },
-            onPlayPlaylist = {
-                // TODO: Play playlist
-                showPlaylistMenu = null
-            },
-            onShufflePlaylist = {
-                // TODO: Shuffle playlist
-                showPlaylistMenu = null
-            },
+            selectedContentColor = MaterialTheme.colorScheme.primary,
+            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun SearchModeIndicator(
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+    onBack: () -> Unit,
+    onModeToggle: () -> Unit,
     searchMode: SearchMode,
+    isQuerySubmitted: Boolean,
+    focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Surface(
-            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
-            color =
-                if (searchMode == SearchMode.ONLINE) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.weight(1f).height(56.dp),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconButton(
+                    onClick = if (isQuerySubmitted) onBack else onModeToggle,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isQuerySubmitted)
+                            Icons.AutoMirrored.Filled.ArrowBack
+                        else if (searchMode == SearchMode.ONLINE)
+                            Icons.Default.Search
+                        else
+                            Icons.Default.LibraryMusic,
+                        contentDescription = if (isQuerySubmitted) "Back" else "Search mode",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                    textStyle = TextStyle(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    singleLine = true,
+                    decorationBox = { innerTextField ->
+                        Box {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = if (searchMode == SearchMode.ONLINE)
+                                        "Search YouTube Music"
+                                    else
+                                        "Search library",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = onClear,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Default.Clear,
+                            contentDescription = "Clear",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(56.dp),
+        ) {
+            IconButton(
+                onClick = onModeToggle,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    imageVector =
-                        if (searchMode == SearchMode.ONLINE) {
-                            Icons.Default.Language
-                        } else {
-                            Icons.Default.LibraryMusic
-                        },
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint =
-                        if (searchMode == SearchMode.ONLINE) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                )
-                Text(
-                    text =
-                        if (searchMode == SearchMode.ONLINE) {
-                            "YouTube Music"
-                        } else {
-                            "Local Library"
-                        },
-                    style = MaterialTheme.typography.labelLarge,
-                    color =
-                        if (searchMode == SearchMode.ONLINE) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
+                    Icons.Rounded.Mic,
+                    contentDescription = "Voice search",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SearchLoadingState(modifier: Modifier = Modifier) {
+private fun SearchLoadingIndicator(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        ContainedLoadingIndicator()
+        Text(
+            text = "Searching...",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -396,98 +411,128 @@ private fun SearchEmptyState(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (searchHistory.isEmpty()) {
+        Box(
+            modifier = modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                )
+                Text(
+                    text = "Find songs, albums, artists",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Start typing to search your music",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                )
+            }
+        }
+        return
+    }
+
     LazyColumn(
-        modifier = modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (searchHistory.isNotEmpty()) {
-            item {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Recent Searches",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(onClick = onClearHistory) {
+                    Text("Clear All")
+                }
+            }
+        }
+
+        items(searchHistory.take(8)) { historyItem ->
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.fillMaxWidth().clickable { onHistoryItemClick(historyItem) },
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Default.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Text(
+                        text = historyItem,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchFilterChips(
+    selectedFilter: String,
+    onFilterSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
+        items(searchFilterOptions) { filter ->
+            val isSelected = selectedFilter == filter.id
+            Surface(
+                shape = RoundedCornerShape(100.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.height(32.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clickable { onFilterSelected(filter.id) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        "Recent Searches",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
+                        filter.displayName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = onClearHistory) {
-                        Text("Clear All")
-                    }
-                }
-            }
-
-            items(searchHistory.take(8)) { historyItem ->
-                Card(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(),
-                    onClick = { onHistoryItemClick(historyItem) },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = historyItem,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        } else {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        ),
-                ) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Find songs, albums, artists",
-                            style = MaterialTheme.typography.headlineSmall,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "Start typing to search your music",
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
         }
@@ -528,7 +573,6 @@ private fun SearchResultsList(
             }
         }
 
-        // Songs section
         if ((selectedFilter == "ALL" || selectedFilter == "SONGS") && songs.isNotEmpty()) {
             item {
                 SectionHeader(
@@ -550,7 +594,6 @@ private fun SearchResultsList(
             }
         }
 
-        // Albums section
         if ((selectedFilter == "ALL" || selectedFilter == "ALBUMS") && albums.isNotEmpty()) {
             item {
                 SectionHeader(
@@ -570,7 +613,6 @@ private fun SearchResultsList(
             }
         }
 
-        // Artists section
         if ((selectedFilter == "ALL" || selectedFilter == "ARTISTS") && artists.isNotEmpty()) {
             item {
                 SectionHeader(
@@ -590,7 +632,6 @@ private fun SearchResultsList(
             }
         }
 
-        // Playlists section
         if ((selectedFilter == "ALL" || selectedFilter == "PLAYLISTS") && playlists.isNotEmpty()) {
             item {
                 SectionHeader(
@@ -625,13 +666,14 @@ private fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "$title ($count)",
-            style = MaterialTheme.typography.titleMedium,
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.primary,
         )
 
         if (showViewAll) {
-            TextButton(onClick = { /* TODO: Show all results */ }) {
+            TextButton(onClick = { }) {
                 Text("View All")
             }
         }
@@ -643,18 +685,13 @@ private fun NoResultsFound(
     query: String,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.1f),
-            ),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
+            modifier = Modifier.fillMaxWidth().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -662,24 +699,24 @@ private fun NoResultsFound(
                 Icons.Default.SearchOff,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onErrorContainer,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = "No results found",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = "Try searching for \"$query\" with different keywords",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             )
         }
     }
 }
 
-// Context Menus (Basic implementations - can be enhanced further)
+// Context Menus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,9 +738,9 @@ private fun SongContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play next", Icons.Default.SkipNext, onPlayNext)
-            MenuAction("Add to queue", Icons.Default.QueueMusic, onAddToQueue)
-            MenuAction("Add to playlist", Icons.Default.PlaylistAdd, onAddToPlaylist)
+            MenuAction("Play next", Icons.Filled.SkipNext, onPlayNext)
+            MenuAction("Add to queue", Icons.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Add to playlist", Icons.Filled.PlaylistAdd, onAddToPlaylist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -729,8 +766,8 @@ private fun AlbumContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play album", Icons.Default.PlayArrow, onPlayAlbum)
-            MenuAction("Add to queue", Icons.Default.QueueMusic, onAddToQueue)
+            MenuAction("Play album", Icons.Filled.PlayArrow, onPlayAlbum)
+            MenuAction("Add to queue", Icons.Filled.QueueMusic, onAddToQueue)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -756,8 +793,8 @@ private fun ArtistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play artist radio", Icons.Default.Radio, onPlayArtistRadio)
-            MenuAction("Shuffle artist", Icons.Default.Shuffle, onShuffleArtist)
+            MenuAction("Play artist radio", Icons.Filled.Radio, onPlayArtistRadio)
+            MenuAction("Shuffle artist", Icons.Filled.Shuffle, onShuffleArtist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -783,8 +820,8 @@ private fun PlaylistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play playlist", Icons.Default.PlayArrow, onPlayPlaylist)
-            MenuAction("Shuffle playlist", Icons.Default.Shuffle, onShufflePlaylist)
+            MenuAction("Play playlist", Icons.Filled.PlayArrow, onPlayPlaylist)
+            MenuAction("Shuffle playlist", Icons.Filled.Shuffle, onShufflePlaylist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -794,7 +831,7 @@ private fun PlaylistContextMenu(
 @Composable
 private fun MenuAction(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     onClick: () -> Unit,
 ) {
     ListItem(
@@ -803,3 +840,18 @@ private fun MenuAction(
         leadingContent = { Icon(icon, contentDescription = null) },
     )
 }
+
+private data class SearchFilterOption(
+    val id: String,
+    val displayName: String,
+    val iconRes: ImageVector,
+)
+
+private val searchFilterOptions =
+    listOf(
+        SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
+        SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
+        SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
+        SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
+        SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic),
+    )
