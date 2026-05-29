@@ -39,8 +39,8 @@ external/
 stuff/
 .stuff/
 *.log
-*.txt
 skills
 stuff/*
 dist/
 tools/
+/desktopApp/src/jvmMain/proto/listentogether.proto

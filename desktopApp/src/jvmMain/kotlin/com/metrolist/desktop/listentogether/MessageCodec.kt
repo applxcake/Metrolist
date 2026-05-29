@@ -5,7 +5,7 @@
 
 package com.metrolist.desktop.listentogether
 
-import com.metrolist.music.listentogether.proto.Listentogether
+import com.metrolist.android.listentogether.proto.Listentogether
 import com.metrolist.shared.listentogether.network.*
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

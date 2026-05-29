@@ -7,7 +7,7 @@
         errorLine1="                        &quot;Q ${String.format(&quot;%.2f&quot;, band.q)}&quot;"
         errorLine2="                             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/eq/data/ParametricEQParser.kt"
+            file="src/main/kotlin/com.metrolist.android/eq/data/ParametricEQParser.kt"
             line="183"
             column="30"/>
     </issue>
@@ -18,7 +18,7 @@
         errorLine1="        notificationManager.notify(notificationId, buildNotification())"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MusicService.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MusicService.kt"
             line="168"
             column="9"/>
     </issue>
@@ -29,11 +29,11 @@
         errorLine1="                    if (entity != null) {"
         errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="54"
             column="21"/>
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="53"
             column="17"
             message="Previous statement here"/>
@@ -56,7 +56,7 @@
         errorLine1="    ): DatabaseProvider = StandaloneDatabaseProvider(context)"
         errorLine2="       ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="58"
             column="8"/>
     </issue>
@@ -67,7 +67,7 @@
         errorLine1="    ): DatabaseProvider = StandaloneDatabaseProvider(context)"
         errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="58"
             column="27"/>
     </issue>
@@ -78,7 +78,7 @@
         errorLine1="        databaseProvider: DatabaseProvider,"
         errorLine2="                          ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="65"
             column="27"/>
     </issue>
@@ -89,7 +89,7 @@
         errorLine1="    ): SimpleCache {"
         errorLine2="       ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="67"
             column="8"/>
     </issue>
@@ -100,7 +100,7 @@
         errorLine1="        return SimpleCache("
         errorLine2="               ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="69"
             column="16"/>
     </issue>
@@ -111,7 +111,7 @@
         errorLine1="            LeastRecentlyUsedCacheEvictor(cacheSize * 1024 * 1024L),"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="71"
             column="13"/>
     </issue>
@@ -122,7 +122,7 @@
         errorLine1="        databaseProvider: DatabaseProvider,"
         errorLine2="                          ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="81"
             column="27"/>
     </issue>
@@ -133,7 +133,7 @@
         errorLine1="    ): SimpleCache ="
         errorLine2="       ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="82"
             column="8"/>
     </issue>
@@ -144,7 +144,7 @@
         errorLine1="        SimpleCache("
         errorLine2="        ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="83"
             column="9"/>
     </issue>
@@ -155,7 +155,7 @@
         errorLine1="            NoOpCacheEvictor(),"
         errorLine2="            ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="85"
             column="13"/>
     </issue>
@@ -166,7 +166,7 @@
         errorLine1="    ): PlayerConnection = PlayerConnection(context, scope)"
         errorLine2="       ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="120"
             column="8"/>
     </issue>
@@ -177,7 +177,7 @@
         errorLine1="    ): PlayerConnection = PlayerConnection(context, scope)"
         errorLine2="                          ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/di/AppModule.kt"
+            file="src/main/kotlin/com.metrolist.android/di/AppModule.kt"
             line="120"
             column="27"/>
     </issue>
@@ -188,7 +188,7 @@
         errorLine1=") : BitmapLoader {"
         errorLine2="    ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/CoilBitmapLoader.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/CoilBitmapLoader.kt"
             line="29"
             column="5"/>
     </issue>
@@ -199,7 +199,7 @@
         errorLine1="    override fun supportsMimeType(mimeType: String): Boolean = mimeType.startsWith(&quot;image/&quot;)"
         errorLine2="                 ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/CoilBitmapLoader.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/CoilBitmapLoader.kt"
             line="31"
             column="18"/>
     </issue>
@@ -210,7 +210,7 @@
         errorLine1="    override fun decodeBitmap(data: ByteArray): ListenableFuture&lt;Bitmap> ="
         errorLine2="                 ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/CoilBitmapLoader.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/CoilBitmapLoader.kt"
             line="48"
             column="18"/>
     </issue>
@@ -221,7 +221,7 @@
         errorLine1="    override fun loadBitmap(uri: Uri): ListenableFuture&lt;Bitmap> ="
         errorLine2="                 ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/CoilBitmapLoader.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/CoilBitmapLoader.kt"
             line="59"
             column="18"/>
     </issue>
@@ -232,7 +232,7 @@
         errorLine1="    fun removeAudioProcessor(processor: CustomEqualizerAudioProcessor) {"
         errorLine2="                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/eq/EqualizerService.kt"
+            file="src/main/kotlin/com.metrolist.android/eq/EqualizerService.kt"
             line="53"
             column="41"/>
     </issue>
@@ -243,7 +243,7 @@
         errorLine1="    private fun applyProfileToProcessor(processor: CustomEqualizerAudioProcessor, profile: SavedEQProfile) {"
         errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/eq/EqualizerService.kt"
+            file="src/main/kotlin/com.metrolist.android/eq/EqualizerService.kt"
             line="89"
             column="52"/>
     </issue>
@@ -254,7 +254,7 @@
         errorLine1="        processor.applyProfile(parametricEQ)"
         errorLine2="                  ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/eq/EqualizerService.kt"
+            file="src/main/kotlin/com.metrolist.android/eq/EqualizerService.kt"
             line="94"
             column="19"/>
     </issue>
@@ -276,7 +276,7 @@
         errorLine1="    val playerConnection = LocalPlayerConnection.current"
         errorLine2="        ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="111"
             column="9"/>
     </issue>
@@ -331,7 +331,7 @@
         errorLine1="    playerConnection: PlayerConnection?,"
         errorLine2="                      ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="330"
             column="23"/>
     </issue>
@@ -342,7 +342,7 @@
         errorLine1="    playerConnection: PlayerConnection?,"
         errorLine2="                      ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="390"
             column="23"/>
     </issue>
@@ -353,7 +353,7 @@
         errorLine1="    playerConnection: PlayerConnection?,"
         errorLine2="                      ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="418"
             column="23"/>
     </issue>
@@ -364,7 +364,7 @@
         errorLine1="    playerConnection: PlayerConnection?,"
         errorLine2="                      ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="532"
             column="23"/>
     </issue>
@@ -375,7 +375,7 @@
         errorLine1="private fun PlayerConnection.playSong(song: SongItem) {"
         errorLine2="            ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="920"
             column="13"/>
     </issue>
@@ -386,7 +386,7 @@
         errorLine1="    playSong(song, &quot;&quot;) // URL will be fetched by MusicService"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/home/HomeScreen.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/home/HomeScreen.kt"
             line="922"
             column="5"/>
     </issue>
@@ -397,7 +397,7 @@
         errorLine1="val LocalPlayerConnection: ProvidableCompositionLocal&lt;PlayerConnection?> = compositionLocalOf { null }"
         errorLine2="                                                      ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/LocalComposition.kt"
+            file="src/main/kotlin/com.metrolist.android/LocalComposition.kt"
             line="11"
             column="55"/>
     </issue>
@@ -408,7 +408,7 @@
         errorLine1="        .setCustomCacheKey(song.id)"
         errorLine2="         ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/MediaItemExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/MediaItemExt.kt"
             line="26"
             column="10"/>
     </issue>
@@ -419,7 +419,7 @@
         errorLine1="        .setCustomCacheKey(id)"
         errorLine2="         ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/MediaItemExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/MediaItemExt.kt"
             line="53"
             column="10"/>
     </issue>
@@ -430,7 +430,7 @@
         errorLine1="        .setCustomCacheKey(id)"
         errorLine2="         ~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/MediaItemExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/MediaItemExt.kt"
             line="80"
             column="10"/>
     </issue>
@@ -496,7 +496,7 @@
         errorLine1="    private val wrappedEvictor: CacheEvictor,"
         errorLine2="                                ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="12"
             column="33"/>
     </issue>
@@ -507,7 +507,7 @@
         errorLine1=") : CacheEvictor {"
         errorLine2="    ~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="14"
             column="5"/>
     </issue>
@@ -518,7 +518,7 @@
         errorLine1="    private var cache: Cache? = null"
         errorLine2="                       ~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="17"
             column="24"/>
     </issue>
@@ -529,7 +529,7 @@
         errorLine1="    override fun requiresCacheSpanTouches(): Boolean {"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="19"
             column="18"/>
     </issue>
@@ -540,7 +540,7 @@
         errorLine1="        return wrappedEvictor.requiresCacheSpanTouches()"
         errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="20"
             column="31"/>
     </issue>
@@ -551,7 +551,7 @@
         errorLine1="    override fun onCacheInitialized() {"
         errorLine2="                 ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="23"
             column="18"/>
     </issue>
@@ -562,7 +562,7 @@
         errorLine1="        wrappedEvictor.onCacheInitialized()"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="24"
             column="24"/>
     </issue>
@@ -573,7 +573,7 @@
         errorLine1="    override fun onStartFile(cache: Cache, key: String, position: Long, length: Long) {"
         errorLine2="                 ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="27"
             column="18"/>
     </issue>
@@ -584,7 +584,7 @@
         errorLine1="    override fun onStartFile(cache: Cache, key: String, position: Long, length: Long) {"
         errorLine2="                                    ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="27"
             column="37"/>
     </issue>
@@ -595,7 +595,7 @@
         errorLine1="        wrappedEvictor.onStartFile(cache, key, position, length)"
         errorLine2="                       ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="29"
             column="24"/>
     </issue>
@@ -606,7 +606,7 @@
         errorLine1="    override fun onSpanAdded(cache: Cache, span: CacheSpan) {"
         errorLine2="                 ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="32"
             column="18"/>
     </issue>
@@ -617,7 +617,7 @@
         errorLine1="    override fun onSpanAdded(cache: Cache, span: CacheSpan) {"
         errorLine2="                                    ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="32"
             column="37"/>
     </issue>
@@ -628,7 +628,7 @@
         errorLine1="    override fun onSpanAdded(cache: Cache, span: CacheSpan) {"
         errorLine2="                                                 ~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="32"
             column="50"/>
     </issue>
@@ -639,7 +639,7 @@
         errorLine1="        wrappedEvictor.onSpanAdded(cache, span)"
         errorLine2="                       ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="34"
             column="24"/>
     </issue>
@@ -650,7 +650,7 @@
         errorLine1="    override fun onSpanRemoved(cache: Cache, span: CacheSpan) {"
         errorLine2="                 ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="38"
             column="18"/>
     </issue>
@@ -661,7 +661,7 @@
         errorLine1="    override fun onSpanRemoved(cache: Cache, span: CacheSpan) {"
         errorLine2="                                      ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="38"
             column="39"/>
     </issue>
@@ -672,7 +672,7 @@
         errorLine1="    override fun onSpanRemoved(cache: Cache, span: CacheSpan) {"
         errorLine2="                                                   ~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="38"
             column="52"/>
     </issue>
@@ -683,7 +683,7 @@
         errorLine1="        wrappedEvictor.onSpanRemoved(cache, span)"
         errorLine2="                       ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="40"
             column="24"/>
     </issue>
@@ -694,7 +694,7 @@
         errorLine1="    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {"
         errorLine2="                 ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="44"
             column="18"/>
     </issue>
@@ -705,7 +705,7 @@
         errorLine1="    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {"
         errorLine2="                                      ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="44"
             column="39"/>
     </issue>
@@ -716,7 +716,7 @@
         errorLine1="    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {"
         errorLine2="                                                      ~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="44"
             column="55"/>
     </issue>
@@ -727,7 +727,7 @@
         errorLine1="    override fun onSpanTouched(cache: Cache, oldSpan: CacheSpan, newSpan: CacheSpan) {"
         errorLine2="                                                                          ~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="44"
             column="75"/>
     </issue>
@@ -738,7 +738,7 @@
         errorLine1="        wrappedEvictor.onSpanTouched(cache, oldSpan, newSpan)"
         errorLine2="                       ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="46"
             column="24"/>
     </issue>
@@ -749,7 +749,7 @@
         errorLine1="    private fun checkSpanAndSync(cache: Cache, span: CacheSpan) {"
         errorLine2="                                        ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="49"
             column="41"/>
     </issue>
@@ -760,7 +760,7 @@
         errorLine1="    private fun checkSpanAndSync(cache: Cache, span: CacheSpan) {"
         errorLine2="                                                     ~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="49"
             column="54"/>
     </issue>
@@ -771,7 +771,7 @@
         errorLine1="        val mediaId = span.key"
         errorLine2="                           ~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="50"
             column="28"/>
     </issue>
@@ -782,7 +782,7 @@
         errorLine1="                        val contentLength = androidx.media3.datasource.cache.ContentMetadata.getContentLength("
         errorLine2="                                                                                             ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="55"
             column="94"/>
     </issue>
@@ -793,7 +793,7 @@
         errorLine1="                                cache.getContentMetadata(mediaId)"
         errorLine2="                                      ~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="56"
             column="39"/>
     </issue>
@@ -804,7 +804,7 @@
         errorLine1="                            val cachedSpans = cache.getCachedSpans(mediaId)"
         errorLine2="                                                    ~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="60"
             column="53"/>
     </issue>
@@ -815,7 +815,7 @@
         errorLine1="                                cachedBytes += s.length"
         errorLine2="                                ~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="63"
             column="33"/>
     </issue>
@@ -826,7 +826,7 @@
         errorLine1="                                cachedBytes += s.length"
         errorLine2="                                                 ~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MetrolistCacheEvictor.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MetrolistCacheEvictor.kt"
             line="63"
             column="50"/>
     </issue>
@@ -837,7 +837,7 @@
         errorLine1="        .setAudioOffloadPreferences("
         errorLine2="         ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="114"
             column="10"/>
     </issue>
@@ -848,7 +848,7 @@
         errorLine1="                .Builder()"
         errorLine2="                 ~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="116"
             column="18"/>
     </issue>
@@ -859,7 +859,7 @@
         errorLine1="                .setAudioOffloadMode("
         errorLine2="                 ~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="117"
             column="18"/>
     </issue>
@@ -870,7 +870,7 @@
         errorLine1="                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="119"
             column="74"/>
     </issue>
@@ -881,7 +881,7 @@
         errorLine1="                        TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="121"
             column="74"/>
     </issue>
@@ -892,7 +892,7 @@
         errorLine1="                .build()"
         errorLine2="                 ~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/extensions/PlayerExt.kt"
+            file="src/main/kotlin/com.metrolist.android/extensions/PlayerExt.kt"
             line="124"
             column="18"/>
     </issue>
@@ -903,7 +903,7 @@
         errorLine1="        private val playerConnection: PlayerConnection,"
         errorLine2="                                      ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="36"
             column="39"/>
     </issue>
@@ -914,7 +914,7 @@
         errorLine1="            playerConnection.togglePlayPause()"
         errorLine2="                             ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="155"
             column="30"/>
     </issue>
@@ -925,7 +925,7 @@
         errorLine1="            playerConnection.skipToNext()"
         errorLine2="                             ~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="159"
             column="30"/>
     </issue>
@@ -936,7 +936,7 @@
         errorLine1="            playerConnection.skipToPrevious()"
         errorLine2="                             ~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="163"
             column="30"/>
     </issue>
@@ -947,7 +947,7 @@
         errorLine1="            playerConnection.seekTo(position)"
         errorLine2="                             ~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="168"
             column="30"/>
     </issue>
@@ -958,7 +958,7 @@
         errorLine1="                playerConnection.togglePlayPause()"
         errorLine2="                                 ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="176"
             column="34"/>
     </issue>
@@ -969,7 +969,7 @@
         errorLine1="            playerConnection.toggleShuffle()"
         errorLine2="                             ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="197"
             column="30"/>
     </issue>
@@ -980,7 +980,7 @@
         errorLine1="            playerConnection.cycleRepeatMode()"
         errorLine2="                             ~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="201"
             column="30"/>
     </issue>
@@ -991,7 +991,7 @@
         errorLine1="    modifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/component/ExpandableText.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/component/ExpandableText.kt"
             line="41"
             column="5"/>
     </issue>
@@ -1002,7 +1002,7 @@
         errorLine1="    modifier: Modifier = Modifier,"
         errorLine2="    ~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/ui/component/NewMenuComponents.kt"
+            file="src/main/kotlin/com.metrolist.android/ui/component/NewMenuComponents.kt"
             line="227"
             column="5"/>
     </issue>
@@ -1156,7 +1156,7 @@
         errorLine1="        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MusicService.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MusicService.kt"
             line="67"
             column="13"/>
     </issue>
@@ -14376,7 +14376,7 @@
         errorLine1="                            val scaledBitmap = Bitmap.createScaledBitmap(coverArtBitmap, imageWidth / 10, imageHeight / 10, true)"
         errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/ComposeToImage.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/ComposeToImage.kt"
             line="127"
             column="48"/>
     </issue>
@@ -14387,7 +14387,7 @@
         errorLine1="                canvas.save()"
         errorLine2="                ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/ComposeToImage.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/ComposeToImage.kt"
             line="218"
             column="17"/>
     </issue>
@@ -14398,7 +14398,7 @@
         errorLine1="            canvas.save()"
         errorLine2="            ~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/ComposeToImage.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/ComposeToImage.kt"
             line="388"
             column="13"/>
     </issue>
@@ -14409,7 +14409,7 @@
         errorLine1="        val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false)"
         errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/utils/ComposeToImage.kt"
+            file="src/main/kotlin/com.metrolist.android/utils/ComposeToImage.kt"
             line="414"
             column="22"/>
     </issue>
@@ -14420,7 +14420,7 @@
         errorLine1="                        .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })"
         errorLine2="                                                             ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/ExoMusicPlayer.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/ExoMusicPlayer.kt"
             line="128"
             column="62"/>
     </issue>
@@ -14431,7 +14431,7 @@
         errorLine1="                                    .setArtworkUri(song.thumbnail?.let { android.net.Uri.parse(it) })"
         errorLine2="                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/playback/MusicService.kt"
+            file="src/main/kotlin/com.metrolist.android/playback/MusicService.kt"
             line="222"
             column="74"/>
     </issue>
@@ -14442,7 +14442,7 @@
         errorLine1="                        val pixel = bitmap.getPixel(x, y)"
         errorLine2="                                    ~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/kotlin/com/metrolist/music/viewmodels/PlayerViewModel.kt"
+            file="src/main/kotlin/com.metrolist.android/viewmodels/PlayerViewModel.kt"
             line="138"
             column="37"/>
     </issue>

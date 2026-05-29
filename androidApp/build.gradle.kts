@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.metrolist.music"
+    namespace = "com.metrolist.android"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.metrolist.music"
+        applicationId = "com.metrolist.android"
         minSdk = 26
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes

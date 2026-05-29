@@ -737,7 +737,9 @@ class YouTubeRepository(
                         browseId = id,
                         setLogin = true,
                     ).body<BrowseResponse>()
+            println("YouTubeRepository: getPlaylist response received for $id")
             val parsed = parseBrowseResponse(response)
+            println("YouTubeRepository: parseBrowseResponse returned ${parsed.sections.size} sections")
 
             val header = response.header
             var title: String? = null
@@ -870,9 +872,9 @@ class YouTubeRepository(
             }
 
             if (title == null || thumbnail == null) {
+                val contents = response.contents
                 val h =
-                    response.contents
-                        ?.twoColumnBrowseResultsRenderer
+                    (contents?.singleColumnBrowseResultsRenderer ?: contents?.twoColumnBrowseResultsRenderer)
                         ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
                         ?.get("tabRenderer")
                         ?.jsonObject
@@ -887,14 +889,11 @@ class YouTubeRepository(
                         ?.get("musicResponsiveHeaderRenderer")
                         ?.jsonObject
 
-                if (title ==
-                    null
-                ) {
+                if (title == null) {
                     title =
                         h
-                            ?.get(
-                                "title",
-                            )?.jsonObject
+                            ?.get("title")
+                            ?.jsonObject
                             ?.get("runs")
                             ?.jsonArray
                             ?.getOrNull(0)
@@ -903,20 +902,15 @@ class YouTubeRepository(
                             ?.jsonPrimitive
                             ?.contentOrNull
                 }
-                if (thumbnail ==
-                    null
-                ) {
+                if (thumbnail == null) {
                     thumbnail =
                         h
-                            ?.get(
-                                "thumbnail",
-                            )?.jsonObject
-                            ?.get(
-                                "musicThumbnailRenderer",
-                            )?.jsonObject
-                            ?.get(
-                                "thumbnail",
-                            )?.jsonObject
+                            ?.get("thumbnail")
+                            ?.jsonObject
+                            ?.get("musicThumbnailRenderer")
+                            ?.jsonObject
+                            ?.get("thumbnail")
+                            ?.jsonObject
                             ?.get("thumbnails")
                             ?.jsonArray
                             ?.lastOrNull()
@@ -925,19 +919,38 @@ class YouTubeRepository(
                             ?.jsonPrimitive
                             ?.contentOrNull
                 }
-                if (author ==
-                    null
-                ) {
+                if (author == null) {
                     author =
                         h
-                            ?.get(
-                                "straplineTextOne",
-                            )?.jsonObject
+                            ?.get("straplineTextOne")
+                            ?.jsonObject
                             ?.get("runs")
                             ?.jsonArray
                             ?.getOrNull(0)
                             ?.jsonObject
                             ?.get("text")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                }
+            }
+
+            // Fallback to microformat if title/thumbnail are still missing
+            if (title == null || thumbnail == null) {
+                val microformat =
+                    response.microformat?.get("microformatDataRenderer")?.jsonObject
+                if (title == null) {
+                    title = microformat?.get("title")?.jsonPrimitive?.contentOrNull
+                }
+                if (thumbnail == null) {
+                    thumbnail =
+                        microformat
+                            ?.get("thumbnail")
+                            ?.jsonObject
+                            ?.get("thumbnails")
+                            ?.jsonArray
+                            ?.lastOrNull()
+                            ?.jsonObject
+                            ?.get("url")
                             ?.jsonPrimitive
                             ?.contentOrNull
                 }

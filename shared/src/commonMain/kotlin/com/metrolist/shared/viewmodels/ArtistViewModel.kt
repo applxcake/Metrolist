@@ -1,0 +1,75 @@
+package com.metrolist.shared.viewmodels
+
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class ArtistViewModel(
+    private val artistId: String?,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+) {
+    private val _uiState = MutableStateFlow(ArtistUiState())
+    val uiState: StateFlow<ArtistUiState> = _uiState.asStateFlow()
+
+    init {
+        loadArtist()
+    }
+
+    fun loadArtist() {
+        if (artistId == null) return
+        
+        scope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val artistPage = GlobalYouTubeRepository.instance.getArtist(artistId)
+                _uiState.update { state ->
+                    state.copy(
+                        sections = artistPage.sections,
+                        sectionBrowseIds = artistPage.sectionBrowseIds,
+                        artistInfo = artistPage.sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull(),
+                        isLoading = false
+                    )
+                }
+            } catch (t: Throwable) {
+                _uiState.update { it.copy(errorMessage = t.message ?: "Unknown error", isLoading = false) }
+            }
+        }
+    }
+
+    fun subscribe(
+        channelId: String,
+        subscribe: Boolean,
+    ) {
+        scope.launch {
+            if (subscribe) {
+                GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
+            } else {
+                GlobalYouTubeRepository.instance.subscribeChannel(channelId, false)
+            }
+        }
+    }
+
+    fun refresh(onComplete: () -> Unit) {
+        try {
+            loadArtist()
+        } finally {
+            onComplete()
+        }
+    }
+
+    data class ArtistUiState(
+        val artistInfo: ArtistItem? = null,
+        val sections: Map<String, List<YTItem>> = emptyMap(),
+        val sectionBrowseIds: Map<String, Pair<String?, String?>> = emptyMap(),
+        val isLoading: Boolean = false,
+        val errorMessage: String? = null
+    )
+}

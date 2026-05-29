@@ -75,21 +75,21 @@ fun PlayerPrimaryControls(
         targetValue =
             if (isPlayPausePressed) 2.2f
             else if (isPrevPressed || isNextPressed) 1.2f
-            else 1.8f,
+            else 1.9f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val backButtonWeight by animateFloatAsState(
         targetValue =
-            if (isPrevPressed) 0.65f
-            else if (isPlayPausePressed) 0.35f
-            else 0.45f,
+            if (isPrevPressed) 0.8f
+            else if (isPlayPausePressed) 0.4f
+            else 0.6f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
     val nextButtonWeight by animateFloatAsState(
         targetValue =
-            if (isNextPressed) 0.65f
-            else if (isPlayPausePressed) 0.35f
-            else 0.45f,
+            if (isNextPressed) 0.8f
+            else if (isPlayPausePressed) 0.4f
+            else 0.6f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
 

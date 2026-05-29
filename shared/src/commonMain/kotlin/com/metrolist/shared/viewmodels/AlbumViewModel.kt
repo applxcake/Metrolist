@@ -1,0 +1,53 @@
+package com.metrolist.shared.viewmodels
+
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class AlbumViewModel(
+    val albumId: String? = null,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
+) {
+    private val _albumInfo = mutableStateOf<AlbumItem?>(null)
+    val albumInfo: State<AlbumItem?> = _albumInfo
+
+    private val _songs = mutableStateOf<List<SongItem>>(emptyList())
+    val songs: State<List<SongItem>> = _songs
+
+    private val _isLoading = mutableStateOf(false)
+    val isLoading: State<Boolean> = _isLoading
+
+    private val _errorMessage = mutableStateOf<String?>(null)
+    val errorMessage: State<String?> = _errorMessage
+
+    init {
+        loadAlbum()
+    }
+
+    fun loadAlbum() {
+        if (albumId == null) return
+        scope.launch {
+            _isLoading.value = true
+            _errorMessage.value = null
+            try {
+                val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                _albumInfo.value = albumPage?.album
+                _songs.value = albumPage?.songs ?: emptyList()
+            } catch (t: Throwable) {
+                _errorMessage.value = t.message ?: "Unknown error"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun refresh() {
+        loadAlbum()
+    }
+}

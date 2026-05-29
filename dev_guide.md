@@ -118,7 +118,7 @@ chmod +x gradlew scripts/build_appimage.sh && ./scripts/build_appimage.sh
 
 ```
 androidApp/src/main/
-├── kotlin/com/metrolist/music/
+├── kotlin/com.metrolist.android/
 │   ├── MainActivity.kt
 │   ├── ui/                    # UI components and screens
 │   │   ├── components/
