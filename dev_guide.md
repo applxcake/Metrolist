@@ -34,8 +34,8 @@ Metrolist-KMP/
 │   │   └── res/             # Android resources
 │   └── build.gradle.kts     # Android build configuration
 │
-├── composeApp/              # Desktop application module
-│   ├── src/desktopMain/     # Desktop-specific sources (KMP)
+├── desktopApp/              # Desktop application module
+│   ├── src/JvmMain/     # Desktop-specific sources (KMP)
 │   │   ├── kotlin/          # Desktop Kotlin sources
 │   │   └── resources/       # Desktop resources
 │   └── build.gradle.kts     # Desktop build configuration
@@ -51,7 +51,7 @@ Metrolist-KMP/
 ### Module Responsibilities
 
 - **androidApp**: Android UI, platform-specific features, Android lifecycle management
-- **composeApp**: Desktop UI, desktop-specific features, window management
+- **desktopApp**: Desktop UI, desktop-specific features, window management
 - **shared**: Business logic, data models, API clients, database (shared between platforms)
 - **metroproto**: Protocol Buffer definitions for network communication
 
