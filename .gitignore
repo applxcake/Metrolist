@@ -39,6 +39,7 @@ external/
 stuff/
 .stuff/
 *.log
+*.txt
 skills
 stuff/*
 dist/
