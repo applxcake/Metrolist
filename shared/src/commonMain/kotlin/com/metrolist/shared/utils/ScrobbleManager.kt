@@ -3,15 +3,15 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.metrolist.desktop.utils
-import com.metrolist.shared.settings.Settings
+package com.metrolist.shared.utils
 
-import com.metrolist.desktop.state.AppState
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -32,7 +32,7 @@ class ScrobbleManager(
 
     fun onSongStart(song: SongItem?) {
         if (song == null) return
-        songStartedAt = System.currentTimeMillis()
+        songStartedAt = currentTimeMillis() / 1000
         songStarted = true
         startScrobbleTimer(song)
         if (useNowPlaying && Settings.shared.lastFmEnabled && LastFM.sessionKey != null) {
@@ -66,7 +66,7 @@ class ScrobbleManager(
             scrobbleSong(song)
             return
         }
-        scrobbleTimerStartedAt = System.currentTimeMillis()
+        scrobbleTimerStartedAt = currentTimeMillis()
         scrobbleJob =
             scope.launch {
                 delay(scrobbleRemainingMillis)
@@ -78,7 +78,7 @@ class ScrobbleManager(
     private fun pauseScrobbleTimer() {
         scrobbleJob?.cancel()
         if (scrobbleTimerStartedAt != 0L) {
-            val elapsed = System.currentTimeMillis() - scrobbleTimerStartedAt
+            val elapsed = currentTimeMillis() - scrobbleTimerStartedAt
             scrobbleRemainingMillis -= elapsed
             if (scrobbleRemainingMillis < 0) scrobbleRemainingMillis = 0
             scrobbleTimerStartedAt = 0L
@@ -88,7 +88,7 @@ class ScrobbleManager(
     private fun resumeScrobbleTimer(song: SongItem) {
         if (scrobbleRemainingMillis <= 0) return
         scrobbleJob?.cancel()
-        scrobbleTimerStartedAt = System.currentTimeMillis()
+        scrobbleTimerStartedAt = currentTimeMillis()
         scrobbleJob =
             scope.launch {
                 delay(scrobbleRemainingMillis)
@@ -147,5 +147,11 @@ class ScrobbleManager(
         } else {
             onSongPause()
         }
+    }
+
+    private fun currentTimeMillis(): Long {
+        // This should probably be in PlatformUtils.kt but for now let's define it here
+        // or use Clock from kotlinx-datetime if available
+        return com.metrolist.shared.utils.PlatformUtils.currentTimeMillis()
     }
 }
