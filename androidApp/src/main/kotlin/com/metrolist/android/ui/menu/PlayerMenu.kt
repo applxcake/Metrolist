@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.HideSource
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Person
@@ -157,6 +158,15 @@ fun PlayerMenu(
                                 title = { Text("Download") },
                                 description = { Text("Save for offline listening") },
                                 onClick = { /* TODO: Add downloading support */ },
+                            ),
+                            Material3CardItem(
+                                icon = Icons.Outlined.HideSource,
+                                title = { Text("Block song") },
+                                description = { Text("Auto-skip this song and dislike it on YouTube Music") },
+                                onClick = {
+                                    playerViewModel.blockCurrentSong()
+                                    onDismiss()
+                                },
                             ),
                         ),
                 )

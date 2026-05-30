@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
@@ -212,6 +213,16 @@ fun PlayerMenuPanel(
                                 colorScheme = colorScheme,
                             ) {
                                 PlayerState.toggleLike(track)
+                                onDismiss()
+                            }
+
+                            MenuActionRow(
+                                icon = Icons.Outlined.Block,
+                                title = "Block song",
+                                subtitle = "Auto-skip this song and dislike it on YouTube Music",
+                                colorScheme = colorScheme,
+                            ) {
+                                PlayerState.blockSong(track)
                                 onDismiss()
                             }
                         }

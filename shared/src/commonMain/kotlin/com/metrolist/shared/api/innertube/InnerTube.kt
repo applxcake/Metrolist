@@ -412,6 +412,16 @@ class InnerTube(
         }
     }
 
+    suspend fun dislikeVideo(
+        client: YouTubeClient,
+        videoId: String,
+    ) = withRetry {
+        httpClient.post("like/dislike") {
+            ytClient(client, setLogin = true)
+            setBody(LikeBody(client.toContext(locale, visitorData, dataSyncId), LikeBody.Target.video(videoId)))
+        }
+    }
+
     suspend fun subscribeChannel(
         client: YouTubeClient,
         channelId: String,

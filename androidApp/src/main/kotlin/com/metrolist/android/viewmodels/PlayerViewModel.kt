@@ -245,6 +245,12 @@ class PlayerViewModel(
         playerConnection.playNext(index)
     }
 
+    fun blockCurrentSong() {
+        val song = _uiState.value.currentSong ?: return
+        playerConnection.blockSong(song.id)
+        _uiState.value = _uiState.value.copy(isLiked = false)
+    }
+
     fun getQueueSongAt(index: Int): SongItem? = playerConnection.queueSongs.value.getOrNull(index)
 
     fun loadLyrics(

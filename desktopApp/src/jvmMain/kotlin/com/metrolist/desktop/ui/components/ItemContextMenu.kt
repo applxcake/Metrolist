@@ -10,6 +10,7 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.DropdownMenu
@@ -53,6 +54,7 @@ fun SongContextMenu(
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         val isLiked = PlayerState.isLiked(song.id)
+        val isBlocked = com.metrolist.shared.settings.Settings.shared.isSongBlocked(song.id)
 
         val isDownloaded = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED
         val isDownloading = LibraryState.downloadStates[song.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADING
@@ -75,6 +77,17 @@ fun SongContextMenu(
             leadingIcon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
         ) {
             PlayerState.toggleLike(song)
+            onDismiss()
+        }
+        MenuItem(
+            if (isBlocked) "Unblock song" else "Block song",
+            leadingIcon = Icons.Outlined.Block,
+        ) {
+            if (isBlocked) {
+                PlayerState.unblockSong(song)
+            } else {
+                PlayerState.blockSong(song)
+            }
             onDismiss()
         }
         if (isDownloading) {

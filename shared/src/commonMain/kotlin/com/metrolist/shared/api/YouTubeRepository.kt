@@ -1447,7 +1447,7 @@ class YouTubeRepository(
             YtLogger.d("SearchResponse", "Full response: ${response.toString()}")
             val summaries = mutableListOf<SearchSummary>()
 
-            val sectionListRenderer =
+            val sectionList =
                 response["contents"]
                     ?.jsonObject
                     ?.get("tabbedSearchResultsRenderer")
@@ -1462,46 +1462,14 @@ class YouTubeRepository(
                     ?.jsonObject
                     ?.get("sectionListRenderer")
                     ?.jsonObject
+                    ?.get("contents")
+                    ?.jsonArray
                     ?: response["contents"]
                         ?.jsonObject
                         ?.get("sectionListRenderer")
                         ?.jsonObject
-
-            // Extract header chips if present
-            val headerChips = mutableListOf<Chip>()
-            sectionListRenderer?.get("header")?.jsonObject?.get("chipCloudRenderer")?.jsonObject?.get("chips")?.jsonArray?.forEach { chipElement ->
-                val chipRenderer = chipElement.jsonObject["chipCloudChipRenderer"]?.jsonObject
-                val text =
-                    chipRenderer
-                        ?.get("text")?.jsonObject
-                        ?.get("runs")?.jsonArray
-                        ?.getOrNull(0)?.jsonObject
-                        ?.get("text")?.jsonPrimitive
-                        ?.contentOrNull
-                val params =
-                    chipRenderer
-                        ?.get("navigationEndpoint")?.jsonObject
-                        ?.get("searchEndpoint")?.jsonObject
-                        ?.get("params")?.jsonPrimitive
-                        ?.contentOrNull
-                if (text != null) {
-                    headerChips.add(Chip(text, params))
-                }
-            }
-
-            // Add header chips as a special summary if present
-            if (headerChips.isNotEmpty()) {
-                // We could add this as a special section, but for now just log it
-                YtLogger.d("SearchResponse", "Found ${headerChips.size} header chips: ${headerChips.map { it.title }}")
-            }
-
-            val sectionList = sectionListRenderer?.get("contents")?.jsonArray
-
-            // Group items by inferred section type
-            val songsSection = mutableListOf<YTItem>()
-            val profilesSection = mutableListOf<YTItem>()
-            val podcastsSection = mutableListOf<YTItem>()
-            val otherSection = mutableListOf<YTItem>()
+                        ?.get("contents")
+                        ?.jsonArray
 
             sectionList?.forEach { sectionElement ->
                 val sectionObj = sectionElement.jsonObject
@@ -1559,43 +1527,16 @@ class YouTubeRepository(
                         if (items.isNotEmpty()) {
                             summaries.add(SearchSummary(title, items))
                         }
-                    } else {
-                        // Handle itemSectionRenderer contents directly
-                        val renderer = contentObj["musicResponsiveListItemRenderer"]?.jsonObject
-                            ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
-                        val ytItem = parseItem(renderer)
-                        if (ytItem != null) {
-                            // Infer section type from item type
-                            when (ytItem) {
-                                is SongItem -> songsSection.add(ytItem)
-                                is ArtistItem -> profilesSection.add(ytItem)
-                                is PlaylistItem -> {
-                                    // Check if it's a podcast by looking at the browseId
-                                    if (ytItem.id.startsWith("MPSP")) {
-                                        podcastsSection.add(ytItem)
-                                    } else {
-                                        otherSection.add(ytItem)
-                                    }
-                                }
-                                else -> otherSection.add(ytItem)
-                            }
-                        }
-                    }
+} else {
+    val renderer = contentObj["musicResponsiveListItemRenderer"]?.jsonObject
+        ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
+        ?: contentObj
+    val ytItem = parseItem(renderer)
+    if (ytItem != null) {
+        summaries.add(SearchSummary("", listOf(ytItem)))
+    }
+}
                 }
-            }
-
-            // Add grouped sections
-            if (songsSection.isNotEmpty()) {
-                summaries.add(SearchSummary("Songs", songsSection))
-            }
-            if (profilesSection.isNotEmpty()) {
-                summaries.add(SearchSummary("Profiles", profilesSection))
-            }
-            if (podcastsSection.isNotEmpty()) {
-                summaries.add(SearchSummary("Podcasts", podcastsSection))
-            }
-            if (otherSection.isNotEmpty()) {
-                summaries.add(SearchSummary("", otherSection))
             }
             SearchSummaryPage(summaries)
         } catch (e: Exception) {

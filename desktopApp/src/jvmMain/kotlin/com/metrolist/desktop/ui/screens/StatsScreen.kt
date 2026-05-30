@@ -101,6 +101,47 @@ fun StatsScreen(colorScheme: ColorScheme) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Stats",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black,
+                        color = colorScheme.onSurface,
+                    )
+                    Text(
+                        "Listening overview for ${period.label.lowercase()}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = colorScheme.primaryContainer),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        period.label,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         ChipsRow(
             chips = StatPeriod.values().map { it to it.label },
             currentValue = period,
@@ -114,19 +155,33 @@ fun StatsScreen(colorScheme: ColorScheme) {
 
             topSongs.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            Icons.Default.BarChart,
-                            null,
-                            modifier = Modifier.size(64.dp),
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            "No data for this period",
-                            color = colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.25f)),
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.BarChart,
+                                null,
+                                modifier = Modifier.size(56.dp),
+                                tint = colorScheme.primary.copy(alpha = 0.6f),
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "No data for this period",
+                                color = colorScheme.onSurface,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "Try a wider range to see your listening history.",
+                                color = colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
@@ -134,86 +189,128 @@ fun StatsScreen(colorScheme: ColorScheme) {
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item {
-                        SummaryStatsGrid(totalScrobbles, topArtists.size, topAlbums.size, totalTimeMs, colorScheme)
-                        Spacer(Modifier.height(24.dp))
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.22f)),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                SectionHeader("Overview", Icons.Default.BarChart, colorScheme)
+                                SummaryStatsGrid(totalScrobbles, topArtists.size, topAlbums.size, totalTimeMs, colorScheme)
+                            }
+                        }
                     }
 
                     if (recentScrobbles.isNotEmpty() && (period == StatPeriod.TODAY || period == StatPeriod.ALL || period == StatPeriod.LAST_48H)) {
                         item {
-                            SectionHeader("Recent Scrobbles", Icons.Default.History, colorScheme)
-                        }
-                        itemsIndexed(recentScrobbles.take(5)) { idx, entry ->
-                            RecentScrobbleRow(entry, colorScheme)
-                            if (idx < 4 && idx < recentScrobbles.size - 1) HorizontalDivider(
-                                modifier = Modifier.padding(start = 40.dp),
-                                thickness = 0.5.dp,
-                                color = colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
-                        }
-                        item {
-                            Spacer(Modifier.height(24.dp))
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    SectionHeader("Recent Scrobbles", Icons.Default.History, colorScheme)
+                                    recentScrobbles.take(5).forEachIndexed { idx, entry ->
+                                        RecentScrobbleRow(entry, colorScheme)
+                                        if (idx < 4 && idx < recentScrobbles.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(start = 40.dp),
+                                                thickness = 0.5.dp,
+                                                color = colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
                     if (dailyStats.size > 1) {
                         item {
-                            ActivityHeatmap(dailyStats, colorScheme)
-                            Spacer(Modifier.height(24.dp))
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    ActivityHeatmap(dailyStats, colorScheme)
+                                }
+                            }
                         }
                     }
 
                     if (hourlyStats.isNotEmpty()) {
                         item {
-                            HourlyActivityChart(hourlyStats, colorScheme)
-                            Spacer(Modifier.height(24.dp))
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    HourlyActivityChart(hourlyStats, colorScheme)
+                                }
+                            }
                         }
                     }
 
                     item {
-                        SectionHeader("Top Tracks", Icons.Default.MusicNote, colorScheme)
-                    }
-
-                    itemsIndexed(topSongs.take(10)) { idx, stat ->
-                        StatSongRow(idx + 1, stat, colorScheme)
-                        if (idx < 9 && idx < topSongs.size - 1) HorizontalDivider(
-                            modifier = Modifier.padding(start = 40.dp),
-                            thickness = 0.5.dp,
-                            color = colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                SectionHeader("Top Tracks", Icons.Default.MusicNote, colorScheme)
+                                topSongs.take(10).forEachIndexed { idx, stat ->
+                                    StatSongRow(idx + 1, stat, colorScheme)
+                                    if (idx < 9 && idx < topSongs.size - 1) HorizontalDivider(
+                                        modifier = Modifier.padding(start = 40.dp),
+                                        thickness = 0.5.dp,
+                                        color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     if (topAlbums.isNotEmpty()) {
                         item {
-                            Spacer(Modifier.height(24.dp))
-                            SectionHeader("Top Albums", Icons.Default.Album, colorScheme)
-                        }
-
-                        itemsIndexed(topAlbums.take(10)) { idx, album ->
-                            AlbumStatRow(idx + 1, album, colorScheme)
-                            if (idx < 9 && idx < topAlbums.size - 1) HorizontalDivider(
-                                modifier = Modifier.padding(start = 40.dp),
-                                thickness = 0.5.dp,
-                                color = colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    SectionHeader("Top Albums", Icons.Default.Album, colorScheme)
+                                    topAlbums.take(10).forEachIndexed { idx, album ->
+                                        AlbumStatRow(idx + 1, album, colorScheme)
+                                        if (idx < 9 && idx < topAlbums.size - 1) HorizontalDivider(
+                                            modifier = Modifier.padding(start = 40.dp),
+                                            thickness = 0.5.dp,
+                                            color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
                     if (topArtists.isNotEmpty()) {
                         item {
-                            Spacer(Modifier.height(24.dp))
-                            SectionHeader("Top Artists", Icons.Default.Person, colorScheme)
-                        }
-
-                        itemsIndexed(topArtists.take(10)) { idx, artist ->
-                            ArtistStatRow(idx + 1, artist, colorScheme)
-                            if (idx < 9 && idx < topArtists.size - 1) HorizontalDivider(
-                                modifier = Modifier.padding(start = 40.dp),
-                                thickness = 0.5.dp,
-                                color = colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    SectionHeader("Top Artists", Icons.Default.Person, colorScheme)
+                                    topArtists.take(10).forEachIndexed { idx, artist ->
+                                        ArtistStatRow(idx + 1, artist, colorScheme)
+                                        if (idx < 9 && idx < topArtists.size - 1) HorizontalDivider(
+                                            modifier = Modifier.padding(start = 40.dp),
+                                            thickness = 0.5.dp,
+                                            color = colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

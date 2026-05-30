@@ -198,6 +198,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var likedSongIds by preference("")
+    var blockedSongIds by preference("")
 
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")
@@ -242,6 +243,29 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
         val current = getHomeSectionVisibilityMap().toMutableMap()
         current[sectionTitle] = visible
         homeSectionVisibility = current.entries.joinToString(",") { "${it.key}:${it.value}" }
+    }
+
+    fun getBlockedSongIdSet(): Set<String> =
+        blockedSongIds
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
+    fun isSongBlocked(songId: String): Boolean = songId.isNotBlank() && getBlockedSongIdSet().contains(songId)
+
+    fun setSongBlocked(
+        songId: String,
+        blocked: Boolean,
+    ) {
+        if (songId.isBlank()) return
+        val updated = getBlockedSongIdSet().toMutableSet()
+        if (blocked) {
+            updated.add(songId)
+        } else {
+            updated.remove(songId)
+        }
+        blockedSongIds = updated.joinToString(",")
     }
 
     fun getCurrentThemeIsDark(): Boolean =

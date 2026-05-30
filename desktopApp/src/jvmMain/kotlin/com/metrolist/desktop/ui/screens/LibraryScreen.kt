@@ -317,7 +317,7 @@ private fun LibraryMixContent(
             .flatten()
             .filterNot { item ->
                 item is PlaylistItem &&
-                    (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true))
+                    (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true) || item.title.equals("Episodes for Later", ignoreCase = true))
             }
     val filteredItems =
         if (searchQuery.isEmpty()) {
@@ -419,7 +419,7 @@ private fun LibraryPlaylistsContent(
         sections.values
             .flatten()
             .filterIsInstance<PlaylistItem>()
-            .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
+            .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) && !it.title.equals("Episodes for Later", ignoreCase = true) }
     val sortedPlaylists = sortPlaylists(playlists, sortType)
     val filteredPlaylists =
         if (searchQuery.isEmpty()) {

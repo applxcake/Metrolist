@@ -317,15 +317,13 @@ fun ContentSettingsScreen(colorScheme: ColorScheme) {
                     }
                 }
 
-                if (ArtistState.artistBannerSource == ArtistSource.LASTFM) {
-                    SettingsToggle(
-                        title = "Show artist photos",
-                        subtitle = "Shows photo section in artist pages",
-                        checked = Settings.shared.showArtistPhotos,
-                        onCheckedChange = { Settings.shared.showArtistPhotos = it },
-                        colorScheme = colorScheme,
-                    )
-                }
+                SettingsToggle(
+                    title = "Show artist photos",
+                    subtitle = "Shows the photo section in artist pages",
+                    checked = Settings.shared.showArtistPhotos,
+                    onCheckedChange = { Settings.shared.showArtistPhotos = it },
+                    colorScheme = colorScheme,
+                )
             }
         }
 

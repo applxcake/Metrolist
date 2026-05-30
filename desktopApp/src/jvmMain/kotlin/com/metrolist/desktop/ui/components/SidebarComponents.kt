@@ -436,7 +436,7 @@ private fun ColumnScope.SidebarLibrarySection(
         HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>()
             ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
-            ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) }
+            ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) && !it.title.equals("Episodes for Later", ignoreCase = true) }
             ?: emptyList()
 
     val sortedPlaylists =
@@ -550,9 +550,10 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
     val rawPlaylists =
         LibraryState.getOrderedPlaylists(
-            HomeState.librarySections["Library"]
-                ?.filterIsInstance<PlaylistItem>()
-                ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
+                HomeState.librarySections["Library"]
+            ?.filterIsInstance<PlaylistItem>()
+            ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
+            ?.filter { !it.title.equals("Episodes for Later", ignoreCase = true) }
                 ?: emptyList(),
         )
 

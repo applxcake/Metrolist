@@ -510,12 +510,18 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
 
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             "Last.fm Scrobbling",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 24.dp),
+        )
+
+        Text(
+            "Connect your account, tune scrobble timing, and keep Last.fm status in sync.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colorScheme.onSurfaceVariant,
         )
 
         SettingsGroup(title = "Account", colorScheme = colorScheme) {
@@ -542,7 +548,7 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         lastfmSession = ""
                         lastfmUsername = ""
                         Settings.shared.lastFmSession = ""
-                        Settings.shared.lastFmSession = ""
+                        Settings.shared.lastFmUsername = ""
                         LastFM.sessionKey = null
                     }) {
                         Text("Logout")
@@ -556,8 +562,6 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
         }
 
         if (isLoggedIn) {
-            Spacer(Modifier.height(16.dp))
-
             var scrobblingEnabled by remember { mutableStateOf(Settings.shared.lastFmEnabled) }
             var useNowPlaying by remember { mutableStateOf(Settings.shared.lastFmUseNowPlaying) }
             var scrobbleDelayPercent by remember {
@@ -638,13 +642,12 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Button(
-                        onClick = { },
-                        modifier = Modifier.align(Alignment.End),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Text("Save Config", style = MaterialTheme.typography.labelMedium)
-                    }
+                    Text(
+                        "Changes save automatically.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
                 }
             }
         }

@@ -24,11 +24,13 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.DiscordRpcState
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.desktop.state.AuthState
+import com.metrolist.shared.api.innertube.models.YouTubeClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +48,7 @@ import kotlinx.serialization.encodeToString
 
 object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private var lastBlockedAutoSkipSongId: String? = null
 
     fun release() {
         scope.cancel()
@@ -167,6 +170,13 @@ object PlayerState {
                 } else null
 
                 currentTrack = song
+                if (song?.id != lastBlockedAutoSkipSongId) {
+                    lastBlockedAutoSkipSongId = null
+                }
+                if (song != null && isSongBlocked(song.id)) {
+                    autoSkipBlockedSong(song.id)
+                    return@collectLatest
+                }
                 ListenTogetherState.listenTogetherManager.onPlayerStateChanged()
                 if (song != null) {
                     maybePrefetchRecommendationsForCurrentQueue(song)
@@ -832,6 +842,29 @@ object PlayerState {
 
     fun addToQueue(song: SongItem) = addToQueue(listOf(song))
 
+    fun setSongBlocked(
+        song: SongItem,
+        blocked: Boolean,
+    ) {
+        if (song.id.isBlank()) return
+
+        Settings.shared.setSongBlocked(song.id, blocked)
+
+        if (blocked) {
+            scope.launch(Dispatchers.IO) {
+                GlobalInnerTube.instance.dislikeVideo(YouTubeClient.WEB_REMIX, song.id)
+            }
+
+            if (currentTrack?.id == song.id) {
+                autoSkipBlockedSong(song.id)
+            }
+        }
+    }
+
+    fun blockSong(song: SongItem) = setSongBlocked(song, true)
+
+    fun unblockSong(song: SongItem) = setSongBlocked(song, false)
+
     fun startSleepTimer(
         minutes: Int,
         stopAfterCurrentSong: Boolean,
@@ -1045,6 +1078,18 @@ object PlayerState {
                 historyEntries = emptyList()
                 topSongs = emptyList()
             }
+        }
+    }
+    private fun isSongBlocked(songId: String): Boolean =
+        songId.isNotBlank() && Settings.shared.isSongBlocked(songId)
+
+    private fun autoSkipBlockedSong(songId: String) {
+        if (!isSongBlocked(songId)) return
+        if (lastBlockedAutoSkipSongId == songId) return
+        lastBlockedAutoSkipSongId = songId
+
+        scope.launch {
+            skipNext(fromEOF = true)
         }
     }
 }

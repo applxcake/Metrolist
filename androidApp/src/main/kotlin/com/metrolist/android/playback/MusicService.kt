@@ -103,6 +103,7 @@ class MusicService :
     private var isPopulatingInitialQueue = false
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
+    private var lastBlockedAutoSkipSongId: String? = null
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
@@ -450,6 +451,10 @@ class MusicService :
         song: SongItem,
         resource: PlaybackResource,
     ) {
+        if (isSongBlocked(song.id)) {
+            Timber.tag(TAG).d("playSong ignored blocked songId=%s", song.id)
+            return
+        }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
         Timber.tag(TAG).d(
@@ -470,6 +475,10 @@ class MusicService :
         song: SongItem,
         url: String,
     ) {
+        if (isSongBlocked(song.id)) {
+            Timber.tag(TAG).d("playSong ignored blocked songId=%s", song.id)
+            return
+        }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
             Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
@@ -572,6 +581,22 @@ class MusicService :
         }
     }
 
+    fun blockSong(songId: String) {
+        if (songId.isBlank()) return
+
+        Settings.shared.setSongBlocked(songId, true)
+        recommendationPool = recommendationPool.filterNot { it.id == songId }
+        queuedSongIds.remove(songId)
+
+        serviceScope.launch(Dispatchers.IO) {
+            GlobalYouTubeRepository.instance.dislikeVideo(songId)
+        }
+
+        if (player.currentSong.value?.id == songId) {
+            autoSkipBlockedCurrentSong(songId)
+        }
+    }
+
     private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult = fetchPlaybackResource(song.id, song.toContentHints())
 
     private suspend fun resolveQueueSeed(
@@ -589,6 +614,10 @@ class MusicService :
 
         for (index in probeOrder) {
             val song = songs[index]
+            if (isSongBlocked(song.id)) {
+                Timber.tag(TAG).d("playQueue seed skip songId=%s reason=blocked", song.id)
+                continue
+            }
             val result = fetchPlaybackResource(song)
             val resource = result.resource
             if (resource != null) {
@@ -630,6 +659,10 @@ class MusicService :
             if (sessionId != queueSessionId) return
             val index = (seedOriginalIndex + offset) % songs.size
             val song = songs[index]
+            if (isSongBlocked(song.id)) {
+                Timber.tag(TAG).d("playQueue append skip songId=%s reason=blocked", song.id)
+                continue
+            }
             val result = fetchPlaybackResource(song)
             val resource = result.resource
             if (resource != null) {
@@ -671,6 +704,11 @@ class MusicService :
 
         serviceScope.launch {
             player.currentSong.collect { song ->
+                if (song == null) {
+                    lastBlockedAutoSkipSongId = null
+                } else {
+                    autoSkipBlockedCurrentSong(song.id)
+                }
                 scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
             }
         }
@@ -824,6 +862,7 @@ class MusicService :
                     radioSongs
                         .asSequence()
                         .filter { it.id.isNotBlank() }
+                        .filterNot { isSongBlocked(it.id) }
                         .filterNot { queuedSongIds.contains(it.id) }
                         .distinctBy { it.id }
                         .toList()
@@ -881,7 +920,7 @@ class MusicService :
             val candidate = recommendationPool[recommendationCursor]
             recommendationCursor += 1
 
-            if (candidate.id.isBlank() || queuedSongIds.contains(candidate.id)) continue
+            if (candidate.id.isBlank() || queuedSongIds.contains(candidate.id) || isSongBlocked(candidate.id)) continue
             result += candidate
         }
         return result
@@ -906,6 +945,7 @@ class MusicService :
             radioSongs
                 .asSequence()
                 .filter { it.id.isNotBlank() }
+                .filterNot { isSongBlocked(it.id) }
                 .filterNot { queuedSongIds.contains(it.id) }
                 .distinctBy { it.id }
                 .toList()
@@ -973,6 +1013,41 @@ class MusicService :
 
     private fun isSimilarContentEnabled(): Boolean {
         return Settings.shared.similarContent
+    }
+
+    private fun isSongBlocked(songId: String?): Boolean {
+        if (songId.isNullOrBlank()) return false
+        return Settings.shared.isSongBlocked(songId)
+    }
+
+    private fun autoSkipBlockedCurrentSong(songId: String) {
+        if (!isSongBlocked(songId)) {
+            if (lastBlockedAutoSkipSongId == songId) {
+                lastBlockedAutoSkipSongId = null
+            }
+            return
+        }
+        if (lastBlockedAutoSkipSongId == songId) return
+        lastBlockedAutoSkipSongId = songId
+
+        val exoPlayer = player.exoPlayerInstance ?: return
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        if (currentIndex !in 0 until exoPlayer.mediaItemCount) return
+
+        Timber.tag(TAG).d("auto-skipping blocked songId=%s", songId)
+        player.removeQueueItem(currentIndex)
+
+        val remaining = player.mediaItemCount
+        if (remaining <= 0) {
+            player.pause()
+            return
+        }
+
+        val nextIndex = currentIndex.coerceAtMost(remaining - 1)
+        player.skipToQueueItem(nextIndex)
+        if (!player.isPlaying.value) {
+            player.resume()
+        }
     }
 
     private fun buildStreamMediaItem(
