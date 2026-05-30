@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import com.metrolist.shared.utils.PlatformUtils
+import com.metrolist.shared.utils.currentTimeMillis
 
 class HistoryViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
@@ -23,7 +23,7 @@ class HistoryViewModel(
     }
 
     private fun generateMockHistory() {
-        val now = PlatformUtils.currentTimeMillis()
+        val now = currentTimeMillis()
         mockHistory.addAll(listOf(
             HistoryItem("1", "Shape of You", "Ed Sheeran", now - 1000 * 60 * 15, 3),
             HistoryItem("2", "Blinding Lights", "The Weeknd", now - 1000 * 60 * 60 * 2, 1),
@@ -36,7 +36,7 @@ class HistoryViewModel(
     private fun loadHistory() {
         scope.launch {
             val allHistory = mockHistory.sortedByDescending { it.playedAt }
-            val now = PlatformUtils.currentTimeMillis()
+            val now = currentTimeMillis()
             val dayMillis = 24 * 60 * 60 * 1000L
             
             // Simplified grouping for common code

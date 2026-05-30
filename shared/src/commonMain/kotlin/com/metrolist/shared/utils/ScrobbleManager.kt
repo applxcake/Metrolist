@@ -11,7 +11,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -19,139 +18,172 @@ import kotlin.math.min
 
 class ScrobbleManager(
     private val scope: CoroutineScope,
-    var minSongDuration: Int = 30,
-    var scrobbleDelayPercent: Float = 0.5f,
-    var scrobbleDelaySeconds: Int = 180,
 ) {
+    var minSongDuration: Int by Settings.shared::lastFmMinDuration
+    var scrobbleDelayPercent: Float by Settings.shared::lastFmDelayPercent
+    var scrobbleDelaySeconds: Int by Settings.shared::lastFmMaxDelay
     private var scrobbleJob: Job? = null
-    private var scrobbleRemainingMillis: Long = 0L
-    private var scrobbleTimerStartedAt: Long = 0L
-    private var songStartedAt: Long = 0L
-    private var songStarted = false
+    private var totalPlayedMs: Long = 0L
+    private var lastUpdateMs: Long = 0L
+    private var currentSong: SongItem? = null
+    private var isScrobbled = false
+    private var songStartedAtTimestamp: Long = 0L
+    
     var useNowPlaying = true
 
     fun onSongStart(song: SongItem?) {
         if (song == null) return
-        songStartedAt = currentTimeMillis() / 1000
-        songStarted = true
-        startScrobbleTimer(song)
+        if (currentSong?.id == song.id) return
+        
+        onSongStop()
+        
+        currentSong = song
+        totalPlayedMs = 0L
+        lastUpdateMs = getCurrentTimeMillis()
+        isScrobbled = false
+        songStartedAtTimestamp = getCurrentTimeMillis() / 1000
+        
         if (useNowPlaying && Settings.shared.lastFmEnabled && LastFM.sessionKey != null) {
             updateNowPlaying(song)
         }
+        
+        startTicker()
     }
 
     fun onSongResume(song: SongItem) {
-        resumeScrobbleTimer(song)
+        if (currentSong?.id != song.id) {
+            onSongStart(song)
+            return
+        }
+        lastUpdateMs = getCurrentTimeMillis()
+        startTicker()
     }
 
     fun onSongPause() {
-        pauseScrobbleTimer()
+        updatePlayedTime()
+        scrobbleJob?.cancel()
     }
 
     fun onSongStop() {
-        stopScrobbleTimer()
-        songStarted = false
-    }
-
-    private fun startScrobbleTimer(song: SongItem) {
-        scrobbleJob?.cancel()
-        val duration = song.duration ?: 0L
-
-        if (duration <= minSongDuration) return
-
-        val threshold = duration * 1000L * scrobbleDelayPercent
-        scrobbleRemainingMillis = min(threshold.toLong(), scrobbleDelaySeconds * 1000L)
-
-        if (scrobbleRemainingMillis <= 0) {
-            scrobbleSong(song)
-            return
-        }
-        scrobbleTimerStartedAt = currentTimeMillis()
-        scrobbleJob =
-            scope.launch {
-                delay(scrobbleRemainingMillis)
-                scrobbleSong(song)
-                scrobbleJob = null
-            }
-    }
-
-    private fun pauseScrobbleTimer() {
-        scrobbleJob?.cancel()
-        if (scrobbleTimerStartedAt != 0L) {
-            val elapsed = currentTimeMillis() - scrobbleTimerStartedAt
-            scrobbleRemainingMillis -= elapsed
-            if (scrobbleRemainingMillis < 0) scrobbleRemainingMillis = 0
-            scrobbleTimerStartedAt = 0L
-        }
-    }
-
-    private fun resumeScrobbleTimer(song: SongItem) {
-        if (scrobbleRemainingMillis <= 0) return
-        scrobbleJob?.cancel()
-        scrobbleTimerStartedAt = currentTimeMillis()
-        scrobbleJob =
-            scope.launch {
-                delay(scrobbleRemainingMillis)
-                scrobbleSong(song)
-                scrobbleJob = null
-            }
-    }
-
-    private fun stopScrobbleTimer() {
+        updatePlayedTime()
+        checkScrobble()
         scrobbleJob?.cancel()
         scrobbleJob = null
-        scrobbleRemainingMillis = 0
+        currentSong = null
+        lastUpdateMs = 0L
+    }
+
+    private fun startTicker() {
+        scrobbleJob?.cancel()
+        scrobbleJob = scope.launch {
+            while (true) {
+                delay(1000)
+                updatePlayedTime()
+                checkScrobble()
+                if (isScrobbled) break
+            }
+        }
+    }
+
+    private fun updatePlayedTime() {
+        if (lastUpdateMs == 0L) return
+        val now = getCurrentTimeMillis()
+        totalPlayedMs += (now - lastUpdateMs).coerceAtLeast(0L)
+        lastUpdateMs = now
+    }
+
+    private fun checkScrobble() {
+        val song = currentSong ?: return
+        if (isScrobbled) return
+        
+        val duration = song.duration ?: 0L
+        if (duration < minSongDuration) return
+
+        val thresholdMs = min(
+            (duration * 1000 * scrobbleDelayPercent).toLong(),
+            scrobbleDelaySeconds * 1000L
+        )
+
+        if (totalPlayedMs >= thresholdMs) {
+            scrobbleSong(song)
+        }
     }
 
     private fun scrobbleSong(song: SongItem) {
-        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null) return
+        if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null || isScrobbled) return
+        isScrobbled = true
+        
+        val artist = song.artists.joinToString { it.name }
+        val track = song.title
+        val album = song.album?.name
+        // YouTube Music SongItem's AlbumTiny doesn't have an artists list.
+        // We use the first artist of the track as a proxy for album artist.
+        val albumArtist = song.artists.firstOrNull()?.name
+        val duration = song.duration
+        val timestamp = songStartedAtTimestamp
 
         scope.launch(Dispatchers.IO) {
-            LastFM.scrobble(
-                httpClient = GlobalInnerTube.client,
-                artist = song.artists.joinToString { it.name },
-                track = song.title,
-                timestamp = songStartedAt,
-                album = song.album?.name ?: song.title,
-            )
+            try {
+                LastFM.scrobble(
+                    httpClient = GlobalInnerTube.client,
+                    artist = artist,
+                    track = track,
+                    timestamp = timestamp,
+                    album = album,
+                    albumArtist = albumArtist,
+                    duration = duration,
+                )
+                println("[ScrobbleManager] Scrobbled: ${song.title}")
+            } catch (e: Exception) {
+                println("[ScrobbleManager] Failed to scrobble: ${e.message}. Queuing for retry.")
+                // In a real project, we'd have a common interface for persistence.
+                // For now, let's try to find if we can use a platform-specific injector or just a global callback.
+                onScrobbleFailed(track, artist, album, albumArtist, duration, timestamp)
+            }
         }
     }
+
+    // Callback to be implemented by platforms to handle persistence
+    var onScrobbleFailed: (String, String, String?, String?, Long?, Long) -> Unit = { _, _, _, _, _, _ -> }
 
     private fun updateNowPlaying(song: SongItem) {
         if (!Settings.shared.lastFmEnabled || LastFM.sessionKey == null) return
-
+        
         scope.launch(Dispatchers.IO) {
-            LastFM.updateNowPlaying(
-                httpClient = GlobalInnerTube.client,
-                artist = song.artists.joinToString { it.name },
-                track = song.title,
-                album = song.album?.name ?: song.title,
-            )
+            try {
+                LastFM.updateNowPlaying(
+                    httpClient = GlobalInnerTube.client,
+                    artist = song.artists.joinToString { it.name },
+                    track = song.title,
+                    album = song.album?.name,
+                    albumArtist = song.artists.firstOrNull()?.name,
+                    duration = song.duration,
+                )
+                println("[ScrobbleManager] Updated Now Playing: ${song.title}")
+            } catch (e: Exception) {
+                println("[ScrobbleManager] Failed to update now playing: ${e.message}")
+            }
         }
     }
 
-    fun onPlayerStateChanged(
-        isPlaying: Boolean,
-        song: SongItem?,
-    ) {
+    fun onPlayerStateChanged(isPlaying: Boolean, song: SongItem?) {
         if (song == null) {
             onSongStop()
             return
         }
+        
         if (isPlaying) {
-            if (!songStarted) {
+            if (currentSong?.id != song.id) {
                 onSongStart(song)
             } else {
                 onSongResume(song)
             }
         } else {
-            onSongPause()
+            if (currentSong?.id == song.id) {
+                onSongPause()
+            } else {
+                onSongStop()
+            }
         }
-    }
-
-    private fun currentTimeMillis(): Long {
-        // This should probably be in PlatformUtils.kt but for now let's define it here
-        // or use Clock from kotlinx-datetime if available
-        return com.metrolist.shared.utils.PlatformUtils.currentTimeMillis()
     }
 }

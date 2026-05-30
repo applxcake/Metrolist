@@ -4,8 +4,8 @@
  */
 
 package com.metrolist.desktop.state
-import com.metrolist.shared.settings.Settings
 
+import com.metrolist.shared.settings.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +15,7 @@ import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.desktop.utils.HistoryStat
-import com.metrolist.desktop.utils.ScrobbleManager
+import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -24,6 +24,11 @@ import com.metrolist.shared.playback.MusicQueue
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.metrolist.desktop.state.ListenTogetherState
+import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,8 +42,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 
-    object PlayerState {
+object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
 
     fun release() {
@@ -75,9 +81,42 @@ import kotlinx.serialization.json.Json
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
     var showAddToPlaylistSong by mutableStateOf<SongItem?>(null)
 
-    internal val scrobbleManager = ScrobbleManager(scope)
+    internal val scrobbleManager = ScrobbleManager(scope).apply {
+        onScrobbleFailed = { track, artist, album, albumArtist, duration, timestamp ->
+            HistoryRepository.queueScrobble(track, artist, album, albumArtist, duration, timestamp)
+        }
+    }
 
     init {
+        // Retry queued scrobbles
+        scope.launch(Dispatchers.IO) {
+            delay(5000) // Wait a bit after startup
+            while (isActive) {
+                val queued = HistoryRepository.getQueuedScrobbles()
+                if (queued.isNotEmpty() && Settings.shared.lastFmEnabled && com.metrolist.shared.api.lastfm.LastFM.sessionKey != null) {
+                    println("[PlayerState] Attempting to retry ${queued.size} queued scrobbles")
+                    for (s in queued) {
+                        try {
+                            com.metrolist.shared.api.lastfm.LastFM.scrobble(
+                                httpClient = com.metrolist.shared.state.GlobalInnerTube.client,
+                                artist = s.artist,
+                                track = s.track,
+                                timestamp = s.timestamp,
+                                album = s.album,
+                                albumArtist = s.albumArtist,
+                                duration = s.duration,
+                            )
+                            HistoryRepository.deleteQueuedScrobble(s.id)
+                            delay(1000) // Don't spam API
+                        } catch (e: Exception) {
+                            println("[PlayerState] Failed to retry scrobble: ${e.message}")
+                            break // Stop retrying for now if it fails again
+                        }
+                    }
+                }
+                delay(300_000) // Check every 5 minutes
+            }
+        }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
 
@@ -319,12 +358,12 @@ import kotlinx.serialization.json.Json
     }
     private fun loadLikedSongs(): List<SongItem> {
         /* TODO: use room for this */
-        /* val jsonString = Settings.shared.settings.getStringOrNull("LIKED_SONGS_JSON") ?: "[]"
+        val jsonString = Settings.shared.likedSongsJson
         return try {
             Json.decodeFromString<List<SongItem>>(jsonString)
         } catch (_: Exception) {
             val oldIds: List<String> =
-                (Settings.shared.settings.getStringOrNull("LIKED_SONG_IDS") ?: "")
+                Settings.shared.likedSongIds
                     .split(",")
                     .filter { it.isNotBlank() }
             oldIds.map { id: String ->
@@ -337,19 +376,18 @@ import kotlinx.serialization.json.Json
                     album = null,
                 )
             }
-        } */
-        return emptyList()
+        }
     }
 
     fun saveLikedSongs() {
         /* TODO: use room for this */
-        /* try {
+        try {
             val jsonString = Json.encodeToString(likedSongs)
-            Settings.shared.settings.putString("LIKED_SONGS_JSON", jsonString)
+            Settings.shared.likedSongsJson = jsonString
         } catch (_: Exception) {
             val ids = likedSongs.map { it.id }.joinToString(",")
-            Settings.shared.settings.putString("LIKED_SONG_IDS", ids)
-        } */
+            Settings.shared.likedSongIds = ids
+        }
     }
 
     fun isLiked(songId: String): Boolean = likedSongs.any { it.id == songId }

@@ -29,6 +29,7 @@ import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.ScrobbleManager
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -109,6 +110,8 @@ class MusicService :
     private val _queueTitle = MutableStateFlow<String?>(null)
     val queueTitle: StateFlow<String?> = _queueTitle.asStateFlow()
 
+    private lateinit var scrobbleManager: ScrobbleManager
+
     private data class PlaybackFetchResult(
         val resource: PlaybackResource? = null,
         val errorReason: String? = null,
@@ -138,6 +141,9 @@ class MusicService :
         Timber.tag(TAG).d("onCreate service init start")
         player = ExoMusicPlayer()
         player.initialize(this)
+
+        scrobbleManager = ScrobbleManager(serviceScope)
+
         player.onPlaybackStatsReady = { eventTime, playbackStats ->
             handlePlaybackStatsReady(eventTime, playbackStats)
         }
@@ -656,6 +662,18 @@ class MusicService :
 
         playbackListenerAttached = true
         var lastReadyMediaId: String? = null
+
+        serviceScope.launch {
+            player.isPlaying.collect { isPlaying ->
+                scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
+            }
+        }
+
+        serviceScope.launch {
+            player.currentSong.collect { song ->
+                scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
+            }
+        }
 
         exoPlayer.addListener(
             object : Player.Listener {

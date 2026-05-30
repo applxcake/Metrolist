@@ -196,6 +196,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
     var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
+    var likedSongsJson by preference("[]")
+    var likedSongIds by preference("")
 
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")

@@ -42,10 +42,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.components.AsyncImage
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.shared.ui.components.LoadingScreen
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -56,6 +66,9 @@ import java.time.format.DateTimeFormatter
 fun HistoryScreen(colorScheme: ColorScheme) {
     var entries by remember { mutableStateOf(PlayerState.historyEntries) }
     var isLoading by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+
+    var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
 
     LaunchedEffect(Unit) {
         val fresh = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(500) }
@@ -108,13 +121,45 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                         }
                         itemsIndexed(
                             sectionEntries,
-                            key = { _, e -> "${e.songId}_${e.playedAt}" },
+                            key = { _, e -> "${e.id}_${e.playedAt}" },
                         ) { _, entry ->
-                            HistoryEntryRow(entry, colorScheme)
+                            HistoryEntryRow(
+                                entry,
+                                colorScheme,
+                                onEdit = { editingEntry = entry },
+                                onDelete = {
+                                    scope.launch(Dispatchers.IO) {
+                                        HistoryRepository.deleteHistoryEntry(entry.id)
+                                        val fresh = HistoryRepository.getRecentHistory(500)
+                                        withContext(Dispatchers.Main) {
+                                            entries = fresh
+                                            PlayerState.refreshHistory()
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                 }
             }
+        }
+
+        editingEntry?.let { entry ->
+            EditHistoryDialog(
+                entry = entry,
+                onDismiss = { editingEntry = null },
+                onSave = { title, artists, album ->
+                    scope.launch(Dispatchers.IO) {
+                        HistoryRepository.updateHistoryEntry(entry.id, title, artists, album)
+                        val fresh = HistoryRepository.getRecentHistory(500)
+                        withContext(Dispatchers.Main) {
+                            entries = fresh
+                            PlayerState.refreshHistory()
+                            editingEntry = null
+                        }
+                    }
+                },
+            )
         }
     }
 }
@@ -123,6 +168,8 @@ fun HistoryScreen(colorScheme: ColorScheme) {
 private fun HistoryEntryRow(
     entry: HistoryEntry,
     colorScheme: ColorScheme,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     Row(
         modifier =
@@ -148,7 +195,7 @@ private fun HistoryEntryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                entry.artists,
+                "${entry.artists}${if (entry.album != null) " • ${entry.album}" else ""}",
                 style = MaterialTheme.typography.bodySmall,
                 color = colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -161,7 +208,62 @@ private fun HistoryEntryRow(
             style = MaterialTheme.typography.labelSmall,
             color = colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
         )
+        Spacer(Modifier.width(8.dp))
+        IconButton(onClick = onEdit) {
+            Icon(Icons.Outlined.Edit, "Edit", modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
+        }
     }
+}
+
+@Composable
+private fun EditHistoryDialog(
+    entry: HistoryEntry,
+    onDismiss: () -> Unit,
+    onSave: (String, String, String?) -> Unit,
+) {
+    var title by remember { mutableStateOf(entry.title) }
+    var artists by remember { mutableStateOf(entry.artists) }
+    var album by remember { mutableStateOf(entry.album ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Scrobble Metadata") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = artists,
+                    onValueChange = { artists = it },
+                    label = { Text("Artists") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text("Album") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(title, artists, album.takeIf { it.isNotBlank() }) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<HistoryEntry>> {

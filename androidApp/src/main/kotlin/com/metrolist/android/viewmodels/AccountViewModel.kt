@@ -7,7 +7,6 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.android.ui.screens.AccountUiState
 import com.metrolist.shared.viewmodels.AccountViewModel as SharedAccountViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +27,8 @@ class AccountViewModel : ViewModel() {
                     totalSongs = state.totalSongs,
                     totalPlaylists = state.totalPlaylists,
                     totalHours = state.totalHours,
+                    topArtists = state.topArtists,
+                    topSongs = state.topSongs,
                     isExporting = state.isExporting,
                     isClearing = state.isClearing
                 )
@@ -47,15 +48,13 @@ class AccountViewModel : ViewModel() {
         sharedViewModel.refreshStats()
     }
 
-    fun getAccountSummary(): String {
-        val state = _uiState.value
-        return buildString {
-            appendLine("Account Summary")
-            appendLine("===============")
-            appendLine("Songs Played: ${state.totalSongs}")
-            appendLine("Playlists: ${state.totalPlaylists}")
-            appendLine("Hours Listened: ${state.totalHours}")
-            appendLine("Generated on: ${java.util.Date()}")
-        }
-    }
+    data class AccountUiState(
+        val totalSongs: Int = 0,
+        val totalPlaylists: Int = 0,
+        val totalHours: Int = 0,
+        val topArtists: List<SharedAccountViewModel.ArtistStat> = emptyList(),
+        val topSongs: List<SharedAccountViewModel.SongStat> = emptyList(),
+        val isExporting: Boolean = false,
+        val isClearing: Boolean = false,
+    )
 }

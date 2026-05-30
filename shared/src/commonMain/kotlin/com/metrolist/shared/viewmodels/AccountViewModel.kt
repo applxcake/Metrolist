@@ -27,6 +27,20 @@ class AccountViewModel(
                     totalSongs = generateMockStat(50, 500),
                     totalPlaylists = generateMockStat(5, 25),
                     totalHours = generateMockStat(20, 200),
+                    topArtists = listOf(
+                        ArtistStat("Radiohead", 152),
+                        ArtistStat("Daft Punk", 124),
+                        ArtistStat("Tame Impala", 98),
+                        ArtistStat("Pink Floyd", 87),
+                        ArtistStat("Gorillaz", 76)
+                    ),
+                    topSongs = listOf(
+                        SongStat("Starboy", "The Weeknd", 45),
+                        SongStat("Instant Crush", "Daft Punk", 42),
+                        SongStat("The Less I Know The Better", "Tame Impala", 38),
+                        SongStat("Creep", "Radiohead", 35),
+                        SongStat("Feel Good Inc.", "Gorillaz", 32)
+                    )
                 )
             }
         }
@@ -67,7 +81,12 @@ class AccountViewModel(
         val totalSongs: Int = 0,
         val totalPlaylists: Int = 0,
         val totalHours: Int = 0,
+        val topArtists: List<ArtistStat> = emptyList(),
+        val topSongs: List<SongStat> = emptyList(),
         val isExporting: Boolean = false,
         val isClearing: Boolean = false,
     )
+
+    data class ArtistStat(val name: String, val playCount: Int)
+    data class SongStat(val title: String, val artist: String, val playCount: Int)
 }

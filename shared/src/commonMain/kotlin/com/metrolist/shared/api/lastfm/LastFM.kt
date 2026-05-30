@@ -105,6 +105,8 @@ object LastFM {
         artist: String,
         track: String,
         album: String? = null,
+        albumArtist: String? = null,
+        duration: Long? = null,
     ): Result<Unit> =
         runCatching {
             val sk = sessionKey ?: return Result.failure(Exception("No session key"))
@@ -117,6 +119,8 @@ object LastFM {
                     "sk" to sk,
                 )
             album?.let { params["album"] = it }
+            albumArtist?.let { params["albumArtist"] = it }
+            duration?.let { params["duration"] = it.toString() }
             val apiSig = generateSignature(params)
 
             httpClient.submitForm(
@@ -136,6 +140,8 @@ object LastFM {
         track: String,
         timestamp: Long,
         album: String? = null,
+        albumArtist: String? = null,
+        duration: Long? = null,
     ): Result<Unit> =
         runCatching {
             val sk = sessionKey ?: return Result.failure(Exception("No session key"))
@@ -144,11 +150,14 @@ object LastFM {
                     "method" to "track.scrobble",
                     "artist" to artist,
                     "track" to track,
-                    "timestamp" to (timestamp / 1000).toString(),
+                    "timestamp" to timestamp.toString(),
                     "api_key" to apiKey,
                     "sk" to sk,
+                    "chosenByUser" to "1",
                 )
             album?.let { params["album"] = it }
+            albumArtist?.let { params["albumArtist"] = it }
+            duration?.let { params["duration"] = it.toString() }
             val apiSig = generateSignature(params)
 
             httpClient.submitForm(
@@ -160,6 +169,55 @@ object LastFM {
                         append("format", "json")
                     },
             )
+        }
+
+    suspend fun love(
+        httpClient: HttpClient,
+        artist: String,
+        track: String,
+        love: Boolean = true,
+    ): Result<Unit> =
+        runCatching {
+            val sk = sessionKey ?: return Result.failure(Exception("No session key"))
+            val params =
+                mutableMapOf(
+                    "method" to if (love) "track.love" else "track.unlove",
+                    "artist" to artist,
+                    "track" to track,
+                    "api_key" to apiKey,
+                    "sk" to sk,
+                )
+            val apiSig = generateSignature(params)
+
+            httpClient.submitForm(
+                url = "https://ws.audioscrobbler.com/2.0/",
+                formParameters =
+                    Parameters.build {
+                        params.forEach { (k, v) -> append(k, v) }
+                        append("api_sig", apiSig)
+                        append("format", "json")
+                    },
+            )
+        }
+
+    suspend fun getRecentTracks(
+        httpClient: HttpClient,
+        user: String,
+        limit: Int = 50,
+    ): Result<JsonObject> =
+        runCatching {
+            val response =
+                httpClient.get("https://ws.audioscrobbler.com/2.0/") {
+                    parameter("method", "user.getRecentTracks")
+                    parameter("user", user)
+                    parameter("api_key", apiKey)
+                    parameter("limit", limit)
+                    parameter("format", "json")
+                    parameter("extended", 1)
+                }
+            val body = response.bodyAsText()
+            json.parseToJsonElement(body).jsonObject["recenttracks"]?.jsonObject
+                ?: throw Exception("No recent tracks found")
         }
 
     suspend fun getArtistInfo(
