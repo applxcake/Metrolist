@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Storage
@@ -36,9 +36,9 @@ fun AutoPlaylistThumbnail(
         when (iconIdentifier) {
             "auto_playlist_icon_liked" -> {
                 Triple(
-                    Icons.Filled.Favorite,
-                    Color.White,
-                    colorScheme.error,
+                    Icons.Outlined.FavoriteBorder,
+                    colorScheme.onSecondaryContainer,
+                    colorScheme.secondaryContainer,
                 )
             }
 

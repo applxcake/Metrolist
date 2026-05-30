@@ -95,6 +95,7 @@ object SongCacheManager {
 
     private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
     private const val PREF_CACHE_INDEX = "SONG_CACHE_INDEX_V1"
+    private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
 
     init {
         loadCacheIndex()
@@ -149,7 +150,7 @@ object SongCacheManager {
                 _cacheStatus.value = CacheStatus.DOWNLOADING
                 _cacheStatusMessage.value = "Downloading ${song.title}..."
 
-                val filePath = File(cacheDir, "${song.id}.audio").absolutePath
+                val basePath = File(cacheDir, song.id).absolutePath
 
                 val response =
                     client.get(streamUrl) {
@@ -161,8 +162,7 @@ object SongCacheManager {
                     _cacheStatusMessage.value = "Download failed: HTTP ${response.status.value}"
                     return@launch
                 }
-
-                val tempFile = File("$filePath.tmp")
+                val tempFile = File("$basePath.tmp")
                 var totalBytes = 0L
                 response.bodyAsChannel().toInputStream().use { input ->
                     tempFile.outputStream().use { output ->
@@ -182,20 +182,32 @@ object SongCacheManager {
                     return@launch
                 }
 
-                val finalFile = File(filePath)
+                val contentType = response.headers["Content-Type"]
+                val ext = when (contentType?.split(";")?.firstOrNull()?.trim()?.lowercase()) {
+                    "audio/webm" -> ".webm"
+                    "audio/mpeg", "audio/mp3" -> ".mp3"
+                    "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> ".m4a"
+                    "audio/ogg", "audio/opus" -> ".ogg"
+                    "audio/flac" -> ".flac"
+                    "video/mp4" -> ".mp4"
+                    else -> ".audio"
+                }
+
+                val finalFile = File("$basePath$ext")
                 tempFile.renameTo(finalFile)
 
                 var thumbnailPath: String? = null
                 if (!song.thumbnail.isNullOrEmpty()) {
                     try {
-                        val thumbFile = File(cacheDir, "${song.id}.thumb")
+                        val thumbBase = File(cacheDir, "${song.id}-thumb").absolutePath
+                        val thumbTemp = File("$thumbBase.tmp")
                         val thumbResponse =
                             client.get(song.thumbnail!!) {
                                 header("User-Agent", "Mozilla/5.0")
                             }
                         if (thumbResponse.status.isSuccess()) {
                             thumbResponse.bodyAsChannel().toInputStream().use { input ->
-                                thumbFile.outputStream().use { output ->
+                                thumbTemp.outputStream().use { output ->
                                     val buffer = ByteArray(8192)
                                     var bytesRead: Int
                                     while (input.read(buffer).also { bytesRead = it } != -1) {
@@ -203,10 +215,20 @@ object SongCacheManager {
                                     }
                                 }
                             }
-                            if (thumbFile.length() >= 256) {
+                            if (thumbTemp.length() >= 256) {
+                                val thumbContentType = thumbResponse.headers["Content-Type"]
+                                val thumbExt = when (thumbContentType?.split(";")?.firstOrNull()?.trim()?.lowercase()) {
+                                    "image/jpeg" -> ".jpg"
+                                    "image/png" -> ".png"
+                                    "image/webp" -> ".webp"
+                                    "image/avif" -> ".avif"
+                                    else -> ".jpg"
+                                }
+                                val thumbFile = File("$thumbBase$thumbExt")
+                                thumbTemp.renameTo(thumbFile)
                                 thumbnailPath = thumbFile.absolutePath
                             } else {
-                                thumbFile.delete()
+                                thumbTemp.delete()
                             }
                         }
                     } catch (_: Exception) {
@@ -218,7 +240,7 @@ object SongCacheManager {
                         songId = song.id,
                         title = song.title,
                         artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                        filePath = filePath,
+                        filePath = finalFile.absolutePath,
                         thumbnailPath = thumbnailPath,
                         fileSize = finalFile.length(),
                         cachedAt = System.currentTimeMillis(),
@@ -289,16 +311,47 @@ object SongCacheManager {
     }
 
     private fun getCacheIndex(): List<CachedSongEntry> {
-        val jsonStr = prefs.get(PREF_CACHE_INDEX, "[]")
+        val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
+        if (indexFile.exists()) {
+            return try {
+                val txt = indexFile.readText()
+                json.decodeFromString<List<CachedSongEntry>>(txt)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        // Fallback/migration from Preferences (older versions)
+        val prefJson = prefs.get(PREF_CACHE_INDEX, "")
+        if (prefJson.isBlank()) return emptyList()
         return try {
-            json.decodeFromString<List<CachedSongEntry>>(jsonStr)
+            val entries = json.decodeFromString<List<CachedSongEntry>>(prefJson)
+            try {
+                // attempt to migrate into file storage
+                val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
+                tmp.writeText(json.encodeToString(entries))
+                tmp.renameTo(indexFile)
+                try { prefs.remove(PREF_CACHE_INDEX) } catch (_: Exception) {}
+            } catch (_: Exception) {}
+            entries
         } catch (_: Exception) {
             emptyList()
         }
     }
 
     private fun saveCacheIndex(entries: List<CachedSongEntry>) {
-        prefs.put(PREF_CACHE_INDEX, json.encodeToString(entries))
+        try {
+            val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
+            val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
+            tmp.writeText(json.encodeToString(entries))
+            tmp.renameTo(indexFile)
+        } catch (e: Exception) {
+            // as a last resort, try saving to Preferences (may fail for large payloads)
+            try {
+                prefs.put(PREF_CACHE_INDEX, json.encodeToString(entries))
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun getCacheEntry(songId: String): CachedSongEntry? = getCacheIndex().find { it.songId == songId }

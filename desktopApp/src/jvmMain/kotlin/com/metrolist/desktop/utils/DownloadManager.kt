@@ -160,9 +160,62 @@ object DownloadManager {
 
     private fun getDownloadDirectory(): File = downloadBaseDir
 
-    private fun getAudioFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.audio").absolutePath
+    private fun getAudioBasePath(songId: String): String = File(getDownloadDirectory(), songId).absolutePath
 
-    private fun getThumbnailFilePath(songId: String): String = File(getDownloadDirectory(), "$songId.thumb").absolutePath
+    private fun getThumbnailBasePath(songId: String): String = File(getDownloadDirectory(), "$songId-thumb").absolutePath
+
+    private fun mimeToExtension(mime: String?, isImage: Boolean = false): String {
+        if (mime == null) return if (isImage) ".jpg" else ".audio"
+        val t = mime.split(";").firstOrNull()?.trim()?.lowercase() ?: return if (isImage) ".jpg" else ".audio"
+        return when (t) {
+            "audio/webm" -> ".webm"
+            "audio/mpeg", "audio/mp3" -> ".mp3"
+            "audio/mp4", "audio/x-m4a", "audio/aac", "audio/mp4a-latm" -> ".m4a"
+            "audio/ogg", "audio/opus" -> ".ogg"
+            "audio/flac" -> ".flac"
+            "video/mp4" -> ".mp4"
+            "image/jpeg" -> ".jpg"
+            "image/png" -> ".png"
+            "image/webp" -> ".webp"
+            "image/avif" -> ".avif"
+            else -> if (isImage) ".jpg" else ".audio"
+        }
+    }
+
+    private suspend fun downloadUrlToFinalPath(url: String, basePath: String, isImage: Boolean = false): String? =
+        withContext(Dispatchers.IO) {
+            try {
+                val response = client.get(url)
+                if (!response.status.isSuccess()) return@withContext null
+
+                val contentType = response.headers["Content-Type"]
+                val ext = mimeToExtension(contentType, isImage)
+                val finalPath = "$basePath$ext"
+                val file = File(finalPath)
+                val tempFile = File("$finalPath.tmp")
+
+                response.bodyAsChannel().toInputStream().use { input ->
+                    tempFile.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            output.write(buffer, 0, bytesRead)
+                        }
+                    }
+                }
+
+                if (!tempFile.exists() || tempFile.length() < 512) {
+                    tempFile.delete()
+                    return@withContext null
+                }
+
+                tempFile.renameTo(file)
+                return@withContext file.absolutePath
+            } catch (e: Exception) {
+                println("[DownloadManager] Exception during downloadUrlToFinalPath: ${e.message}")
+                return@withContext null
+            }
+        }
 
     fun isDownloaded(songId: String): Boolean = _downloadStates.value[songId] == DownloadState.DOWNLOADED
 
@@ -238,18 +291,14 @@ object DownloadManager {
                         updateProgress(song.id, 0f)
 
                         val audioUrl = getAudioStreamUrl(song.id)
-                        if (!downloadFile(audioUrl, getAudioFilePath(song.id))) {
-                            throw Exception("Failed to download audio")
-                        }
+                        val audioFinalPath = downloadUrlToFinalPath(audioUrl, getAudioBasePath(song.id), false)
+                            ?: throw Exception("Failed to download audio")
 
                         updateProgress(song.id, 0.7f)
 
                         var thumbnailPath: String? = null
                         if (!song.thumbnail.isNullOrEmpty()) {
-                            thumbnailPath = getThumbnailFilePath(song.id)
-                            if (!downloadFile(song.thumbnail!!, thumbnailPath)) {
-                                thumbnailPath = null
-                            }
+                            thumbnailPath = downloadUrlToFinalPath(song.thumbnail!!, getThumbnailBasePath(song.id), true)
                         }
 
                         updateProgress(song.id, 1f)
@@ -260,7 +309,7 @@ object DownloadManager {
                                 title = song.title,
                                 artist = song.artists.firstOrNull()?.name ?: "Unknown Artist",
                                 thumbnailUrl = song.thumbnail,
-                                audioFilePath = getAudioFilePath(song.id),
+                                audioFilePath = audioFinalPath,
                                 thumbnailFilePath = thumbnailPath,
                                 duration = song.duration,
                                 downloadDate = System.currentTimeMillis(),

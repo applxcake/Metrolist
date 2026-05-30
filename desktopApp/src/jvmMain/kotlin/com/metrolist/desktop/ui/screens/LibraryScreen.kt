@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -395,7 +396,7 @@ private fun LibraryMixContent(
                     }
                 } else {
                     items(filteredItems) { item ->
-                        YTGridItem(item, colorScheme, Modifier.width(160.dp)) {
+                        YTGridItem(item, colorScheme, Modifier.fillMaxWidth()) {
                             if (item is SongItem) PlayerState.playTrack(item)
                         }
                     }
@@ -462,7 +463,7 @@ private fun LibraryPlaylistsContent(
             }
 
             items(filteredPlaylists) { playlist ->
-                YTGridItem(playlist, colorScheme, Modifier.width(160.dp)) {
+                YTGridItem(playlist, colorScheme, Modifier.fillMaxWidth()) {
                     PlaylistAlbumState.fetchPlaylistData(playlist.id, playlist.thumbnail)
                 }
             }
@@ -506,7 +507,7 @@ private fun LibrarySongsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(filteredSongs) { song ->
-                YTGridItem(song, colorScheme, Modifier.width(160.dp)) { PlayerState.playTrack(song) }
+                YTGridItem(song, colorScheme, Modifier.fillMaxWidth()) { PlayerState.playTrack(song) }
             }
         }
     }
@@ -550,7 +551,7 @@ private fun LibraryArtistsContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(filteredArtists) { artist ->
-                YTGridItem(artist, colorScheme, Modifier.width(160.dp)) {
+                YTGridItem(artist, colorScheme, Modifier.fillMaxWidth()) {
                     ArtistState.fetchArtistData(artist.id)
                 }
             }
@@ -891,9 +892,10 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "liked",
                 title = "Liked Songs",
                 subtitle = "${PlayerState.likedSongs.size} songs",
-                icon = Icons.Filled.Favorite,
-                iconTint = { Color.White },
-                iconBackground = { colorScheme.error },
+                icon = Icons.Outlined.FavoriteBorder,
+                // Match Android: use secondary container color for all auto-playlist thumbnails
+                iconTint = { colorScheme.onSecondaryContainer },
+                iconBackground = { colorScheme.secondaryContainer },
                 route = "auto_playlist/liked",
             )
         } else {
@@ -918,8 +920,8 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 title = "My Top 50",
                 subtitle = "${PlayerState.topSongs.size} songs",
                 icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                iconTint = { colorScheme.onPrimaryContainer },
-                iconBackground = { colorScheme.primaryContainer },
+                iconTint = { colorScheme.onSecondaryContainer },
+                iconBackground = { colorScheme.secondaryContainer },
                 route = "top_playlist/50",
             )
         } else {
@@ -931,8 +933,8 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 title = "Uploaded",
                 subtitle = "Your uploaded songs",
                 icon = Icons.Outlined.CloudUpload,
-                iconTint = { colorScheme.onTertiaryContainer },
-                iconBackground = { colorScheme.tertiaryContainer },
+                iconTint = { colorScheme.onSecondaryContainer },
+                iconBackground = { colorScheme.secondaryContainer },
                 route = "auto_playlist/uploaded",
             )
         } else {
@@ -944,8 +946,8 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 title = "Cached",
                 subtitle = "Cached songs",
                 icon = Icons.Outlined.Storage,
-                iconTint = { colorScheme.onSurfaceVariant },
-                iconBackground = { colorScheme.surfaceVariant },
+                iconTint = { colorScheme.onSecondaryContainer },
+                iconBackground = { colorScheme.secondaryContainer },
                 route = "cache_playlist/cached",
             )
         } else {
