@@ -152,6 +152,7 @@ enum class SearchFilter(
     COMMUNITY_PLAYLIST("EgeKAQQoAEABagoQAxAEEAoQCRAF", "Community Playlists"),
     PODCAST("EgWKAQioAWoKEAkQChAFEAMQBA%3D%3D", "Podcasts"),
     EPISODE("EgWKAQisAWoKEAkQChAFEAMQBA%3D%3D", "Episodes"),
+    PROFILE("", "Profiles"),
 }
 
 @Serializable

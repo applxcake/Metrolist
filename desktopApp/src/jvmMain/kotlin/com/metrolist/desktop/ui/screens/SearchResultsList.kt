@@ -46,16 +46,17 @@ fun SearchResultsList(colorScheme: ColorScheme) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChipsRow(
-            chips =
-                listOf(
-                    null to "All",
-                    SearchFilter.SONG to "Songs",
-                    SearchFilter.VIDEO to "Videos",
-                    SearchFilter.ALBUM to "Albums",
-                    SearchFilter.ARTIST to "Artists",
-                    SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
-                    SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
-                ),
+            chips = listOf<Pair<SearchFilter?, String>>(
+                null to "All",
+                SearchFilter.SONG to "Songs",
+                SearchFilter.VIDEO to "Videos",
+                SearchFilter.ALBUM to "Albums",
+                SearchFilter.ARTIST to "Artists",
+                SearchFilter.FEATURED_PLAYLIST to "Featured Playlists",
+                SearchFilter.COMMUNITY_PLAYLIST to "Community Playlists",
+                SearchFilter.PODCAST to "Podcasts",
+                SearchFilter.PROFILE to "Profiles",
+            ),
             currentValue = selectedFilter,
             onValueUpdate = { SearchState.updateSearchFilter(it) },
         )
