@@ -298,7 +298,6 @@ private fun WindowScope.SidebarPriorityLayout(
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     hideSearch = true,
                 )
-                        )
                     }
 
                 // Content surface - no rounded corners on left when sidebar is visible
