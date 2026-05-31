@@ -143,38 +143,6 @@ internal class EjsChallengeSolver(
                           var k = keys[j];
                           var v = d[k];
                           plain[k] = v == null ? "" : String(v);
-var payload = JSON.parse($payloadLit);
-                  var r = jsc(payload);
-                  if (!r) return JSON.stringify({"type":"error","error":"jsc returned null"});
-                  if (r.type === "error")
-                    return JSON.stringify({"type":"error","error":String(r.error != null ? r.error : "")});
-                  if (r.type !== "result")
-                    return JSON.stringify({"type":"error","error":"unexpected jsc type: "+String(r.type)});
-                  var out = {"type":"result","responses":[]};
-                  if (typeof r.preprocessed_player === "string" && r.preprocessed_player.length > 0)
-                    out.preprocessed_player = r.preprocessed_player;
-                  var resps = r.responses;
-                  if (!resps) return JSON.stringify(out);
-                  for (var i = 0; i < resps.length; i++) {
-                    var resp = resps[i];
-                    if (!resp) {
-                      out.responses.push({"type":"error","error":"null response"});
-                      continue;
-                    }
-                    if (resp.type === "error") {
-                      out.responses.push({
-                        "type":"error",
-                        "error":String(resp.error != null ? resp.error : "")
-                      });
-                    } else if (resp.type === "result") {
-                      var d = resp.data;
-                      var plain = {};
-                      if (d && typeof d === "object") {
-                        var keys = Object.keys(d);
-                        for (var j = 0; j < keys.length; j++) {
-                          var k = keys[j];
-                          var v = d[k];
-                          plain[k] = v == null ? "" : String(v);
                         }
                       }
                       out.responses.push({"type":"result","data":plain});
@@ -182,7 +150,6 @@ var payload = JSON.parse($payloadLit);
                       out.responses.push({"type":"error","error":"unknown response type"});
                     }
                   }
-                  return JSON.stringify(out);
                   return JSON.stringify(out);
                 })()
                 """.trimIndent()
