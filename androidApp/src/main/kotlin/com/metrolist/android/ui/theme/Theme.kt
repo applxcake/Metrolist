@@ -44,7 +44,7 @@ fun MetrolistTheme(
     val context = LocalContext.current
 
     // Determine if system dynamic colors should be used (Android S+ and dynamicColor enabled)
-    val useSystemDynamicColor = !dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val useSystemDynamicColor = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     // Select the appropriate color scheme generation method
     val baseColorScheme =

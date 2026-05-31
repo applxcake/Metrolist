@@ -48,6 +48,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.SliderStyle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
@@ -103,6 +107,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -123,12 +128,6 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import org.koin.compose.viewmodel.koinViewModel
-
-enum class PlayerBackgroundStyle {
-    DEFAULT,
-    GRADIENT,
-    BLUR,
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -164,30 +163,23 @@ fun PlayerScreen(
     }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
-    // TODO: do not hardcode this
-    val playerBackground = PlayerBackgroundStyle.DEFAULT
+    val playerBackground = Settings.shared.playerBackgroundStyle
 
     val textBackgroundColor by animateColorAsState(
         targetValue =
             when (playerBackground) {
-                PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onBackground
-                PlayerBackgroundStyle.BLUR -> Color.White
-                PlayerBackgroundStyle.GRADIENT -> Color.White
+                PlayerBackgroundStyle.BLURRED_ARTWORK -> Color.White
+                else -> MaterialTheme.colorScheme.onSurface
             },
         label = "TextBackgroundColor",
     )
 
-    val (textButtonColor, iconButtonColor) =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> Pair(Color.White, Color.Black)
-            PlayerBackgroundStyle.DEFAULT -> Pair(Color.White, Color.Black)
-        }
-
-    val (sideButtonContainerColor, sideButtonContentColor) =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> Pair(Color.White.copy(alpha = 0.2f), Color.White)
-            PlayerBackgroundStyle.DEFAULT -> Pair(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        }
+    val sideButtonContainerColor = if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val sideButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     LaunchedEffect(progress, isDraggingSlider) {
         if (!isDraggingSlider) sliderValue = progress
@@ -214,8 +206,7 @@ fun PlayerScreen(
 
     val backgroundColor =
         when (playerBackground) {
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
-            PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surface
+            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
         }
 
     val gradientColorStops =
@@ -269,6 +260,24 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
+            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
+                AsyncImage(
+                    model = currentSong.thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundAlpha * 0.6f)
+                        .graphicsLayer {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                renderEffect = android.graphics.RenderEffect
+                                    .createBlurEffect(100f, 100f, android.graphics.Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                            }
+                        },
+                    contentScale = ContentScale.Crop
+                )
+            }
+
             if (gradientColorStops.isNotEmpty()) {
                 AnimatedContent(
                     targetState = gradientColorStops,
@@ -294,71 +303,77 @@ fun PlayerScreen(
                         .padding(horizontal = 24.dp)
                         .padding(top = 16.dp),
             ) {
-                // Now Playing header
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(R.string.now_playing),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = textBackgroundColor.copy(alpha = 0.8f),
+                AnimatedContent(
+                    targetState = uiState.isLyricsVisible,
+                    transitionSpec = {
+                        fadeIn(animationSpec = tween(400, delayMillis = 90))
+                            .togetherWith(fadeOut(animationSpec = tween(400)))
+                    },
+                    label = "lyricsToggle",
+                    modifier = Modifier.weight(1f)
+                ) { showLyrics ->
+                    if (showLyrics) {
+                        LyricsView(
+                            lyrics = uiState.lyrics,
+                            provider = uiState.lyricsProvider,
+                            currentPosition = (progress * duration).toLong(),
+                            onSeek = viewModel::seekToPosition,
+                            isLoading = uiState.isLyricsLoading,
                         )
-                        val subtitleText = currentSong?.album
-                            ?: uiState.queueTitle
-                            ?: currentSong?.artists?.joinToString(", ") { it.name }
-                        if (subtitleText != null) {
-                            Text(
-                                text = subtitleText,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = textBackgroundColor.copy(alpha = 0.6f),
-                                maxLines = 1,
-                                modifier = Modifier.basicMarquee(),
-                            )
-                        }
-                    }
-                }
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Now Playing header
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = stringResource(R.string.now_playing),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = textBackgroundColor.copy(alpha = 0.8f),
+                                    )
+                                    val subtitleText = currentSong?.album
+                                        ?: uiState.queueTitle
+                                        ?: currentSong?.artists?.joinToString(", ") { it.name }
+                                    if (subtitleText != null) {
+                                        Text(
+                                            text = subtitleText,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = textBackgroundColor.copy(alpha = 0.6f),
+                                            maxLines = 1,
+                                            modifier = Modifier.basicMarquee(),
+                                        )
+                                    }
+                                }
+                            }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AnimatedContent(
-                        targetState = uiState.isLyricsVisible,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "lyricsToggle",
-                    ) { showLyrics ->
-                        if (showLyrics) {
-                            LyricsView(
-                                lyrics = uiState.lyrics,
-                                provider = uiState.lyricsProvider,
-                                currentPosition = (progress * duration).toLong(),
-                                onSeek = viewModel::seekToPosition,
-                                isLoading = uiState.isLyricsLoading,
-                            )
-                        } else {
-                            if (currentSong?.thumbnail != null) {
-                                AsyncImage(
-                                    model = currentSong.thumbnail,
-                                    contentDescription = "Album Art",
-                                    modifier =
-                                        Modifier
-                                            .size(364.dp)
-                                            .clip(RoundedCornerShape(28.dp))
-                                            .graphicsLayer {
-                                                val scale = lerp(0.8f, 1f, bottomSheetState.progress)
-                                                scaleX = scale
-                                                scaleY = scale
-                                            },
-                                    contentScale = ContentScale.Crop,
-                                )
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (currentSong?.thumbnail != null) {
+                                    AsyncImage(
+                                        model = currentSong.thumbnail,
+                                        contentDescription = "Album Art",
+                                        modifier =
+                                            Modifier
+                                                .size(364.dp)
+                                                .clip(RoundedCornerShape(28.dp))
+                                                .graphicsLayer {
+                                                    val scale = lerp(0.8f, 1f, bottomSheetState.progress)
+                                                    scaleX = scale
+                                                    scaleY = scale
+                                                },
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
                             }
                         }
                     }
@@ -526,24 +541,95 @@ fun PlayerScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { newValue ->
-                        if (!isDraggingSlider) isDraggingSlider = true
-                        sliderValue = newValue
-                    },
-                    onValueChangeFinished = {
-                        viewModel.seekTo(sliderValue)
-                        isDraggingSlider = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
-                        ),
+                val sliderStyle = Settings.shared.sliderStyle
+                val isBlurredBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK
+                val sliderColors = SliderDefaults.colors(
+                    thumbColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
+                    activeTrackColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = if (isBlurredBackground) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.secondaryContainer,
                 )
+
+                when (sliderStyle) {
+                    SliderStyle.WAVY -> {
+                        WavySlider(
+                            value = sliderValue,
+                            onValueChange = { newValue ->
+                                if (!isDraggingSlider) isDraggingSlider = true
+                                sliderValue = newValue
+                            },
+                            onValueChangeFinished = {
+                                viewModel.seekTo(sliderValue)
+                                isDraggingSlider = false
+                            },
+                            isPlaying = isPlaying,
+                            colors = sliderColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    SliderStyle.SQUIGGLY -> {
+                        SquigglySlider(
+                            value = sliderValue,
+                            onValueChange = { newValue ->
+                                if (!isDraggingSlider) isDraggingSlider = true
+                                sliderValue = newValue
+                            },
+                            onValueChangeFinished = {
+                                viewModel.seekTo(sliderValue)
+                                isDraggingSlider = false
+                            },
+                            isPlaying = isPlaying,
+                            colors = sliderColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    SliderStyle.SLIM -> {
+                        Slider(
+                            value = sliderValue,
+                            onValueChange = { newValue ->
+                                if (!isDraggingSlider) isDraggingSlider = true
+                                sliderValue = newValue
+                            },
+                            onValueChangeFinished = {
+                                viewModel.seekTo(sliderValue)
+                                isDraggingSlider = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = sliderColors,
+                            track = { sliderState ->
+                                SliderDefaults.Track(
+                                    sliderState = sliderState,
+                                    modifier = Modifier.height(4.dp),
+                                    colors = sliderColors,
+                                    drawStopIndicator = null,
+                                    thumbTrackGapSize = 0.dp,
+                                )
+                            },
+                            thumb = {
+                                if (isDraggingSlider) {
+                                    SliderDefaults.Thumb(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        colors = sliderColors,
+                                    )
+                                }
+                            }
+                        )
+                    }
+                    else -> {
+                        Slider(
+                            value = sliderValue,
+                            onValueChange = { newValue ->
+                                if (!isDraggingSlider) isDraggingSlider = true
+                                sliderValue = newValue
+                            },
+                            onValueChangeFinished = {
+                                viewModel.seekTo(sliderValue)
+                                isDraggingSlider = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = sliderColors,
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -578,6 +664,7 @@ fun PlayerScreen(
                             showLabels = true,
                             sideButtonContainerColor = sideButtonContainerColor,
                             sideButtonContentColor = sideButtonContentColor,
+                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                             modifier = Modifier.fillMaxWidth(),
                         )
 

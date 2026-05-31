@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.component.ChipsRow
+import com.metrolist.android.viewmodels.HistoryItem
 import com.metrolist.android.viewmodels.HistoryViewModel
 import org.koin.androidx.compose.koinViewModel
 import java.text.SimpleDateFormat
@@ -208,7 +209,7 @@ fun HistoryScreen(
                     items(filteredHistory) { historyItem ->
                         HistoryListItem(
                             historyItem = historyItem,
-                            onPlayClick = { viewModel.playFromHistory(historyItem) },
+                            onPlayClick = { },
                         )
                     }
                 }
@@ -360,24 +361,4 @@ private fun formatRelativeTime(timestamp: Long): String {
     }
 }
 
-// Data classes for History functionality
-data class HistoryItem(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val playedAt: Long,
-    val playCount: Int = 1,
-    val duration: Long = 0,
-)
 
-// This would typically be injected from a repository/database
-class HistoryUiState(
-    val history: List<HistoryItem> = emptyList(),
-    val todayHistory: List<HistoryItem> = emptyList(),
-    val yesterdayHistory: List<HistoryItem> = emptyList(),
-    val thisWeekHistory: List<HistoryItem> = emptyList(),
-    val thisMonthHistory: List<HistoryItem> = emptyList(),
-    val totalPlays: Int = 0,
-    val todayPlays: Int = 0,
-    val weekPlays: Int = 0,
-)

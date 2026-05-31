@@ -52,28 +52,38 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
+import com.metrolist.android.ui.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
-import com.metrolist.android.ui.screens.AccountScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
+import com.metrolist.android.ui.screens.settings.AboutScreen
+import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
 import com.metrolist.android.ui.screens.settings.AppearanceSettingsScreen
+import com.metrolist.android.ui.screens.settings.PlayerStyleScreen
+import com.metrolist.android.ui.screens.settings.StyleScreen
+import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
+import com.metrolist.android.ui.screens.settings.ContentFiltersScreen
 import com.metrolist.android.ui.screens.settings.DiscordSettingsScreen
+import com.metrolist.android.ui.screens.settings.LastFmSettingsScreen
+import com.metrolist.android.ui.screens.settings.ListenTogetherScreen
 import com.metrolist.android.ui.screens.settings.LyricsAiTranslationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsRomanizationSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSourcePreferencesScreen
 import com.metrolist.android.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.android.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
+import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.state.GlobalYouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -82,13 +92,19 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MetrolistApp() {
-    val darkTheme = isSystemInDarkTheme()
-    val dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
 
+    val themeMode = Settings.shared.themeMode
     val pureBlack = Settings.shared.pureBlack
     val dynamicThemeEnabled = Settings.shared.dynamicTheme
+
+    val darkTheme = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK, ThemeMode.PURE_BLACK -> true
+        ThemeMode.AUTO -> isSystemInDarkTheme()
+    }
 
     LaunchedEffect(Unit) {
         authManager.restoreSession()
@@ -103,23 +119,23 @@ fun MetrolistApp() {
 
     GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
 
-    var hasExtractedThemeColor by remember { mutableStateOf(false) }
-
     val playbackViewModel: PlaybackViewModel = koinViewModel()
     val extractedSeedColor by playbackViewModel.seedColor.collectAsState()
 
-    val seedColor by animateColorAsState(
-        targetValue = if (dynamicThemeEnabled) extractedSeedColor else DefaultThemeColor,
+    val animatedSeedColor by animateColorAsState(
+        targetValue = extractedSeedColor,
         animationSpec = tween(600),
         label = "seedColor",
     )
 
-    val useSystemDynamicColor = dynamicColor && !dynamicThemeEnabled
+    // dynamicTheme ON → use Android Material You system dynamic colors
+    // dynamicTheme OFF → use purple default, shift with album art
+    val useSystemDynamicColor = hasDynamicColorSdk && dynamicThemeEnabled
 
     MetrolistTheme(
         darkTheme = darkTheme,
-        dynamicColor = !hasExtractedThemeColor && useSystemDynamicColor,
-        themeColor = seedColor,
+        dynamicColor = useSystemDynamicColor,
+        themeColor = animatedSeedColor,
         pureBlack = pureBlack,
     ) {
         val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library) }
@@ -145,12 +161,12 @@ fun MetrolistApp() {
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val miniPlayerBottomOffset =
             navigationBarBottomPadding +
-                if (showBottomBar) {
-                    NavigationBarHeight
-                } else {
-                    0.dp
-                } +
-                MiniPlayerBottomSpacing
+                    if (showBottomBar) {
+                        NavigationBarHeight
+                    } else {
+                        0.dp
+                    } +
+                    MiniPlayerBottomSpacing
         val miniPlayerCollapsedBound =
             if (!hasMedia || hideMiniPlayer) {
                 0.dp
@@ -365,9 +381,9 @@ fun getEntryProvider(
         entry<Screen.Integrations>(metadata = navTabMetadata) {
             IntegrationsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToLastFM = { /* TODO: add lastfm support */ },
+                onNavigateToLastFM = { navigator.navigate(Screen.LastFm) },
                 onNavigateToDiscord = { navigator.navigate(Screen.Discord) },
-                onNavigateToListenTogether = { /* TODO: listen together support */ },
+                onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
             )
         }
 
@@ -380,7 +396,39 @@ fun getEntryProvider(
         }
 
         entry<Screen.About>(metadata = navTabMetadata) {
-            // TODO: add about screen
+            AboutScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.Updates>(metadata = navTabMetadata) {
+            UpdatesScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.LastFm>(metadata = navTabMetadata) {
+            LastFmSettingsScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.ListenTogether>(metadata = navTabMetadata) {
+            ListenTogetherScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.ContentFilters>(metadata = navTabMetadata) {
+            ContentFiltersScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.BackupRestore>(metadata = navTabMetadata) {
+            BackupRestoreScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.Style>(metadata = navTabMetadata) {
+            StyleScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.PlayerStyle>(metadata = navTabMetadata) {
+            PlayerStyleScreen(onNavigateBack = { navigator.goBack() })
+        }
+
+        entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
+            AndroidAutoScreen(onNavigateBack = { navigator.goBack() })
         }
 
         // Settings sub-screens
@@ -437,20 +485,20 @@ fun getEntryProvider(
         }
 
         entry<Screen.Statistics>(metadata = navTabMetadata) {
-            AccountScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToLogin = { navigator.navigate(Screen.Login) },
-            )
+            StatsScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.Appearance>(metadata = navTabMetadata) {
-            AppearanceSettingsScreen(onNavigateBack = { navigator.goBack() })
+            AppearanceSettingsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onNavigateToStyle = { navigator.navigate(Screen.Style) },
+                onNavigateToPlayerStyle = { navigator.navigate(Screen.PlayerStyle) },
+            )
         }
 
         entry<Screen.PlayerAudio>(metadata = navTabMetadata) {
             PlayerSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToPlayerStyle = { /* TODO: add support for this */ },
             )
         }
 
@@ -460,18 +508,6 @@ fun getEntryProvider(
 
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.BackupRestore>(metadata = navTabMetadata) {
-            // TODO: backup & restore
-        }
-
-        entry<Screen.AndroidAuto>(metadata = navTabMetadata) {
-            // TODO: android auto
-        }
-
-        entry<Screen.ContentFilters>(metadata = navTabMetadata) {
-            // TODO: content filters
         }
 
         entry<Screen.Lyrics>(metadata = navTabMetadata) {
@@ -495,7 +531,5 @@ fun getEntryProvider(
             LyricsRomanizationSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        entry<Screen.Updates>(metadata = navTabMetadata) {
-            // TODO: updates
-        }
+
     }

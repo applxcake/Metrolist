@@ -1805,6 +1805,13 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun dislikeVideo(videoId: String) {
+        try {
+            innerTube.dislikeVideo(YouTubeClient.WEB_REMIX, videoId)
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun unlikeVideo(videoId: String) {
         try {
             innerTube.unlikeVideo(YouTubeClient.WEB_REMIX, videoId)

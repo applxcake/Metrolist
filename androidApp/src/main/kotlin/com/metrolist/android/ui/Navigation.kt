@@ -81,6 +81,12 @@ sealed class Screen(
     data object Discord : Screen()
 
     @Serializable
+    data object LastFm : Screen()
+
+    @Serializable
+    data object ListenTogether : Screen()
+
+    @Serializable
     data object History : Screen()
 
     @Serializable
@@ -115,6 +121,12 @@ sealed class Screen(
 
     @Serializable
     data object About : Screen()
+
+    @Serializable
+    data object Style : Screen()
+
+    @Serializable
+    data object PlayerStyle : Screen()
 }
 
 /** True when the bottom mini player strip should be hidden so it does not cover the screen. */

@@ -91,7 +91,6 @@
 
     <string name="similar_content">Similar content</string>
 
-    <string name="player_background_style">Player background style</string>
     <string name="player_background_solid">Solid</string>
     <string name="follow_theme">Follow theme</string>
     <string name="gradient">Gradient</string>
@@ -440,7 +439,6 @@
     <!-- Last.fm -->
     <string name="lastfm_integration">Last.fm Integration</string>
     <string name="enable_scrobbling">Enable scrobbling</string>
-    <string name="lastfm_now_playing">Send Now Playing</string>
     <string name="last_fm_send_likes">Send Likes/Unlikes</string>
     <string name="last_fm_send_likes_description">Love/Unlove songs in Last.fm when they are Liked/Unliked in Metrolist</string>
     <string name="logging_in">Logging in…</string>
@@ -449,7 +447,6 @@
     <string name="scrobble_min_track_duration">Scrobble songs longer than</string>
     <string name="scrobble_delay_percent">Scrobble delay percent</string>
     <string name="scrobble_delay_minutes">Scrobble delay minutes</string>
-    <string name="hide_video_songs">Hide video songs</string>
     <string name="hide_youtube_shorts">Hide YouTube Shorts</string>
 
     <string name="details_desc">View the song\'s information</string>
@@ -614,9 +611,7 @@
     <string name="listen_together_disconnected">Disconnected</string>
     <string name="listen_together_connecting">Connecting…</string>
     <string name="listen_together_error">Connection error</string>
-    <string name="listen_together_create_room">Create room</string>
-    <string name="listen_together_create_room_desc">Create a room and share the code with friends</string>
-    <string name="listen_together_join_room">Join room</string>
+
     <string name="listen_together_room_code">Room code</string>
     <string name="listen_together_you_are_host">You are the host</string>
     <string name="listen_together_you_are_guest">You are a guest</string>

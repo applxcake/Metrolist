@@ -35,6 +35,7 @@ enum class DefaultLibraryChip(
 fun AppearanceSettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToPlayerStyle: () -> Unit = {},
+    onNavigateToStyle: () -> Unit = {},
 ) {
     SettingsSubScreen(
         title = stringResource(R.string.appearance_title),
@@ -47,7 +48,7 @@ fun AppearanceSettingsScreen(
                     NavigationSettingsItem(
                         title = stringResource(R.string.appearance_style),
                         description = stringResource(R.string.appearance_style_description),
-                        onClick = onNavigateToPlayerStyle,
+                        onClick = onNavigateToStyle,
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_enable_dynamic_icon),

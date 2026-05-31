@@ -1,8 +1,10 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Shield
@@ -31,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -41,6 +45,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import coil3.imageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.component.Material3SettingsGroup
@@ -52,7 +61,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
+    fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToAndroidAuto: () -> Unit,
@@ -69,6 +78,7 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var totalCacheSize by remember { mutableLongStateOf(0L) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -176,14 +186,14 @@ fun SettingsScreen(
                     title = "Playback",
                     items =
                         listOf(
-                            Material3SettingsItem(
-                                Icons.Outlined.PlayArrow,
-                                title = { Text("Player and audio") },
-                                description = { Text("Audio, crossfade, queue") },
-                                iconContainerColor = tone("rose").second,
-                                iconTint = tone("rose").first,
-                                onClick = onNavigateToPlayerAudio,
-                            ),
+                        Material3SettingsItem(
+                            Icons.Outlined.PlayArrow,
+                            title = { Text("Player and audio") },
+                            description = { Text("Audio, crossfade, queue") },
+                            iconContainerColor = tone("rose").second,
+                            iconTint = tone("rose").first,
+                            onClick = onNavigateToPlayerAudio,
+                        ),
                             Material3SettingsItem(
                                 Icons.Outlined.Language,
                                 title = { Text("Content") },
@@ -198,7 +208,7 @@ fun SettingsScreen(
                                 description = { Text("Starts sleep timer at a set time") },
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
-                                onClick = {},
+                                onClick = { showSleepTimerDialog = true },
                             ),
                             Material3SettingsItem(
                                 Icons.Outlined.Lyrics,
@@ -265,7 +275,12 @@ fun SettingsScreen(
                                 description = { Text("Allow the application to open supported links") },
                                 iconContainerColor = tone("blue").second,
                                 iconTint = tone("blue").first,
-                                onClick = { /* TODO: implement supported links */ },
+                                onClick = {
+                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                        data = Uri.fromParts("package", context.packageName, null)
+                                    }
+                                    context.startActivity(intent)
+                                },
                             ),
                             Material3SettingsItem(
                                 Icons.Outlined.Adb,
@@ -287,6 +302,65 @@ fun SettingsScreen(
             }
         }
     }
+
+    // Sleep timer dialog
+    if (showSleepTimerDialog) {
+        SleepTimerDialog(
+            onDismiss = { showSleepTimerDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun SleepTimerDialog(onDismiss: () -> Unit) {
+    val timerOptions =
+        listOf(
+            5 to "5 minutes",
+            10 to "10 minutes",
+            15 to "15 minutes",
+            30 to "30 minutes",
+            60 to "1 hour",
+        )
+    var selectedMinutes by remember { mutableStateOf<Int?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sleep timer") },
+        text = {
+            Column {
+                timerOptions.forEach { (minutes, label) ->
+                    TextButton(
+                        onClick = { selectedMinutes = minutes },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selectedMinutes == minutes) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    selectedMinutes?.let { minutes ->
+                        // TODO: implement actual sleep timer logic
+                    }
+                    onDismiss()
+                },
+                enabled = selectedMinutes != null,
+            ) {
+                Text("Start")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 private fun File.calculateDirectorySize(): Long {

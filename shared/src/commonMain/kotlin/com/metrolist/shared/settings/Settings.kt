@@ -169,6 +169,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lastFmPhotoCycleInterval by preference(6f)
     var systemInDarkTheme by preference(false)
     var enableGoogleCast by preference(false)
+    var enableAndroidAuto by preference(true)
+    var showLyricsOnAndroidAuto by preference(true)
 
     // --- Proxy ---
     var proxyEnabled by preference(false)

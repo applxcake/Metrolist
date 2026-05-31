@@ -62,6 +62,7 @@ fun PlayerPrimaryControls(
     sideButtonContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     centerButtonContainerColor: Color = MaterialTheme.colorScheme.primary,
     centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    useRoundedRect: Boolean = false,
 ) {
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -95,7 +96,9 @@ fun PlayerPrimaryControls(
 
     val isCompact = buttonHeight < 56.dp
     val sideShape = if (isCompact) RoundedCornerShape(24.dp) else RoundedCornerShape(48.dp)
-    val playShape = if (isCompact) {
+    val playShape = if (useRoundedRect) {
+        RoundedCornerShape(16.dp)
+    } else if (isCompact) {
         if (isPlaying) RoundedCornerShape(14.dp) else RoundedCornerShape(28.dp)
     } else {
         if (isPlaying) RoundedCornerShape(20.dp) else RoundedCornerShape(48.dp)
