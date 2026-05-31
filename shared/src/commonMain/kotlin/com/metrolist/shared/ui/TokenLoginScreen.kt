@@ -173,7 +173,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                 accountEmail = authManager.accountEmail,
                 accountChannelHandle = authManager.accountChannelHandle,
             )
-        showToken = true
+        showToken = false
         showSensitiveWarning = savedCookie.isNotBlank()
     }
 

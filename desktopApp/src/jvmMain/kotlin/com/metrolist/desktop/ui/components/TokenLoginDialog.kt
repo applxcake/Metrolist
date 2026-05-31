@@ -70,7 +70,7 @@ fun TokenLoginDialog(
                 savedVisitorData,
                 savedDataSyncId,
             )
-        showToken = true
+        showToken = false
         showSensitiveWarning = savedCookie.isNotBlank()
     }
 
