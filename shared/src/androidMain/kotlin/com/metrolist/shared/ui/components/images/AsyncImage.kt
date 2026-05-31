@@ -9,7 +9,7 @@ import coil3.compose.AsyncImage as CoilAsyncImage
 
 @Composable
 actual fun AsyncImage(
-    url: String,
+    url: String?,
     modifier: Modifier,
     contentDescription: String?,
     contentScale: ContentScale,

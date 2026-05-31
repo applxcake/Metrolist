@@ -9,9 +9,9 @@ import com.metrolist.desktop.state.PlayerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,11 +39,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import com.metrolist.shared.utils.formatDurationSeconds
+import com.metrolist.shared.utils.formatFileSize
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -54,8 +55,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
-
-// ───────────────────────────────────────────────────────────────── Router ──
 
 @Composable
 fun LocalPlaylistScreen(
@@ -70,8 +69,6 @@ fun LocalPlaylistScreen(
         "uploaded" -> UploadedPlaylistScreen(colorScheme)
     }
 }
-
-// ──────────────────────────────────────────────────────────── Liked Songs ──
 
 @Composable
 private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
@@ -121,8 +118,6 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
     }
 }
 
-// ──────────────────────────────────────────────────────────── My Top 50 ──
-
 @Composable
 private fun TopPlaylistScreen(colorScheme: ColorScheme) {
     val stats = PlayerState.topSongs
@@ -164,8 +159,6 @@ private fun TopPlaylistScreen(colorScheme: ColorScheme) {
     )
 }
 
-// ───────────────────────────────────────────────────────────── Downloaded ──
-
 @Composable
 private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
     val downloadedFiles = LibraryState.downloadedFiles
@@ -191,8 +184,6 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
         }
     )
 }
-
-// ────────────────────────────────────────────────────────────────── Cached ──
 
 @Composable
 private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
@@ -225,8 +216,6 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     )
 }
 
-// ────────────────────────────────────────────────────────────────── Uploaded ──
-
 @Composable
 private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
     LocalPlaylistLayout(
@@ -241,8 +230,6 @@ private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
         emptyHint = "Songs you upload to YouTube Music will appear here.\nRequires YouTube Music Premium."
     )
 }
-
-// ─────────────────────────────────────────────────────── Shared components ──
 
 @Composable
 private fun LocalPlaylistLayout(
@@ -597,7 +584,7 @@ private fun LocalTrackRow(
 
             if (song.duration != null) {
                 Spacer(Modifier.width(8.dp))
-                Text(formatDuration(song.duration!!), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+                Text(formatDurationSeconds(song.duration!!), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
             }
 
             IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
@@ -608,19 +595,6 @@ private fun LocalTrackRow(
     }
 }
 
-private fun formatDuration(seconds: Long): String {
-    val mins = seconds / 60
-    val secs = seconds % 60
-    return "%d:%02d".format(mins, secs)
-}
-
-private fun formatFileSize(bytes: Long): String =
-    when {
-        bytes < 1024 -> "$bytes B"
-        bytes < 1024 * 1024 -> "%.1f KB".format(bytes.toDouble() / 1024.0)
-        bytes < 1024 * 1024 * 1024 -> "%.1f MB".format(bytes.toDouble() / (1024.0 * 1024.0))
-        else -> "%.1f GB".format(bytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
-    }
 
 private fun getSafeCachedSongs(): List<CachedSongEntry> = try { SongCacheManager.getCachedSongs() } catch (e: Exception) { emptyList() }
 

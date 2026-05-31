@@ -80,7 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.viewmodels.PlayerViewModel
@@ -415,12 +415,12 @@ private fun NowPlayingBar(
             contentAlignment = Alignment.Center,
         ) {
             if (nowPlaying.thumbnailUrl != null) {
-                AsyncImage(
-                    model = nowPlaying.thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+                 AsyncImage(
+                     url = nowPlaying.thumbnailUrl,
+                     contentDescription = null,
+                     modifier = Modifier.fillMaxSize(),
+                     contentScale = ContentScale.Crop,
+                 )
             } else {
                 Icon(
                     imageVector = Icons.Rounded.MusicNote,
@@ -659,12 +659,12 @@ private fun TrackItem(
                 contentAlignment = Alignment.Center,
             ) {
                 if (track.thumbnailUrl != null) {
-                    AsyncImage(
-                        model = track.thumbnailUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                    )
+                     AsyncImage(
+                         url = track.thumbnailUrl,
+                         contentDescription = null,
+                         modifier = Modifier.fillMaxSize(),
+                         contentScale = ContentScale.Crop,
+                     )
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.MusicNote,

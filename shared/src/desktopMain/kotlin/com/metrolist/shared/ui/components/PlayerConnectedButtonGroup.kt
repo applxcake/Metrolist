@@ -1,6 +1,4 @@
-@file:OptIn(ExperimentalComposeUiApi::class)
-
-package com.metrolist.desktop.ui.components
+package com.metrolist.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,7 +12,6 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -65,25 +62,26 @@ import com.metrolist.shared.model.RepeatMode
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun PlayerConnectedButtonGroup(
+actual fun PlayerConnectedButtonGroup(
     onQueueClick: () -> Unit,
     onVolumeClick: () -> Unit,
     onLyricsClick: () -> Unit,
-    isLyricsActive: Boolean = false,
-    isQueueActive: Boolean = false,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    volume: Float = 1f,
-    onVolumeChange: (Float) -> Unit = {},
-    onMiniplayerClick: (() -> Unit)? = null,
-    showMiniplayer: Boolean = false,
-    onFullscreenClick: (() -> Unit)? = null,
-    isFullscreen: Boolean = false,
-    onShuffleClick: (() -> Unit)? = null,
-    isShuffled: Boolean = false,
-    onRepeatClick: (() -> Unit)? = null,
-    repeatMode: RepeatMode = RepeatMode.OFF,
+    isLyricsActive: Boolean,
+    isQueueActive: Boolean,
+    modifier: Modifier,
+    compact: Boolean,
+    volume: Float,
+    onVolumeChange: (Float) -> Unit,
+    onMiniplayerClick: (() -> Unit)?,
+    showMiniplayer: Boolean,
+    onFullscreenClick: (() -> Unit)?,
+    isFullscreen: Boolean,
+    onShuffleClick: (() -> Unit)?,
+    isShuffled: Boolean,
+    onRepeatClick: (() -> Unit)?,
+    repeatMode: RepeatMode,
 ) {
     val btnSize = if (compact) 36.dp else 42.dp
     val iconSize = if (compact) 20.dp else 24.dp
@@ -236,6 +234,7 @@ fun PlayerConnectedButtonGroup(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun VolumeButtonWithSlider(
     volume: Float,
@@ -338,6 +337,7 @@ private fun VolumeButtonWithSlider(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun MetrolistVerticalVolumeSlider(
     value: Float,

@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.AppState
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.api.innertube.utils.parseCookieString
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.desktop.state.UiState

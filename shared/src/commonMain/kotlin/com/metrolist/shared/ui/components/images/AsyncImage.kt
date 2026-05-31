@@ -7,7 +7,7 @@ import androidx.compose.ui.layout.ContentScale
 
 @Composable
 expect fun AsyncImage(
-    url: String,
+    url: String?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,

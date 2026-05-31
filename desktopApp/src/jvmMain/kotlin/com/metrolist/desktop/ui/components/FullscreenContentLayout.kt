@@ -4,6 +4,8 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import androidx.compose.foundation.clickable
@@ -141,31 +143,30 @@ fun FullscreenContentLayout(
     }
 }
 
-@Composable
-private fun LyricsSection() {
-    val lyricsRaw = LyricsState.currentLyrics ?: ""
-    val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
-    val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
-    val colorScheme = MaterialTheme.colorScheme
-    var isSelectionMode by remember { mutableStateOf(false) }
-    val selectedIndices = remember { mutableStateListOf<Int>() }
-    val textSize = Settings.shared.lyricsTextSize * 1.5f
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        LyricsView(
-            lyrics = lyrics,
-            provider = LyricsState.currentLyricsProvider,
-            currentPosition = playerPos,
-            onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
-            isLoading = LyricsState.isLyricsLoading,
-            textSize = textSize,
-            isSelectionMode = isSelectionMode,
-            selectedIndices = selectedIndices.toSet(),
-            onToggleSelection = { idx ->
-                if (selectedIndices.contains(idx)) { selectedIndices.remove(idx); if (selectedIndices.isEmpty()) isSelectionMode = false }
-                else { selectedIndices.add(idx) }
-            },
-        )
+                      @Composable
+                      private fun LyricsSection() {
+                          val lyricsRaw = LyricsState.currentLyrics ?: ""
+                          val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
+                          val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
+                          val colorScheme = MaterialTheme.colorScheme
+                          var isSelectionMode by remember { mutableStateOf(false) }
+                          val selectedIndices = remember { mutableStateListOf<Int>() }
+                      
+                          Box(modifier = Modifier.fillMaxSize()) {
+                              LyricsView(
+                                  lyrics = lyrics,
+                                  provider = LyricsState.currentLyricsProvider,
+                                  currentPosition = playerPos,
+                                  onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
+                                  isLoading = LyricsState.isLyricsLoading,
+                                  textSizeMultiplier = 1.5f,
+                                  isSelectionMode = isSelectionMode,
+                                  selectedIndices = selectedIndices.toSet(),
+                                  onToggleSelection = { idx ->
+                                      if (selectedIndices.contains(idx)) { selectedIndices.remove(idx); if (selectedIndices.isEmpty()) isSelectionMode = false }
+                                      else { selectedIndices.add(idx) }
+                                  },
+                              )
 
         if (isSelectionMode) {
             Row(

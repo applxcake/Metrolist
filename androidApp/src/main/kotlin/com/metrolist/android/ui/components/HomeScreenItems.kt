@@ -73,7 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.viewmodels.HomeViewModel
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
@@ -222,7 +222,7 @@ fun SectionTitle(
     ) {
         if (thumbnailUrl != null) {
             AsyncImage(
-                model = thumbnailUrl,
+                url = thumbnailUrl,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -419,7 +419,7 @@ fun SpeedDialGridItem(
     ) {
         if (item.thumbnail != null) {
             AsyncImage(
-                model = item.thumbnail,
+                url = item.thumbnail,
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -691,7 +691,7 @@ fun QuickPickSongItem(
     ) {
         if (song.thumbnail != null) {
             AsyncImage(
-                model = song.thumbnail,
+                url = song.thumbnail,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -803,7 +803,7 @@ fun YtGridItem(
                 }
 
             AsyncImage(
-                model = item.thumbnail,
+                url = item.thumbnail,
                 contentDescription = null,
                 modifier = imageModifier,
                 contentScale = ContentScale.Crop,
@@ -898,7 +898,7 @@ fun QuickPickVerticalItem(
     ) {
         if (song.thumbnail != null) {
             AsyncImage(
-                model = song.thumbnail,
+                url = song.thumbnail,
                 contentDescription = null,
                 modifier =
                     Modifier
@@ -976,7 +976,7 @@ fun TrackItemCard(
         ) {
             if (item.thumbnail != null) {
                 AsyncImage(
-                    model = item.thumbnail,
+                    url = item.thumbnail,
                     contentDescription = item.title,
                     modifier =
                         Modifier
@@ -1150,7 +1150,7 @@ fun SimilarToSection(
         // Circular artist thumbnail
         if (artist.thumbnail != null) {
             AsyncImage(
-                model = artist.thumbnail,
+                url = artist.thumbnail,
                 contentDescription = artist.title,
                 modifier =
                     Modifier
@@ -1287,7 +1287,7 @@ fun NewReleaseItem(
     ) {
         if (album.thumbnail != null) {
             AsyncImage(
-                model = album.thumbnail,
+                url = album.thumbnail,
                 contentDescription = null,
                 modifier =
                     Modifier

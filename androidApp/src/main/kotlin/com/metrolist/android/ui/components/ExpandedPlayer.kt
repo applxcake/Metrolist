@@ -39,11 +39,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PlayerUtilityControls
+import com.metrolist.shared.utils.formatDuration
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi
@@ -119,12 +120,14 @@ fun ExpandedPlayer(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     ),
             ) {
-                AsyncImage(
-                    model = currentSong?.thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+             currentSong?.thumbnail?.let { thumbnail ->
+                 AsyncImage(
+                     url = thumbnail,
+                     contentDescription = null,
+                     modifier = Modifier.fillMaxSize(),
+                     contentScale = ContentScale.Crop,
+                 )
+             }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -234,10 +237,3 @@ fun ExpandedPlayer(
     }
 }
 
-private fun formatDuration(durationMs: Long): String {
-    if (durationMs <= 0) return "0:00"
-    val totalSeconds = durationMs / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
-}

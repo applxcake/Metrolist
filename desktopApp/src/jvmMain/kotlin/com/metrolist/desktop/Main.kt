@@ -14,6 +14,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.UiState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -49,14 +50,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -77,6 +70,7 @@ import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.model.HomePageData
 
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
+import com.metrolist.desktop.input.DesktopShortcutLayer
 import com.metrolist.desktop.ui.components.MiniplayerWindow
 import com.metrolist.desktop.ui.layouts.ComfortableLayout
 import com.metrolist.desktop.ui.layouts.DynamicLayout
@@ -96,9 +90,6 @@ import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import java.awt.KeyboardFocusManager
-import java.awt.event.KeyEvent as AwtKeyEvent
-import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -167,111 +158,29 @@ fun WindowScope.App(
             Surface(
                 modifier =
                     Modifier
-                        .fillMaxSize()
-                        .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyDown) {
-                                if ((event.isCtrlPressed || event.isMetaPressed) && event.isShiftPressed && event.key == Key.L) {
-                                    UiState.showLogViewer = true
-                                    true
-                                } else
-                                if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.K) {
-                                    UiState.showFloatingSearch = !UiState.showFloatingSearch
-                                    true
-                                } else
-                                if (UiState.isSearchFocused) {
-                                    false
-                                } else {
-                                    when (event.key) {
-                                        Key.Spacebar -> {
-                                            PlayerState.togglePlay()
-                                            true
-                                        }
-
-                                        Key.DirectionRight, Key.MediaNext -> {
-                                            PlayerState.skipNext()
-                                            true
-                                        }
-
-                                        Key.DirectionLeft, Key.MediaPrevious -> {
-                                            PlayerState.skipPrevious()
-                                            true
-                                        }
-
-                                        Key.M -> {
-                                            if (PlayerState.volume > 0) {
-                                                PlayerState.player.setVolume(0)
-                                            } else {
-                                                PlayerState.player.setVolume(50)
-                                            }
-                                            true
-                                        }
-
-                                        Key.S -> {
-                                            PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled
-                                            true
-                                        }
-
-                                        Key.R -> {
-                                            PlayerState.cycleRepeatMode()
-                                            true
-                                        }
-
-                                        Key.F -> {
-                                            PlayerState.isExpanded = !PlayerState.isExpanded
-                                            true
-                                        }
-
-                                        Key.L -> {
-                                            UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                                            true
-                                        }
-
-                                        Key.Q -> {
-                                            UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                                            true
-                                        }
-
-                                        Key.Equals, Key.Plus -> {
-                                            PlayerState.volume = (PlayerState.volume + 0.1f).coerceIn(0f, 1f)
-                                            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
-                                            true
-                                        }
-
-                                        Key.Minus -> {
-                                            PlayerState.volume = (PlayerState.volume - 0.1f).coerceIn(0f, 1f)
-                                            PlayerState.player.setVolume((PlayerState.volume * 100).toInt())
-                                            true
-                                        }
-
-                                        else -> {
-                                            false
-                                        }
-                                    }
-                                }
-                            } else {
-                                false
-                            }
-                        },
+                        .fillMaxSize(),
                 color = colorScheme.background,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                ) {
+                DesktopShortcutLayer(modifier = Modifier.fillMaxSize()) {
                     Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .border(
-                                    if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 1.dp,
-                                    outlineColor,
-                                    RoundedCornerShape(windowCornerRadius),
-                                ),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        when (Settings.shared.appLayout) {
-                            com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
-                            com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
-                            com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
-                            else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .border(
+                                        if (UiState.isMaximized || Settings.shared.enableSystemWindowFrame) 0.dp else 1.dp,
+                                        outlineColor,
+                                        RoundedCornerShape(windowCornerRadius),
+                                    ),
+                        ) {
+                            when (Settings.shared.appLayout) {
+                                com.metrolist.shared.settings.AppLayout.COMFORTABLE -> ComfortableLayout(onClose, onMinimize, onMaximize)
+                                com.metrolist.shared.settings.AppLayout.FOCUSED -> FocusedLayout(onClose, onMinimize, onMaximize)
+                                com.metrolist.shared.settings.AppLayout.DYNAMIC -> DynamicLayout(onClose, onMinimize, onMaximize)
+                                else -> ExpressLayout(onClose, onMinimize, onMaximize)
+                            }
                         }
                     }
                 }
@@ -344,25 +253,6 @@ fun main() {
     val appScope = CoroutineScope(Dispatchers.Main)
     AppLogger.initialize(appScope)
     AppLogger.setEnabled(Settings.shared.enableLogging)
-    // Add a global AWT key dispatcher as a reliable fallback for global shortcuts
-    try {
-        val kfm = KeyboardFocusManager.getCurrentKeyboardFocusManager()
-        kfm.addKeyEventDispatcher { ev ->
-            if (ev.id == AwtKeyEvent.KEY_PRESSED) {
-                val ctrl = ev.isControlDown
-                val meta = ev.isMetaDown
-                val shift = ev.isShiftDown
-                println("DEBUG: AWT key ${ev.keyCode}, ctrl=$ctrl, meta=$meta, shift=$shift")
-                if ((ctrl || meta) && shift && ev.keyCode == AwtKeyEvent.VK_L) {
-                    println("DEBUG: Shortcut detected, opening log viewer")
-                    UiState.showLogViewer = true
-                    return@addKeyEventDispatcher true
-                }
-            }
-            return@addKeyEventDispatcher false
-        }
-    } catch (_: Exception) {
-    }
     AppLogger.info("Main", "Metrolist starting up")
     AppLogger.info("Main", "OS: ${System.getProperty("os.name")}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")

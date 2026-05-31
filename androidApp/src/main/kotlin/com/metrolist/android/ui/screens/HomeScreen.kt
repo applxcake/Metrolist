@@ -54,7 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -185,11 +185,11 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                                AsyncImage(
-                                    model = accountThumbnail,
-                                    contentDescription = "Profile",
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                 AsyncImage(
+                                     url = accountThumbnail,
+                                     contentDescription = "Profile",
+                                     modifier = Modifier.fillMaxSize(),
+                                 )
                             } else {
                                 Icon(
                                     Icons.Outlined.Person,

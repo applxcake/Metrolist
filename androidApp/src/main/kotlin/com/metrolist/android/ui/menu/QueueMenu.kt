@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
@@ -269,20 +269,22 @@ private fun QueueMenuHeader(
 ) {
     Row(
         modifier =
-            modifier
+            Modifier
                 .fillMaxWidth()
                 .padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = thumbnailUrl,
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Crop,
-        )
+        thumbnailUrl?.let {
+            AsyncImage(
+                url = it,
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+            )
+        }
 
         Spacer(modifier = Modifier.width(16.dp))
 

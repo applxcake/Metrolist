@@ -60,9 +60,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.utils.formatDurationSeconds
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.HomeState
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -559,7 +560,7 @@ private fun AlbumTrackRow(
             // Duration
             if (song.duration != null) {
                 Text(
-                    text = formatDuration(song.duration!!),
+                    text = formatDurationSeconds(song.duration!!),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     textAlign = TextAlign.End,
@@ -585,9 +586,3 @@ private fun AlbumTrackRow(
     }
 }
 
-// Reused duration formatting utility function
-private fun formatDuration(seconds: Long): String {
-    val mins = seconds / 60
-    val secs = seconds % 60
-    return "%d:%02d".format(mins, secs)
-}

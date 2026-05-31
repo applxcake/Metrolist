@@ -29,7 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.utils.*
 import com.metrolist.shared.ui.components.LoadingScreen

@@ -62,7 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.viewmodels.AccountViewModel
@@ -245,14 +245,14 @@ private fun UserProfileCard(
                 contentAlignment = Alignment.Center,
             ) {
                 if (thumbnailUrl != null) {
-                    AsyncImage(
-                        model = thumbnailUrl,
-                        contentDescription = null,
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .clip(CircleShape),
-                    )
+                     AsyncImage(
+                         url = thumbnailUrl,
+                         contentDescription = null,
+                         modifier =
+                             Modifier
+                                 .fillMaxSize()
+                                 .clip(CircleShape),
+                     )
                 } else {
                     Surface(
                         modifier = Modifier.fillMaxSize(),

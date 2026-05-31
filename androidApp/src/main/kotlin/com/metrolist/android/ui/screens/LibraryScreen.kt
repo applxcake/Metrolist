@@ -57,7 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
@@ -653,14 +653,14 @@ private fun LibraryListItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.thumbnail != null) {
-            AsyncImage(
-                model = item.thumbnail,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                contentScale = ContentScale.Crop,
-            )
+             AsyncImage(
+                 url = item.thumbnail,
+                 contentDescription = null,
+                 modifier = Modifier
+                     .size(48.dp)
+                     .clip(RoundedCornerShape(4.dp)),
+                 contentScale = ContentScale.Crop,
+             )
         }
 
         Spacer(Modifier.width(12.dp))

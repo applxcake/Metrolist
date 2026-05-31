@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import com.metrolist.shared.utils.formatDuration
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
@@ -91,19 +92,21 @@ fun InteractiveSongItem(
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Thumbnail
-            Box(
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-            ) {
-                AsyncImage(
-                    model = song.thumbnail,
-                    contentDescription = song.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+             // Thumbnail
+             Box(
+                 modifier =
+                     Modifier
+                         .size(56.dp)
+                         .clip(RoundedCornerShape(8.dp)),
+             ) {
+                 song.thumbnail?.let {
+                     AsyncImage(
+                         url = it,
+                         contentDescription = song.title,
+                         contentScale = ContentScale.Crop,
+                         modifier = Modifier.fillMaxSize(),
+                     )
+                 }
 
                 // Play/pause overlay indicator
                 if (isCurrentSong) {
@@ -242,16 +245,22 @@ fun InteractiveAlbumItem(
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Album thumbnail
-            AsyncImage(
-                model = album.thumbnail,
-                contentDescription = album.title,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-            )
+             // Album thumbnail
+             Box(
+                 modifier =
+                     Modifier
+                         .size(56.dp)
+                         .clip(RoundedCornerShape(8.dp)),
+             ) {
+                 album.thumbnail?.let {
+                     AsyncImage(
+                         url = it,
+                         contentDescription = album.title,
+                         contentScale = ContentScale.Crop,
+                         modifier = Modifier.fillMaxSize(),
+                     )
+                 }
+             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -334,16 +343,22 @@ fun InteractiveArtistItem(
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Artist thumbnail (circular)
-            AsyncImage(
-                model = artist.thumbnail,
-                contentDescription = artist.title,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(28.dp)),
-            )
+             // Artist thumbnail (circular)
+             Box(
+                 modifier =
+                     Modifier
+                         .size(56.dp)
+                         .clip(RoundedCornerShape(28.dp)),
+             ) {
+                 artist.thumbnail?.let {
+                     AsyncImage(
+                         url = it,
+                         contentDescription = artist.title,
+                         contentScale = ContentScale.Crop,
+                         modifier = Modifier.fillMaxSize(),
+                     )
+                 }
+             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
@@ -418,7 +433,7 @@ fun InteractivePlaylistItem(
         ) {
             // Playlist thumbnail
             AsyncImage(
-                model = playlist.thumbnail,
+                url = playlist.thumbnail,
                 contentDescription = playlist.title,
                 contentScale = ContentScale.Crop,
                 modifier =
@@ -540,9 +555,3 @@ val searchFilterOptions =
         SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic),
     )
 
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
-}

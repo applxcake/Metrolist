@@ -87,6 +87,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.metrolist.shared.utils.formatDuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.state.PlayerState
@@ -94,7 +95,7 @@ import com.metrolist.desktop.listentogether.ConnectionState
 import com.metrolist.desktop.listentogether.JoinRequest
 import com.metrolist.desktop.listentogether.ListenTogetherManager
 import com.metrolist.desktop.listentogether.Suggestion
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
@@ -728,12 +729,12 @@ private fun CurrentTrackCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    formatDurationMs(position),
+                    formatDuration(position),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    formatDurationMs(track.duration),
+                    formatDuration(track.duration),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1234,7 +1235,7 @@ private fun QueueItemRow(track: TrackInfo) {
             }
 
             Text(
-                formatDurationMs(track.duration),
+                formatDuration(track.duration),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1242,9 +1243,3 @@ private fun QueueItemRow(track: TrackInfo) {
     }
 }
 
-private fun formatDurationMs(ms: Long): String {
-    val seconds = ms / 1000
-    val minutes = seconds / 60
-    val remainingSeconds = seconds % 60
-    return "%d:%02d".format(minutes, remainingSeconds)
-}

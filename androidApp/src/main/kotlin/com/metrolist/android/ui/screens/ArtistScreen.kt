@@ -56,7 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
@@ -216,25 +216,25 @@ fun ArtistScreen(
 private fun ArtistImage(viewModel: ArtistViewModel) {
     val info by viewModel.artistInfo
 
-    info?.thumbnail?.let { thumb ->
-        AsyncImage(
-            model = thumb.resize(),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            contentScale = ContentScale.Crop,
-        )
-    } ?: info?.banner?.let { banner ->
-        AsyncImage(
-            model = banner.resize(),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
-            contentScale = ContentScale.Crop,
-        )
-    }
+     info?.thumbnail?.let { thumb ->
+         AsyncImage(
+             url = thumb.resize(),
+             contentDescription = null,
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .aspectRatio(1f),
+             contentScale = ContentScale.Crop,
+         )
+     } ?: info?.banner?.let { banner ->
+         AsyncImage(
+             url = banner.resize(),
+             contentDescription = null,
+             modifier = Modifier
+                 .fillMaxWidth()
+                 .aspectRatio(1f),
+             contentScale = ContentScale.Crop,
+         )
+     }
 }
 
 @Composable
@@ -408,16 +408,16 @@ private fun SongListItem(
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (song.thumbnail != null) {
-            AsyncImage(
-                model = song.thumbnail,
-                contentDescription = null,
-                modifier = Modifier
-                    .width(48.dp)
-                    .aspectRatio(1f),
-                contentScale = ContentScale.Crop,
-            )
-        }
+         if (song.thumbnail != null) {
+             AsyncImage(
+                 url = song.thumbnail,
+                 contentDescription = null,
+                 modifier = Modifier
+                     .width(48.dp)
+                     .aspectRatio(1f),
+                 contentScale = ContentScale.Crop,
+             )
+         }
 
         Spacer(Modifier.width(12.dp))
 

@@ -8,13 +8,15 @@ package com.metrolist.desktop.ui.components
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.utils.formatDuration
+import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -52,9 +54,9 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -163,7 +165,7 @@ fun ExpandedPlayerView(
                 }
                 
                 // Tab row
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = MaterialTheme.colorScheme.surface,
                 ) {
@@ -207,7 +209,6 @@ private fun LyricsTabContent() {
             currentPosition = playerPos,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
             isLoading = LyricsState.isLyricsLoading,
-            textSize = textSize,
             isSelectionMode = false,
             selectedIndices = emptySet(),
             onToggleSelection = {},

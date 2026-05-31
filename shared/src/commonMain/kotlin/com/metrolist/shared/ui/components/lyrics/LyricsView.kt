@@ -1,4 +1,4 @@
-package com.metrolist.android.ui.components.lyrics
+package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,24 +45,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.metrolist.android.R
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.utils.fadingEdge
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.utils.fadingEdge
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private const val STAGGER_BASE_DURATION_MS = 400
-private const val STAGGER_DELAY_INCREMENT_MS = 40L
-private val LyricsScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
-private const val LOOK_AHEAD_WINDOW = 25
-private const val ANCHOR_RATIO = 0.35f
+internal const val STAGGER_BASE_DURATION_MS = 400
+internal const val STAGGER_DELAY_INCREMENT_MS = 40L
+internal val LyricsScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+internal const val LOOK_AHEAD_WINDOW = 25
+internal const val ANCHOR_RATIO = 0.35f
 
-data class HyphenGroupWord(
+internal data class HyphenGroupWord(
     val pos: Int,
     val size: Int,
     val isLast: Boolean,
@@ -71,19 +69,7 @@ data class HyphenGroupWord(
     val groupEndMs: Long,
 )
 
-fun String.containsRtl(): Boolean {
-    for (c in this) {
-        val directionality = Character.getDirectionality(c).toInt()
-        if (directionality == Character.DIRECTIONALITY_RIGHT_TO_LEFT.toInt() ||
-            directionality == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC.toInt()
-        ) {
-            return true
-        }
-    }
-    return false
-}
-
-sealed class ProcessedItem {
+internal sealed class ProcessedItem {
     data class Line(
         val index: Int,
         val entry: LyricsEntry,
@@ -101,12 +87,18 @@ sealed class ProcessedItem {
 
 @Composable
 fun LyricsView(
-    modifier: Modifier = Modifier,
     lyrics: List<LyricsEntry>,
     provider: String? = null,
     currentPosition: Long,
     onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
     isLoading: Boolean = false,
+    isSelectionMode: Boolean = false,
+    selectedIndices: Set<Int> = emptySet(),
+    onToggleSelection: (Int) -> Unit = {},
+    noLyricsText: String = "No lyrics for this track",
+    autoScrollText: String = "Auto scroll",
+    textSizeMultiplier: Float = 1.0f,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val lazyListState = rememberLazyListState()
@@ -232,12 +224,11 @@ fun LyricsView(
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
     var isAutoScrolling by remember { mutableStateOf(false) }
     val isDragged by lazyListState.interactionSource.collectIsDraggedAsState()
-
-        LaunchedEffect(isDragged, lazyListState.isScrollInProgress) {
-            if (Settings.shared.lyricsAutoScroll && isLrcSynced && (isDragged || (lazyListState.isScrollInProgress && !isAutoScrolling))) {
-                isAutoScrollEnabled = false
-            }
+    LaunchedEffect(isDragged, lazyListState.isScrollInProgress) {
+        if (Settings.shared.lyricsAutoScroll && isLrcSynced && (isDragged || (lazyListState.isScrollInProgress && !isAutoScrolling))) {
+            isAutoScrollEnabled = false
         }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -256,18 +247,16 @@ fun LyricsView(
                     scrollDirection = if (activeListIndex > lastActiveListIndex) 1 else -1
                 }
 
-                if (isLrcSynced && isAutoScrollEnabled) {
+                if (isLrcSynced && isAutoScrollEnabled && !isSelectionMode) {
                     val targetIndex = activeListIndex
                     val absoluteTargetIndex = targetIndex + 1
 
                     var currentY = 0f
                     var found = false
-                    lazyListState.layoutInfo.visibleItemsInfo
-                        .find { it.index == absoluteTargetIndex }
-                        ?.let {
-                            currentY = it.offset.toFloat()
-                            found = true
-                        }
+                    lazyListState.layoutInfo.visibleItemsInfo.find { it.index == absoluteTargetIndex }?.let {
+                        currentY = it.offset.toFloat()
+                        found = true
+                    }
 
                     val deltaPx =
                         if (found) {
@@ -297,7 +286,7 @@ fun LyricsView(
         LaunchedEffect(layoutInfo, isAutoScrollEnabled, Settings.shared.lyricsAutoScroll) {
             if (!Settings.shared.lyricsAutoScroll) return@LaunchedEffect
             val target = if (activeListIndex >= 0) activeListIndex else lastActiveListIndex
-            if (target < 0 || !isLrcSynced || !isAutoScrollEnabled || isAutoScrolling) return@LaunchedEffect
+            if (target < 0 || !isLrcSynced || !isAutoScrollEnabled || isAutoScrolling || isSelectionMode) return@LaunchedEffect
             val absoluteTargetIndex = target + 1
             val itemInfo =
                 lazyListState.layoutInfo.visibleItemsInfo.find { it.index == absoluteTargetIndex }
@@ -322,12 +311,12 @@ fun LyricsView(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 isLoading -> {
-                    ContainedLoadingIndicator()
+                    LoadingScreen()
                 }
 
                 lyrics.isEmpty() -> {
                     Text(
-                        text = stringResource(R.string.lyrics_not_found),
+                        text = noLyricsText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
@@ -359,18 +348,20 @@ fun LyricsView(
                                     }
                                 },
                             ) { listIndex, item ->
-                                val effectiveActiveListIndex =
-                                    if (activeListIndex >= 0) activeListIndex else lastActiveListIndex
+                                val effectiveActiveListIndex = if (activeListIndex >= 0) activeListIndex else lastActiveListIndex
                                 val staggerOffsetPx = remember { Animatable(0f) }
                                 val jumpOffsetState =
-                                    remember(jumpTrigger) { mutableFloatStateOf(if (jumpTrigger > 0) globalScrollDeltaPx else 0f) }
+                                    remember(
+                                        jumpTrigger,
+                                    ) { mutableFloatStateOf(if (jumpTrigger > 0) globalScrollDeltaPx else 0f) }
 
                                 LaunchedEffect(jumpTrigger) {
-                                    if (jumpTrigger == 0) return@LaunchedEffect
+                                    if (jumpTrigger == 0 || isSelectionMode) return@LaunchedEffect
 
-                                    if (effectiveActiveListIndex < 0) return@LaunchedEffect
+                                    val targetIndex = effectiveActiveListIndex
+                                    if (targetIndex < 0) return@LaunchedEffect
 
-                                    val listDistance = abs(listIndex - effectiveActiveListIndex)
+                                    val listDistance = abs(listIndex - targetIndex)
 
                                     if (listDistance > LOOK_AHEAD_WINDOW) {
                                         if (staggerOffsetPx.value != 0f) staggerOffsetPx.snapTo(0f)
@@ -378,21 +369,26 @@ fun LyricsView(
                                         return@LaunchedEffect
                                     }
 
+                                    staggerOffsetPx.snapTo(jumpOffsetState.floatValue)
+                                    jumpOffsetState.floatValue = 0f
+
                                     val delayCounter =
                                         if (scrollDirection > 0) {
-                                            if (listIndex >= effectiveActiveListIndex) {
+                                            if (listIndex >= targetIndex) {
                                                 processedItems
-                                                    .subList(effectiveActiveListIndex, listIndex)
-                                                    .count { it is ProcessedItem.Line }
+                                                    .subList(
+                                                        targetIndex,
+                                                        listIndex,
+                                                    ).count { it is ProcessedItem.Line }
                                             } else {
                                                 0
                                             }
                                         } else {
-                                            if (listIndex <= effectiveActiveListIndex) {
+                                            if (listIndex <= targetIndex) {
                                                 processedItems
                                                     .subList(
                                                         listIndex + 1,
-                                                        effectiveActiveListIndex + 1,
+                                                        targetIndex + 1,
                                                     ).count { it is ProcessedItem.Line }
                                             } else {
                                                 0
@@ -400,9 +396,6 @@ fun LyricsView(
                                         }
 
                                     val delayMs = delayCounter * STAGGER_DELAY_INCREMENT_MS
-
-                                    staggerOffsetPx.snapTo(jumpOffsetState.floatValue)
-                                    jumpOffsetState.floatValue = 0f
 
                                     if (delayMs > 0L) delay(delayMs)
 
@@ -426,12 +419,7 @@ fun LyricsView(
                                             }
                                     }
 
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .then(staggerModifier),
-                                ) {
+                                Box(modifier = Modifier.fillMaxWidth().then(staggerModifier)) {
                                     when (item) {
                                         is ProcessedItem.Gap -> {
                                             val visible =
@@ -449,21 +437,14 @@ fun LyricsView(
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
-                                                        .wrapContentWidth(lyricsHAlign),
+                                                        .wrapContentWidth(Alignment.CenterHorizontally),
                                             )
                                         }
 
                                         is ProcessedItem.Line -> {
                                             val entry = item.entry
                                             val idx = item.index
-                                            val isActive =
-                                                if (!isLrcSynced) {
-                                                    true
-                                                } else {
-                                                    activeLineIndices.contains(
-                                                        idx,
-                                                    )
-                                                }
+                                            val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                             val lineDistance =
                                                 if (predictiveLineIndex >= 0) {
                                                     abs(idx - predictiveLineIndex)
@@ -471,28 +452,33 @@ fun LyricsView(
                                                     abs(idx - lastActiveLineIndex)
                                                 }
 
-                                            InlineLyricsLine(
-                                                entry = entry,
-                                                isActive = isActive,
-                                                distance = lineDistance,
-                                                currentPosition = currentPosition,
-                                                isAutoScrollEnabled = Settings.shared.lyricsAutoScroll && isAutoScrollEnabled,
-                                                isLrcSynced = isLrcSynced,
-                                                onSeek = {
-                                                    if (isLrcSynced && Settings.shared.lyricsClickToSeek) {
-                                                        onSeek(entry.time)
-                                                        if (Settings.shared.lyricsAutoScroll) {
-                                                            isAutoScrollEnabled = true
-                                                        }
-                                                    }
-                                                },
-                                                alignment = lineAlignments[idx] ?: TextAlign.Start,
-                                            )
+                                     InlineLyricsLine(
+                                                 entry = entry,
+                                                 isActive = isActive,
+                                                 distance = lineDistance,
+                                                 currentPosition = currentPosition,
+                                                 isAutoScrollEnabled = Settings.shared.lyricsAutoScroll && isAutoScrollEnabled,
+                                                 isLrcSynced = isLrcSynced,
+                                                 onSeek = {
+                                                     if (isSelectionMode) {
+                                                         onToggleSelection(idx)
+                                                     } else if (Settings.shared.lyricsClickToSeek) {
+                                                         onSeek(entry.time)
+                                                         if (Settings.shared.lyricsAutoScroll) {
+                                                             isAutoScrollEnabled = true
+                                                         }
+                                                     }
+                                                 },
+                                                 isSelected = selectedIndices.contains(idx),
+                                                 isSelectionMode = isSelectionMode,
+                                                 alignment = lineAlignments[idx] ?: TextAlign.Start,
+                                                 textSizeMultiplier = textSizeMultiplier,
+                                             )
                                         }
 
                                         is ProcessedItem.Provider -> {
                                             Text(
-                                                text = stringResource(R.string.lyrics_provided_by, item.name),
+                                                text = "Lyrics provided by ${item.name}",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = colorScheme.onSurface.copy(alpha = 0.4f),
                                                 modifier =
@@ -535,7 +521,7 @@ fun LyricsView(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = stringResource(R.string.lyrics_auto_scroll_btn),
+                                    text = autoScrollText,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }

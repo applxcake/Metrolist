@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.player
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -26,13 +25,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -60,25 +57,15 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -88,11 +75,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +90,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -115,14 +98,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
-import com.metrolist.android.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.android.ui.menu.PlayerMenu
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
@@ -164,50 +147,66 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val playerBackground = Settings.shared.playerBackgroundStyle
-
-    val textBackgroundColor by animateColorAsState(
-        targetValue =
-            when (playerBackground) {
-                PlayerBackgroundStyle.BLURRED_ARTWORK -> Color.White
-                else -> MaterialTheme.colorScheme.onSurface
-            },
-        label = "TextBackgroundColor",
-    )
-
-    val sideButtonContainerColor = if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+    val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
+    val playButtonShape = if (useRoundedRectPlayButton) {
+        RoundedCornerShape(4.dp)
     } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val sideButtonContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-
-    LaunchedEffect(progress, isDraggingSlider) {
-        if (!isDraggingSlider) sliderValue = progress
+        RoundedCornerShape(0.dp)
     }
 
-    var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+     val textBackgroundColor by animateColorAsState(
+         targetValue =
+             when (playerBackground) {
+                 PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
+                 else -> MaterialTheme.colorScheme.onBackground
+             },
+         label = "TextBackgroundColor",
+     )
 
-    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
-        if (uiState.isLyricsVisible && currentSong != null) {
-            if (lastFetchedSongId != currentSong.id) {
-                lastFetchedSongId = currentSong.id
-                viewModel.loadLyrics(
-                    songId = currentSong.id,
-                    title = currentSong.title,
-                    artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
-                    duration = currentSong.duration,
-                    album = currentSong.album,
-                    providerOrder = Settings.shared.lyricsProviderOrder,
-                    enabledProviders = Settings.shared.lyricsEnabledProviders,
-                )
-            }
-        }
-    }
+     // side button colors are defined below based on `playerBackground`
 
-    val backgroundColor =
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
-        }
+     LaunchedEffect(progress, isDraggingSlider) {
+         if (!isDraggingSlider) sliderValue = progress
+     }
+
+     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+
+     LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
+         if (uiState.isLyricsVisible && currentSong != null) {
+             if (lastFetchedSongId != currentSong.id) {
+                 lastFetchedSongId = currentSong.id
+                 viewModel.loadLyrics(
+                     songId = currentSong.id,
+                     title = currentSong.title,
+                     artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
+                     duration = currentSong.duration,
+                     album = currentSong.album,
+                     providerOrder = Settings.shared.lyricsProviderOrder,
+                     enabledProviders = Settings.shared.lyricsEnabledProviders,
+                 )
+             }
+         }
+     }
+
+     val backgroundColor =
+         when (playerBackground) {
+             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
+             else -> MaterialTheme.colorScheme.surface
+         }
+
+     val (textButtonColor, iconButtonColor) =
+         when (playerBackground) {
+             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Pair(Color.White, Color.Black)
+             else -> Pair(Color.White, Color.Black)
+         }
+
+     val (sideButtonContainerColor, sideButtonContentColor) =
+         when (playerBackground) {
+             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT ->
+                 Pair(Color.White.copy(alpha = 0.2f), Color.White)
+             else ->
+                 Pair(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+         }
 
     val gradientColorStops =
         remember(gradientColors) {
@@ -262,7 +261,7 @@ fun PlayerScreen(
 
             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
                 AsyncImage(
-                    model = currentSong.thumbnail,
+                    url = currentSong.thumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -360,7 +359,7 @@ fun PlayerScreen(
                             ) {
                                 if (currentSong?.thumbnail != null) {
                                     AsyncImage(
-                                        model = currentSong.thumbnail,
+                                        url = currentSong.thumbnail,
                                         contentDescription = "Album Art",
                                         modifier =
                                             Modifier
@@ -397,8 +396,8 @@ fun PlayerScreen(
                             exit = fadeOut() + shrinkHorizontally(),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(
-                                    model = currentSong?.thumbnail,
+                                    AsyncImage(
+                                        url = currentSong?.thumbnail,
                                     contentDescription = "Small Art",
                                     modifier =
                                         Modifier
@@ -656,17 +655,18 @@ fun PlayerScreen(
                     Column {
                         Spacer(modifier = Modifier.height(24.dp))
 
-                        PlayerPrimaryControls(
-                            isPlaying = isPlaying,
-                            onSkipPrevious = viewModel::previous,
-                            onTogglePlay = viewModel::togglePlayPause,
-                            onSkipNext = viewModel::next,
-                            showLabels = true,
-                            sideButtonContainerColor = sideButtonContainerColor,
-                            sideButtonContentColor = sideButtonContentColor,
-                            useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                         PlayerPrimaryControls(
+                             isPlaying = isPlaying,
+                             onSkipPrevious = viewModel::previous,
+                             onTogglePlay = viewModel::togglePlayPause,
+                             onSkipNext = viewModel::next,
+                             showLabels = true,
+                             sideButtonContainerColor = sideButtonContainerColor,
+                             sideButtonContentColor = sideButtonContentColor,
+                             useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                             modifier = Modifier.fillMaxWidth(),
+                             buttonHeight = 67.dp
+                         )
 
                         Spacer(modifier = Modifier.height(32.dp))
                     }

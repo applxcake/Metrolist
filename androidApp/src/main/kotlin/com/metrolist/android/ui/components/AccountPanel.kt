@@ -51,7 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
@@ -325,7 +325,7 @@ private fun AccountAvatar(
 ) {
     if (isLoggedIn && accountImageUrl.isNotEmpty()) {
         AsyncImage(
-            model = accountImageUrl,
+            url = accountImageUrl,
             contentDescription = null,
             modifier =
                 Modifier

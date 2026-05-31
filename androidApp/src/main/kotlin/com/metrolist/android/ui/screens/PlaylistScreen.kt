@@ -49,7 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.viewmodels.PlaylistViewModel
@@ -205,12 +205,12 @@ private fun CoverCarousel(
                 .clip(RoundedCornerShape(16.dp)),
         ) {
             if (playlistInfo?.thumbnail != null) {
-                AsyncImage(
-                    model = playlistInfo.thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+             AsyncImage(
+                 url = playlistInfo.thumbnail,
+                 contentDescription = null,
+                 modifier = Modifier.fillMaxSize(),
+                 contentScale = ContentScale.Crop,
+             )
             }
         }
     }
@@ -360,14 +360,14 @@ private fun TrackListItem(
 
         if (song.thumbnail != null) {
             Spacer(Modifier.width(10.dp))
-            AsyncImage(
-                model = song.thumbnail,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(6.dp)),
-                contentScale = ContentScale.Crop,
-            )
+             AsyncImage(
+                 url = song.thumbnail,
+                 contentDescription = null,
+                 modifier = Modifier
+                     .size(40.dp)
+                     .clip(RoundedCornerShape(6.dp)),
+                 contentScale = ContentScale.Crop,
+             )
         }
 
         Spacer(Modifier.width(10.dp))

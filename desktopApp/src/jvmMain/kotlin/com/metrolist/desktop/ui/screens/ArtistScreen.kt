@@ -73,7 +73,7 @@ import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.settings.Settings
-import com.metrolist.desktop.ui.components.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.ArtistBanner
 import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem

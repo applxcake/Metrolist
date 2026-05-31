@@ -38,6 +38,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.metrolist.shared.utils.formatDuration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -55,11 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.discord.DiscordLoginDialog
 import com.metrolist.android.discord.DiscordTokenManager
@@ -165,16 +166,16 @@ fun DiscordSettingsScreen(
                                 title = { Text(discordUser?.getDisplayName() ?: stringResource(R.string.discord_guest)) },
                                 description = { Text("@${discordUser?.username ?: "guest"}") },
                                 leadingContent = {
-                                    if (discordUser?.getAvatarUrl() != null) {
-                                        coil3.compose.AsyncImage(
-                                            model = discordUser?.getAvatarUrl(),
-                                            contentDescription = "Avatar",
-                                            modifier =
-                                                Modifier
-                                                    .size(40.dp)
-                                                    .clip(CircleShape),
-                                        )
-                                    } else {
+                                     if (discordUser?.getAvatarUrl() != null) {
+                                         AsyncImage(
+                                             url = discordUser?.getAvatarUrl(),
+                                             contentDescription = "Avatar",
+                                             modifier =
+                                                 Modifier
+                                                     .size(40.dp)
+                                                     .clip(CircleShape),
+                                         )
+                                     } else {
                                         Box(
                                             modifier =
                                                 Modifier
@@ -562,7 +563,7 @@ private fun RichPresencePreview(
             ) {
                 if (currentSong != null && currentSong.thumbnail != null) {
                     AsyncImage(
-                        model = currentSong.thumbnail,
+                        url = currentSong.thumbnail,
                         contentDescription = "Album art",
                         modifier =
                             Modifier
@@ -696,10 +697,3 @@ private fun ButtonPreview(
     }
 }
 
-private fun formatDuration(ms: Long): String {
-    if (ms <= 0) return "0:00"
-    val totalSeconds = ms / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "$minutes:${seconds.toString().padStart(2, '0')}"
-}

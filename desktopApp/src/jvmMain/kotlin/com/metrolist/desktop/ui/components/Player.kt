@@ -162,6 +162,9 @@ import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -174,6 +177,7 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
+import com.metrolist.shared.utils.formatDuration
 
 
 
@@ -338,7 +342,6 @@ fun LyricsDrawer(
                             currentPosition = playerPos,
                             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                             isLoading = LyricsState.isLyricsLoading,
-                            textSize = Settings.shared.lyricsTextSize,
                             isSelectionMode = isSelectionMode,
                             selectedIndices = selectedIndices.toSet(),
                             onToggleSelection = { idx ->
@@ -1419,9 +1422,3 @@ private fun DetailRow(
 /**
  * Format milliseconds to mm:ss format
  */
-fun formatDuration(ms: Long): String {
-    val totalSeconds = ms / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%d:%02d".format(minutes, seconds)
-}

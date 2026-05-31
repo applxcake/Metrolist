@@ -63,7 +63,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import coil3.compose.AsyncImage
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -305,7 +305,7 @@ private fun PlayButtonWithProgress(
                     .clickable(onClick = onClick),
         ) {
             AsyncImage(
-                model = thumbnailUrl,
+                url = thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
