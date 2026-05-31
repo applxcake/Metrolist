@@ -49,11 +49,11 @@ import com.metrolist.shared.state.GlobalInnerTube
 import kotlinx.coroutines.launch
 
 val COOKIE_REGEX =
-    Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*INNERTUBE COOKIE\*\*\*\s*=?\s*([^\r\n]*)""", RegexOption.IGNORE_CASE)
 val VISITOR_DATA_REGEX =
-    Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*VISITOR DATA\*\*\*\s*=?\s*([^\r\n]*)""", RegexOption.IGNORE_CASE)
 val DATASYNC_ID_REGEX =
-    Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*(.*?)(?=\n\*\*\*|$)""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    Regex("""\*\*\*DATASYNC ID\*\*\*\s*=?\s*([^\r\n]*)""", RegexOption.IGNORE_CASE)
 
 fun sanitizeCookie(cookie: String): String {
     val withoutPrefix =
