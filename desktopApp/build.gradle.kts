@@ -357,13 +357,20 @@ Terminal=false
         )
         appRunFile.setExecutable(true, false)
 
+        val appIconFile = file("${appDir.absolutePath}/Metrolist.png")
+        val sourceIcon = file("src/jvmMain/resources/logo.png")
+        if (!sourceIcon.exists()) {
+            throw GradleException("Missing AppImage icon source at ${sourceIcon.absolutePath}")
+        }
+        sourceIcon.copyTo(appIconFile, overwrite = true)
+
         // ensure output directory exists so appimagetool can create the AppImage
         outFile.parentFile.mkdirs()
     }
 
     doLast {
         val process =
-            ProcessBuilder(appImageTool.absolutePath, appDir.absolutePath, outFile.absolutePath)
+            ProcessBuilder(appImageTool.absolutePath, "--appimage-extract-and-run", appDir.absolutePath, outFile.absolutePath)
                 .inheritIO()
                 .start()
 
