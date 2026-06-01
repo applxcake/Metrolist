@@ -557,6 +557,8 @@
     <string name="slider_style">Slider style</string>
     <string name="button_style">Button style</string>
     <string name="use_rounded_rect_play_button">Use rounded rectangle play button</string>
+    <string name="immersive_player">Immersive mode</string>
+    <string name="immersive_player_description">Hide album art and use blurred artwork as background</string>
 
     <!-- Settings: Stats -->
     <string name="statistics_title">Statistics</string>

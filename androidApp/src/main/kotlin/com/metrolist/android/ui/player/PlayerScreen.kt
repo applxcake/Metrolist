@@ -88,8 +88,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -146,7 +149,8 @@ fun PlayerScreen(
     }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
-    val playerBackground = Settings.shared.playerBackgroundStyle
+    val isImmersive = Settings.shared.immersivePlayer
+    val playerBackground = if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playButtonShape = if (useRoundedRectPlayButton) {
         RoundedCornerShape(4.dp)
@@ -262,7 +266,48 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
+            if (isImmersive && currentSong?.thumbnail != null) {
+                // Base: unblurred artwork fills the screen (no darkening)
+                AsyncImage(
+                    url = currentSong.thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundAlphaImmediate),
+                    contentScale = ContentScale.Crop,
+                )
+                // Overlay: blurred artwork with fade-in from bottom
+                // When lyrics are visible, use full blur (no mask); otherwise fade from bottom
+                AsyncImage(
+                    url = currentSong.thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundAlphaImmediate)
+                        .graphicsLayer {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                renderEffect = android.graphics.RenderEffect
+                                    .createBlurEffect(100f, 100f, android.graphics.Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                            }
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            if (!uiState.isLyricsVisible) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black),
+                                        startY = size.height * 0.4f,
+                                        endY = size.height * 0.7f,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        },
+                    contentScale = ContentScale.Crop,
+                )
+            } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
@@ -356,12 +401,12 @@ fun PlayerScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (currentSong?.thumbnail != null) {
-                                    AsyncImage(
+                             Box(
+                                 modifier = Modifier.weight(1f),
+                                 contentAlignment = Alignment.Center
+                             ) {
+                                 if (!isImmersive && currentSong?.thumbnail != null) {
+                                     AsyncImage(
                                         url = currentSong.thumbnail,
                                         contentDescription = "Album Art",
                                         modifier =
@@ -394,7 +439,7 @@ fun PlayerScreen(
                     ) {
                         // Always show album art next to title if lyrics are visible
                         AnimatedVisibility(
-                            visible = uiState.isLyricsVisible && currentSong?.thumbnail != null,
+                            visible = !isImmersive && uiState.isLyricsVisible && currentSong?.thumbnail != null,
                             enter = fadeIn() + expandHorizontally(),
                             exit = fadeOut() + shrinkHorizontally(),
                         ) {

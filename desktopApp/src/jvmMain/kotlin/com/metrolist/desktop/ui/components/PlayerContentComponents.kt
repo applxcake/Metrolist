@@ -146,61 +146,64 @@ fun PlayerCoreContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                PlayerLikeShareButtons(
-                    isLiked = currentTrack?.let { PlayerState.isLiked(it.id) } == true,
-                    onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
-                    onShareClick = {
-                        currentTrack?.let { track ->
-                            com.metrolist.desktop.state.AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                        }
-                    },
-                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    PlayerLikeShareButtons(
+                        isLiked = currentTrack?.let { PlayerState.isLiked(it.id) } == true,
+                        onLikeClick = { currentTrack?.let { PlayerState.toggleLike(it) } },
+                        onShareClick = {
+                            currentTrack?.let { track ->
+                                com.metrolist.desktop.state.AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                            }
+                        },
+                    )
+                }
 
-                PlayerConnectedButtonGroup(
-                    onQueueClick = {
-                        UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
-                    },
-                    onVolumeClick = { },
-                    onLyricsClick = {
-                        UiState.showLyricsDrawer = !UiState.showLyricsDrawer
-                    },
-                    isLyricsActive = UiState.showLyricsDrawer,
-                    isQueueActive = UiState.showPersistentPlayerDrawer,
-                    volume = PlayerState.volume,
-                    onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                    onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
-                    isFullscreen = PlayerState.isExpanded,
-                    onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
-                    isShuffled = PlayerState.shuffleEnabled,
-                    onRepeatClick = {
-                        PlayerState.repeatMode = when (PlayerState.repeatMode) {
-                            RepeatMode.OFF -> RepeatMode.ALL
-                            RepeatMode.ALL -> RepeatMode.ONE
-                            RepeatMode.ONE -> RepeatMode.OFF
-                        }
-                    },
-                    repeatMode = PlayerState.repeatMode,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    PlayerConnectedButtonGroup(
+                        onQueueClick = {
+                            UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                        },
+                        onVolumeClick = { },
+                        onLyricsClick = {
+                            UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                        },
+                        isLyricsActive = UiState.showLyricsDrawer,
+                        isQueueActive = UiState.showPersistentPlayerDrawer,
+                        volume = PlayerState.volume,
+                        onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                        onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                        isFullscreen = PlayerState.isExpanded,
+                        onShuffleClick = { PlayerState.shuffleEnabled = !PlayerState.shuffleEnabled },
+                        isShuffled = PlayerState.shuffleEnabled,
+                        onRepeatClick = {
+                            PlayerState.repeatMode = when (PlayerState.repeatMode) {
+                                RepeatMode.OFF -> RepeatMode.ALL
+                                RepeatMode.ALL -> RepeatMode.ONE
+                                RepeatMode.ONE -> RepeatMode.OFF
+                            }
+                        },
+                        repeatMode = PlayerState.repeatMode,
+                    )
+                }
 
-                Spacer(Modifier.width(8.dp))
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    IconButton(
-                        onClick = onShowPlayerMenu,
-                        modifier = Modifier.fillMaxSize(),
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.size(36.dp),
                     ) {
-                        Icon(
-                            Icons.Outlined.MoreVert,
-                            contentDescription = "More",
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        IconButton(
+                            onClick = onShowPlayerMenu,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = "More",
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }

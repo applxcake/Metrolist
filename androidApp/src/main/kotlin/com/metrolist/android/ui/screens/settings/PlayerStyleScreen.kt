@@ -20,22 +20,14 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
         onNavigateBack = onNavigateBack,
     ) {
         SettingsSubScreenGroup(
-            title = stringResource(R.string.player_background_style),
-            items =
-                listOf(
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.player_background_style),
-                        options = PlayerBackgroundStyle.entries,
-                        selectedOption = Settings.shared.playerBackgroundStyle,
-                        optionToString = { it.toDisplayName() },
-                        onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.appearance_mini_player),
             items = listOf(
+                ListChooserSettingsItem(
+                    title = stringResource(R.string.player_background_style),
+                    options = PlayerBackgroundStyle.entries,
+                    selectedOption = Settings.shared.playerBackgroundStyle,
+                    optionToString = { it.toDisplayName() },
+                    onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
+                ),
                 ListChooserSettingsItem(
                     title = stringResource(R.string.appearance_mini_player),
                     options = MiniPlayerBg.values().toList(),
@@ -47,33 +39,25 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     optionToString = { it.displayName },
                     onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
                 ),
+                ListChooserSettingsItem(
+                    title = stringResource(R.string.slider_style),
+                    options = SliderStyle.entries,
+                    selectedOption = Settings.shared.sliderStyle,
+                    optionToString = { it.toDisplayName() },
+                    onOptionSelected = { Settings.shared.sliderStyle = it },
+                ),
+                SwitchSettingsItem(
+                    title = stringResource(R.string.use_rounded_rect_play_button),
+                    checked = Settings.shared.useRoundedRectPlayButton,
+                    onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
+                ),
+                SwitchSettingsItem(
+                    title = stringResource(R.string.immersive_player),
+                    description = stringResource(R.string.immersive_player_description),
+                    checked = Settings.shared.immersivePlayer,
+                    onCheckedChange = { Settings.shared.immersivePlayer = it },
+                ),
             ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.slider_style),
-            items =
-                listOf(
-                    ListChooserSettingsItem(
-                        title = stringResource(R.string.slider_style),
-                        options = SliderStyle.entries,
-                        selectedOption = Settings.shared.sliderStyle,
-                        optionToString = { it.toDisplayName() },
-                        onOptionSelected = { Settings.shared.sliderStyle = it },
-                    ),
-                ),
-        )
-
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.button_style),
-            items =
-                listOf(
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.use_rounded_rect_play_button),
-                        checked = Settings.shared.useRoundedRectPlayButton,
-                        onCheckedChange = { Settings.shared.useRoundedRectPlayButton = it },
-                    ),
-                ),
         )
     }
 }

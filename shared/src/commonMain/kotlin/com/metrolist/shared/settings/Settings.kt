@@ -57,6 +57,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var cropAlbumArt by preference(false)
     var miniPlayerOutline by preference(false)
     var swapPlayerControls by preference(false)
+    var immersivePlayer by preference(false)
     var isExpanded by preference(false)
     var isFloatingPlayer by preference(false)
     var persistentSideDrawer by preference(false)
