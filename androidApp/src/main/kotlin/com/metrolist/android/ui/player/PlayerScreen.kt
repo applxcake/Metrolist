@@ -227,11 +227,14 @@ fun PlayerScreen(
             }
         }
 
-    val backgroundAlpha by animateFloatAsState(
+    // Keep an animated alpha for gradient/overlays, but use an immediate progress value
+    // for the blurred artwork so it appears immediately when opening the player.
+    val backgroundAlphaAnimated by animateFloatAsState(
         targetValue = bottomSheetState.progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 800),
-        label = "backgroundAlpha",
+        label = "backgroundAlphaAnimated",
     )
+    val backgroundAlphaImmediate = bottomSheetState.progress.coerceIn(0f, 1f)
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -265,7 +268,7 @@ fun PlayerScreen(
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
-                        .alpha(backgroundAlpha * 0.6f)
+                        .alpha(backgroundAlphaImmediate * 0.6f)
                         .graphicsLayer {
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
                                 renderEffect = android.graphics.RenderEffect
@@ -286,7 +289,7 @@ fun PlayerScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .alpha(backgroundAlpha)
+                            .alpha(backgroundAlphaAnimated)
                             .background(Brush.verticalGradient(colorStops = stops))
                             .background(Color.Black.copy(alpha = 0.2f)),
                     )

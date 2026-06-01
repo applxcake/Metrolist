@@ -298,39 +298,27 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilledTonalButton(
+                FilledTonalIconButton(
                     onClick = { },
                     shape = RoundedCornerShape(100.dp),
-                    modifier = Modifier.height(36.dp),
+                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.Default.Radio,
                         contentDescription = "Radio",
                         modifier = Modifier.size(18.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Radio",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
                 }
 
-                FilledTonalButton(
+                FilledTonalIconButton(
                     onClick = { },
                     shape = RoundedCornerShape(100.dp),
-                    modifier = Modifier.height(36.dp),
+                    modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
                         Icons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Shuffle",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }

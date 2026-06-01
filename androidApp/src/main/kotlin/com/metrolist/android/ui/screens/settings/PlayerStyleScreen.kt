@@ -7,6 +7,12 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.Settings
 
+private enum class MiniPlayerBg(val displayName: String) {
+    DEFAULT("Default"),
+    BLURRED_ARTWORK("Blurred artwork"),
+    SOLID_BLACK("Solid black")
+}
+
 @Composable
 fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
     SettingsSubScreen(
@@ -25,6 +31,23 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                         onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
                     ),
                 ),
+        )
+
+        SettingsSubScreenGroup(
+            title = stringResource(R.string.appearance_mini_player),
+            items = listOf(
+                ListChooserSettingsItem(
+                    title = stringResource(R.string.appearance_mini_player),
+                    options = MiniPlayerBg.values().toList(),
+                    selectedOption = try {
+                        MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle)
+                    } catch (e: Exception) {
+                        MiniPlayerBg.DEFAULT
+                    },
+                    optionToString = { it.displayName },
+                    onOptionSelected = { Settings.shared.miniPlayerBackgroundStyle = it.name },
+                ),
+            ),
         )
 
         SettingsSubScreenGroup(

@@ -180,7 +180,7 @@ fun LibraryScreen(
                     "Songs" -> libraryItems.filterIsInstance<SongItem>()
                     "Artists" -> libraryItems.filterIsInstance<ArtistItem>()
                     "Playlists" -> libraryItems.filterIsInstance<PlaylistItem>()
-                        .filterNot { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) }
+                        .filterNot { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) || it.title.equals("Episodes for Later", ignoreCase = true) }
                     "Albums" -> libraryItems.filterIsInstance<PlaylistItem>()
                     else -> emptyList()
                 }
@@ -217,11 +217,12 @@ private fun TopButtonsRow(
     onSortMenuDismiss: () -> Unit,
     onSortTypeChange: (SortType) -> Unit,
     onToggleView: () -> Unit,
+    edgePadding: Boolean = true,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .then(if (edgePadding) Modifier.padding(horizontal = 16.dp) else Modifier)
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -343,7 +344,7 @@ private fun LibraryMixView(
     onItemClick: (YTItem) -> Unit,
 ) {
     val filtered = libraryItems.filterNot { item ->
-        item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true))
+        item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true) || item.title.equals("Episodes for Later", ignoreCase = true))
     }
 
     if (isGridView) {
@@ -359,6 +360,7 @@ private fun LibraryMixView(
                     chips = filterChips,
                     currentValue = selectedChip,
                     onValueUpdate = onFilterChange,
+                    contentPadding = PaddingValues(vertical = 10.dp),
                 )
             }
 
@@ -371,6 +373,7 @@ private fun LibraryMixView(
                     onSortMenuDismiss = onSortMenuDismiss,
                     onSortTypeChange = onSortTypeChange,
                     onToggleView = onToggleView,
+                    edgePadding = false,
                 )
             }
 
@@ -464,6 +467,7 @@ private fun LibraryFilteredView(
                     chips = filterChips,
                     currentValue = selectedChip,
                     onValueUpdate = onFilterChange,
+                    contentPadding = PaddingValues(vertical = 10.dp),
                 )
             }
 
@@ -476,6 +480,7 @@ private fun LibraryFilteredView(
                     onSortMenuDismiss = onSortMenuDismiss,
                     onSortTypeChange = onSortTypeChange,
                     onToggleView = onToggleView,
+                    edgePadding = false,
                 )
             }
 

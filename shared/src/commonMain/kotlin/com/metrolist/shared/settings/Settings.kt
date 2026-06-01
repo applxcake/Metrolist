@@ -37,7 +37,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
     var pureBlack by preference(false)
-    var pureBlackMiniPlayer by preference(false)
+    
     var useGoogleSans by preference(false)
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(false)

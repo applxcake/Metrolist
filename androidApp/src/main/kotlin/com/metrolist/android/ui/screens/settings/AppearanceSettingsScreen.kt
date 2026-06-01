@@ -82,17 +82,7 @@ fun AppearanceSettingsScreen(
                 ),
         )
 
-        SettingsSubScreenGroup(
-            title = stringResource(R.string.appearance_mini_player),
-            items =
-                listOf(
-                    SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_pure_black_mini_player),
-                        checked = Settings.shared.pureBlackMiniPlayer,
-                        onCheckedChange = { Settings.shared.pureBlackMiniPlayer = it },
-                    ),
-                ),
-        )
+        // Mini player option moved into Player style settings.
 
         SettingsSubScreenGroup(
             title = stringResource(R.string.appearance_player),

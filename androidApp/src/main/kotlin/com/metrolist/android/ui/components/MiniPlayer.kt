@@ -8,7 +8,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,12 +50,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import com.metrolist.android.ui.component.BottomSheetState
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -64,16 +70,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.settings.Settings
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import com.metrolist.android.playback.LocalPlayerConnection
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalComposeUiApi::class)
 @UnstableApi
 @Composable
 fun MiniPlayer(
     onExpand: () -> Unit = {},
     modifier: Modifier = Modifier,
+    bottomSheetState: BottomSheetState? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     if (playerConnection == null) return
@@ -107,6 +117,9 @@ fun MiniPlayer(
         label = "arcAlpha",
     )
 
+    val density = LocalDensity.current
+    val verticalThresholdPx = with(density) { 120.dp.toPx() }
+
     Box(
         modifier =
             modifier
@@ -115,36 +128,84 @@ fun MiniPlayer(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                 .padding(horizontal = 12.dp)
                 .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragCancel = {
-                            coroutineScope.launch {
-                                offsetXAnimatable.animateTo(0f, animationSpec)
-                            }
-                        },
-                        onHorizontalDrag = { _, dragAmount ->
-                            val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
-                            coroutineScope.launch {
-                                offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                            }
-                        },
-                        onDragEnd = {
-                            val currentOffset = offsetXAnimatable.value
+                    var accumulatedX = 0f
+                    var accumulatedY = 0f
+                    var directionLocked: Int = 0 // 0 = unknown, 1 = vertical, 2 = horizontal
+                    val touchSlopPx = 8f
+                    val velocityTracker = VelocityTracker()
 
-                            if (currentOffset.absoluteValue > swipeThreshold) {
-                                if (currentOffset > 0 && canSkipPrevious) {
-                                    playerConnection.skipToPrevious()
-                                } else if (currentOffset < 0 && canSkipNext) {
-                                    playerConnection.skipToNext()
+                    detectDragGestures(
+                        onDragStart = {
+                            accumulatedX = 0f
+                            accumulatedY = 0f
+                            directionLocked = 0
+                            velocityTracker.resetTracking()
+                        },
+                        onDrag = { change, dragAmount ->
+                            // track velocity
+                            velocityTracker.addPointerInputChange(change)
+
+                            accumulatedX += dragAmount.x
+                            accumulatedY += dragAmount.y
+
+                            if (directionLocked == 0) {
+                                if (kotlin.math.abs(accumulatedY) > touchSlopPx || kotlin.math.abs(accumulatedX) > touchSlopPx) {
+                                    directionLocked = if (kotlin.math.abs(accumulatedY) > kotlin.math.abs(accumulatedX)) 1 else 2
                                 }
                             }
 
+                            if (directionLocked == 1 && bottomSheetState != null) {
+                                // Vertical: forward to bottom sheet for interactive dragging
+                                bottomSheetState.dispatchRawDelta(dragAmount.y)
+                            } else {
+                                // Horizontal: update offset for skip gesture
+                                val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
+                                coroutineScope.launch {
+                                    offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
+                                }
+                            }
+
+                            change.consume()
+                        },
+                        onDragCancel = {
+                            directionLocked = 0
                             coroutineScope.launch {
                                 offsetXAnimatable.animateTo(0f, animationSpec)
                             }
+                        },
+                        onDragEnd = {
+                            // compute fling velocity
+                            val velocity = -velocityTracker.calculateVelocity().y
+                            velocityTracker.resetTracking()
+
+                            if (directionLocked == 1 && bottomSheetState != null) {
+                                // Let bottom sheet decide final anchor based on velocity and current position
+                                bottomSheetState.performFling(velocity, null)
+                            } else {
+                                // horizontal end: treat as skip if large enough
+                                val currentOffset = offsetXAnimatable.value
+
+                                if (currentOffset.absoluteValue > swipeThreshold) {
+                                    if (currentOffset > 0 && canSkipPrevious) {
+                                        playerConnection.skipToPrevious()
+                                    } else if (currentOffset < 0 && canSkipNext) {
+                                        playerConnection.skipToNext()
+                                    }
+                                }
+
+                                coroutineScope.launch {
+                                    offsetXAnimatable.animateTo(0f, animationSpec)
+                                }
+                            }
+
+                            directionLocked = 0
                         },
                     )
                 },
     ) {
+        // Determine whether to render blurred artwork as the miniplayer background.
+        val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong?.thumbnail != null
+
         Card(
             modifier =
                 Modifier
@@ -159,9 +220,11 @@ fun MiniPlayer(
                     ),
             shape = RoundedCornerShape(32.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+            // When using blurred artwork background, make the card container transparent
+            // and draw the artwork behind the content so it is cropped to the miniplayer.
             colors =
                 CardDefaults.cardColors(
-                    containerColor = backgroundColor,
+                    containerColor = if (useBlurMiniPlayer) Color.Transparent else backgroundColor,
                 ),
             border =
                 BorderStroke(
@@ -169,13 +232,32 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                 ),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (useBlurMiniPlayer) {
+                    // Draw the blurred artwork cropped to miniplayer bounds.
+                    AsyncImage(
+                        url = currentSong?.thumbnail ?: "",
+                        contentDescription = null,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                    renderEffect = android.graphics.RenderEffect
+                                        .createBlurEffect(30f, 30f, android.graphics.Shader.TileMode.CLAMP)
+                                        .asComposeRenderEffect()
+                                }
+                            },
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                ) {
                 PlayButtonWithProgress(
                     isPlaying = isPlaying,
                     progress = progress,
@@ -247,6 +329,7 @@ fun MiniPlayer(
                 }
             }
         }
+    }
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +54,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.CarouselState
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,8 +65,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -132,6 +134,7 @@ fun ChipsRow(
     chips: List<Chip>,
     currentValue: Chip?,
     onValueUpdate: (Chip?) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
 ) {
     LazyRow(
         modifier =
@@ -139,7 +142,7 @@ fun ChipsRow(
                 .fillMaxWidth()
                 .height(56.dp)
                 .background(MaterialTheme.colorScheme.surface),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(chips) { _, chip ->
@@ -772,6 +775,32 @@ fun ForgottenFavoritesHorizontalGrid(
 }
 
 @Composable
+fun ExplicitBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier =
+            modifier
+                .size(18.dp)
+                .background(
+                    color = Color.White,
+                    shape = RoundedCornerShape(2.dp),
+                ).border(
+                    width = 1.dp,
+                    color = Color.Gray,
+                    shape = RoundedCornerShape(2.dp),
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "E",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.Black,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
 fun YtGridItem(
     item: YTItem,
     onClick: () -> Unit,
@@ -779,6 +808,7 @@ fun YtGridItem(
     imageSize: androidx.compose.ui.unit.Dp = 140.dp,
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
+    useInternalClip: Boolean = true,
 ) {
     val shape =
         when (item) {
@@ -790,22 +820,13 @@ fun YtGridItem(
         modifier = modifier.clickable(onClick = onClick),
     ) {
         if (item.thumbnail != null) {
-            val imageModifier =
-                if (fillWidth) {
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(shape)
-                } else {
-                    Modifier
-                        .size(imageSize)
-                        .clip(shape)
-                }
+            val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+            val imageModifier = if (useInternalClip) base.clip(shape) else base
 
             AsyncImage(
                 url = item.thumbnail,
                 contentDescription = null,
-                modifier = imageModifier,
+                modifier = imageModifier.shadow(8.dp, shape),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -819,6 +840,7 @@ fun YtGridItem(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -837,7 +859,7 @@ fun YtGridItem(
             subtitleOverride
                 ?: when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
-                    is AlbumItem -> "Album"
+                    is AlbumItem -> item.artists.joinToString { it.name }
                     is ArtistItem -> "Artist"
                     is PlaylistItem -> item.author ?: "Playlist"
                     is PodcastItem -> "Podcast"
@@ -853,6 +875,11 @@ fun YtGridItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+
+        if (item is SongItem && item.isExplicit) {
+            Spacer(Modifier.height(2.dp))
+            ExplicitBadge()
+        }
     }
 }
 
@@ -862,22 +889,151 @@ fun SquareImageCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
 ) {
-    val carouselState = remember { CarouselState(0, 0f) { items.size } }
-
-    HorizontalMultiBrowseCarousel(
-        state = carouselState,
-        preferredItemWidth = 160.dp,
-        itemSpacing = 4.dp,
-        modifier = Modifier.fillMaxWidth().height(212.dp),
+    M3MultiBrowseCarousel(
+        itemCount = items.size,
+        preferredItemWidth = 130.dp,
+        itemSpacing = 8.dp,
         contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().height(200.dp),
     ) { index ->
         val item = items[index]
-        YtGridItem(
-            item = item,
-            onClick = { onItemClick(item) },
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-            imageSize = 140.dp,
-        )
+        Column(
+            modifier = Modifier.clickable { onItemClick(item) },
+        ) {
+            AsyncImage(
+                url = item.thumbnail,
+                contentDescription = item.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .maskClip(RoundedCornerShape(16.dp)),
+                contentScale = ContentScale.Crop,
+            )
+            Column(
+                modifier = Modifier.graphicsLayer {
+                    alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
+                }
+            ) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = item.title,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = when (item) {
+                    is SongItem -> item.artists.joinToString { it.name }
+                    is AlbumItem -> item.artists.joinToString { it.name }
+                    is ArtistItem -> "Artist"
+                    is PlaylistItem -> item.author ?: "Playlist"
+                    is PodcastItem -> "Podcast"
+                    is EpisodeItem -> "Episode"
+                }
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TrackItemCarousel(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+) {
+    M3UncontainedCarousel(
+        itemCount = items.size,
+        itemWidth = 115.dp,
+        itemSpacing = 8.dp,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().height(180.dp),
+    ) { index ->
+        val item = items[index]
+        Column(
+            modifier = Modifier.clickable { onItemClick(item) },
+        ) {
+            Box(modifier = Modifier.size(115.dp)) {
+                if (item.thumbnail != null) {
+                    AsyncImage(
+                        url = item.thumbnail,
+                        contentDescription = item.title,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .maskClip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .maskClip(RoundedCornerShape(ThumbnailCornerRadius))
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                }
+                if (item is ArtistItem) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.graphicsLayer {
+                    alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
+                }
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = item.title,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitle = when (item) {
+                    is SongItem -> item.artists.joinToString { it.name }
+                    is AlbumItem -> item.artists.joinToString { it.name }
+                    is ArtistItem -> "Artist"
+                    is PlaylistItem -> item.author ?: "Playlist"
+                    is PodcastItem -> item.author ?: "Podcast"
+                    is EpisodeItem -> item.author?.name ?: "Episode"
+                }
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -981,7 +1137,8 @@ fun TrackItemCard(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .clip(shape),
+                            .clip(shape)
+                            .shadow(8.dp, shape),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -1098,33 +1255,6 @@ fun TrackItemCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-/**
- * Horizontal carousel using TrackItemCard.
- * M3 expressive carousel that follows user's finger, last item clipped.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun TrackItemCarousel(
-    items: List<YTItem>,
-    onItemClick: (YTItem) -> Unit,
-) {
-    val carouselState = remember { CarouselState(0, 0f) { items.size } }
-
-    HorizontalMultiBrowseCarousel(
-        state = carouselState,
-        preferredItemWidth = 115.dp,
-        itemSpacing = 4.dp,
-        modifier = Modifier.fillMaxWidth().height(180.dp),
-    ) { index ->
-        val item = items[index]
-        TrackItemCard(
-            item = item,
-            onClick = { onItemClick(item) },
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-        )
     }
 }
 

@@ -282,6 +282,7 @@ fun MetrolistApp() {
                                 MiniPlayer(
                                     onExpand = { playerBottomSheetState.expandSoft() },
                                     modifier = Modifier.align(Alignment.TopCenter),
+                                    bottomSheetState = playerBottomSheetState,
                                 )
                             }
                         }
@@ -336,7 +337,17 @@ fun getEntryProvider(
         }
 
         entry<Screen.Library>(metadata = navTabMetadata) {
-            LibraryScreen()
+            LibraryScreen(
+                onNavigateToAlbum = { albumId ->
+                    navigator.navigate(Screen.Album(albumId))
+                },
+                onNavigateToArtist = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
+                onNavigateToPlaylist = { playlistId ->
+                    navigator.navigate(Screen.Playlist(playlistId))
+                },
+            )
         }
 
         entry<Screen.Search>(metadata = navTabMetadata) {
