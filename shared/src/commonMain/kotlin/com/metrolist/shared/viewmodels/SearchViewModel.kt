@@ -1,9 +1,8 @@
 package com.metrolist.shared.viewmodels
 
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,24 +52,20 @@ class SearchViewModel(
         if (currentQuery.isEmpty()) return
 
         scope.launch {
-            _uiState.update { it.copy(isSearching = true, hasSearched = true) }
+            _uiState.update { it.copy(isSearching = true, hasSearched = true, selectedFilter = null, filteredResults = null) }
 
             try {
                 when (_uiState.value.searchMode) {
                     SearchMode.ONLINE -> {
-                        val searchResult = GlobalYouTubeRepository.instance.search(currentQuery)
+                        val summary = GlobalYouTubeRepository.instance.getSearchSummary(currentQuery)
                         _uiState.update { state ->
                             state.copy(
-                                songs = searchResult.filterIsInstance<SongItem>(),
-                                albums = searchResult.filterIsInstance<AlbumItem>(),
-                                artists = searchResult.filterIsInstance<ArtistItem>(),
-                                playlists = searchResult.filterIsInstance<PlaylistItem>(),
+                                searchSummary = summary,
                                 isSearching = false
                             )
                         }
                     }
                     SearchMode.LOCAL -> {
-                        // TODO: Implement local search
                         clearResults()
                         _uiState.update { it.copy(isSearching = false) }
                     }
@@ -80,6 +75,34 @@ class SearchViewModel(
                 clearResults()
                 _uiState.update { it.copy(isSearching = false) }
             }
+        }
+    }
+
+    fun searchFiltered(filter: SearchFilter) {
+        val currentQuery = _uiState.value.query
+        if (currentQuery.isEmpty()) return
+
+        scope.launch {
+            _uiState.update { it.copy(isSearching = true, selectedFilter = filter) }
+
+            try {
+                val result = GlobalYouTubeRepository.instance.searchFiltered(currentQuery, filter)
+                _uiState.update { state ->
+                    state.copy(
+                        filteredResults = result,
+                        isSearching = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(filteredResults = SearchResultPage(emptyList(), null), isSearching = false) }
+            }
+        }
+    }
+
+    fun clearFilter() {
+        _uiState.update { it.copy(selectedFilter = null, filteredResults = null) }
+        if (_uiState.value.query.isNotEmpty()) {
+            search()
         }
     }
 
@@ -105,26 +128,24 @@ class SearchViewModel(
     }
 
     fun resetSearch() {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
                 query = "",
                 isQuerySubmitted = false,
                 hasSearched = false,
-                songs = emptyList(),
-                albums = emptyList(),
-                artists = emptyList(),
-                playlists = emptyList()
+                searchSummary = null,
+                filteredResults = null,
+                selectedFilter = null
             )
         }
     }
 
     private fun clearResults() {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
-                songs = emptyList(),
-                albums = emptyList(),
-                artists = emptyList(),
-                playlists = emptyList()
+                searchSummary = null,
+                filteredResults = null,
+                selectedFilter = null
             )
         }
     }
@@ -134,10 +155,9 @@ class SearchViewModel(
         val searchMode: SearchMode = SearchMode.ONLINE,
         val isSearching: Boolean = false,
         val isQuerySubmitted: Boolean = false,
-        val songs: List<SongItem> = emptyList(),
-        val albums: List<AlbumItem> = emptyList(),
-        val artists: List<ArtistItem> = emptyList(),
-        val playlists: List<PlaylistItem> = emptyList(),
+        val searchSummary: SearchSummaryPage? = null,
+        val filteredResults: SearchResultPage? = null,
+        val selectedFilter: SearchFilter? = null,
         val searchHistory: List<String> = emptyList(),
         val hasSearched: Boolean = false
     )

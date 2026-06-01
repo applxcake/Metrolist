@@ -10,7 +10,12 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
+
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.viewmodels.SearchMode
 import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,17 +40,14 @@ class SearchViewModel : ViewModel() {
     private val _isQuerySubmitted = MutableStateFlow(false)
     val isQuerySubmitted: StateFlow<Boolean> = _isQuerySubmitted
 
-    private val _songs = MutableStateFlow<List<SongItem>>(emptyList())
-    val songs: StateFlow<List<SongItem>> = _songs
+    private val _searchSummary = MutableStateFlow<SearchSummaryPage?>(null)
+    val searchSummary: StateFlow<SearchSummaryPage?> = _searchSummary
 
-    private val _albums = MutableStateFlow<List<AlbumItem>>(emptyList())
-    val albums: StateFlow<List<AlbumItem>> = _albums
+    private val _filteredResults = MutableStateFlow<SearchResultPage?>(null)
+    val filteredResults: StateFlow<SearchResultPage?> = _filteredResults
 
-    private val _artists = MutableStateFlow<List<ArtistItem>>(emptyList())
-    val artists: StateFlow<List<ArtistItem>> = _artists
-
-    private val _playlists = MutableStateFlow<List<PlaylistItem>>(emptyList())
-    val playlists: StateFlow<List<PlaylistItem>> = _playlists
+    private val _selectedFilter = MutableStateFlow<SearchFilter?>(null)
+    val selectedFilter: StateFlow<SearchFilter?> = _selectedFilter
 
     private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
     val searchHistory: StateFlow<List<String>> = _searchHistory
@@ -60,10 +62,9 @@ class SearchViewModel : ViewModel() {
                 _searchMode.value = state.searchMode
                 _isSearching.value = state.isSearching
                 _isQuerySubmitted.value = state.isQuerySubmitted
-                _songs.value = state.songs
-                _albums.value = state.albums
-                _artists.value = state.artists
-                _playlists.value = state.playlists
+                _searchSummary.value = state.searchSummary
+                _filteredResults.value = state.filteredResults
+                _selectedFilter.value = state.selectedFilter
                 _searchHistory.value = state.searchHistory
                 _hasSearched.value = state.hasSearched
             }
@@ -84,6 +85,14 @@ class SearchViewModel : ViewModel() {
 
     fun search() {
         sharedViewModel.search()
+    }
+
+    fun searchFiltered(filter: SearchFilter) {
+        sharedViewModel.searchFiltered(filter)
+    }
+
+    fun clearFilter() {
+        sharedViewModel.clearFilter()
     }
 
     fun searchFromHistory(query: String) {

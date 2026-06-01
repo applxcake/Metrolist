@@ -46,11 +46,7 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.LibraryMusic
+
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -105,7 +101,11 @@ import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.model.SearchSummaryPage
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,10 +119,9 @@ fun SearchScreen(
     val searchMode by searchViewModel.searchMode.collectAsState()
     val isSearching by searchViewModel.isSearching.collectAsState()
     val isQuerySubmitted by searchViewModel.isQuerySubmitted.collectAsState()
-    val songs by searchViewModel.songs.collectAsState()
-    val albums by searchViewModel.albums.collectAsState()
-    val artists by searchViewModel.artists.collectAsState()
-    val playlists by searchViewModel.playlists.collectAsState()
+    val searchSummary by searchViewModel.searchSummary.collectAsState()
+    val filteredResults by searchViewModel.filteredResults.collectAsState()
+    val selectedFilterState by searchViewModel.selectedFilter.collectAsState()
     val searchHistory by searchViewModel.searchHistory.collectAsState()
     val hasSearched by searchViewModel.hasSearched.collectAsState()
 
@@ -132,7 +131,6 @@ fun SearchScreen(
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
 
-    var selectedFilter by remember { mutableStateOf("ALL") }
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }
     var showArtistMenu by remember { mutableStateOf<ArtistItem?>(null) }
@@ -164,7 +162,7 @@ fun SearchScreen(
                 searchViewModel.onQueryChange("")
             },
             onBack = {
-                selectedFilter = "ALL"
+                selectedFilterState?.let { searchViewModel.clearFilter() }
                 searchViewModel.resetSearch()
             },
             onModeToggle = searchViewModel::toggleSearchMode,
@@ -197,17 +195,21 @@ fun SearchScreen(
             else -> {
                 Column {
                     SearchFilterChips(
-                        selectedFilter = selectedFilter,
-                        onFilterSelected = { selectedFilter = it },
+                        selectedFilter = selectedFilterState,
+                        onFilterSelected = { filter ->
+                            if (filter == null) {
+                                selectedFilterState?.let { searchViewModel.clearFilter() }
+                            } else {
+                                searchViewModel.searchFiltered(filter)
+                            }
+                        },
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
 
                     SearchResultsList(
-                        songs = songs,
-                        albums = albums,
-                        artists = artists,
-                        playlists = playlists,
-                        selectedFilter = selectedFilter,
+                        searchSummary = searchSummary,
+                        filteredResults = filteredResults,
+                        selectedFilter = selectedFilterState,
                         currentSong = currentSong,
                         isPlaying = isPlaying,
                         hasSearched = hasSearched,
@@ -503,8 +505,8 @@ private fun SearchEmptyState(
 
 @Composable
 private fun SearchFilterChips(
-    selectedFilter: String,
-    onFilterSelected: (String) -> Unit,
+    selectedFilter: SearchFilter?,
+    onFilterSelected: (SearchFilter?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
@@ -513,7 +515,7 @@ private fun SearchFilterChips(
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         items(searchFilterOptions) { filter ->
-            val isSelected = selectedFilter == filter.id
+            val isSelected = selectedFilter == filter
             Surface(
                 shape = RoundedCornerShape(100.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
@@ -522,13 +524,15 @@ private fun SearchFilterChips(
             ) {
                 Row(
                     modifier = Modifier
-                        .clickable { onFilterSelected(filter.id) }
+                        .clickable {
+                            if (isSelected) onFilterSelected(null) else onFilterSelected(filter)
+                        }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        filter.displayName,
+                        filter.label,
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -541,11 +545,9 @@ private fun SearchFilterChips(
 
 @Composable
 private fun SearchResultsList(
-    songs: List<SongItem>,
-    albums: List<AlbumItem>,
-    artists: List<ArtistItem>,
-    playlists: List<PlaylistItem>,
-    selectedFilter: String,
+    searchSummary: SearchSummaryPage?,
+    filteredResults: com.metrolist.shared.model.SearchResultPage?,
+    selectedFilter: SearchFilter?,
     currentSong: PlayerViewModel.SongUiModel?,
     isPlaying: Boolean,
     hasSearched: Boolean,
@@ -560,12 +562,32 @@ private fun SearchResultsList(
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val allResultsEmpty = songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty()
+    if (selectedFilter != null && filteredResults != null) {
+        FilteredResultsList(
+            items = filteredResults.items,
+            hasSearched = hasSearched,
+            query = query,
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+            onSongClick = onSongClick,
+            onSongMenuClick = onSongMenuClick,
+            onAlbumClick = onAlbumClick,
+            onAlbumMenuClick = onAlbumMenuClick,
+            onArtistClick = onArtistClick,
+            onArtistMenuClick = onArtistMenuClick,
+            onPlaylistClick = onPlaylistClick,
+            onPlaylistMenuClick = onPlaylistMenuClick,
+            modifier = modifier,
+        )
+        return
+    }
+
+    val summaries = searchSummary?.summaries.orEmpty()
+    val allResultsEmpty = summaries.all { it.items.isEmpty() }
 
     LazyColumn(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
     ) {
         if (hasSearched && allResultsEmpty) {
             item {
@@ -573,91 +595,121 @@ private fun SearchResultsList(
             }
         }
 
-        if ((selectedFilter == "ALL" || selectedFilter == "SONGS") && songs.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    title = "Songs",
-                    count = songs.size,
-                    showViewAll = selectedFilter == "ALL" && songs.size > 5,
-                )
-            }
+        summaries.forEach { summary ->
+            if (summary.items.isNotEmpty()) {
+                item(key = "header_${summary.title}") {
+                    SectionHeader(title = summary.title)
+                }
 
-            val songsToShow = if (selectedFilter == "ALL") songs.take(5) else songs
-            items(songsToShow) { song ->
-                InteractiveSongItem(
-                    song = song,
-                    isPlaying = isPlaying && song.id == currentSong?.id,
-                    isCurrentSong = song.id == currentSong?.id,
-                    onPlayClick = onSongClick,
-                    onMenuClick = onSongMenuClick,
-                )
-            }
-        }
-
-        if ((selectedFilter == "ALL" || selectedFilter == "ALBUMS") && albums.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    title = "Albums",
-                    count = albums.size,
-                    showViewAll = selectedFilter == "ALL" && albums.size > 3,
-                )
-            }
-
-            val albumsToShow = if (selectedFilter == "ALL") albums.take(3) else albums
-            items(albumsToShow) { album ->
-                InteractiveAlbumItem(
-                    album = album,
-                    onAlbumClick = onAlbumClick,
-                    onMenuClick = onAlbumMenuClick,
-                )
-            }
-        }
-
-        if ((selectedFilter == "ALL" || selectedFilter == "ARTISTS") && artists.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    title = "Artists",
-                    count = artists.size,
-                    showViewAll = selectedFilter == "ALL" && artists.size > 3,
-                )
-            }
-
-            val artistsToShow = if (selectedFilter == "ALL") artists.take(3) else artists
-            items(artistsToShow) { artist ->
-                InteractiveArtistItem(
-                    artist = artist,
-                    onArtistClick = onArtistClick,
-                    onMenuClick = onArtistMenuClick,
-                )
-            }
-        }
-
-        if ((selectedFilter == "ALL" || selectedFilter == "PLAYLISTS") && playlists.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    title = "Playlists",
-                    count = playlists.size,
-                    showViewAll = selectedFilter == "ALL" && playlists.size > 3,
-                )
-            }
-
-            val playlistsToShow = if (selectedFilter == "ALL") playlists.take(3) else playlists
-            items(playlistsToShow) { playlist ->
-                InteractivePlaylistItem(
-                    playlist = playlist,
-                    onPlaylistClick = onPlaylistClick,
-                    onMenuClick = onPlaylistMenuClick,
-                )
+                items(summary.items, key = { "${summary.title}_${it.id}" }) { item ->
+                    SearchResultItem(
+                        item = item,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        onSongClick = onSongClick,
+                        onSongMenuClick = onSongMenuClick,
+                        onAlbumClick = onAlbumClick,
+                        onAlbumMenuClick = onAlbumMenuClick,
+                        onArtistClick = onArtistClick,
+                        onArtistMenuClick = onArtistMenuClick,
+                        onPlaylistClick = onPlaylistClick,
+                        onPlaylistMenuClick = onPlaylistMenuClick,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
+private fun FilteredResultsList(
+    items: List<YTItem>,
+    hasSearched: Boolean,
+    query: String,
+    currentSong: PlayerViewModel.SongUiModel?,
+    isPlaying: Boolean,
+    onSongClick: (SongItem) -> Unit,
+    onSongMenuClick: (SongItem) -> Unit,
+    onAlbumClick: (AlbumItem) -> Unit,
+    onAlbumMenuClick: (AlbumItem) -> Unit,
+    onArtistClick: (ArtistItem) -> Unit,
+    onArtistMenuClick: (ArtistItem) -> Unit,
+    onPlaylistClick: (PlaylistItem) -> Unit,
+    onPlaylistMenuClick: (PlaylistItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = 4.dp),
+    ) {
+        if (hasSearched && items.isEmpty()) {
+            item {
+                NoResultsFound(query = query)
+            }
+        }
+
+        items(items, key = { it.id }) { item ->
+            SearchResultItem(
+                item = item,
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+                onSongClick = onSongClick,
+                onSongMenuClick = onSongMenuClick,
+                onAlbumClick = onAlbumClick,
+                onAlbumMenuClick = onAlbumMenuClick,
+                onArtistClick = onArtistClick,
+                onArtistMenuClick = onArtistMenuClick,
+                onPlaylistClick = onPlaylistClick,
+                onPlaylistMenuClick = onPlaylistMenuClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchResultItem(
+    item: YTItem,
+    currentSong: PlayerViewModel.SongUiModel?,
+    isPlaying: Boolean,
+    onSongClick: (SongItem) -> Unit,
+    onSongMenuClick: (SongItem) -> Unit,
+    onAlbumClick: (AlbumItem) -> Unit,
+    onAlbumMenuClick: (AlbumItem) -> Unit,
+    onArtistClick: (ArtistItem) -> Unit,
+    onArtistMenuClick: (ArtistItem) -> Unit,
+    onPlaylistClick: (PlaylistItem) -> Unit,
+    onPlaylistMenuClick: (PlaylistItem) -> Unit,
+) {
+    when (item) {
+        is SongItem -> InteractiveSongItem(
+            song = item,
+            isPlaying = isPlaying && item.id == currentSong?.id,
+            isCurrentSong = item.id == currentSong?.id,
+            onPlayClick = onSongClick,
+            onMenuClick = onSongMenuClick,
+        )
+        is AlbumItem -> InteractiveAlbumItem(
+            album = item,
+            onAlbumClick = onAlbumClick,
+            onMenuClick = onAlbumMenuClick,
+        )
+        is ArtistItem -> InteractiveArtistItem(
+            artist = item,
+            onArtistClick = onArtistClick,
+            onMenuClick = onArtistMenuClick,
+        )
+        is PlaylistItem -> InteractivePlaylistItem(
+            playlist = item,
+            onPlaylistClick = onPlaylistClick,
+            onMenuClick = onPlaylistMenuClick,
+        )
+        else -> {}
+    }
+}
+
+@Composable
 private fun SectionHeader(
     title: String,
-    count: Int,
-    showViewAll: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -682,34 +734,28 @@ private fun NoResultsFound(
     query: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(
-                Icons.Default.SearchOff,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "No results found",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "Try searching for \"$query\" with different keywords",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
-        }
+        Icon(
+            Icons.Default.SearchOff,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "No results found",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Try searching for \"$query\" with different keywords",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        )
     }
 }
 
@@ -838,17 +884,13 @@ private fun MenuAction(
     )
 }
 
-private data class SearchFilterOption(
-    val id: String,
-    val displayName: String,
-    val iconRes: ImageVector,
-)
-
 private val searchFilterOptions =
     listOf(
-        SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
-        SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
-        SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
-        SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
-        SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic),
+        SearchFilter.SONG,
+        SearchFilter.ALBUM,
+        SearchFilter.ARTIST,
+        SearchFilter.FEATURED_PLAYLIST,
+        SearchFilter.VIDEO,
+        SearchFilter.PODCAST,
+        SearchFilter.PROFILE,
     )
