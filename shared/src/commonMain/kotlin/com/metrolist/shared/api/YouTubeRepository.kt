@@ -43,6 +43,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
@@ -1471,51 +1473,53 @@ class YouTubeRepository(
                         ?.get("contents")
                         ?.jsonArray
 
+            val allItems = mutableListOf<Pair<YTItem, String?>>()
+
             sectionList?.forEach { sectionElement ->
                 val sectionObj = sectionElement.jsonObject
 
-                // YouTube Music search often wraps shelves in itemSectionRenderer
+                val cardShelf = sectionObj["musicCardShelfRenderer"]?.jsonObject
+                if (cardShelf != null) {
+                    val cardItem = parseItem(
+                        buildJsonObject {
+                            cardShelf["title"]?.jsonObject?.let { put("title", it) }
+                            val nav = cardShelf["onTap"]?.jsonObject
+                                ?: cardShelf["title"]?.jsonObject?.get("runs")?.jsonArray
+                                    ?.getOrNull(0)?.jsonObject?.get("navigationEndpoint")?.jsonObject
+                            if (nav != null) put("navigationEndpoint", nav)
+                            cardShelf["thumbnail"]?.jsonObject?.let { put("thumbnail", it) }
+                            cardShelf["subtitle"]?.jsonObject?.let { put("subtitle", it) }
+                        },
+                    )
+                    if (cardItem != null) {
+                        allItems.add(cardItem to "Top result")
+                    }
+                    cardShelf["contents"]?.jsonArray?.forEach { item ->
+                        val itemObj = item.jsonObject
+                        parseItem(
+                            itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                                ?: itemObj,
+                        )?.let { allItems.add(it to null) }
+                    }
+                    return@forEach
+                }
+
                 val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
-                val actualContents = itemSection?.get("contents")?.jsonArray ?: JsonArray(listOf(sectionElement))
+                val actualContents = itemSection?.get("contents")?.jsonArray
+                    ?: JsonArray(listOf(sectionElement))
 
                 actualContents.forEach { contentElement ->
                     val contentObj = contentElement.jsonObject
-                    val shelf =
-                        contentObj["musicShelfRenderer"]?.jsonObject
-                            ?: contentObj["musicCardShelfRenderer"]?.jsonObject
 
-                    if (shelf != null) {
+                    val oldShelf = contentObj["musicShelfRenderer"]?.jsonObject
+                    if (oldShelf != null) {
                         val title =
-                            shelf["title"]
-                                ?.jsonObject
-                                ?.get(
-                                    "runs",
-                                )?.jsonArray
-                                ?.getOrNull(0)
-                                ?.jsonObject
-                                ?.get("text")
-                                ?.jsonPrimitive
-                                ?.contentOrNull
-                                ?: shelf["header"]
-                                    ?.jsonObject
-                                    ?.get(
-                                        "musicCardShelfHeaderBasicRenderer",
-                                    )?.jsonObject
-                                    ?.get(
-                                        "title",
-                                    )?.jsonObject
-                                    ?.get("runs")
-                                    ?.jsonArray
-                                    ?.getOrNull(0)
-                                    ?.jsonObject
-                                    ?.get("text")
-                                    ?.jsonPrimitive
-                                    ?.contentOrNull
+                            oldShelf["title"]?.jsonObject?.get("runs")?.jsonArray
+                                ?.getOrNull(0)?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
                                 ?: ""
-
                         val items = mutableListOf<YTItem>()
-
-                        shelf["contents"]?.jsonArray?.forEach { item ->
+                        oldShelf["contents"]?.jsonArray?.forEach { item ->
                             val itemObj = item.jsonObject
                             parseItem(
                                 itemObj["musicResponsiveListItemRenderer"]?.jsonObject
@@ -1523,21 +1527,59 @@ class YouTubeRepository(
                                     ?: itemObj,
                             )?.let { items.add(it) }
                         }
-
                         if (items.isNotEmpty()) {
                             summaries.add(SearchSummary(title, items))
                         }
-} else {
-    val renderer = contentObj["musicResponsiveListItemRenderer"]?.jsonObject
-        ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
-        ?: contentObj
-    val ytItem = parseItem(renderer)
-    if (ytItem != null) {
-        summaries.add(SearchSummary("", listOf(ytItem)))
-    }
-}
+                        return@forEach
+                    }
+
+                    val typeLabel = contentObj["musicResponsiveListItemRenderer"]
+                        ?.jsonObject?.get("flexColumns")?.jsonArray
+                        ?.getOrNull(1)?.jsonObject
+                        ?.get("musicResponsiveListItemFlexColumnRenderer")?.jsonObject
+                        ?.get("text")?.jsonObject?.get("runs")?.jsonArray
+                        ?.getOrNull(0)?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+
+                    val ytItem = parseItem(
+                        contentObj["musicResponsiveListItemRenderer"]?.jsonObject
+                            ?: contentObj["musicTwoRowItemRenderer"]?.jsonObject
+                            ?: contentObj,
+                    )
+                    if (ytItem != null) {
+                        allItems.add(ytItem to typeLabel)
+                    }
                 }
             }
+
+            val topItems = mutableListOf<YTItem>()
+            val categoryItems = mutableMapOf<String, MutableList<YTItem>>()
+            for ((item, label) in allItems) {
+                when (label) {
+                    "Top result" -> topItems.add(item)
+                    "Single" -> categoryItems.getOrPut("Album") { mutableListOf() }.add(item)
+                    else -> categoryItems.getOrPut(label ?: "") { mutableListOf() }.add(item)
+                }
+            }
+
+            if (topItems.isNotEmpty()) {
+                summaries.add(SearchSummary("", topItems))
+            }
+            val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast", "Profile")
+            val categoryTitles = mapOf(
+                "Song" to "Songs", "Video" to "Videos", "Album" to "Albums",
+                "Artist" to "Artists", "Playlist" to "Playlists",
+                "Podcast" to "Podcasts", "Profile" to "Profiles",
+            )
+            for (type in categoryOrder) {
+                val items = categoryItems.remove(type)
+                if (items != null) {
+                    summaries.add(SearchSummary(categoryTitles[type] ?: type, items))
+                }
+            }
+            categoryItems.forEach { (label, items) ->
+                summaries.add(SearchSummary(label, items))
+            }
+
             SearchSummaryPage(summaries)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -2600,6 +2642,29 @@ class YouTubeRepository(
 
         contents?.forEach { section ->
             val sectionObj = section.jsonObject
+
+            val cardShelf = sectionObj["musicCardShelfRenderer"]?.jsonObject
+            if (cardShelf != null) {
+                val cardItem = parseItem(
+                    buildJsonObject {
+                        cardShelf["title"]?.jsonObject?.let { put("title", it) }
+                        val nav = cardShelf["onTap"]?.jsonObject
+                            ?: cardShelf["title"]?.jsonObject?.get("runs")?.jsonArray
+                                ?.getOrNull(0)?.jsonObject?.get("navigationEndpoint")?.jsonObject
+                        if (nav != null) put("navigationEndpoint", nav)
+                        cardShelf["thumbnail"]?.jsonObject?.let { put("thumbnail", it) }
+                        cardShelf["subtitle"]?.jsonObject?.let { put("subtitle", it) }
+                    },
+                )
+                if (cardItem != null) items.add(cardItem)
+
+                cardShelf["contents"]?.jsonArray?.forEach { item ->
+                    val ytItem = parseItem(item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                    if (ytItem != null) items.add(ytItem)
+                }
+                return@forEach
+            }
+
             val shelf = sectionObj["musicShelfRenderer"]?.jsonObject
             if (shelf != null) {
                 shelf["contents"]?.jsonArray?.forEach { item ->
@@ -2610,7 +2675,11 @@ class YouTubeRepository(
                 val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
                 itemSection?.get("contents")?.jsonArray?.forEach { item ->
                     val itemObj = item.jsonObject
-                    val ytItem = parseItem(itemObj["musicResponsiveListItemRenderer"]?.jsonObject)
+                    val ytItem = parseItem(
+                        itemObj["musicResponsiveListItemRenderer"]?.jsonObject
+                            ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                            ?: itemObj,
+                    )
                     if (ytItem != null) items.add(ytItem)
                 }
             }
