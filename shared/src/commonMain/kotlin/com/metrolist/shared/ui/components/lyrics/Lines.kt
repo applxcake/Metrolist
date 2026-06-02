@@ -12,12 +12,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +40,9 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.PI
 
 @Composable
 internal fun InlineLyricsLine(
@@ -160,10 +175,8 @@ internal fun InlineLyricsLine(
     }
 }
 
-expect fun String.containsRtl(): Boolean
-
 @Composable
-expect fun WordLevelLyrics(
+fun WordLevelLyrics(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
@@ -174,4 +187,514 @@ expect fun WordLevelLyrics(
     isBackground: Boolean,
     focusedAlpha: Float,
     alignment: TextAlign,
+) {
+    WordLevelLyricsImpl(
+        mainText = mainText,
+        words = words,
+        isActiveLine = isActiveLine,
+        currentPosition = currentPosition,
+        lyricStyle = lyricStyle,
+        lineColor = lineColor,
+        expressiveAccent = expressiveAccent,
+        isBackground = isBackground,
+        focusedAlpha = focusedAlpha,
+        alignment = alignment,
+    )
+}
+
+internal class LyricAnimationState(
+    var currentGlobalX: Float = 0f,
+    var velocityX: Float = 0f,
+    var colorTransitionState: Float = 0f,
+    var currentSimpleState: Float = 0f,
+    var targetGlobalX: Float = 0f,
+    var targetColorState: Float = 0f,
+    var targetSimpleState: Float = 0f
 )
+
+internal class VisualCluster(
+    val start: Int,
+    val end: Int,
+    var lineIdx: Int = 0,
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var width: Float = 0f,
+    var currentElevation: Float = 0f,
+    var isHeavy: Boolean = false,
+    var disableScale: Boolean = false,
+    var wordStartMs: Long = 0L,
+    var wordEndMs: Long = 0L,
+    var intensity: Float = 0f,
+    var normX: Float = 0f,
+    var sharedElevationCenter: Float = -1f,
+    val subLayout: TextLayoutResult
+)
+
+internal class AlignedSyllable(
+    val syllable: WordTimestamp,
+    val startOffset: Int,
+    val endOffset: Int
+)
+
+internal class ReconstructedWord(
+    val startIndex: Int,
+    val endIndex: Int,
+    val wordStartTimeMs: Long,
+    val wordEndTimeMs: Long,
+    val wordLen: Int,
+    val syllables: List<AlignedSyllable>
+)
+
+internal fun Char.Companion.toCodePoint(high: Char, low: Char): Int {
+    return ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
+}
+
+internal fun String.codePointAt(index: Int): Int {
+    if (index >= length) return 0
+    val high = this[index]
+    if (high.isHighSurrogate() && index + 1 < length) {
+        val low = this[index + 1]
+        if (low.isLowSurrogate()) {
+            return Char.toCodePoint(high, low)
+        }
+    }
+    return high.code
+}
+
+internal fun isCJK(text: String): Boolean {
+    if (text.isEmpty()) return false
+    val codePoint = text.codePointAt(0)
+    return codePoint in 0x4E00..0x9FFF ||
+           codePoint in 0x3040..0x309F ||
+           codePoint in 0x30A0..0x30FF ||
+           codePoint in 0xAC00..0xD7AF ||
+           codePoint in 0x2E80..0x2EFF
+}
+
+internal fun isArabic(text: String): Boolean {
+    if (text.isEmpty()) return false
+    val codePoint = text.codePointAt(0)
+    return codePoint in 0x0600..0x06FF
+}
+
+internal fun accelerateDecelerateInterpolation(input: Float): Float {
+    return (cos((input + 1f) * PI.toFloat()) / 2f) + 0.5f
+}
+
+@Composable
+internal fun WordLevelLyricsImpl(
+    mainText: String,
+    words: List<WordTimestamp>,
+    isActiveLine: Boolean,
+    currentPosition: Long,
+    lyricStyle: TextStyle,
+    lineColor: Color,
+    expressiveAccent: Color,
+    isBackground: Boolean,
+    focusedAlpha: Float,
+    alignment: TextAlign,
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
+    val gradientWidth = fontSizePx * 1.5f
+    val elevationAmount = fontSizePx * 0.1f
+    val shadowBlurRadius = fontSizePx * 0.15f
+    val extraPaddingPx = fontSizePx * 0.4f
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val widthPx = constraints.maxWidth
+        if (widthPx <= 0) return@BoxWithConstraints
+
+        val textLayoutResult = remember(mainText, lyricStyle, widthPx) {
+            textMeasurer.measure(
+                text = AnnotatedString(mainText),
+                style = lyricStyle,
+                constraints = Constraints(maxWidth = widthPx)
+            )
+        }
+
+        val lineCount = textLayoutResult.lineCount
+
+        val lineStarts = remember(textLayoutResult) {
+            val starts = FloatArray(lineCount)
+            var cum = 0f
+            for (i in 0 until lineCount) {
+                starts[i] = cum
+                cum += maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
+            }
+            starts
+        }
+
+        val lineWidths = remember(textLayoutResult) {
+            FloatArray(lineCount) { i ->
+                maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
+            }
+        }
+
+        val totalWidth = remember(lineWidths) { lineWidths.sum() }
+
+        val charXMap = remember(textLayoutResult, lineStarts) {
+            FloatArray(mainText.length + 1) { i ->
+                val idx = minOf(i, mainText.length - 1)
+                val li = textLayoutResult.getLineForOffset(idx)
+                val lineLeft = textLayoutResult.getLineLeft(li)
+                val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
+                lineStarts[li] + (h - lineLeft)
+            }
+        }
+
+        fun globalX(offset: Int): Float {
+            if (offset < 0) return 0f
+            if (offset >= charXMap.size) return totalWidth
+            return charXMap[offset]
+        }
+
+        val alignedSyllables = remember(words, mainText, isBackground) {
+            var searchIdx = 0
+            words.mapIndexed { idx, syl ->
+                var sylText = syl.text
+                if (isBackground) {
+                    if (idx == 0) {
+                        sylText = sylText.removePrefix("(")
+                    }
+                    if (idx == words.lastIndex) {
+                        sylText = sylText.removeSuffix(")")
+                    }
+                }
+                val found = mainText.indexOf(sylText, searchIdx, ignoreCase = true)
+                val si = if (found != -1) found else searchIdx
+                val ei = si + sylText.length
+                searchIdx = ei
+                AlignedSyllable(syl, si, ei)
+            }
+        }
+
+        val reconstructedWords = remember(alignedSyllables, mainText) {
+            val result = mutableListOf<ReconstructedWord>()
+            var idx = 0
+            while (idx < alignedSyllables.size) {
+                val group = mutableListOf<AlignedSyllable>()
+                group.add(alignedSyllables[idx])
+                idx++
+                while (idx < alignedSyllables.size) {
+                    val prev = group.last()
+                    val next = alignedSyllables[idx]
+                    val gapStart = prev.endOffset
+                    val gapEnd = next.startOffset
+                    val hasSpaceBetween = gapEnd > gapStart &&
+                        mainText.substring(gapStart, gapEnd).contains(' ')
+                    if (hasSpaceBetween) break
+                    group.add(next)
+                    idx++
+                }
+                if (group.isNotEmpty()) {
+                    val wordLen = group.sumOf { it.syllable.text.length }
+                    result.add(ReconstructedWord(
+                        startIndex = group.first().startOffset,
+                        endIndex = group.last().endOffset,
+                        wordStartTimeMs = (group.first().syllable.startTime * 1000).toLong(),
+                        wordEndTimeMs = (group.last().syllable.endTime * 1000).toLong(),
+                        wordLen = wordLen,
+                        syllables = group
+                    ))
+                }
+            }
+            result
+        }
+
+        val clusters = remember(mainText, textLayoutResult, reconstructedWords, alignedSyllables, lyricStyle) {
+            val list = mutableListOf<VisualCluster>()
+            var i = 0
+            while (i < mainText.length) {
+                val start = i
+                val end = if (i + 1 < mainText.length && mainText[i].isHighSurrogate() && mainText[i + 1].isLowSurrogate()) i + 2 else i + 1
+                i = end
+
+                val li = textLayoutResult.getLineForOffset(start)
+                val eli = textLayoutResult.getLineForOffset(minOf(end, mainText.length - 1))
+                val x = textLayoutResult.getHorizontalPosition(start, true)
+                val w = if (li == eli) {
+                    textLayoutResult.getHorizontalPosition(end, true) - x
+                } else {
+                    textLayoutResult.getLineRight(li) - x
+                }
+                val y = textLayoutResult.getLineTop(li)
+
+                val sub = mainText.substring(start, end)
+                val subLayout = textMeasurer.measure(
+                    text = AnnotatedString(sub),
+                    style = lyricStyle,
+                    constraints = Constraints()
+                )
+
+                list.add(VisualCluster(
+                    start = start,
+                    end = end,
+                    lineIdx = li,
+                    x = x,
+                    y = y,
+                    width = w,
+                    subLayout = subLayout
+                ))
+            }
+
+            fun assignSharedElev(syls: List<AlignedSyllable>) {
+                for (s in syls) {
+                    val sx = globalX(s.startOffset)
+                    val ex = globalX(s.endOffset)
+                    val center = sx + (ex - sx) / 2f
+                    for (vc in list) {
+                        if (vc.start >= s.startOffset && vc.end <= s.endOffset) {
+                            vc.sharedElevationCenter = center
+                        }
+                    }
+                }
+            }
+
+            for (word in reconstructedWords) {
+                val wordLen = word.wordLen
+                if (wordLen <= 0) continue
+
+                val firstSylText = word.syllables.first().syllable.text
+                val isArab = isArabic(firstSylText)
+                val isCjk = isCJK(firstSylText)
+
+                var eligible = wordLen <= 7
+                var minMs = 200f
+                val wordMinMs = 1000f
+                var msRange = 300f
+                var shouldDisableScale = false
+
+                if (isCjk) {
+                    minMs = 400f; msRange = 400f
+                } else if (isArab) {
+                    shouldDisableScale = true
+                }
+
+                if (eligible) {
+                    val msPerLetter = (word.wordEndTimeMs - word.wordStartTimeMs).toFloat()
+
+                    if (msPerLetter > wordMinMs) {
+                        val wsx = globalX(word.startIndex)
+                        val wex = globalX(word.endIndex)
+                        val ww = wex - wsx
+                        val raw = (msPerLetter - minMs) / msRange
+                        val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
+
+                        for (vc in list) {
+                            if (vc.start >= word.startIndex && vc.end <= word.endIndex) {
+                                vc.isHeavy = true
+                                vc.wordStartMs = word.wordStartTimeMs
+                                vc.wordEndMs = word.wordEndTimeMs
+                                vc.intensity = intensity
+                                vc.disableScale = shouldDisableScale
+                                val cc = globalX(vc.start) + (globalX(vc.end) - globalX(vc.start)) / 2f
+                                vc.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
+                            }
+                        }
+                    } else {
+                        assignSharedElev(word.syllables)
+                    }
+                } else {
+                    assignSharedElev(word.syllables)
+                }
+            }
+            list
+        }
+
+        val lineStartTime = remember(words) { words.firstOrNull()?.let { (it.startTime * 1000).toLong() } ?: 0L }
+        val lineEndTime = remember(words) { words.lastOrNull()?.let { (it.endTime * 1000).toLong() } ?: 0L }
+
+        val progressMs = currentPosition
+        val animState = remember { LyricAnimationState() }
+
+        val targetGX = remember(progressMs, alignedSyllables, totalWidth, lineStartTime, lineEndTime) {
+            var gx = 0f; var found = false; var lastEnd = 0f; var lastEndTime = lineStartTime
+            if (progressMs < lastEndTime) { gx = 0f; found = true }
+            if (!found) {
+                for (s in alignedSyllables) {
+                    val ssMs = (s.syllable.startTime * 1000).toLong()
+                    val seMs = (s.syllable.endTime * 1000).toLong()
+                    val sgStart = globalX(s.startOffset)
+                    val sgEnd = globalX(s.endOffset)
+                    if (progressMs < ssMs) {
+                        val gap = ssMs - lastEndTime
+                        gx = if (gap > 0) {
+                            val r = ((progressMs - lastEndTime).toFloat() / gap).coerceIn(0f, 1f)
+                            lastEnd + (sgStart - lastEnd) * r
+                        } else lastEnd
+                        found = true; break
+                    } else if (progressMs in ssMs..seMs) {
+                        val r = ((progressMs - ssMs).toFloat() / maxOf(1, seMs - ssMs)).coerceIn(0f, 1f)
+                        gx = sgStart + (sgEnd - sgStart) * r
+                        found = true; break
+                    }
+                    lastEndTime = seMs; lastEnd = sgEnd
+                }
+            }
+            if (!found) gx = totalWidth + gradientWidth * 2.5f
+            gx
+        }
+
+        val targetCS = remember(progressMs, lineEndTime) { if (progressMs > lineEndTime) 1f else 0f }
+        val targetSS = remember(progressMs, lineStartTime, lineEndTime) {
+            if (progressMs < lineStartTime) 0f else if (progressMs > lineEndTime) 2f else 1f
+        }
+
+        var frameTick by remember { mutableStateOf(0L) }
+        val isFirstRun = remember { mutableStateOf(true) }
+
+        LaunchedEffect(targetGX, targetCS, targetSS) {
+            if (isFirstRun.value) {
+                animState.currentGlobalX = targetGX
+                animState.colorTransitionState = targetCS
+                animState.currentSimpleState = targetSS
+                isFirstRun.value = false
+            } else {
+                if (kotlin.math.abs(animState.currentGlobalX - targetGX) > totalWidth * 0.3f) {
+                    animState.currentGlobalX = targetGX; animState.velocityX = 0f
+                    animState.colorTransitionState = targetCS; animState.currentSimpleState = targetSS
+                }
+            }
+            animState.targetGlobalX = targetGX
+            animState.targetColorState = targetCS
+            animState.targetSimpleState = targetSS
+        }
+
+        LaunchedEffect(isActiveLine) {
+            var last = withFrameNanos { it }
+            while (true) {
+                withFrameNanos { now ->
+                    val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                    last = now
+                    if (dt > 0f) {
+                        animState.currentGlobalX = animState.targetGlobalX
+                        animState.velocityX = 0f
+
+                        animState.colorTransitionState += (animState.targetColorState - animState.colorTransitionState) * 25f * dt
+                        animState.currentSimpleState += (animState.targetSimpleState - animState.currentSimpleState) * 15f * dt
+
+                        val wr = gradientWidth * 0.75f
+                        for (vc in clusters) {
+                            val ll = textLayoutResult.getLineLeft(vc.lineIdx)
+                            val cc = lineStarts[vc.lineIdx] + (vc.x - ll) + (vc.width / 2f)
+                            var te = 0f
+                            if (isActiveLine) {
+                                val ec = if (vc.sharedElevationCenter >= 0f) vc.sharedElevationCenter else cc
+                                val d = animState.currentGlobalX - ec
+                                val t = ((d + wr) / (wr * 2f)).coerceIn(0f, 1f)
+                                te = -elevationAmount * t * t * (3f - 2f * t)
+                            }
+                            vc.currentElevation += (te - vc.currentElevation) * 16f * dt
+                        }
+                        frameTick = now
+                    }
+                }
+            }
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(with(density) { (textLayoutResult.size.height + 2 * extraPaddingPx).toDp() })
+        ) {
+            @Suppress("UNUSED_VARIABLE") val tick = frameTick
+            val curGX = animState.currentGlobalX
+            val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), animState.colorTransitionState)
+            val wr = gradientWidth * 0.75f
+
+            data class ClusterDraw(
+                val vc: VisualCluster,
+                val scale: Float,
+                val shift: Float,
+                val glowAlpha: Float,
+                val drawX: Float,
+                val drawY: Float
+            )
+
+            val draws = clusters.map { vc ->
+                val ll = textLayoutResult.getLineLeft(vc.lineIdx)
+                val lgs = lineStarts[vc.lineIdx]
+                val cc = lgs + (vc.x - ll) + (vc.width / 2f)
+
+                var scale = 1.0f; var shift = 0f; var glowAlpha = 0f
+
+                if (vc.isHeavy && progressMs >= vc.wordStartMs && progressMs <= vc.wordEndMs) {
+                    val p = (progressMs - vc.wordStartMs).toFloat() / maxOf(1, vc.wordEndMs - vc.wordStartMs).toFloat()
+                    if (!vc.disableScale) {
+                        scale = 1.0f + (0.04f * vc.intensity) * sin(PI * p).toFloat() - (0.03f * vc.intensity) * vc.normX * sin(2.0 * PI * p).toFloat()
+                        shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * sin(p * PI).toFloat()
+                    }
+                    val dtc = curGX - cc
+                    val gap = ((dtc + wr) / wr).coerceIn(0f, 1f)
+                    glowAlpha = (vc.intensity * gap * sin(p * PI).toFloat()).coerceIn(0f, 1f)
+                }
+
+                val drawX = vc.x + shift
+                val drawY = vc.y + vc.currentElevation + extraPaddingPx
+                ClusterDraw(vc, scale, shift, glowAlpha, drawX, drawY)
+            }
+
+            for (cd in draws) {
+                if (cd.glowAlpha > 0.01f) {
+                    val shadow = Shadow(
+                        color = expressiveAccent.copy(alpha = cd.glowAlpha),
+                        offset = Offset.Zero,
+                        blurRadius = shadowBlurRadius
+                    )
+                    withTransform({
+                        if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + cd.vc.width / 2f, cd.drawY))
+                    }) {
+                        drawText(
+                            textLayoutResult = cd.vc.subLayout,
+                            topLeft = Offset(cd.drawX, cd.drawY),
+                            color = Color.Transparent,
+                            shadow = shadow
+                        )
+                    }
+                }
+            }
+
+            for (cd in draws) {
+                val vc = cd.vc
+                val ll = textLayoutResult.getLineLeft(vc.lineIdx)
+                val lgs = lineStarts[vc.lineIdx]
+                val lw = lineWidths[vc.lineIdx]
+                val lge = lgs + lw
+
+                withTransform({
+                    if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + vc.width / 2f, cd.drawY))
+                }) {
+                    if (!isActiveLine) {
+                        val c = if (animState.currentSimpleState < 1f) {
+                            lerp(lineColor, expressiveAccent, animState.currentSimpleState)
+                        } else {
+                            lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), animState.currentSimpleState - 1f)
+                        }
+                        drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = c)
+                    } else {
+                        if (curGX >= lge + gradientWidth) {
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = pastColor)
+                        } else if (curGX <= lgs - gradientWidth) {
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = lineColor.copy(alpha = 0.15f))
+                        } else {
+                            val localX = curGX - lgs
+                            val progress = (localX / lw).coerceIn(0f, 1f)
+                            val translate = (ll - gradientWidth) + (lw + gradientWidth) * progress
+                            val brush = Brush.linearGradient(
+                                0.0f to expressiveAccent, 0.1f to expressiveAccent,
+                                0.9f to lineColor.copy(alpha = 0.15f), 1.0f to lineColor.copy(alpha = 0.15f),
+                                start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
+                            )
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = brush)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+

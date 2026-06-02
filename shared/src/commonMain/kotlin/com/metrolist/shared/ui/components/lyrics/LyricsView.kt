@@ -61,14 +61,6 @@ internal val LyricsScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 internal const val LOOK_AHEAD_WINDOW = 25
 internal const val ANCHOR_RATIO = 0.35f
 
-internal data class HyphenGroupWord(
-    val pos: Int,
-    val size: Int,
-    val isLast: Boolean,
-    val groupStartMs: Long,
-    val groupEndMs: Long,
-)
-
 internal sealed class ProcessedItem {
     data class Line(
         val index: Int,
