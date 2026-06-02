@@ -21,10 +21,12 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.Chip
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -1313,16 +1315,25 @@ class YouTubeRepository(
                     ?.get("contents")
                     ?.jsonArray
 
-            contents?.forEach {
-                it.jsonObject["musicPlaylistShelfRenderer"]?.jsonObject?.let { shelf -> processPlaylistShelf(shelf) }
+            val shelf =
+                contents?.firstOrNull()?.jsonObject?.get("musicPlaylistShelfRenderer")?.jsonObject
+                    ?: contents?.firstOrNull()?.jsonObject?.get("musicShelfRenderer")?.jsonObject
+            
+            val shelfContents = shelf?.get("contents")?.jsonArray ?: emptyList()
+            shelfContents.forEach {
+                val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                if (item is SongItem) {
+                    songs.add(
+                        item.copy(
+                            album = AlbumTiny(album.id, album.title),
+                            thumbnail = item.thumbnail ?: album.thumbnail,
+                        ),
+                    )
+                }
             }
 
             var continuationToken =
-                contents
-                    ?.firstOrNull()
-                    ?.jsonObject
-                    ?.get("musicPlaylistShelfRenderer")
-                    ?.jsonObject
+                shelf
                     ?.get(
                         "continuations",
                     )?.jsonArray
@@ -1552,17 +1563,22 @@ class YouTubeRepository(
             }
 
             val topItems = mutableListOf<YTItem>()
+            val unlabeledItems = mutableListOf<YTItem>()
             val categoryItems = mutableMapOf<String, MutableList<YTItem>>()
             for ((item, label) in allItems) {
                 when (label) {
                     "Top result" -> topItems.add(item)
                     "Single" -> categoryItems.getOrPut("Album") { mutableListOf() }.add(item)
-                    else -> categoryItems.getOrPut(label ?: "") { mutableListOf() }.add(item)
+                    null -> unlabeledItems.add(item)
+                    else -> categoryItems.getOrPut(label) { mutableListOf() }.add(item)
                 }
             }
 
             if (topItems.isNotEmpty()) {
                 summaries.add(SearchSummary("", topItems))
+            }
+            if (unlabeledItems.isNotEmpty()) {
+                summaries.addAll(groupItemsByType(unlabeledItems))
             }
             val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast", "Profile")
             val categoryTitles = mapOf(
@@ -1585,6 +1601,32 @@ class YouTubeRepository(
             e.printStackTrace()
             SearchSummaryPage(emptyList())
         }
+
+    private fun groupItemsByType(items: List<YTItem>): List<SearchSummary> {
+        val grouped = items.groupBy { item ->
+            when (item) {
+                is EpisodeItem -> "Episodes"
+                is PodcastItem -> "Podcasts"
+                is AlbumItem -> "Albums"
+                is ArtistItem -> if (item.subscribers != null && item.subscribers.contains("Verified")) "Verified Artists" else "Artists"
+                is PlaylistItem -> "Playlists"
+                is SongItem -> when {
+                    item.musicVideoType != null -> "Videos"
+                    else -> "Songs"
+                }
+                else -> "Other"
+            }
+        }
+        val sectionOrder = listOf(
+            "Songs", "Videos", "Albums", "Artists", "Verified Artists",
+            "Playlists", "Podcasts", "Episodes", "Other",
+        )
+        return sectionOrder.mapNotNull { sectionName ->
+            grouped[sectionName]?.takeIf { it.isNotEmpty() }?.let { groupItems ->
+                SearchSummary(title = sectionName, items = groupItems)
+            }
+        }
+    }
 
     suspend fun searchFiltered(
         query: String,
@@ -2368,8 +2410,30 @@ class YouTubeRepository(
         sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
             val sectionObj = sectionElement.jsonObject
             if (sectionObj.containsKey("itemSectionRenderer")) {
-                sectionObj["itemSectionRenderer"]?.jsonObject?.get("contents")?.jsonArray?.forEach { subElement ->
-                    processShelf(subElement.jsonObject, sections, browseIds)
+                val itemSection = sectionObj["itemSectionRenderer"]?.jsonObject
+                val sectionTitle = itemSection?.get("header")?.jsonObject?.get("itemSectionTabbedHeaderRenderer")?.jsonObject?.get("title")?.jsonObject?.get("runs")?.jsonArray?.getOrNull(0)?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull ?: ""
+                val itemContents = mutableListOf<YTItem>()
+                itemSection?.get("contents")?.jsonArray?.forEach { subElement ->
+                    val subObj = subElement.jsonObject
+                    // Try as shelf first
+                    val tempSections = mutableMapOf<String, List<YTItem>>()
+                    processShelf(subObj, tempSections, browseIds)
+                    if (tempSections.isNotEmpty()) {
+                        sections.putAll(tempSections)
+                    } else {
+                        // Handle direct item renderers
+                        val item = parseItem(
+                            subObj["musicResponsiveListItemRenderer"]?.jsonObject
+                                ?: subObj["musicTwoRowItemRenderer"]?.jsonObject
+                                ?: subObj
+                        )
+                        if (item != null) {
+                            itemContents.add(item)
+                        }
+                    }
+                }
+                if (itemContents.isNotEmpty() && sectionTitle.isNotEmpty()) {
+                    sections[sectionTitle] = itemContents
                 }
             } else {
                 processShelf(sectionObj, sections, browseIds)
@@ -2910,6 +2974,38 @@ class YouTubeRepository(
                         ?.jsonPrimitive
                         ?.contentOrNull
                         ?: navigationEndpoint
+                            ?.get("watchEndpoint")
+                            ?.jsonObject
+                            ?.get("videoId")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                        ?: item["overlay"]
+                            ?.jsonObject
+                            ?.get("musicItemThumbnailOverlayRenderer")
+                            ?.jsonObject
+                            ?.get("content")
+                            ?.jsonObject
+                            ?.get("musicPlayButtonRenderer")
+                            ?.jsonObject
+                            ?.get("playNavigationEndpoint")
+                            ?.jsonObject
+                            ?.get("watchEndpoint")
+                            ?.jsonObject
+                            ?.get("videoId")
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                        ?: flexColumns.firstOrNull()
+                            ?.jsonObject
+                            ?.get("musicResponsiveListItemFlexColumnRenderer")
+                            ?.jsonObject
+                            ?.get("text")
+                            ?.jsonObject
+                            ?.get("runs")
+                            ?.jsonArray
+                            ?.firstOrNull()
+                            ?.jsonObject
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
                             ?.get("watchEndpoint")
                             ?.jsonObject
                             ?.get("videoId")
