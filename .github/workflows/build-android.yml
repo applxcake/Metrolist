@@ -30,6 +30,9 @@ jobs:
   build:
     name: Build Android debug APK
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      pull-requests: write
 
     steps:
       - name: Checkout code
@@ -70,15 +73,27 @@ jobs:
             exit 1
           fi
           echo "Uploading $APK_FILE to Pixeldrain..."
-          RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
-            -F "file=@$APK_FILE" \
-            "https://pixeldrain.com/api/file")
-          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-          if [ -z "$FILE_ID" ]; then
-            echo "Upload failed: $RESPONSE"
-            exit 1
-          fi
+          MAX_RETRIES=5
+          RETRY_COUNT=0
+          SUCCESS=0
+          while [ $SUCCESS -eq 0 ] && [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            RESPONSE=$(curl -s -X POST \
+              -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+              -F "file=@$APK_FILE" \
+              "https://pixeldrain.com/api/file")
+            FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+            if [ -n "$FILE_ID" ]; then
+              SUCCESS=1
+            else
+              RETRY_COUNT=$((RETRY_COUNT+1))
+              echo "Upload failed, attempt $RETRY_COUNT of $MAX_RETRIES. Response: $RESPONSE"
+              if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+                echo "Max retries reached. Upload failed."
+                exit 1
+              fi
+              sleep 15
+            fi
+          done
           echo "✓ Uploaded successfully!"
           echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
           echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT

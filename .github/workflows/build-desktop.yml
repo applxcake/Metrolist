@@ -40,6 +40,9 @@ jobs:
   build:
     name: Build on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
@@ -136,26 +139,38 @@ jobs:
         id: upload-windows
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        shell: pwsh
+        shell: bash
         run: |
-          $exeFile = Get-ChildItem -Path "desktopApp/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
-          if (-not $exeFile) {
-            Write-Error "No EXE file found"
+          EXE_FILE=$(find "desktopApp/build/compose/binaries/main/exe" -name "*.exe" | head -1)
+          if [ -z "$EXE_FILE" ]; then
+            echo "No EXE file found"
             exit 1
-          }
-          Write-Host "Uploading $($exeFile.FullName) to Pixeldrain..."
-          $headers = @{
-            "Authorization" = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":" + $env:PIXELDRAIN_API_KEY))
-          }
-          $response = Invoke-RestMethod -Uri "https://pixeldrain.com/api/file" -Method Post -Headers $headers -InFile $exeFile.FullName
-          $fileId = $response.id
-          if (-not $fileId) {
-            Write-Error "Upload failed: $response"
-            exit 1
-          }
-          Write-Host "✓ Uploaded successfully!"
-          Write-Host "Download URL: https://pixeldrain.com/u/$fileId"
-          "pixeldrain_url=https://pixeldrain.com/u/$fileId" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          fi
+          echo "Uploading $EXE_FILE to Pixeldrain..."
+          MAX_RETRIES=5
+          RETRY_COUNT=0
+          SUCCESS=0
+          while [ $SUCCESS -eq 0 ] && [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            RESPONSE=$(curl -s -X POST \
+              -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+              -F "file=@$EXE_FILE" \
+              "https://pixeldrain.com/api/file")
+            FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+            if [ -n "$FILE_ID" ]; then
+              SUCCESS=1
+            else
+              RETRY_COUNT=$((RETRY_COUNT+1))
+              echo "Upload failed, attempt $RETRY_COUNT of $MAX_RETRIES. Response: $RESPONSE"
+              if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+                echo "Max retries reached. Upload failed."
+                exit 1
+              fi
+              sleep 15
+            fi
+          done
+          echo "✓ Uploaded successfully!"
+          echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
+          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
 
       - name: Upload Linux portable to Pixeldrain
         if: runner.os == 'Linux'
@@ -169,15 +184,27 @@ jobs:
             exit 1
           fi
           echo "Uploading $ZIP_FILE to Pixeldrain..."
-          RESPONSE=$(curl -s -X POST \
-            -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
-            -F "file=@$ZIP_FILE" \
-            "https://pixeldrain.com/api/file")
-          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
-          if [ -z "$FILE_ID" ]; then
-            echo "Upload failed: $RESPONSE"
-            exit 1
-          fi
+          MAX_RETRIES=5
+          RETRY_COUNT=0
+          SUCCESS=0
+          while [ $SUCCESS -eq 0 ] && [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            RESPONSE=$(curl -s -X POST \
+              -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
+              -F "file=@$ZIP_FILE" \
+              "https://pixeldrain.com/api/file")
+            FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+            if [ -n "$FILE_ID" ]; then
+              SUCCESS=1
+            else
+              RETRY_COUNT=$((RETRY_COUNT+1))
+              echo "Upload failed, attempt $RETRY_COUNT of $MAX_RETRIES. Response: $RESPONSE"
+              if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+                echo "Max retries reached. Upload failed."
+                exit 1
+              fi
+              sleep 15
+            fi
+          done
           echo "✓ Uploaded successfully!"
           echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
           echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
