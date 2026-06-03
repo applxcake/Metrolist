@@ -320,7 +320,7 @@ internal fun WordLevelLyricsImpl(
             textMeasurer.measure(
                 text = AnnotatedString(mainText),
                 style = lyricStyle,
-                constraints = Constraints(maxWidth = widthPx)
+                constraints = Constraints(minWidth = widthPx, maxWidth = widthPx)
             )
         }
 
@@ -434,7 +434,7 @@ internal fun WordLevelLyricsImpl(
                 val sub = mainText.substring(start, end)
                 val subLayout = textMeasurer.measure(
                     text = AnnotatedString(sub),
-                    style = lyricStyle,
+                    style = lyricStyle.copy(textAlign = TextAlign.Start),
                     constraints = Constraints()
                 )
 
