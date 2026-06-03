@@ -43,6 +43,8 @@ plugins {
 group = "com.metrolist"
 version = "14.0.0-a1"
 
+
+
 kotlin {
     jvm() {
     }
@@ -115,6 +117,18 @@ kotlin {
     }
 }
 
+val protocConfiguration = configurations.detachedConfiguration(
+    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" + 
+        org.gradle.internal.os.OperatingSystem.current().let { os ->
+            val arch = System.getProperty("os.arch").lowercase()
+            when {
+                os.isWindows -> "windows-x86_64"
+                os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+            }
+        } + "@exe")
+)
+
 val generateProtobufClasses by tasks.registering(Exec::class) {
     val protoSourceDir = rootProject.file("metroproto")
     val outputDir = layout.buildDirectory.dir("generated/proto").get().asFile
@@ -122,12 +136,8 @@ val generateProtobufClasses by tasks.registering(Exec::class) {
     inputs.file(protoSourceDir.resolve("listentogether.proto"))
     outputs.dir(outputDir)
 
-    val isMac = System.getProperty("os.name").contains("Mac")
-    val protocPath = if (isMac && file("/opt/homebrew/opt/protobuf/bin/protoc").exists()) {
-        "/opt/homebrew/opt/protobuf/bin/protoc"
-    } else {
-        "protoc"
-    }
+    val protocPath = protocConfiguration.singleFile.absolutePath
+    File(protocPath).setExecutable(true)
 
     commandLine(
         protocPath,
