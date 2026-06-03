@@ -1,11 +1,8 @@
 package com.metrolist.shared.ui.components.lyrics
 
-<<<<<<< HEAD
-=======
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
->>>>>>> 423f2fed (feat(lyrics): tweak animation by using Jetpack Animateable)
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -34,6 +31,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +42,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.LyricsEntry
@@ -434,7 +434,10 @@ internal fun WordLevelLyricsImpl(
                 val sub = mainText.substring(start, end)
                 val subLayout = textMeasurer.measure(
                     text = AnnotatedString(sub),
-                    style = lyricStyle.copy(textAlign = TextAlign.Start),
+                    style = lyricStyle.copy(
+                        textAlign = TextAlign.Start,
+                        textMotion = TextMotion.Animated,
+                    ),
                     constraints = Constraints()
                 )
 
@@ -635,7 +638,10 @@ internal fun WordLevelLyricsImpl(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(with(density) { textLayoutResult.size.height.toDp() })
-                .graphicsLayer { clip = false }
+                .graphicsLayer {
+                    clip = false
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
         ) {
             val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
 
