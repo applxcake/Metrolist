@@ -634,7 +634,8 @@ internal fun WordLevelLyricsImpl(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(with(density) { (textLayoutResult.size.height + 2 * extraPaddingPx).toDp() })
+                .height(with(density) { textLayoutResult.size.height.toDp() })
+                .graphicsLayer { clip = false }
         ) {
             val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
 
@@ -667,7 +668,7 @@ internal fun WordLevelLyricsImpl(
                 }
 
                 val drawX = vc.x + shift
-                val drawY = vc.y + elevValue + extraPaddingPx
+                val drawY = vc.y + elevValue
                 ClusterDraw(vc, scale, shift, glowAlpha, drawX, drawY)
             }
 
