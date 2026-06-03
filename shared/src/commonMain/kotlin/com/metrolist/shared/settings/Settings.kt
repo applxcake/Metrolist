@@ -29,7 +29,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var randomizeHomeOrder by preference(false)
 
     // --- Appearance & Theme ---
-    var dynamicTheme by preference(false)
+    var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
     var autoNightMode by preference(false)
     var autoNightModeIsBright by preference(false)

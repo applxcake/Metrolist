@@ -128,9 +128,9 @@ fun MetrolistApp() {
         label = "seedColor",
     )
 
-    // dynamicTheme ON → use Android Material You system dynamic colors
-    // dynamicTheme OFF → use purple default, shift with album art
-    val useSystemDynamicColor = hasDynamicColorSdk && dynamicThemeEnabled
+    // dynamicTheme ON → use purple default, shift with album art
+    // dynamicTheme OFF → use Android Material You system dynamic colors
+    val useSystemDynamicColor = hasDynamicColorSdk && !dynamicThemeEnabled
 
     MetrolistTheme(
         darkTheme = darkTheme,
