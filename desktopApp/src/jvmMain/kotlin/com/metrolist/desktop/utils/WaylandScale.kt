@@ -131,11 +131,11 @@ object WaylandScale {
 
     private fun detectScaleFromKdeConfig(): Float? {
         // Check KDE scale via kdeglobals or kwinrc
-        val kdeConfig = File(System.getProperty("user.home"), ".config/kdeglobals")
+        val kdeConfig = File(XdgUtils.getXdgConfigHome(), "kdeglobals")
         return if (kdeConfig.exists()) {
             try {
                 val content = kdeConfig.readText()
-                val scaleRegex = Regex("""ScaleFactor\\s*=\\s*(\d+\.?\d*)""")
+                val scaleRegex = Regex("""ScaleFactor\s*=\s*(\d+\.?\d*)""")
                 scaleRegex.find(content)?.groupValues?.get(1)?.toFloatOrNull()
             } catch (e: Exception) {
                 null
@@ -154,7 +154,7 @@ object WaylandScale {
 
     private fun readKWinConfigScale(): Float? =
         try {
-            val kwinrc = File(System.getProperty("user.home"), ".config/kwinrc")
+            val kwinrc = File(XdgUtils.getXdgConfigHome(), "kwinrc")
             if (kwinrc.exists()) {
                 val content = kwinrc.readText()
                 val scaleRegex = """^\s*Scale\s*=\s*(\d+)""".toRegex(RegexOption.MULTILINE)

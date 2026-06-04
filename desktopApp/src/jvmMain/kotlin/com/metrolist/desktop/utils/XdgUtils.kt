@@ -50,4 +50,17 @@ object XdgUtils {
             File(System.getProperty("user.home"), ".local/state")
         }
     }
+
+    /**
+     * Returns the XDG_CONFIG_HOME directory.
+     * If the environment variable is not set, defaults to ~/.config
+     */
+    fun getXdgConfigHome(): File {
+        val env = System.getenv("XDG_CONFIG_HOME")
+        return if (env != null && !env.isEmpty()) {
+            File(env)
+        } else {
+            File(System.getProperty("user.home"), ".config")
+        }
+    }
 }

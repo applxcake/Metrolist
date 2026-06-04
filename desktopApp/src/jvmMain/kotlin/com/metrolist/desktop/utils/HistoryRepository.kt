@@ -45,9 +45,21 @@ data class AlbumStat(
 
 object HistoryRepository {
     private val dbFile: File by lazy {
-        val dir = File(System.getProperty("user.home"), ".metrolist")
-        dir.mkdirs()
-        File(dir, "history.db")
+        val oldDir = File(System.getProperty("user.home"), ".metrolist")
+        val oldFile = File(oldDir, "history.db")
+
+        val newDir = File(XdgUtils.getXdgDataHome(), "metrolist")
+        val newFile = File(newDir, "history.db")
+
+        if (oldFile.exists() && !newFile.exists()) {
+            newDir.mkdirs()
+            oldFile.renameTo(newFile)
+        }
+
+        if (!newFile.exists()) {
+            newDir.mkdirs()
+        }
+        newFile
     }
 
     private val connection: Connection by lazy {
