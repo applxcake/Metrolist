@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -216,10 +217,14 @@ internal class LyricAnimationState {
     val colorState = Animatable(0f)
     val simpleState = Animatable(0f)
     val elevations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
+    val growAnimations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
     var isFirstRun = true
 
     fun elevationFor(index: Int): Animatable<Float, AnimationVector1D> =
         elevations.getOrPut(index) { Animatable(0f) }
+
+    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
+        growAnimations.getOrPut(index) { Animatable(0f) }
 }
 
 internal class VisualCluster(
@@ -432,11 +437,28 @@ internal fun WordLevelLyricsImpl(
                 val y = textLayoutResult.getLineTop(li)
 
                 val sub = mainText.substring(start, end)
+                val subAnnotated = androidx.compose.ui.text.buildAnnotatedString {
+                    append(sub)
+                    addStyle(
+                        style = androidx.compose.ui.text.SpanStyle(
+                            letterSpacing = lyricStyle.letterSpacing
+                        ),
+                        start = 0,
+                        end = sub.length
+                    )
+                    addStringAnnotation(
+                        tag = "pos",
+                        annotation = start.toString(),
+                        start = 0,
+                        end = sub.length
+                    )
+                }
                 val subLayout = textMeasurer.measure(
-                    text = AnnotatedString(sub),
+                    text = subAnnotated,
                     style = lyricStyle.copy(
                         textAlign = TextAlign.Start,
                         textMotion = TextMotion.Animated,
+                        color = Color.White,
                     ),
                     constraints = Constraints()
                 )
@@ -599,8 +621,8 @@ internal fun WordLevelLyricsImpl(
             val isGrowableSyl = word != null && clusters.any { vc ->
                 vc.isHeavy && vc.start >= as_.startOffset && vc.end <= as_.endOffset
             }
-            val liftStart = if (isGrowableSyl && word != null) word.wordStartTimeMs else sylStartMs
-            val liftEnd   = if (isGrowableSyl && word != null) word.wordEndTimeMs   else sylEndMs
+            val liftStart = word.wordStartTimeMs else sylStartMs
+            val liftEnd   = word.wordEndTimeMs   else sylEndMs
             val targetElev = if (isActiveLine && progressMs >= liftStart) -elevationAmount else 0f
             val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
             LaunchedEffect(targetElev) {
@@ -620,7 +642,7 @@ internal fun WordLevelLyricsImpl(
                 else -> ((progressMs - vc.wordStartMs).toFloat() /
                          maxOf(1L, vc.wordEndMs - vc.wordStartMs).toFloat()).coerceIn(0f, 1f)
             }
-            val growAnim = remember(idx) { Animatable(0f) }
+            val growAnim = animState.growAnimFor(idx)
             LaunchedEffect(growFraction) {
                 growAnim.animateTo(
                     growFraction,
@@ -644,6 +666,7 @@ internal fun WordLevelLyricsImpl(
                 }
         ) {
             val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
+            val unlitColor = Color.White.copy(alpha = 0.15f)
 
             data class ClusterDraw(
                 val vc: VisualCluster,
@@ -691,7 +714,7 @@ internal fun WordLevelLyricsImpl(
                         drawText(
                             textLayoutResult = cd.vc.subLayout,
                             topLeft = Offset(cd.drawX, cd.drawY),
-                            color = Color.Transparent,
+                            color = Color(0x00FFFFFF),
                             shadow = shadow
                         )
                     }
@@ -717,16 +740,16 @@ internal fun WordLevelLyricsImpl(
                         drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = c)
                     } else {
                         if (curGX >= lge + gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = pastColor)
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = SolidColor(pastColor))
                         } else if (curGX <= lgs - gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = lineColor.copy(alpha = 0.15f))
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = SolidColor(unlitColor))
                         } else {
                             val localX = curGX - lgs
                             val progress = (localX / lw).coerceIn(0f, 1f)
                             val translate = (ll - gradientWidth) + (lw + gradientWidth) * progress
                             val brush = Brush.linearGradient(
                                 0.0f to expressiveAccent, 0.1f to expressiveAccent,
-                                0.9f to lineColor.copy(alpha = 0.15f), 1.0f to lineColor.copy(alpha = 0.15f),
+                                0.9f to unlitColor, 1.0f to unlitColor,
                                 start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
                             )
                             drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = brush)
