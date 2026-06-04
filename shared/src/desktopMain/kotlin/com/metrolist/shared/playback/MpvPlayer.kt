@@ -298,8 +298,9 @@ class MpvPlayer {
 
             val appliedHeaders =
                 if (resource.headers.isNotEmpty()) {
+                    // mpv expects a comma-separated list of headers, so we MUST escape commas inside the header values
                     val headerString =
-                        resource.headers.entries.joinToString(",") { "${it.key}: ${it.value}" }
+                        resource.headers.entries.joinToString(",") { "${it.key}: ${it.value.replace(",", "\\,")}" }
                     val setResult = lib.mpv_set_property_string(h, "http-header-fields", headerString)
                     println("[MpvPlayer] applied headers count=${resource.headers.size} setResult=$setResult")
                     setResult >= 0
