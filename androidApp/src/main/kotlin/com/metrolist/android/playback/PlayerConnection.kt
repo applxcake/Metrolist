@@ -201,8 +201,9 @@ class PlayerConnection(
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
+        finite: Boolean = false,
     ) {
-        service?.playQueue(songs, startIndex, queueTitle)
+        service?.playQueue(songs, startIndex, queueTitle, finite)
     }
 
     fun togglePlayPause() {

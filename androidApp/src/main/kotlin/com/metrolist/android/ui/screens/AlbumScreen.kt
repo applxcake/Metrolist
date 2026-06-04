@@ -119,7 +119,7 @@ fun AlbumScreen(
         songs: List<SongItem>,
         index: Int,
     ) {
-        playerConnection?.playQueue(songs, index, albumInfo?.title)
+        playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true)
     }
 
     Scaffold(

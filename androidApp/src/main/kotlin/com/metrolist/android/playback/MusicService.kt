@@ -101,6 +101,7 @@ class MusicService :
     private var recommendationSeedSongId: String? = null
     private var queueSessionId = 0L
     private var isPopulatingInitialQueue = false
+    private var isFiniteQueue = false
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
@@ -524,9 +525,10 @@ class MusicService :
         songs: List<SongItem>,
         startIndex: Int = 0,
         queueTitle: String? = null,
+        finite: Boolean = false,
     ) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
-        val sessionId = resetQueueSession(queueTitle = queueTitle)
+        val sessionId = resetQueueSession(queueTitle = queueTitle, finite = finite)
         serviceScope.launch {
             val queueStart = SystemClock.elapsedRealtime()
             val seed = withQueueLoading { resolveQueueSeed(songs, startIndex) }
@@ -573,11 +575,13 @@ class MusicService :
                     )
                 }
 
-            bootstrapRecommendationsForSession(
-                sessionId = sessionId,
-                seedSongId = seed.song.id,
-                reason = "playQueue",
-            )
+            if (!finite) {
+                bootstrapRecommendationsForSession(
+                    sessionId = sessionId,
+                    seedSongId = seed.song.id,
+                    reason = "playQueue",
+                )
+            }
         }
     }
 
@@ -802,6 +806,7 @@ class MusicService :
     private fun resetQueueSession(
         seedSongId: String? = null,
         queueTitle: String? = null,
+        finite: Boolean = false,
     ): Long {
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
@@ -812,6 +817,7 @@ class MusicService :
         recommendationPool = emptyList()
         recommendationCursor = 0
         isPopulatingInitialQueue = false
+        isFiniteQueue = finite
         queuedSongIds.clear()
         queueLoadingCount = 0
         _isQueueLoading.value = false
@@ -891,6 +897,7 @@ class MusicService :
         val exoPlayer = player.exoPlayerInstance ?: return
         if (!shouldAutoLoadMore(exoPlayer)) return
         if (isPopulatingInitialQueue) return
+        if (isFiniteQueue) return
         if (exoPlayer.mediaItemCount <= 0) return
 
         val currentIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
@@ -928,6 +935,7 @@ class MusicService :
 
     private suspend fun reloadRecommendations(sessionId: Long): Boolean {
         if (sessionId != queueSessionId) return false
+        if (isFiniteQueue) return false
         if (!isSimilarContentEnabled()) return false
 
         val seedSongId = player.currentSong.value?.id ?: recommendationSeedSongId ?: return false
