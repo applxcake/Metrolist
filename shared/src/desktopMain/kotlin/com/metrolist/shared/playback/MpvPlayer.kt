@@ -206,6 +206,7 @@ class MpvPlayer {
                         val aoResult = lib.mpv_set_property_string(it, "ao", aoList)
                         println("[MpvPlayer] Setting AO to $aoList result=$aoResult")
 
+                        lib.mpv_set_property_string(it, "hwdec", "auto")
                         lib.mpv_set_property_string(it, "ytdl", "no")
                         lib.mpv_set_property_string(it, "keep-open", "no")
                         lib.mpv_set_property_string(it, "volume", "100")
