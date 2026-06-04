@@ -595,13 +595,13 @@ private fun SearchResultsList(
             }
         }
 
-        summaries.forEach { summary ->
+        summaries.forEachIndexed { index, summary ->
             if (summary.items.isNotEmpty()) {
-                item(key = "header_${summary.title}") {
+                item(key = "header_${index}_${summary.title}") {
                     SectionHeader(title = summary.title)
                 }
 
-                items(summary.items, key = { "${summary.title}_${it.id}" }) { item ->
+                items(summary.items, key = { item -> "${index}_${summary.title}_${item.id}" }) { item ->
                     SearchResultItem(
                         item = item,
                         currentSong = currentSong,

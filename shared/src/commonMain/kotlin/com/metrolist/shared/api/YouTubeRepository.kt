@@ -1458,7 +1458,11 @@ class YouTubeRepository(
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
             YtLogger.d("SearchResponse", "Full response: ${response.toString()}")
-            val summaries = mutableListOf<SearchSummary>()
+            // Keyed by title so the API shelves and the inferred categories don't produce
+            // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
+            // because both rendered the same `header_<title>` key). Insertion order is
+            // preserved so the section order matches the search results.
+            val summaries = LinkedHashMap<String, MutableList<YTItem>>()
 
             val sectionList =
                 response["contents"]
@@ -1539,7 +1543,7 @@ class YouTubeRepository(
                             )?.let { items.add(it) }
                         }
                         if (items.isNotEmpty()) {
-                            summaries.add(SearchSummary(title, items))
+                            mergeSummary(summaries, title, items)
                         }
                         return@forEach
                     }
@@ -1575,10 +1579,10 @@ class YouTubeRepository(
             }
 
             if (topItems.isNotEmpty()) {
-                summaries.add(SearchSummary("", topItems))
+                mergeSummary(summaries, "", topItems)
             }
             if (unlabeledItems.isNotEmpty()) {
-                summaries.addAll(groupItemsByType(unlabeledItems))
+                groupItemsByType(unlabeledItems).forEach { mergeSummary(summaries, it.title, it.items) }
             }
             val categoryOrder = listOf("Song", "Video", "Album", "Artist", "Playlist", "Podcast", "Profile")
             val categoryTitles = mapOf(
@@ -1589,18 +1593,36 @@ class YouTubeRepository(
             for (type in categoryOrder) {
                 val items = categoryItems.remove(type)
                 if (items != null) {
-                    summaries.add(SearchSummary(categoryTitles[type] ?: type, items))
+                    mergeSummary(summaries, categoryTitles[type] ?: type, items)
                 }
             }
             categoryItems.forEach { (label, items) ->
-                summaries.add(SearchSummary(label, items))
+                mergeSummary(summaries, label, items)
             }
 
-            SearchSummaryPage(summaries)
+            SearchSummaryPage(summaries.map { (title, items) -> SearchSummary(title, items.toList()) })
         } catch (e: Exception) {
             e.printStackTrace()
             SearchSummaryPage(emptyList())
         }
+
+    /**
+     * Append [items] to the section matching [title] inside [summaries], creating the
+     * section on first sight. Items are de-duplicated by [YTItem.id] so the same track
+     * doesn't appear twice when the API returns it via multiple shelves.
+     */
+    private fun mergeSummary(
+        summaries: LinkedHashMap<String, MutableList<YTItem>>,
+        title: String,
+        items: List<YTItem>,
+    ) {
+        if (items.isEmpty()) return
+        val bucket = summaries.getOrPut(title) { mutableListOf() }
+        val seen = HashSet<String>(bucket.size + items.size).apply { addAll(bucket.map { it.id }) }
+        for (item in items) {
+            if (seen.add(item.id)) bucket.add(item)
+        }
+    }
 
     private fun groupItemsByType(items: List<YTItem>): List<SearchSummary> {
         val grouped = items.groupBy { item ->
