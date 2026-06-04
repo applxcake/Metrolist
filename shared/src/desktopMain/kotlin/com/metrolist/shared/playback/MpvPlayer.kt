@@ -115,9 +115,6 @@ interface MpvLib : Library {
 
             logger.info("adding the search paths so this stupit can find uhhh libs!!!")
 
-            val combinedPath = searchPaths.joinToString(File.pathSeparator)
-            System.setProperty("jna.library.path", combinedPath)
-
             val names =
                 when {
                     osName.contains("win") -> {
@@ -143,6 +140,21 @@ interface MpvLib : Library {
                         listOf("mpv")
                     }
                 }
+
+            // Extend search paths with standard architecture-specific locations
+            if (osName.contains("linux")) {
+                searchPaths.add("/usr/lib/x86_64-linux-gnu/")
+                searchPaths.add("/usr/lib/aarch64-linux-gnu/")
+                searchPaths.add("/lib/x86_64-linux-gnu/")
+                searchPaths.add("/lib/aarch64-linux-gnu/")
+            }
+            if (osName.contains("mac")) {
+                searchPaths.add("/opt/homebrew/lib/")
+                searchPaths.add("/usr/local/lib/")
+            }
+
+            val combinedPath = searchPaths.joinToString(File.pathSeparator)
+            System.setProperty("jna.library.path", combinedPath)
 
             logger.info("loading the mpv lib!!11")
 
