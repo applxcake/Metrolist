@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -241,7 +242,11 @@ internal class VisualCluster(
     var intensity: Float = 0f,
     var normX: Float = 0f,
     var sharedElevationCenter: Float = -1f,
-    val subLayout: TextLayoutResult
+    val subLayout: TextLayoutResult,
+    var charMaxScale: Float = 1.0f,
+    var charShadowIntensity: Float = 0f,
+    var charTranslateYPeak: Float = 0f, 
+    var charDelayMs: Long = 0L,
 )
 
 internal class AlignedSyllable(
@@ -517,16 +522,44 @@ internal fun WordLevelLyricsImpl(
                         val raw = (msPerLetter - minMs) / msRange
                         val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
 
-                        for (vc in list) {
-                            if (vc.start >= word.startIndex && vc.end <= word.endIndex) {
-                                vc.isHeavy = true
-                                vc.wordStartMs = word.wordStartTimeMs
-                                vc.wordEndMs = word.wordEndTimeMs
-                                vc.intensity = intensity
-                                vc.disableScale = shouldDisableScale
-                                val cc = globalX(vc.start) + (globalX(vc.end) - globalX(vc.start)) / 2f
-                                vc.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
-                            }
+                        val easedProgress = intensity
+                        val penaltyFactor = 1.0f
+
+                        val isLongWord = wordLen > 5
+                        val isShortDuration = msPerLetter < 1500f
+                        var maxDecayRate = 0f
+                        if (isLongWord || isShortDuration) {
+                            var decayStrength = 0f
+                            if (isLongWord) decayStrength += ((wordLen - 5).toFloat() / 3f).coerceIn(0f, 1f) * 0.4f
+                            if (isShortDuration) decayStrength += (1f - ((msPerLetter - 1000f) / 500f)).coerceAtLeast(0f) * 0.4f
+                            maxDecayRate = decayStrength.coerceIn(0f, 0.85f)
+                        }
+
+                        val wordClusters = list.filter { it.start >= word.startIndex && it.end <= word.endIndex }
+                        val numChars = wordClusters.size
+
+                        val baseDelayPerChar = (word.wordEndTimeMs - word.wordStartTimeMs) * 0.09f
+
+                        wordClusters.forEachIndexed { charIdx, vc ->
+                            vc.isHeavy = true
+                            vc.wordStartMs = word.wordStartTimeMs
+                            vc.wordEndMs = word.wordEndTimeMs
+                            vc.intensity = intensity
+                            vc.disableScale = shouldDisableScale
+                            val cc = globalX(vc.start) + (globalX(vc.end) - globalX(vc.start)) / 2f
+                            vc.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
+                            vc.charDelayMs = (baseDelayPerChar * charIdx).toLong()
+
+                            val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
+                            val decayFactor = 1.0f - positionInWord * maxDecayRate
+                            val charProgress = easedProgress * penaltyFactor * decayFactor
+
+                            val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
+                            vc.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
+                            vc.charShadowIntensity = 0.15f + charProgress * 0.2f
+
+                            val normalizedGrowth = (vc.charMaxScale - 1.0f) / 0.13f
+                            vc.charTranslateYPeak = -normalizedGrowth * 6f
                         }
                     } else {
                         assignSharedElev(word.syllables)
@@ -634,20 +667,28 @@ internal fun WordLevelLyricsImpl(
         }
 
         val clusterGrowStates: List<State<Float>> = clusters.mapIndexed { idx, vc ->
+            val charStart = vc.wordStartMs + vc.charDelayMs
+            val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
             val growFraction = if (!isActiveLine || !vc.isHeavy) {
                 0f
-            } else when {
-                progressMs < vc.wordStartMs -> 0f
-                progressMs > vc.wordEndMs   -> 1f
-                else -> ((progressMs - vc.wordStartMs).toFloat() /
-                         maxOf(1L, vc.wordEndMs - vc.wordStartMs).toFloat()).coerceIn(0f, 1f)
+            } else {
+                if (progressMs >= charStart) 1f else 0f
             }
             val growAnim = animState.growAnimFor(idx)
             LaunchedEffect(growFraction) {
-                growAnim.animateTo(
-                    growFraction,
-                    spring(stiffness = 400f, dampingRatio = Spring.DampingRatioNoBouncy)
-                )
+                if (growFraction == 0f) {
+                    if (growAnim.value < 0.05f) {
+                        growAnim.snapTo(0f)
+                    } else {
+                        val remaining = ((1f - growAnim.value) * growDuration).toInt()
+                        growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
+                    }
+                } else {
+                    growAnim.animateTo(
+                        1f,
+                        tween(durationMillis = growDuration.toInt(), easing = LinearEasing)
+                    )
+                }
             }
             growAnim.asState()
         }
@@ -684,20 +725,44 @@ internal fun WordLevelLyricsImpl(
                 }.coerceAtLeast(0)
                 val elevValue = animState.elevationFor(sylIdx).value
 
-                var scale = 1.0f; var shift = 0f; var glowAlpha = 0f
+                var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
 
-                if (vc.isHeavy && growFraction > 0f) {
+                if (vc.isHeavy && growFraction > 0f && !vc.disableScale) {
                     val p = growFraction
-                    if (!vc.disableScale) {
-                        scale = 1.0f + (0.04f * vc.intensity) * sin(PI * p).toFloat() -
-                                (0.03f * vc.intensity) * vc.normX * sin(2.0 * PI * p).toFloat()
-                        shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * sin(p * PI).toFloat()
+
+                    val peakP = 0.27f
+                    val scalePeak: Float
+                    val yPeak: Float
+
+                    if (p <= peakP) {
+                        val t = p / peakP
+                        val eased = (1f - cos(PI * t).toFloat()) / 2f
+                        scalePeak = 1.0f + (vc.charMaxScale - 1.0f) * eased
+                        yPeak = vc.charTranslateYPeak / 100f * fontSizePx * eased
+                    } else {
+                        val t = (p - peakP) / (1f - peakP)
+                        val eased = 1f - (1f - t) * (1f - t)
+                        scalePeak = vc.charMaxScale + (1.0f - vc.charMaxScale) * eased
+                        val yPeakPx = vc.charTranslateYPeak / 100f * fontSizePx
+                        yPeak = yPeakPx * (1f - eased)
                     }
-                    glowAlpha = (vc.intensity * growFraction * sin(p * PI).toFloat()).coerceIn(0f, 1f)
+
+                    scale = scalePeak
+                    translateY = yPeak
+
+                    val spreadT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
+                    shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
+
+                    val glowT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
+                    glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
+                } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
+                    val p = growFraction
+                    val glowT = if (p <= 0.27f) p / 0.27f else 1f - ((p - 0.27f) / 0.73f)
+                    glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                 }
 
                 val drawX = vc.x + shift
-                val drawY = vc.y + elevValue
+                val drawY = vc.y + elevValue + translateY
                 ClusterDraw(vc, scale, shift, glowAlpha, drawX, drawY)
             }
 
@@ -706,7 +771,7 @@ internal fun WordLevelLyricsImpl(
                     val shadow = Shadow(
                         color = expressiveAccent.copy(alpha = cd.glowAlpha),
                         offset = Offset.Zero,
-                        blurRadius = shadowBlurRadius
+                        blurRadius = shadowBlurRadius * cd.glowAlpha * 2f
                     )
                     withTransform({
                         if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + cd.vc.width / 2f, cd.drawY))
