@@ -573,7 +573,7 @@ internal fun WordLevelLyricsImpl(
         }
 
         val targetCS = if (progressMs > lineEndTime) 1f else 0f
-        val targetSS = if (progressMs < lineStartTime) 0f else if (progressMs > lineEndTime) 2f else 1f
+        val targetSS = if (progressMs in lineStartTime..lineEndTime) 1f else 0f
 
         LaunchedEffect(targetGX) {
             if (animState.isFirstRun) {
@@ -621,8 +621,8 @@ internal fun WordLevelLyricsImpl(
             val isGrowableSyl = word != null && clusters.any { vc ->
                 vc.isHeavy && vc.start >= as_.startOffset && vc.end <= as_.endOffset
             }
-            val liftStart = word.wordStartTimeMs else sylStartMs
-            val liftEnd   = word.wordEndTimeMs   else sylEndMs
+            val liftStart = if (isGrowableSyl && word != null) word.wordStartTimeMs else sylStartMs
+            val liftEnd   = if (isGrowableSyl && word != null) word.wordEndTimeMs   else sylEndMs
             val targetElev = if (isActiveLine && progressMs >= liftStart) -elevationAmount else 0f
             val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
             LaunchedEffect(targetElev) {
@@ -732,11 +732,7 @@ internal fun WordLevelLyricsImpl(
                     if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + vc.width / 2f, cd.drawY))
                 }) {
                     if (!isActiveLine) {
-                        val c = if (curSimpleState < 1f) {
-                            lerp(lineColor, expressiveAccent, curSimpleState)
-                        } else {
-                            lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curSimpleState - 1f)
-                        }
+                        val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = c)
                     } else {
                         if (curGX >= lge + gradientWidth) {
