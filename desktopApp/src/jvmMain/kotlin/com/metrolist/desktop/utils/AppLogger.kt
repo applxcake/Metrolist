@@ -27,7 +27,7 @@ object AppLogger {
     private const val MAX_LOG_FILES = 5
     private const val LOG_BUFFER_SIZE = 1000
 
-    private val baseDir = File(System.getProperty("user.home"), ".metrolist")
+    private val baseDir = File(XdgUtils.getXdgStateHome(), "metrolist")
     private val logDir = File(baseDir, "logs")
     private val logFile = File(logDir, "app.log")
     private val logBuffer = ConcurrentLinkedQueue<LogEntry>()

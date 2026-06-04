@@ -14,11 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -30,9 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.LibraryState
-import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.desktop.utils.XdgUtils
 import com.metrolist.shared.settings.Settings
 import java.io.File
 import kotlin.math.max
@@ -173,8 +170,8 @@ fun StorageSettingsScreen(colorScheme: ColorScheme) {
                 colorScheme = colorScheme,
                 searchKeywords = listOf("image", "cache"),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    val imageCacheDir = remember { java.io.File(System.getProperty("user.home"), ".metrolist/image_cache") }
+                    Column(modifier = Modifier.padding(16.dp)) {
+                     val imageCacheDir = remember { java.io.File(XdgUtils.getXdgCacheHome(), "metrolist/image_cache") }
                     val imageFiles = remember { imageCacheDir.listFiles()?.filter { it.isFile } ?: emptyList() }
                     val totalSize = imageFiles.sumOf { it.length() }
                     val formatBytesLocal = { bytes: Long ->

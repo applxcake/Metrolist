@@ -85,11 +85,11 @@ object SongCacheManager {
 
     private val prefs = Preferences.userNodeForPackage(SongCacheManager::class.java)
 
-    val cacheDir: File by lazy {
-        val dir = File(System.getProperty("user.home"), ".metrolist/cache")
-        if (!dir.exists()) dir.mkdirs()
-        dir
-    }
+     val cacheDir: File by lazy {
+         val dir = File(XdgUtils.getXdgCacheHome(), "metrolist/cache")
+         if (!dir.exists()) dir.mkdirs()
+         dir
+     }
 
     private val json = Json { ignoreUnknownKeys = true }
 

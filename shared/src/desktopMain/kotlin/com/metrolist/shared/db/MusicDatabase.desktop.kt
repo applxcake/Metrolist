@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import com.metrolist.shared.utils.XdgUtils
 import java.io.File
 
 val MIGRATION_38_39 =
@@ -28,7 +29,7 @@ val MIGRATION_36_37 =
     }
 
 actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase> {
-    val dbFile = File(System.getProperty("user.home"), ".metrolist/metrolist.db")
+    val dbFile = File(XdgUtils.getXdgDataHome(), "metrolist/metrolist.db")
     dbFile.parentFile.mkdirs() // Ensure the directory exists
     return Room
         .databaseBuilder<MusicDatabase>(

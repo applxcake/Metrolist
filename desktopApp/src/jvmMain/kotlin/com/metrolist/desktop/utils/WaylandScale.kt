@@ -6,9 +6,10 @@
 package com.metrolist.desktop.utils
 
 import java.io.File
+import com.metrolist.desktop.utils.XdgUtils
 
 object WaylandScale {
-    private val LOG_FILE = File(System.getProperty("user.home"), ".metrolist/wayland_scale.log")
+    private val LOG_FILE = File(XdgUtils.getXdgDataHome(), "metrolist/wayland_scale.log")
     private var applied = false
 
     fun detectAndApply() {
@@ -28,24 +29,127 @@ object WaylandScale {
         return sessionType == "wayland" || waylandDisplay != null
     }
 
+    fun main(args: Array<String>) {
+        // Fix for oversized mouse cursors on Linux/Wayland HiDPI environments
+        if (System.getProperty("os.name").contains("Linux", ignoreCase = true)) {
+            // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
+            System.setProperty("sun.java2d.uiScale", "1")
+
+            // Ensure X11/GDK pointer scaling doesn't multiply the asset cursor size
+            if (System.getenv("XCURSOR_SIZE") == null) {
+                System.setProperty("GDK_SCALE", "1")
+            }
+        }
+    }
     private fun detectScale(): Float {
-        readKWinConfigScale()?.let { return it }
+        log("Starting scale detection...")
+        
+        // Try AWT and environment as fallbacks first for more immediate context
+        getScaleFromAWT()?.let { 
+            log("AWT detected: $it")
+            return it 
+        }
+        getScaleFromEnv()?.let { 
+            log("EnvVar detected: $it")
+            return it 
+        }
 
-        detectScaleFromKScreen()?.let { return it }
+        // Try various Wayland compositors
+        detectScaleFromKScreen()?.let { 
+            log("KScreen detected: $it")
+            return it 
+        }
+        detectScaleFromWlrRandr()?.let { 
+            log("WlrRandr detected: $it")
+            return it 
+        }
+        detectScaleFromSway()?.let { 
+            log("Sway detected: $it")
+            return it 
+        }
+        detectScaleFromHyprctl()?.let { 
+            log("Hyprctl detected: $it")
+            return it 
+        }
+        detectScaleFromGnome()?.let { 
+            log("GNOME detected: $it")
+            return it 
+        }
 
-        detectScaleFromWlrRandr()?.let { return it }
+        // Try X11 methods
+        detectScaleFromXrandr()?.let { 
+            log("Xrandr detected: $it")
+            return it 
+        }
+        detectScaleFromXdpyinfo()?.let { 
+            log("Xdpyinfo detected: $it")
+            return it 
+        }
+        detectScaleFromKdeConfig()?.let { 
+            log("KDE Config detected: $it")
+            return it 
+        }
+        detectScaleFromGsettings()?.let { 
+            log("GSettings detected: $it")
+            return it 
+        }
 
-        detectScaleFromSway()?.let { return it }
+        // Try KDE Plasma config last
+        readKWinConfigScale()?.let { 
+            log("KWinConfigScale detected: $it")
+            return it 
+        }
 
-        detectScaleFromHyprctl()?.let { return it }
-
-        detectScaleFromGnome()?.let { return it }
-
-        getScaleFromAWT()?.let { return it }
-
-        getScaleFromEnv()?.let { return it }
-
+        log("No scale detected, defaulting to 1.0f")
         return 1.0f
+    }
+
+    private fun detectScaleFromXrandr(): Float? {
+        // Try to get scale from xrandr (common on X11)
+        val output = runCommand("xrandr", "--query", "--verbose")
+        return output?.let {
+            // Look for lines with scale information
+            val scaleRegex = Regex("""scale\s+(\d+\.?\d*)x(\d+\.?\d*)""")
+            scaleRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
+        }
+    }
+
+    private fun detectScaleFromXdpyinfo(): Float? {
+        // Try to get DPI from xdpyinfo and calculate scale
+        val output = runCommand("xdpyinfo")
+        return output?.let {
+             val dpiRegex = Regex("""resolution\s*:\\s*(\d+)x(\d+)""")
+             dpiRegex.find(it)?.let { match ->
+                 val xDpi = match.groupValues[1].toIntOrNull() ?: 96
+                 val yDpi = match.groupValues[2].toIntOrNull() ?: 96
+                 // Standard DPI is 96, so scale is DPI/96
+                 val scale = ((xDpi.coerceAtLeast(96) / 96.0).coerceAtLeast(1.0))
+                 scale.toFloat()
+             }
+        }
+    }
+
+    private fun detectScaleFromKdeConfig(): Float? {
+        // Check KDE scale via kdeglobals or kwinrc
+        val kdeConfig = File(System.getProperty("user.home"), ".config/kdeglobals")
+        return if (kdeConfig.exists()) {
+            try {
+                val content = kdeConfig.readText()
+                val scaleRegex = Regex("""ScaleFactor\\s*=\\s*(\d+\.?\d*)""")
+                scaleRegex.find(content)?.groupValues?.get(1)?.toFloatOrNull()
+            } catch (e: Exception) {
+                null
+            }
+        } else null
+    }
+
+    private fun detectScaleFromGsettings(): Float? {
+        // Try GNOME scale via gsettings
+        val output = runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
+        return output?.let { it.trim() }
+                ?.removePrefix("'")
+                ?.removeSuffix("'")
+                ?.toFloatOrNull()
     }
 
     private fun readKWinConfigScale(): Float? =

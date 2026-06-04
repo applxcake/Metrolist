@@ -33,6 +33,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.prefs.Preferences
+import com.metrolist.desktop.utils.XdgUtils
 
 enum class DownloadState {
     NOT_DOWNLOADED,
@@ -91,11 +92,11 @@ object DownloadManager {
 
     private val activeJobs = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
-    private val downloadBaseDir: File by lazy {
-        val dir = File(System.getProperty("user.home"), ".metrolist/downloads")
-        if (!dir.exists()) dir.mkdirs()
-        dir
-    }
+     private val downloadBaseDir: File by lazy {
+         val dir = File(XdgUtils.getXdgDataHome(), "metrolist/downloads")
+         if (!dir.exists()) dir.mkdirs()
+         dir
+     }
 
     private suspend fun downloadFile(
         url: String,
