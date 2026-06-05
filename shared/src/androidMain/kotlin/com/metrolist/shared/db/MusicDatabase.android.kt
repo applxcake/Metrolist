@@ -144,6 +144,37 @@ val MIGRATION_38_39 =
                     db.execSQL("DROP TABLE album")
                     db.execSQL("ALTER TABLE album_new RENAME TO album")
                 }
+
+                // 4. Fix `artist` table: standalone has `cachedPageJson` column not in KMP.
+                var hasCachedPageJson = false
+                db.query("PRAGMA table_info(artist)").use { c ->
+                    val nameIdx = c.getColumnIndexOrThrow("name")
+                    while (c.moveToNext()) {
+                        if (c.getString(nameIdx) == "cachedPageJson") {
+                            hasCachedPageJson = true
+                            break
+                        }
+                    }
+                }
+                if (hasCachedPageJson) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE artist_new (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            name TEXT NOT NULL,
+                            thumbnailUrl TEXT,
+                            channelId TEXT,
+                            lastUpdateTime INTEGER NOT NULL,
+                            bookmarkedAt INTEGER,
+                            isLocal INTEGER NOT NULL DEFAULT false,
+                            isPodcastChannel INTEGER NOT NULL DEFAULT false
+                        )
+                        """.trimIndent(),
+                    )
+                    db.execSQL("INSERT INTO artist_new SELECT id, name, thumbnailUrl, channelId, lastUpdateTime, bookmarkedAt, isLocal, isPodcastChannel FROM artist")
+                    db.execSQL("DROP TABLE artist")
+                    db.execSQL("ALTER TABLE artist_new RENAME TO artist")
+                }
             } finally {
                 db.execSQL("PRAGMA foreign_keys = ON")
             }

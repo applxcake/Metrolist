@@ -10,7 +10,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.metrolist.android"
+        applicationId = "com.metrolist.music"
         minSdk = 26
         targetSdk = 37
         versionCode = 200 // high version code, since legacy android operates on <200 version codes
@@ -26,12 +26,14 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            applicationIdSuffix = ".kmp"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
         }
         debug {
+            // required for debugging, DO NOT CHANGE
             applicationIdSuffix = ".debug"
         }
     }

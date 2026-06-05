@@ -13,33 +13,29 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Keep Media3 classes - required for reflection-based instantiation
--keep class androidx.media3.** { *; }
+# Koin DI - uses reflection for bean definition lookup
+-keep class org.koin.core.** { *; }
+-keep class org.koin.android.** { *; }
+-keep class org.koin.androidx.compose.** { *; }
+-keepclassmembers class * {
+    @org.koin.core.annotation.Single <init>(...);
+    @org.koin.core.annotation.Factory <init>(...);
+}
 
-# Keep Compose runtime classes - required for reflection and composition
--keep class androidx.compose.runtime.** { *; }
--keep class androidx.compose.ui.platform.** { *; }
+# Keep app classes registered with Koin DI
+-keep class com.metrolist.android.viewmodels.** { *; }
+-keep class com.metrolist.shared.repository.** { *; }
+-keep class com.metrolist.shared.state.** { *; }
+-keep class com.metrolist.shared.youtube.** { *; }
+-keep class com.metrolist.android.playback.** { *; }
+-keep class com.metrolist.android.utils.CrashHandler { *; }
 
-# Keep Kotlin coroutines internals
--keep class kotlinx.coroutines.internal.** { *; }
--keep class kotlinx.coroutines.android.** { *; }
+# Keep classes used with enumEntries() reflection
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
-# Keep Koin DI classes
--keep class org.koin.** { *; }
-
-# Keep Room entities and DAOs
--keep class * extends androidx.room.RoomDatabase { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao interface * { *; }
-
-# Keep serialization classes
--keep class * implements kotlinx.serialization.Serializable { *; }
-
-# Keep Ktor client internals
--keep class io.ktor.client.** { *; }
-
-# Keep QuickJS classes
--keep class io.github.dokar3.quickjs.** { *; }
-
-# Keep Timber
--keep class timber.log.Timber { *; }
+# Ktor client - keep engine selection and platform-specific classes
+-keep class io.ktor.client.engine.** { *; }
+-dontwarn io.ktor.client.plugins.websocket.**
