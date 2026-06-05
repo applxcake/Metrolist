@@ -247,9 +247,13 @@ fun main() {
 
     // Apply Wayland scale detection for Linux
     if (isLinux) {
+        println("[Main] Linux detected, applying Wayland scale and initializing MPRIS")
         WaylandScale.detectAndApply()
         MprisManager.initialize()
-        MprisManager.onQuit = { System.exit(0) }
+        MprisManager.onQuit = { 
+            println("[MPRIS] Quit requested")
+            System.exit(0) 
+        }
     }
 
     // Initialize logging

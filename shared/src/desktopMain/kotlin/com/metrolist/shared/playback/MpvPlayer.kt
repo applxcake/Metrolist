@@ -71,18 +71,15 @@ interface MpvLib : Library {
         private var loadedLib: MpvLib? = null
 
         fun load(): MpvLib? {
-            logger.info("loading this stupit player")
-
             val currentLib = loadedLib
             if (currentLib != null) {
-                logger.info("returning stupit currentlub")
                 return currentLib
             }
 
+            println("[MpvLib] Attempting to load mpv library...")
+
             val userDir = System.getProperty("user.dir")
             val appDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
-
-            logger.info("setting the directories!!")
 
             val searchPaths = mutableListOf<String>()
 
@@ -102,72 +99,65 @@ interface MpvLib : Library {
             } else if (osName.contains("linux")) {
                 searchPaths.add("/usr/lib64/")
                 searchPaths.add("/usr/lib/")
+                searchPaths.add("/usr/local/lib/")
+
+                // NixOS/Flatpak/Other distros search paths
+                searchPaths.add("/run/current-system/sw/lib/")
+                searchPaths.add(File(System.getProperty("user.home"), ".nix-profile/lib/").absolutePath)
+                
+                // Common Nix paths from environment
+                System.getenv("LD_LIBRARY_PATH")?.split(":")?.forEach {
+                    if (it.isNotEmpty()) searchPaths.add(it)
+                }
 
                 try {
                     val libc = Native.load("c", LibC::class.java) as LibC
                     libc.setlocale(6, "C")
                     libc.setlocale(1, "C")
-                    logger.info("Successfully set C locale for mpv")
+                    println("[MpvLib] Successfully set C locale for mpv")
                 } catch (e: Throwable) {
-                    logger.error("failed to set locale, this might cause silence!!", e)
+                    println("[MpvLib] WARNING: failed to set locale: ${e.message}")
                 }
             }
-
-            logger.info("adding the search paths so this stupit can find uhhh libs!!!")
 
             val names =
                 when {
-                    osName.contains("win") -> {
-                        listOf("libmpv-2", "mpv-2", "mpv")
-                    }
-
-                    osName.contains("mac") -> {
-                        listOf("mpv")
-                    }
-
-                    osName.contains("linux") -> {
-                        listOf(
-                            "libmpv.so",
-                            "libmpv.so.2",
-                            "libmpv.so.2.5.0",
-                            "mpv",
-                            "mpv.so.2",
-                            "mpv.so.1",
-                        )
-                    }
-
-                    else -> {
-                        listOf("mpv")
-                    }
+                    osName.contains("win") -> listOf("libmpv-2", "mpv-2", "mpv")
+                    osName.contains("mac") -> listOf("mpv", "libmpv")
+                    osName.contains("linux") -> listOf("mpv", "mpv.so.2", "mpv.so.1", "libmpv.so", "libmpv.so.2", "libmpv.so.1")
+                    else -> listOf("mpv")
                 }
 
-            // Extend search paths with standard architecture-specific locations
-            if (osName.contains("linux")) {
-                searchPaths.add("/usr/lib/x86_64-linux-gnu/")
-                searchPaths.add("/usr/lib/aarch64-linux-gnu/")
-                searchPaths.add("/lib/x86_64-linux-gnu/")
-                searchPaths.add("/lib/aarch64-linux-gnu/")
-            }
             if (osName.contains("mac")) {
                 searchPaths.add("/opt/homebrew/lib/")
                 searchPaths.add("/usr/local/lib/")
             }
 
-            val combinedPath = searchPaths.joinToString(File.pathSeparator)
+            val existingPath = System.getProperty("jna.library.path")
+            val combinedPath = if (existingPath.isNullOrEmpty()) {
+                searchPaths.distinct().joinToString(File.pathSeparator)
+            } else {
+                (searchPaths + existingPath.split(File.pathSeparator)).distinct().joinToString(File.pathSeparator)
+            }
             System.setProperty("jna.library.path", combinedPath)
-
-            logger.info("loading the mpv lib!!11")
+            
+            println("[MpvLib] jna.library.path set to: $combinedPath")
 
             for (name in names) {
                 try {
+                    println("[MpvLib] Trying to load: $name")
                     val lib = Native.load(name, MpvLib::class.java) as MpvLib
                     loadedLib = lib
-                    logger.info("going to work!!")
+                    println("[MpvLib] Successfully loaded: $name")
                     return lib
                 } catch (e: UnsatisfiedLinkError) {
-                    logger.error("THIS STUPIT LINKING ISNT WORKING RAHAHAHAHAHHAHAHAHHA", e)
+                    // Skip to next
+                } catch (e: Exception) {
+                    println("[MpvLib] Unexpected error loading $name: ${e.message}")
                 }
             }
+
+            println("[MpvLib] ERROR: Could not find libmpv in any of the search paths.")
             return null
         }
     }

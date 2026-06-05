@@ -225,21 +225,29 @@ fun AsyncImage(
         withContext(Dispatchers.IO) {
             try {
                 fun fetchBytes(requestUrl: String): ByteArray {
-                    val conn = URI(requestUrl).toURL().openConnection() as java.net.HttpURLConnection
-                    try {
-                        conn.instanceFollowRedirects = true
-                        conn.requestMethod = "GET"
-                        conn.connectTimeout = 10_000
-                        conn.readTimeout = 10_000
-                        conn.setRequestProperty("User-Agent", "Mozilla/5.0")
-                        conn.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
-                        conn.setRequestProperty("Referer", "https://www.youtube.com/")
-                        conn.connect()
-                        val code = conn.responseCode
-                        if (code >= 400) throw java.io.IOException("HTTP $code")
-                        return conn.inputStream.readAllBytes()
-                    } finally {
-                        try { conn.disconnect() } catch (_: Exception) {}
+                    val urlObj = URI(requestUrl).toURL()
+                    val conn = urlObj.openConnection()
+                    if (conn is java.net.HttpURLConnection) {
+                        try {
+                            conn.instanceFollowRedirects = true
+                            conn.requestMethod = "GET"
+                            conn.connectTimeout = 10_000
+                            conn.readTimeout = 10_000
+                            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                            conn.setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+                            conn.setRequestProperty("Referer", "https://www.youtube.com/")
+                            conn.connect()
+                            val code = conn.responseCode
+                            if (code >= 400) throw java.io.IOException("HTTP $code")
+                            return conn.inputStream.readAllBytes()
+                        } finally {
+                            try {
+                                conn.disconnect()
+                            } catch (_: Exception) {
+                            }
+                        }
+                    } else {
+                        return conn.inputStream.use { it.readAllBytes() }
                     }
                 }
 

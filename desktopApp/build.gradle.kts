@@ -84,6 +84,7 @@ kotlin {
 
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportJnrUnix)
+                implementation(libs.dbusJavaTransportNativeUnix)
 
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
