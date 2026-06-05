@@ -79,6 +79,7 @@ import com.metrolist.desktop.ui.layouts.FocusedLayout
 import com.metrolist.desktop.ui.screens.settings.ApplicationLogsDialog
 import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
+import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
@@ -247,6 +248,8 @@ fun main() {
     // Apply Wayland scale detection for Linux
     if (isLinux) {
         WaylandScale.detectAndApply()
+        MprisManager.initialize()
+        MprisManager.onQuit = { System.exit(0) }
     }
 
     // Initialize logging
@@ -453,6 +456,15 @@ fun main() {
                     }
                 window.addWindowListener(listener)
                 onDispose { window.removeWindowListener(listener) }
+            }
+
+            LaunchedEffect(window) {
+                MprisManager.onRaise = {
+                    try {
+                        window.toFront()
+                        window.requestFocus()
+                    } catch (_: Exception) {}
+                }
             }
 
             LaunchedEffect(window) {

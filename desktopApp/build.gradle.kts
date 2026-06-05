@@ -82,6 +82,9 @@ kotlin {
                 implementation(libs.discord.rpc)
                 implementation(libs.gson)
 
+                implementation(libs.dbusJavaCore)
+                implementation(libs.dbusJavaTransportJnrUnix)
+
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.ktor.client.websockets)
