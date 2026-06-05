@@ -70,7 +70,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,7 +90,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 
 val ListItemHeight = 64.dp
-val ThumbnailCornerRadius = 8.dp
+val ThumbnailCornerRadius = 4.dp
+val LargeItemCornerRadius = 12.dp
 
 fun handleItemClick(
     item: YTItem,
@@ -264,12 +264,24 @@ fun SectionTitle(
         }
 
         if (onClick != null) {
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = "See all",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.size(40.dp, 32.dp),
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = "See all",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         } else if (onShuffleClick != null) {
             Surface(
                 onClick = onShuffleClick,
@@ -313,65 +325,66 @@ fun SpeedDialGrid(
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
-    val windowWidth = LocalWindowInfo.current.containerDpSize.width
-    val itemWidth = (windowWidth.value / 3).toInt().dp - 16.dp
-    val useSquare = windowWidth < 600.dp
-    val itemHeight = if (useSquare) itemWidth else itemWidth * 2f / 3f
-    val gridHeight = itemHeight * 3 + 12.dp
-
     HorizontalPager(
         state = pagerState,
         pageSpacing = 16.dp,
     ) { page ->
-        val pageStartIndex = page * 9
-        val pageItems = items.drop(pageStartIndex).take(9)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val itemWidth = ((maxWidth.value - 12f) / 3f).dp
+            val useSquare = maxWidth < 600.dp
+            val itemHeight = if (useSquare) itemWidth else itemWidth * 2f / 3f
+            val gridHeight = itemHeight * 3 + 12.dp
 
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(gridHeight),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (row in 0..2) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (col in 0..2) {
-                        val index = col * 3 + row
-                        if (index < pageItems.size) {
-                            if (page == 0 && index == 8) {
-                                Dice(
-                                    items,
-                                    modifier =
-                                        Modifier
-                                            .width(itemWidth)
-                                            .height(itemHeight),
-                                    playerConnection = playerConnection,
-                                    scope = scope,
-                                    onNavigateToAlbum = onNavigateToAlbum,
-                                    onNavigateToArtist = onNavigateToArtist,
-                                    onNavigateToPlaylist = onNavigateToPlaylist,
-                                    onNavigateToPodcast = onNavigateToPodcast,
-                                )
-                            } else {
-                                SpeedDialGridItem(
-                                    item = pageItems[index],
-                                    modifier =
-                                        Modifier
-                                            .width(itemWidth)
-                                            .height(itemHeight),
-                                    playerConnection = playerConnection,
-                                    scope = scope,
-                                    onNavigateToAlbum = onNavigateToAlbum,
-                                    onNavigateToArtist = onNavigateToArtist,
-                                    onNavigateToPlaylist = onNavigateToPlaylist,
-                                    onNavigateToPodcast = onNavigateToPodcast,
-                                )
+            val pageStartIndex = page * 9
+            val pageItems = items.drop(pageStartIndex).take(9)
+
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(gridHeight),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (row in 0..2) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (col in 0..2) {
+                            val index = col * 3 + row
+                            if (index < pageItems.size) {
+                                if (page == 0 && index == 8) {
+                                    Dice(
+                                        items,
+                                        modifier =
+                                            Modifier
+                                                .width(itemWidth)
+                                                .height(itemHeight),
+                                        playerConnection = playerConnection,
+                                        scope = scope,
+                                        onNavigateToAlbum = onNavigateToAlbum,
+                                        onNavigateToArtist = onNavigateToArtist,
+                                        onNavigateToPlaylist = onNavigateToPlaylist,
+                                        onNavigateToPodcast = onNavigateToPodcast,
+                                    )
+                                } else {
+                                    SpeedDialGridItem(
+                                        item = pageItems[index],
+                                        modifier =
+                                            Modifier
+                                                .width(itemWidth)
+                                                .height(itemHeight),
+                                        playerConnection = playerConnection,
+                                        scope = scope,
+                                        onNavigateToAlbum = onNavigateToAlbum,
+                                        onNavigateToArtist = onNavigateToArtist,
+                                        onNavigateToPlaylist = onNavigateToPlaylist,
+                                        onNavigateToPodcast = onNavigateToPodcast,
+                                    )
+                                }
                             }
                         }
                     }
@@ -390,8 +403,9 @@ fun SpeedDialGrid(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(pagerState.pageCount) { iteration ->
+                val isActive = pagerState.currentPage == iteration
                 val color =
-                    if (pagerState.currentPage == iteration) {
+                    if (isActive) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -399,10 +413,13 @@ fun SpeedDialGrid(
                 Box(
                     modifier =
                         Modifier
-                            .padding(4.dp)
-                            .clip(CircleShape)
+                            .padding(horizontal = 4.dp)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(color)
-                            .size(8.dp),
+                            .size(
+                                width = if (isActive) 24.dp else 8.dp,
+                                height = 8.dp,
+                            ),
                 )
             }
         }
@@ -423,7 +440,7 @@ fun SpeedDialGridItem(
     val shape =
         when (item) {
             is PodcastItem -> CircleShape
-            else -> RoundedCornerShape(ThumbnailCornerRadius)
+            else -> RoundedCornerShape(LargeItemCornerRadius)
         }
     Box(
         modifier =
@@ -458,9 +475,9 @@ fun SpeedDialGridItem(
                         Brush.verticalGradient(
                             colors =
                                 listOf(
-                                    Color.Black.copy(alpha = 0.3f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.7f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.55f),
                                 ),
                         ),
                     ),
@@ -470,16 +487,16 @@ fun SpeedDialGridItem(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(8.dp)
+                    .padding(10.dp)
                     .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -488,7 +505,7 @@ fun SpeedDialGridItem(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -904,6 +921,112 @@ fun YtGridItem(
     }
 }
 
+@Composable
+fun KeepListeningGrid(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+) {
+    val columns = 3
+    val rows = (items.size + columns - 1) / columns
+    val itemSpacing = 8.dp
+    val columnSpacing = 8.dp
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(itemSpacing),
+    ) {
+        for (row in 0 until rows) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(columnSpacing),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                for (col in 0 until columns) {
+                    val index = row * columns + col
+                    if (index < items.size) {
+                        val item = items[index]
+                        KeepListeningGridItem(
+                            item = item,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onItemClick(item) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeepListeningGridItem(
+    item: YTItem,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        val shape = RoundedCornerShape(LargeItemCornerRadius)
+        AsyncImage(
+            url = item.thumbnail,
+            contentDescription = item.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape),
+            contentScale = ContentScale.Crop,
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        val subtitle = when (item) {
+            is SongItem -> item.artists.joinToString { it.name }
+            is AlbumItem -> item.artists.joinToString { it.name }
+            is ArtistItem -> "Artist"
+            is PlaylistItem -> item.author ?: "Playlist"
+            is PodcastItem -> "Podcast"
+            is EpisodeItem -> "Episode"
+        }
+
+        if (subtitle.isNotEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+                if (isExplicit) {
+                    Text(
+                        text = "✱ ",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (item is SongItem && item.duration != null) {
+                    val duration = item.duration!!
+                    val minutes = duration / 60
+                    val secs = duration % 60
+                    Text(
+                        text = " · $minutes:${secs.toString().padStart(2, '0')}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SquareImageCarousel(
@@ -927,7 +1050,7 @@ fun SquareImageCarousel(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .maskClip(RoundedCornerShape(16.dp)),
+                    .maskClip(RoundedCornerShape(LargeItemCornerRadius)),
                 contentScale = ContentScale.Crop,
             )
             Column(
@@ -935,15 +1058,27 @@ fun SquareImageCarousel(
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
             ) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.title,
+                Spacer(Modifier.height(6.dp))
+                Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+                    if (isExplicit) {
+                        Text(
+                            text = "✱ ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val subtitle = when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }
@@ -991,7 +1126,7 @@ fun TrackItemCarousel(
                         contentDescription = item.title,
                         modifier = Modifier
                             .fillMaxSize()
-                            .maskClip(RoundedCornerShape(16.dp)),
+                            .maskClip(RoundedCornerShape(LargeItemCornerRadius)),
                         contentScale = ContentScale.Crop,
                     )
                 } else {
@@ -1027,14 +1162,26 @@ fun TrackItemCarousel(
                 }
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = item.title,
+                Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+                    if (isExplicit) {
+                        Text(
+                            text = "✱ ",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val subtitle = when (item) {
                     is SongItem -> item.artists.joinToString { it.name }
                     is AlbumItem -> item.artists.joinToString { it.name }

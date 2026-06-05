@@ -64,6 +64,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
+import com.metrolist.android.ui.components.KeepListeningGrid
 import com.metrolist.android.ui.components.MoodAndGenresCarousel
 import com.metrolist.android.ui.components.NewReleaseItem
 import com.metrolist.android.ui.components.QuickPicksHorizontalGrid
@@ -313,7 +314,7 @@ private fun LazyListScope.renderHomeContent(
     }
 
     item(key = "speed_dial") {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
             SectionTitle(title = "Speed dial")
 
             SpeedDialGrid(
@@ -362,9 +363,9 @@ private fun LazyListScope.renderHomeContent(
                     onClick = { playAll(uiState.keepListening, "Keep listening") },
                 )
 
-                SquareImageCarousel(
-                    items = uiState.keepListening,
-                    onItemClick = { item ->
+                KeepListeningGrid(
+                    items = uiState.keepListening.take(6),
+                    onItemClick = { item: com.metrolist.shared.model.YTItem ->
                         handleItemClick(
                             item,
                             onNavigateToAlbum,
