@@ -300,7 +300,7 @@ fun SectionTitle(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalGridApi::class, ExperimentalFlexBoxApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SpeedDialGrid(
     items: List<YTItem>,
@@ -313,47 +313,68 @@ fun SpeedDialGrid(
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
+    val windowWidth = LocalWindowInfo.current.containerDpSize.width
+    val itemWidth = (windowWidth.value / 3).toInt().dp - 16.dp
+    val useSquare = windowWidth < 600.dp
+    val itemHeight = if (useSquare) itemWidth else itemWidth * 2f / 3f
+    val gridHeight = itemHeight * 3 + 12.dp
+
     HorizontalPager(
         state = pagerState,
         pageSpacing = 16.dp,
     ) { page ->
         val pageStartIndex = page * 9
         val pageItems = items.drop(pageStartIndex).take(9)
-        val itemWidth = (LocalWindowInfo.current.containerDpSize.width.value / 3).toInt().dp - 16.dp
 
-        LazyHorizontalGrid(
-            modifier = Modifier.height(366.dp),
-            rows = GridCells.Fixed(3),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(gridHeight),
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(pageItems.size) { count ->
-                if (count == 8 && page == 0) {
-                    Dice(
-                        items,
-                        modifier =
-                            Modifier
-                                .width(itemWidth),
-                        playerConnection = playerConnection,
-                        scope = scope,
-                        onNavigateToAlbum = onNavigateToAlbum,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onNavigateToPlaylist = onNavigateToPlaylist,
-                        onNavigateToPodcast = onNavigateToPodcast,
-                    )
-                } else {
-                    SpeedDialGridItem(
-                        item = pageItems[count],
-                        modifier =
-                            Modifier
-                                .width(itemWidth),
-                        playerConnection = playerConnection,
-                        scope = scope,
-                        onNavigateToAlbum = onNavigateToAlbum,
-                        onNavigateToArtist = onNavigateToArtist,
-                        onNavigateToPlaylist = onNavigateToPlaylist,
-                        onNavigateToPodcast = onNavigateToPodcast,
-                    )
+            for (row in 0..2) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (col in 0..2) {
+                        val index = col * 3 + row
+                        if (index < pageItems.size) {
+                            if (page == 0 && index == 8) {
+                                Dice(
+                                    items,
+                                    modifier =
+                                        Modifier
+                                            .width(itemWidth)
+                                            .height(itemHeight),
+                                    playerConnection = playerConnection,
+                                    scope = scope,
+                                    onNavigateToAlbum = onNavigateToAlbum,
+                                    onNavigateToArtist = onNavigateToArtist,
+                                    onNavigateToPlaylist = onNavigateToPlaylist,
+                                    onNavigateToPodcast = onNavigateToPodcast,
+                                )
+                            } else {
+                                SpeedDialGridItem(
+                                    item = pageItems[index],
+                                    modifier =
+                                        Modifier
+                                            .width(itemWidth)
+                                            .height(itemHeight),
+                                    playerConnection = playerConnection,
+                                    scope = scope,
+                                    onNavigateToAlbum = onNavigateToAlbum,
+                                    onNavigateToArtist = onNavigateToArtist,
+                                    onNavigateToPlaylist = onNavigateToPlaylist,
+                                    onNavigateToPodcast = onNavigateToPodcast,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
