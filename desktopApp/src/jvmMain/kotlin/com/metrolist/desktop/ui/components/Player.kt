@@ -302,6 +302,7 @@ fun LyricsDrawer(
                                     selectedIndices.add(idx)
                                 }
                             },
+                            textColor = if (Settings.shared.getCurrentThemeIsDark()) Color.White else Color.Black,
                         )
                         if (showLyricsMenu) {
                             Box(

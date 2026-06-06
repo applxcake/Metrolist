@@ -76,6 +76,7 @@ internal fun InlineLyricsLine(
     isSelected: Boolean = false,
     isSelectionMode: Boolean = false,
     textSizeMultiplier: Float = 1.0f,
+    textColor: Color = Color.White,
 ) {
     val allWords  = entry.words
     val mainWords = allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
@@ -108,8 +109,8 @@ internal fun InlineLyricsLine(
         tween(250), label = "lyricsLineVisibility",
     )
 
-    val lineColor        = Color.White.copy(alpha = animatedAlpha)
-    val expressiveAccent = Color.White
+    val lineColor        = textColor.copy(alpha = animatedAlpha)
+    val expressiveAccent = textColor
 
     val mainStyle = TextStyle(
         fontSize      = lyricsTextSize.sp,
@@ -180,7 +181,7 @@ internal fun InlineLyricsLine(
 
             //  Background/harmony vocal
             if (hasBg && bgText.isNotBlank()) {
-                val bgColor = Color.White.copy(
+                val bgColor = textColor.copy(
                     alpha = (0.5f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.2f)
                 )
                 Box(
@@ -492,7 +493,7 @@ internal fun WordLevelLyricsImpl(
                     style = lyricStyle.copy(
                         textAlign = TextAlign.Start,
                         textMotion = TextMotion.Animated,
-                        color = Color.White,
+                        color = expressiveAccent,
                     ),
                     constraints = Constraints()
                 )
@@ -684,8 +685,8 @@ internal fun WordLevelLyricsImpl(
             val isGrowableSyl = word != null && clusters.any { vc ->
                 vc.isHeavy && vc.start >= as_.startOffset && vc.end <= as_.endOffset
             }
-            val liftStart = if (isGrowableSyl && word != null) word.wordStartTimeMs else sylStartMs
-            val liftEnd   = if (isGrowableSyl && word != null) word.wordEndTimeMs   else sylEndMs
+            val liftStart = if (isGrowableSyl) word!!.wordStartTimeMs else sylStartMs
+            val liftEnd   = if (isGrowableSyl) word!!.wordEndTimeMs   else sylEndMs
             val targetElev = if (isActiveLine && progressMs >= liftStart) -elevationAmount else 0f
             val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
             LaunchedEffect(targetElev) {
@@ -758,7 +759,7 @@ internal fun WordLevelLyricsImpl(
                 }
         ) {
             val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
-            val unlitColor = Color.White.copy(alpha = 0.15f)
+            val unlitColor = expressiveAccent.copy(alpha = 0.15f)
 
             data class ClusterDraw(
                 val vc: VisualCluster,
@@ -830,7 +831,7 @@ internal fun WordLevelLyricsImpl(
                         drawText(
                             textLayoutResult = cd.vc.subLayout,
                             topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx),
-                            color = Color(0x00FFFFFF),
+                            color = expressiveAccent.copy(alpha = 0f),
                             shadow = shadow
                         )
                     }

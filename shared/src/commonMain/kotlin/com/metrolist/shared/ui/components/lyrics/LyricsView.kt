@@ -183,6 +183,7 @@ fun LyricsView(
     noLyricsText: String = "No lyrics for this track",
     autoScrollText: String = "Auto scroll",
     textSizeMultiplier: Float = 1.0f,
+    textColor: Color = Color.White,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
     val lazyListState = rememberLazyListState()
@@ -592,7 +593,7 @@ fun LyricsView(
                                                 gapEndMs = item.endMs - 650L,
                                                 currentPositionMs = currentPosition,
                                                 visible = visible,
-                                                color = Color.White,
+                                                color = textColor,
                                                 modifier =
                                                     Modifier
                                                         .fillMaxWidth()
@@ -634,6 +635,7 @@ fun LyricsView(
                                                 isSelectionMode = isSelectionMode,
                                                 alignment = lineAlignments[idx] ?: TextAlign.Start,
                                                 textSizeMultiplier = textSizeMultiplier,
+                                                textColor = textColor,
                                             )
                                         }
 
