@@ -63,6 +63,7 @@ internal fun InlineLyricsLine(
     isActive: Boolean,
     distance: Int,
     currentPosition: Long,
+    adjustedEndTimeMs: Long?,
     isAutoScrollEnabled: Boolean,
     isLrcSynced: Boolean,
     onSeek: () -> Unit,
@@ -156,6 +157,7 @@ internal fun InlineLyricsLine(
                     words           = mainWords,
                     isActiveLine    = isActive,
                     currentPosition = currentPosition,
+                    adjustedEndTimeMs = adjustedEndTimeMs,
                     lyricStyle      = mainStyle,
                     lineColor       = lineColor,
                     expressiveAccent = expressiveAccent,
@@ -191,6 +193,7 @@ internal fun InlineLyricsLine(
                             words           = bgWords,
                             isActiveLine    = isActive,
                             currentPosition = currentPosition,
+                            adjustedEndTimeMs = adjustedEndTimeMs,
                             lyricStyle      = bgStyle,
                             lineColor       = bgColor,
                             expressiveAccent = expressiveAccent,
@@ -217,6 +220,7 @@ fun WordLevelLyrics(
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
     currentPosition: Long,
+    adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
     lineColor: Color,
     expressiveAccent: Color,
@@ -229,6 +233,7 @@ fun WordLevelLyrics(
         words = words,
         isActiveLine = isActiveLine,
         currentPosition = currentPosition,
+        adjustedEndTimeMs = adjustedEndTimeMs,
         lyricStyle = lyricStyle,
         lineColor = lineColor,
         expressiveAccent = expressiveAccent,
@@ -331,6 +336,7 @@ internal fun WordLevelLyricsImpl(
     words: List<WordTimestamp>,
     isActiveLine: Boolean,
     currentPosition: Long,
+    adjustedEndTimeMs: Long?,
     lyricStyle: TextStyle,
     lineColor: Color,
     expressiveAccent: Color,
@@ -589,7 +595,8 @@ internal fun WordLevelLyricsImpl(
         }
 
         val lineStartTime = remember(words) { words.firstOrNull()?.let { (it.startTime * 1000).toLong() } ?: 0L }
-        val lineEndTime = remember(words) { words.lastOrNull()?.let { (it.endTime * 1000).toLong() } ?: 0L }
+        val lineEndTime   = remember(words) { words.lastOrNull()?.let { (it.endTime   * 1000).toLong() } ?: 0L }
+        val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
 
         val progressMs = currentPosition
         val animState = remember { LyricAnimationState() }
@@ -622,8 +629,8 @@ internal fun WordLevelLyricsImpl(
             gx
         }
 
-        val targetCS = if (progressMs > lineEndTime) 1f else 0f
-        val targetSS = if (progressMs in lineStartTime..lineEndTime) 1f else 0f
+        val targetCS = if (progressMs > effectiveEndTimeMs) 1f else 0f
+        val targetSS = if (progressMs in lineStartTime..effectiveEndTimeMs) 1f else 0f
 
         LaunchedEffect(targetGX) {
             if (animState.isFirstRun) {

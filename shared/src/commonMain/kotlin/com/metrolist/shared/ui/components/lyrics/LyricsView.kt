@@ -77,7 +77,10 @@ internal data class RetimedEntry(
     val adjustedEndTimeMs: Long,
 )
 
-internal fun retimeLyrics(lyrics: List<LyricsEntry>): List<RetimedEntry> {
+internal fun retimeLyrics(
+    lyrics: List<LyricsEntry>,
+    gapAfterIndex: Set<Int> = emptySet(),
+): List<RetimedEntry> {
     if (lyrics.isEmpty()) return emptyList()
 
     data class Work(
@@ -117,7 +120,8 @@ internal fun retimeLyrics(lyrics: List<LyricsEntry>): List<RetimedEntry> {
         val lineAfter = lines.getOrNull(clusterEnd + 1)
         if (lineAfter != null) {
             val gap = lineAfter.startMs - clusterBaseEnd
-            if (gap > RETIMING_GAP_THRESHOLD_MS) {
+            val hasManualGap = gapAfterIndex.contains(clusterEnd)
+            if (gap > RETIMING_GAP_THRESHOLD_MS && !hasManualGap) {
                 clusterFinalEnd += min(RETIMING_MAX_EXTENSION_MS, gap)
             }
         }
@@ -185,7 +189,24 @@ fun LyricsView(
     val colorScheme = MaterialTheme.colorScheme
 
     val retimedLyrics = remember(lyrics) {
-        if (lyrics.isEmpty()) emptyList() else retimeLyrics(lyrics)
+        if (lyrics.isEmpty()) return@remember emptyList()
+        val gapAfterIndex = buildSet {
+            for (i in 0 until lyrics.lastIndex) {
+                val current = lyrics[i]
+                val next = lyrics[i + 1]
+                val words = current.words
+                val currentEnd = when {
+                    current.endTime != null -> current.endTime
+                    !words.isNullOrEmpty() -> (words.last().endTime * 1000).toLong()
+                    current.text.isBlank() -> current.time
+                    else -> null
+                }
+                if (currentEnd != null && next.time - currentEnd > 5000L) {
+                    add(i)
+                }
+            }
+        }
+        retimeLyrics(lyrics, gapAfterIndex)
     }
 
     val processedItems =
@@ -589,12 +610,14 @@ fun LyricsView(
                                                 } else {
                                                     abs(idx - lastActiveLineIndex)
                                                 }
+                                            val adjustedEndTimeMs = retimedLyrics.getOrNull(idx)?.adjustedEndTimeMs
 
                                             InlineLyricsLine(
                                                 entry = entry,
                                                 isActive = isActive,
                                                 distance = lineDistance,
                                                 currentPosition = currentPosition,
+                                                adjustedEndTimeMs = adjustedEndTimeMs,
                                                 isAutoScrollEnabled = Settings.shared.lyricsAutoScroll && isAutoScrollEnabled,
                                                 isLrcSynced = isLrcSynced,
                                                 onSeek = {
