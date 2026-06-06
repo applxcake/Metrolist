@@ -250,6 +250,9 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     fun applyAutoNightMode(
         isBright: Boolean,
+        red: Float,
+        green: Float,
+        blue: Float,
     ) {
         if (themeMode != ThemeMode.AUTO) return
         themeMode = if (isBright) ThemeMode.LIGHT else ThemeMode.DARK
