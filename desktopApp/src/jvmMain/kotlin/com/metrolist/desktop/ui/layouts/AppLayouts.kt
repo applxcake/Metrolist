@@ -277,9 +277,8 @@ private fun WindowScope.SidebarPriorityLayout(
                     )
                 }
 
-                    // Top bar (normal, with window controls on right)
-                    if (!Settings.shared.enableSystemWindowFrame) {
-                        CustomTitleBar(
+                // Top bar (normal, with window controls on right)
+                CustomTitleBar(
                     title = currentTitle,
                     colorScheme = MaterialTheme.colorScheme,
                     searchText = "",
@@ -298,7 +297,6 @@ private fun WindowScope.SidebarPriorityLayout(
                     onToggleEdit = { LibraryState.isEditingSidebar = !LibraryState.isEditingSidebar },
                     hideSearch = true,
                 )
-                    }
 
                 // Content surface - no rounded corners on left when sidebar is visible
                 Surface(
