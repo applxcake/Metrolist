@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 @Composable
 fun NavigationTile(
@@ -32,6 +35,8 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hapticManager = rememberHapticManager()
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -44,7 +49,11 @@ fun NavigationTile(
                     .size(56.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable(onClick = onClick),
+                    .clickable {
+                        Timber.tag("Haptics").d("Trigger NavigationTile click title=%s", title)
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onClick()
+                    },
         ) {
             Icon(
                 painter = painterResource(icon),

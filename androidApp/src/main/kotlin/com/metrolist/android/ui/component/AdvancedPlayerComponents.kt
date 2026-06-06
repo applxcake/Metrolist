@@ -40,14 +40,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 import kotlin.math.exp
 import kotlin.math.roundToInt
 
@@ -66,7 +67,7 @@ fun AnimatedPlayerButton(
     pressScale: Float = 0.85f,
     enableHaptic: Boolean = true,
 ) {
-    val hapticFeedback = LocalHapticFeedback.current
+    val hapticManager = rememberHapticManager()
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
@@ -92,8 +93,9 @@ fun AnimatedPlayerButton(
                 .scale(scale)
                 .clip(CircleShape)
                 .clickable(enabled = enabled) {
+                    Timber.tag("Haptics").d("Trigger AnimatedPlayerButton click enableHaptic=%s", enableHaptic)
                     if (enableHaptic) {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                     }
                     onClick()
                 }.pointerInput(enabled) {
@@ -129,7 +131,7 @@ fun AnimatedPlayPauseButton(
     iconColor: Color = MaterialTheme.colorScheme.onPrimary,
     size: Dp = 72.dp,
 ) {
-    val hapticFeedback = LocalHapticFeedback.current
+    val hapticManager = rememberHapticManager()
     var isPressed by remember { mutableStateOf(false) }
 
     val scale by animateFloatAsState(
@@ -160,7 +162,8 @@ fun AnimatedPlayPauseButton(
                 .clip(CircleShape)
                 .background(backgroundColor)
                 .clickable(enabled = enabled) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    Timber.tag("Haptics").d("Trigger AnimatedPlayPauseButton click")
+                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                     onClick()
                 }.pointerInput(enabled) {
                     if (enabled) {
@@ -245,7 +248,7 @@ fun SwipeGestureHandler(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val hapticFeedback = LocalHapticFeedback.current
+    val hapticManager = rememberHapticManager()
     val layoutDirection = LocalLayoutDirection.current
     var dragAmount by remember { mutableFloatStateOf(0f) }
 
@@ -277,12 +280,14 @@ fun SwipeGestureHandler(
                             onDragEnd = {
                                 when {
                                     dragAmount > autoSwipeThreshold -> {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        Timber.tag("Haptics").d("Trigger SwipeGestureHandler positive swipe amount=%s threshold=%s", dragAmount, autoSwipeThreshold)
+                                        hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
                                     }
 
                                     dragAmount < -autoSwipeThreshold -> {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        Timber.tag("Haptics").d("Trigger SwipeGestureHandler negative swipe amount=%s threshold=%s", dragAmount, autoSwipeThreshold)
+                                        hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()
                                     }
                                 }

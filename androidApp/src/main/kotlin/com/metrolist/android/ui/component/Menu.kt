@@ -25,6 +25,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 @Composable
 fun Material3MenuGroup(items: List<Material3MenuItemData>) {
@@ -61,13 +64,19 @@ fun Material3MenuGroup(items: List<Material3MenuItemData>) {
 
 @Composable
 private fun Material3MenuItemRow(item: Material3MenuItemData) {
+    val hapticManager = rememberHapticManager()
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(
                     enabled = item.onClick != null,
-                    onClick = { item.onClick?.invoke() },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger Menu item click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        item.onClick?.invoke()
+                    },
                 ).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

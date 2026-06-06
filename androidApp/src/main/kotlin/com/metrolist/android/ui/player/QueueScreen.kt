@@ -67,11 +67,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +78,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.ui.menu.QueueMenu
@@ -475,11 +476,25 @@ private fun PlaybackControls(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hapticManager = rememberHapticManager()
+
     PlayerPrimaryControls(
         isPlaying = isPlaying,
-        onSkipPrevious = onPrevious,
-        onTogglePlay = onTogglePlayPause,
-        onSkipNext = onNext,
+        onSkipPrevious = {
+            Timber.tag("Haptics").d("Trigger QueueScreen previous click")
+            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+            onPrevious()
+        },
+        onTogglePlay = {
+            Timber.tag("Haptics").d("Trigger QueueScreen play pause click isPlaying=%s", isPlaying)
+            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+            onTogglePlayPause()
+        },
+        onSkipNext = {
+            Timber.tag("Haptics").d("Trigger QueueScreen next click")
+            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+            onNext()
+        },
         showLabels = false,
         buttonHeight = 56.dp,
         sideButtonContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -590,7 +605,7 @@ private fun TrackItem(
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
+    val hapticManager = rememberHapticManager()
     val cornerRadius = 20.dp
     val reducedRadius = 5.dp
     val shape =
@@ -709,7 +724,8 @@ private fun TrackItem(
             if (!isUnlocked) {
                 IconButton(
                     onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        timber.log.Timber.tag("Haptics").d("Trigger QueueScreen track menu click index=%s", trackIndex)
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                         onEvent(QueueEvent.OpenTrackMenu(trackIndex))
                     },
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),

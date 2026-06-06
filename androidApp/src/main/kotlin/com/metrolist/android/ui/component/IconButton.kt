@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 @Composable
 fun ResizableIconButton(
@@ -44,6 +47,8 @@ fun ResizableIconButton(
     indication: Indication? = null,
     onClick: () -> Unit = {},
 ) {
+    val hapticManager = rememberHapticManager()
+
     Image(
         painter = painterResource(icon),
         contentDescription = null,
@@ -54,7 +59,11 @@ fun ResizableIconButton(
                     indication = indication ?: ripple(bounded = false),
                     interactionSource = remember { MutableInteractionSource() },
                     enabled = enabled,
-                    onClick = onClick,
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger image ResizableIconButton click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onClick()
+                    },
                 ).alpha(if (enabled) 1f else 0.5f),
     )
 }
@@ -70,6 +79,8 @@ fun IconButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit,
 ) {
+    val hapticManager = rememberHapticManager()
+
     Box(
         modifier =
             modifier
@@ -78,8 +89,16 @@ fun IconButton(
                 .clip(CircleShape)
                 .background(color = colors.containerColor)
                 .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger shared IconButton click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onClick()
+                    },
+                    onLongClick = {
+                        Timber.tag("Haptics").d("Trigger shared IconButton long click")
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        onLongClick()
+                    },
                     enabled = enabled,
                     role = Role.Button,
                     interactionSource = interactionSource,

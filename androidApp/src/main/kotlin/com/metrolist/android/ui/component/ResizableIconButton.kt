@@ -21,10 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 @Composable
 fun ResizableIconButton(
@@ -33,17 +34,18 @@ fun ResizableIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    hapticType: HapticType = HapticType.VIRTUAL_KEY,
     content: @Composable () -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
+    val hapticManager = rememberHapticManager()
 
     // Track press interactions
     LaunchedEffect(interactionSource) {
         interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is PressInteraction.Press -> {
-                    // Button pressed - haptic feedback
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    Timber.tag("Haptics").d("Trigger animated ResizableIconButton press type=%s", hapticType)
+                    hapticManager.performHapticFeedback(hapticType)
                 }
 
                 is PressInteraction.Release -> {

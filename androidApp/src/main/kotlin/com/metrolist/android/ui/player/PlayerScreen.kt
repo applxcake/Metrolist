@@ -110,10 +110,13 @@ import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.android.ui.menu.PlayerMenu
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import org.koin.compose.viewmodel.koinViewModel
+import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -143,6 +146,7 @@ fun PlayerScreen(
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
     var showLyricsOverflowMenu by remember { mutableStateOf(false) }
+    val hapticManager = rememberHapticManager()
 
     BackHandler {
         onClose()
@@ -485,7 +489,11 @@ fun PlayerScreen(
                         if (uiState.isLyricsVisible) {
                             // Expand/Collapse Button
                             FilledIconButton(
-                                onClick = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
+                                onClick = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen lyrics expand click expanded=%s", uiState.isLyricsExpanded)
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
+                                },
                                 shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
@@ -503,7 +511,11 @@ fun PlayerScreen(
                             // More Lyrics Options Button
                             Box {
                                 FilledIconButton(
-                                    onClick = { showLyricsOverflowMenu = true },
+                                    onClick = {
+                                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics overflow click")
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        showLyricsOverflowMenu = true
+                                    },
                                     shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
@@ -525,6 +537,8 @@ fun PlayerScreen(
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.refetch)) },
                                         onClick = {
+                                            Timber.tag("Haptics").d("Trigger PlayerScreen refetch lyrics click")
+                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                             showLyricsOverflowMenu = false
                                             currentSong?.let { song ->
                                                 viewModel.loadLyrics(
@@ -545,7 +559,11 @@ fun PlayerScreen(
                         } else {
                             // Original Share/Like buttons
                             FilledIconButton(
-                                onClick = { viewModel.shareSong() },
+                                onClick = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen share click")
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    viewModel.shareSong()
+                                },
                                 shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
@@ -561,7 +579,11 @@ fun PlayerScreen(
                                 )
                             }
                             FilledIconButton(
-                                onClick = { viewModel.toggleLike() },
+                                onClick = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen like click liked=%s", isLiked)
+                                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                    viewModel.toggleLike()
+                                },
                                 shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
@@ -600,6 +622,8 @@ fun PlayerScreen(
                                 sliderValue = newValue
                             },
                             onValueChangeFinished = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+                                hapticManager.performHapticFeedback(HapticType.SELECTION)
                                 viewModel.seekTo(sliderValue)
                                 isDraggingSlider = false
                             },
@@ -616,6 +640,8 @@ fun PlayerScreen(
                                 sliderValue = newValue
                             },
                             onValueChangeFinished = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+                                hapticManager.performHapticFeedback(HapticType.SELECTION)
                                 viewModel.seekTo(sliderValue)
                                 isDraggingSlider = false
                             },
@@ -632,6 +658,8 @@ fun PlayerScreen(
                                 sliderValue = newValue
                             },
                             onValueChangeFinished = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+                                hapticManager.performHapticFeedback(HapticType.SELECTION)
                                 viewModel.seekTo(sliderValue)
                                 isDraggingSlider = false
                             },
@@ -664,6 +692,8 @@ fun PlayerScreen(
                                 sliderValue = newValue
                             },
                             onValueChangeFinished = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+                                hapticManager.performHapticFeedback(HapticType.SELECTION)
                                 viewModel.seekTo(sliderValue)
                                 isDraggingSlider = false
                             },
@@ -700,9 +730,21 @@ fun PlayerScreen(
 
                          PlayerPrimaryControls(
                              isPlaying = isPlaying,
-                             onSkipPrevious = viewModel::previous,
-                             onTogglePlay = viewModel::togglePlayPause,
-                             onSkipNext = viewModel::next,
+                             onSkipPrevious = {
+                                 Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                 viewModel.previous()
+                             },
+                             onTogglePlay = {
+                                 Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                 hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                                 viewModel.togglePlayPause()
+                             },
+                             onSkipNext = {
+                                 Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                 viewModel.next()
+                             },
                              showLabels = true,
                              sideButtonContainerColor = sideButtonContainerColor,
                              sideButtonContentColor = sideButtonContentColor,
@@ -792,6 +834,7 @@ private fun BottomControlButtons(
     modifier: Modifier = Modifier,
 ) {
     val bottomBarInteractionSource = remember { MutableInteractionSource() }
+    val hapticManager = rememberHapticManager()
     val btnSize = 42.dp
     val groupHeight = 40.dp
 
@@ -803,7 +846,11 @@ private fun BottomControlButtons(
                 .clickable(
                     indication = null,
                     interactionSource = bottomBarInteractionSource,
-                    onClick = onOpenQueue,
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen bottom bar queue click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onOpenQueue()
+                    },
                 ),
     ) {
         Row(
@@ -900,7 +947,11 @@ private fun BottomControlButtons(
                 modifier = Modifier.size(btnSize),
             ) {
                 IconButton(
-                    onClick = onShowPlayerMenu,
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger PlayerScreen more menu click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        onShowPlayerMenu()
+                    },
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
@@ -924,6 +975,8 @@ private fun ConnectedButton(
     groupHeight: Dp,
     content: @Composable () -> Unit,
 ) {
+    val hapticManager = rememberHapticManager()
+
     Surface(
         shape = shape,
         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
@@ -931,7 +984,11 @@ private fun ConnectedButton(
         modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
         IconButton(
-            onClick = onClick,
+            onClick = {
+                Timber.tag("Haptics").d("Trigger PlayerScreen connected button click active=%s", active)
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                onClick()
+            },
             modifier = Modifier.fillMaxSize(),
         ) {
             val tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer

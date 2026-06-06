@@ -151,6 +151,12 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { Settings.shared.swipeToRemoveSong = it },
                     ),
                     SwitchSettingsItem(
+                        title = stringResource(R.string.appearance_enable_haptic_feedback),
+                        description = stringResource(R.string.appearance_enable_haptic_feedback_description),
+                        checked = Settings.shared.enableHapticFeedback,
+                        onCheckedChange = { Settings.shared.enableHapticFeedback = it },
+                    ),
+                    SwitchSettingsItem(
                         title = stringResource(R.string.appearance_enable_high_refresh_rate),
                         description = stringResource(R.string.appearance_enable_high_refresh_rate_description),
                         checked = Settings.shared.enableHighRefreshRate,

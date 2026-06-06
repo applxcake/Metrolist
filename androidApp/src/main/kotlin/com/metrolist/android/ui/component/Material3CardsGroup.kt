@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 /**
  * A Material 3 card group component with plain icons (no icon container)
@@ -121,13 +124,19 @@ fun Material3CardsGroup(
 
 @Composable
 private fun Material3CardItemRow(item: Material3CardItem) {
+    val hapticManager = rememberHapticManager()
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clickable(
                     enabled = item.enabled && item.onClick != null,
-                    onClick = { item.onClick?.invoke() },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger Material3CardsGroup item click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        item.onClick?.invoke()
+                    },
                 ).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

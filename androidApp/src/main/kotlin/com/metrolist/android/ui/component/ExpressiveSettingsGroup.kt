@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 /**
  * Android 16 style Material 3 Expressive settings group - enhanced version
@@ -102,6 +105,8 @@ private fun ExpressiveSettingsItemRow(
             bottomEnd = if (isLast) cornerRadius else reducedRadius,
         )
 
+    val hapticManager = rememberHapticManager()
+
     Row(
         modifier =
             Modifier
@@ -112,7 +117,11 @@ private fun ExpressiveSettingsItemRow(
                     shape = shape,
                 ).clickable(
                     enabled = item.enabled && item.onClick != null,
-                    onClick = { item.onClick?.invoke() },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger ExpressiveSettingsGroup item click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        item.onClick?.invoke()
+                    },
                 ).padding(
                     horizontal = 16.dp,
                     vertical = 16.dp,

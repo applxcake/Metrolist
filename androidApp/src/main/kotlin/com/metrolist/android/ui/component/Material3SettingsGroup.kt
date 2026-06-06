@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 
 /**
  * Android 16 style flat settings group component
@@ -138,6 +141,7 @@ private fun Material3SettingsItemRow(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val hapticManager = rememberHapticManager()
 
     val backgroundColor by animateColorAsState(
         targetValue =
@@ -160,7 +164,11 @@ private fun Material3SettingsItemRow(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = item.enabled && item.onClick != null,
-                    onClick = { item.onClick?.invoke() },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger Material3SettingsGroup item click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        item.onClick?.invoke()
+                    },
                 ).padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

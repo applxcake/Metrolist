@@ -73,7 +73,10 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.settings.Settings
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
@@ -98,6 +101,7 @@ fun MiniPlayer(
 
     val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
+    val hapticManager = rememberHapticManager()
 
     val offsetXAnimatable = remember { Animatable(0f) }
 
@@ -187,8 +191,12 @@ fun MiniPlayer(
 
                                 if (currentOffset.absoluteValue > swipeThreshold) {
                                     if (currentOffset > 0 && canSkipPrevious) {
+                                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe previous")
+                                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
                                         playerConnection.skipToPrevious()
                                     } else if (currentOffset < 0 && canSkipNext) {
+                                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe next")
+                                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
                                         playerConnection.skipToNext()
                                     }
                                 }
@@ -216,7 +224,11 @@ fun MiniPlayer(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onExpand,
+                        onClick = {
+                            Timber.tag("Haptics").d("Trigger MiniPlayer expand click")
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            onExpand()
+                        },
                     ),
             shape = RoundedCornerShape(32.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
@@ -264,7 +276,11 @@ fun MiniPlayer(
                     thumbnailUrl = currentSong?.thumbnail,
                     primaryColor = primaryColor,
                     outlineColor = outlineColor,
-                    onClick = { playerConnection.togglePlayPause() },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger MiniPlayer play pause click isPlaying=%s", isPlaying)
+                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                        playerConnection.togglePlayPause()
+                    },
                     arcAlpha = arcAlpha,
                 )
 
@@ -303,7 +319,11 @@ fun MiniPlayer(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 IconButton(
-                    onClick = { /* TODO: Subscribe functionality */ },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger MiniPlayer subscribe click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        /* TODO: Subscribe functionality */
+                    },
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(
@@ -317,7 +337,11 @@ fun MiniPlayer(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 IconButton(
-                    onClick = { /* TODO: Favorite functionality */ },
+                    onClick = {
+                        Timber.tag("Haptics").d("Trigger MiniPlayer favorite click")
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                        /* TODO: Favorite functionality */
+                    },
                     modifier = Modifier.size(40.dp),
                 ) {
                     Icon(

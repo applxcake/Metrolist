@@ -17,6 +17,7 @@ val EnableDynamicIconKey = booleanPreferencesKey("enableDynamicIcon")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")
+val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

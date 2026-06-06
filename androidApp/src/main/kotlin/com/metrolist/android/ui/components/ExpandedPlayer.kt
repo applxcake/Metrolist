@@ -43,6 +43,9 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 import com.metrolist.shared.ui.components.PlayerUtilityControls
 import com.metrolist.shared.utils.formatDuration
 
@@ -205,11 +208,25 @@ fun ExpandedPlayer(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            val hapticManager = rememberHapticManager()
+
             PlayerPrimaryControls(
                 isPlaying = isPlaying,
-                onSkipPrevious = { playerConnection.skipToPrevious() },
-                onTogglePlay = { playerConnection.togglePlayPause() },
-                onSkipNext = { playerConnection.skipToNext() },
+                onSkipPrevious = {
+                    Timber.tag("Haptics").d("Trigger ExpandedPlayer previous click")
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    playerConnection.skipToPrevious()
+                },
+                onTogglePlay = {
+                    Timber.tag("Haptics").d("Trigger ExpandedPlayer play pause click isPlaying=%s", isPlaying)
+                    hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                    playerConnection.togglePlayPause()
+                },
+                onSkipNext = {
+                    Timber.tag("Haptics").d("Trigger ExpandedPlayer next click")
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    playerConnection.skipToNext()
+                },
                 buttonHeight = 56.dp,
                 showLabels = false,
             )
@@ -236,4 +253,3 @@ fun ExpandedPlayer(
         }
     }
 }
-

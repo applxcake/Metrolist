@@ -40,6 +40,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(false)
     var enableDynamicIcon by preference(false)
+    var enableHapticFeedback by preference(true)
 
     // --- Player UI & Design ---
     var appLayout by preference(AppLayout.EXPRESS)

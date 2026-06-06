@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import timber.log.Timber
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
@@ -181,6 +184,8 @@ fun BottomBar(
 
     val showBottomBar = items.any { it == currentRoute }
 
+    val hapticManager = rememberHapticManager()
+
     AnimatedVisibility(
         visible = showBottomBar,
         enter = fadeIn() + expandVertically(),
@@ -194,6 +199,8 @@ fun BottomBar(
                     label = { screen.label?.let { Text(it) } },
                     selected = currentRoute == screen,
                     onClick = {
+                        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
+                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         navigator.navigate(screen)
                     },
                 )
