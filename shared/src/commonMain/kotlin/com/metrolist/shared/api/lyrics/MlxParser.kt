@@ -1,0 +1,267 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.model.AgentInfo
+import com.metrolist.shared.model.AgentType
+import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.model.MlxDocument
+import com.metrolist.shared.model.MlxMeta
+import com.metrolist.shared.model.MlxSong
+import com.metrolist.shared.model.WordTimestamp
+
+/**
+ * Mlx Lyrics Format are like this
+ * ```
+ * [meta]
+ * mlx_version=1.0
+ * lyric_source=Provider
+ *
+ * [song]
+ * title=Song Title
+ * artist=Artist
+ * youtube_id=dQw4w9WgXcQ
+ *
+ * [agents]
+ * v1=person,Billie Eilish
+ * v1000=group
+ *
+ * [lyrics]
+ * // comment
+ * Unsynced line
+ * [MM:SS.mmm]Simple synced line
+ * [MM:SS.mmm~MM:SS.mmm]Rich synced line
+ * [MM:SS.mmm~MM:SS.mmm|agentId]<MM:SS.mmm>word <MM:SS.mmm>word [bg:<MM:SS.mmm>word<MM:SS.mmm>]
+ * ```
+ */
+object MlxParser {
+
+    //  Regexes
+
+    private val SECTION_HEADER = """^\[([a-z_]+)\]$""".toRegex()
+    private val LINE_HEADER =
+        """\[(\d{1,2}:\d{2}[.:]\d{2,3})(?:~(\d{1,2}:\d{2}[.:]\d{2,3}))?(?:\|([^\]|]+))?\]""".toRegex()
+
+    private val WORD_TS = """<(\d{1,2}):(\d{2})[.:](\d{2,3})>""".toRegex()
+    private val INLINE_BG = """\s*\[bg:(.*)\]$""".toRegex()
+
+    fun isMlxFormat(text: String): Boolean =
+        text.trimStart().startsWith("[meta]") ||
+            (text.contains("[meta]") && text.contains("[lyrics]"))
+
+    fun parse(text: String): MlxDocument {
+        val sections = mutableMapOf<String, MutableList<String>>()
+        var current = ""
+
+        for (rawLine in text.lines()) {
+            val trimmed = rawLine.trim()
+            val sectionMatch = SECTION_HEADER.matchEntire(trimmed)
+            if (sectionMatch != null) {
+                current = sectionMatch.groupValues[1]
+                sections.getOrPut(current) { mutableListOf() }
+            } else if (current.isNotEmpty()) {
+                sections[current]?.add(rawLine)
+            }
+        }
+
+        val agents = parseAgents(sections["agents"] ?: emptyList())
+
+        return MlxDocument(
+            meta   = parseMeta(sections["meta"]   ?: emptyList()),
+            song   = parseSong(sections["song"]   ?: emptyList()),
+            agents = agents,
+            lines  = parseLyricsSection(sections["lyrics"] ?: emptyList(), agents),
+        )
+    }
+
+    private fun parseMeta(lines: List<String>): MlxMeta {
+        val kv = parseKeyValue(lines)
+        return MlxMeta(
+            version     = kv["mlx_version"] ?: "1.0",
+            lyricSource = kv["lyric_source"]?.takeIf { it.isNotBlank() },
+            lastFetched = kv["last_fetched"]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun parseSong(lines: List<String>): MlxSong {
+        val kv = parseKeyValue(lines)
+        return MlxSong(
+            title     = kv["title"]?.takeIf { it.isNotBlank() },
+            artist    = kv["artist"]?.takeIf { it.isNotBlank() },
+            youtubeId = kv["youtube_id"]?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun parseAgents(lines: List<String>): Map<String, AgentInfo> {
+        val result = mutableMapOf<String, AgentInfo>()
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isBlank() || trimmed.startsWith("//")) continue
+            val eq = trimmed.indexOf('=').takeIf { it > 0 } ?: continue
+            val id    = trimmed.substring(0, eq).trim()
+            val value = trimmed.substring(eq + 1).trim()
+            val parts = value.split(",", limit = 2)
+            result[id] = AgentInfo(
+                id   = id,
+                type = AgentType.fromString(parts[0]),
+                name = parts.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() },
+            )
+        }
+        return result
+    }
+
+
+    private fun parseLyricsSection(
+        lines: List<String>,
+        agents: Map<String, AgentInfo>,
+    ): List<LyricsEntry> {
+        val result = mutableListOf<LyricsEntry>()
+
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isBlank() || trimmed.startsWith("//")) continue
+
+            val headerMatch = LINE_HEADER.find(trimmed)
+            if (headerMatch == null) {
+                // Unsynced plain text line
+                result.add(LyricsEntry(time = 0L, text = trimmed))
+                continue
+            }
+
+            val startMs  = tsToMs(headerMatch.groupValues[1])
+            val endMs    = headerMatch.groupValues[2].takeIf { it.isNotBlank() }?.let { tsToMs(it) }
+            val agentId  = headerMatch.groupValues[3].takeIf { it.isNotBlank() }
+
+            val afterHeader = trimmed.substring(headerMatch.range.last + 1)
+
+            val bgMatch     = INLINE_BG.find(afterHeader)
+            val mainContent = if (bgMatch != null) afterHeader.substring(0, bgMatch.range.first) else afterHeader
+            val bgContent   = bgMatch?.groupValues?.get(1)
+            val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
+
+            val bgWords: List<WordTimestamp>? = if (!bgContent.isNullOrBlank()) {
+                val (_, parsed) = parseContent(bgContent, startMs, endMs)
+                parsed?.map { it.copy(isBackground = true) }
+            } else null
+
+            val allWords: List<WordTimestamp>? = when {
+                mainWords != null && bgWords != null -> mainWords + bgWords
+                mainWords != null                    -> mainWords
+                bgWords   != null                    -> bgWords
+                else                                 -> null
+            }
+
+            result.add(
+                LyricsEntry(
+                    time    = startMs,
+                    text    = mainText,
+                    words   = allWords,
+                    agent   = agentId,
+                    endTime = endMs,
+                )
+            )
+        }
+
+        return result.sortedBy { it.time }
+    }
+
+    /**
+     * Parse the text/word content of a lyric line.
+     *
+     * Returns a pair of (plainText, wordTimestamps?).
+     * Syllable text is stored exactly as-is between `<ts>` markers, there is no trimming or splitting 
+     * so syllable-level sync is preserved. Only the trailing space is stripped from
+     * [WordTimestamp.text] and encoded in [WordTimestamp.hasTrailingSpace].
+     */
+    private fun parseContent(
+        content: String,
+        lineStartMs: Long,
+        lineEndMs: Long?,
+    ): Pair<String, List<WordTimestamp>?> {
+        val markers = WORD_TS.findAll(content).toList()
+
+        if (markers.isEmpty()) {
+            return content.trim() to null
+        }
+
+        val words   = mutableListOf<WordTimestamp>()
+        val textBuf = StringBuilder()
+
+        for (i in markers.indices) {
+            val marker  = markers[i]
+            val startMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
+
+            val segStart = marker.range.last + 1
+            val segEnd   = if (i + 1 < markers.size) markers[i + 1].range.first else content.length
+            val rawSeg   = content.substring(segStart, segEnd)
+            textBuf.append(rawSeg)
+
+            if (rawSeg.isBlank()) continue
+
+            val endMs = if (i + 1 < markers.size) {
+                groupsToMs(
+                    markers[i + 1].groupValues[1],
+                    markers[i + 1].groupValues[2],
+                    markers[i + 1].groupValues[3],
+                )
+            } else {
+                lineEndMs ?: (startMs + 500L)
+            }
+
+            val hasTrailingSpace = rawSeg.endsWith(' ')
+            val syllableText = if (hasTrailingSpace) rawSeg.dropLast(1) else rawSeg
+
+            words.add(
+                WordTimestamp(
+                    text             = syllableText,
+                    startTime        = startMs / 1000.0,
+                    endTime          = endMs   / 1000.0,
+                    hasTrailingSpace = hasTrailingSpace,
+                )
+            )
+        }
+
+        val plainText = textBuf.toString().trim()
+        return plainText to words.takeIf { it.isNotEmpty() }
+    }
+
+    //  Timestamp helpers
+
+    fun tsToMs(ts: String): Long {
+        val normalized = ts.trim()
+        val colonIdx   = normalized.indexOf(':')
+        if (colonIdx < 0) return 0L
+        val min = normalized.substring(0, colonIdx).toLongOrNull() ?: 0L
+
+        val rest        = normalized.substring(colonIdx + 1)
+        val msSepDot    = rest.lastIndexOf('.')
+        val msSepColon  = rest.lastIndexOf(':')
+        val msSep       = maxOf(msSepDot, msSepColon)
+
+        val sec = if (msSep > 0) rest.substring(0, msSep).toLongOrNull() ?: 0L else rest.toLongOrNull() ?: 0L
+        val msStr = if (msSep >= 0 && msSep + 1 < rest.length) rest.substring(msSep + 1) else "0"
+        val ms = msStr.toLongOrNull() ?: 0L
+        val msNorm = if (msStr.length == 2) ms * 10L else ms
+
+        return min * 60_000L + sec * 1_000L + msNorm
+    }
+
+    private fun groupsToMs(min: String, sec: String, ms: String): Long {
+        val m      = min.toLongOrNull() ?: 0L
+        val s      = sec.toLongOrNull() ?: 0L
+        val raw    = ms.toLongOrNull()  ?: 0L
+        val msNorm = if (ms.length == 2) raw * 10L else raw
+        return m * 60_000L + s * 1_000L + msNorm
+    }
+
+    //  Utility
+
+    private fun parseKeyValue(lines: List<String>): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        for (rawLine in lines) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isBlank() || trimmed.startsWith("//")) continue
+            val eq = trimmed.indexOf('=').takeIf { it > 0 } ?: continue
+            result[trimmed.substring(0, eq).trim()] = trimmed.substring(eq + 1)
+        }
+        return result
+    }
+}

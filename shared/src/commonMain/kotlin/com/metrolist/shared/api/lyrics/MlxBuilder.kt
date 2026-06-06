@@ -1,0 +1,203 @@
+package com.metrolist.shared.api.lyrics
+
+import com.metrolist.shared.model.AgentType
+
+class MlxBuilder {
+
+    private val metaLines   = StringBuilder()
+    private val songLines   = StringBuilder()
+    private val agentLines  = StringBuilder()
+    private val lyricLines  = StringBuilder()
+
+    // MlxMetadata
+
+    fun meta(
+        source: String,
+        version: String = "1.0",
+        lastFetched: String = "",
+    ): MlxBuilder {
+        metaLines.clear()
+        metaLines.appendLine("mlx_version=$version")
+        metaLines.appendLine("lyric_source=$source")
+        metaLines.appendLine("last_fetched=$lastFetched")
+        return this
+    }
+
+    fun song(
+        title: String? = null,
+        artist: String? = null,
+        youtubeId: String? = null,
+    ): MlxBuilder {
+        songLines.clear()
+        if (title     != null) songLines.appendLine("title=$title")
+        if (artist    != null) songLines.appendLine("artist=$artist")
+        if (youtubeId != null) songLines.appendLine("youtube_id=$youtubeId")
+        return this
+    }
+
+    fun agent(id: String, type: AgentType, name: String? = null): MlxBuilder {
+        agentLines.append(id)
+        agentLines.append('=')
+        agentLines.append(type.name.lowercase())
+        if (name != null) { agentLines.append(','); agentLines.append(name) }
+        agentLines.append('\n')
+        return this
+    }
+
+    // Unsynced Lines
+
+    fun unsyncedLine(text: String): MlxBuilder {
+        lyricLines.appendLine(text)
+        return this
+    }
+
+    // Synced Lines (no word-level data)
+
+    /** Simple line-synced entry: `[MM:SS.mmm]text` */
+    fun line(startMs: Long, text: String): MlxBuilder {
+        lyricLines.append(ts(startMs))
+        lyricLines.appendLine(text)
+        return this
+    }
+
+    /** Rich line-synced entry with end time and optional agent: `[start~end|agent]text` */
+    fun line(
+        startMs: Long,
+        endMs: Long,
+        text: String,
+        agentId: String? = null,
+        background: String? = null,
+    ): MlxBuilder {
+        lyricLines.append(header(startMs, endMs, agentId))
+        lyricLines.append(text)
+        if (background != null) lyricLines.append(" [bg:$background]")
+        lyricLines.append('\n')
+        return this
+    }
+
+    // Word-synced Lines
+
+    /**
+     * Word/syllable-synced entry.
+     *
+     * [words] is a list of [MlxWord] for the main vocal.
+     * [backgroundWords] is an optional list for inline background `[bg:...]`.
+     * The last word's [MlxWord.endMs] is used as the trailing timestamp marker.
+     */
+    fun line(
+        startMs: Long,
+        endMs: Long,
+        agentId: String? = null,
+        words: List<MlxWord>,
+        backgroundWords: List<MlxWord>? = null,
+    ): MlxBuilder {
+        if (words.isEmpty()) return this
+
+        lyricLines.append(header(startMs, endMs, agentId))
+
+        words.forEach { w ->
+            lyricLines.append(wts(w.startMs))
+            lyricLines.append(w.text)
+            if (w.hasTrailingSpace) lyricLines.append(' ')
+        }
+        // Trailing end-time marker
+        lyricLines.append(wts(endMs))
+
+        if (!backgroundWords.isNullOrEmpty()) {
+            lyricLines.append(" [bg:")
+            backgroundWords.forEach { w ->
+                lyricLines.append(wts(w.startMs))
+                lyricLines.append(w.text)
+                if (w.hasTrailingSpace) lyricLines.append(' ')
+            }
+            lyricLines.append(wts(endMs))
+            lyricLines.append(']')
+        }
+
+        lyricLines.append('\n')
+        return this
+    }
+
+    // Bulider
+
+    fun build(): String = buildString {
+        appendLine("[meta]")
+        append(metaLines)
+        appendLine()
+        appendLine("[song]")
+        append(songLines)
+        appendLine()
+        if (agentLines.isNotEmpty()) {
+            appendLine("[agents]")
+            append(agentLines)
+            appendLine()
+        }
+        appendLine("[lyrics]")
+        append(lyricLines)
+    }
+
+    // Helper
+
+    private fun ts(ms: Long): String {
+        val m   = ms / 60_000L
+        val s   = (ms % 60_000L) / 1_000L
+        val mil = ms % 1_000L
+        return buildString {
+            append('[')
+            append(m.toString().padStart(2, '0'))
+            append(':')
+            append(s.toString().padStart(2, '0'))
+            append('.')
+            append(mil.toString().padStart(3, '0'))
+            append(']')
+        }
+    }
+
+    private fun wts(ms: Long): String {
+        val m   = ms / 60_000L
+        val s   = (ms % 60_000L) / 1_000L
+        val mil = ms % 1_000L
+        return buildString {
+            append('<')
+            append(m.toString().padStart(2, '0'))
+            append(':')
+            append(s.toString().padStart(2, '0'))
+            append('.')
+            append(mil.toString().padStart(3, '0'))
+            append('>')
+        }
+    }
+
+    private fun header(startMs: Long, endMs: Long, agentId: String?): String = buildString {
+        val m1  = startMs / 60_000L; val s1  = (startMs % 60_000L) / 1_000L; val ms1 = startMs % 1_000L
+        val m2  = endMs   / 60_000L; val s2  = (endMs   % 60_000L) / 1_000L; val ms2 = endMs   % 1_000L
+        append('[')
+        append(m1.toString().padStart(2, '0')); append(':')
+        append(s1.toString().padStart(2, '0')); append('.')
+        append(ms1.toString().padStart(3, '0'))
+        append('~')
+        append(m2.toString().padStart(2, '0')); append(':')
+        append(s2.toString().padStart(2, '0')); append('.')
+        append(ms2.toString().padStart(3, '0'))
+        if (agentId != null) { append('|'); append(agentId) }
+        append(']')
+    }
+
+    companion object {
+        /** Convenience: format milliseconds as a standalone MLX timestamp string (no brackets). */
+        fun formatMs(ms: Long): String {
+            val m   = ms / 60_000L
+            val s   = (ms % 60_000L) / 1_000L
+            val mil = ms % 1_000L
+            return "${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}.${mil.toString().padStart(3,'0')}"
+        }
+    }
+}
+
+/** A single word or syllable for use with [MlxBuilder.line]. */
+data class MlxWord(
+    val text: String,
+    val startMs: Long,
+    val endMs: Long,
+    val hasTrailingSpace: Boolean = true,
+)

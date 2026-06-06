@@ -1,5 +1,6 @@
 package com.metrolist.shared.api.lyrics
 
+import com.metrolist.shared.model.AgentType
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -9,23 +10,23 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-private data class AgentInfo(
+private data class LpAgentInfo(
     val type: String? = null,
     val name: String? = null,
-    val alias: String? = null, // "v1", "v2", etc.
+    val alias: String? = null,
 )
 
 @Serializable
 private data class LyricsMetadata(
-    val agents: Map<String, AgentInfo>? = null,
+    val agents: Map<String, LpAgentInfo>? = null,
     val title: String? = null,
     val language: String? = null,
 )
 
 @Serializable
 private data class LyricWord(
-    val time: Long = 0, // milliseconds
-    val duration: Long = 0, // milliseconds
+    val time: Long = 0,
+    val duration: Long = 0,
     val text: String = "",
     val isBackground: Boolean = false,
 )
@@ -33,13 +34,13 @@ private data class LyricWord(
 @Serializable
 private data class LineElement(
     val key: String? = null,
-    val singer: String? = null, // already-resolved alias, e.g. "v1"
+    val singer: String? = null,
 )
 
 @Serializable
 private data class LyricLine(
-    val time: Long = 0, // milliseconds
-    val duration: Long = 0, // milliseconds
+    val time: Long = 0,
+    val duration: Long = 0,
     val text: String = "",
     val syllabus: List<LyricWord>? = null,
     val element: LineElement? = null,
@@ -67,14 +68,9 @@ class LyricsPlusProvider(
         duration: Long?,
         videoId: String? = null,
     ): String? {
-        val prioritizedBackends = getPrioritizedBackends()
-
-        for (backend in prioritizedBackends) {
+        for (backend in getPrioritizedBackends()) {
             val lyrics = fetchFromBackend(backend, title, artist, duration, videoId)
-            if (lyrics != null) {
-                lastWorkingBackend = backend
-                return lyrics
-            }
+            if (lyrics != null) { lastWorkingBackend = backend; return lyrics }
         }
         return null
     }
@@ -85,160 +81,104 @@ class LyricsPlusProvider(
         artist: String,
         duration: Long?,
         videoId: String?,
-    ): String? =
-        try {
-            val response =
-                httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
-                    parameter("title", title)
-                    parameter("artist", artist)
-                    if (duration != null && duration > 0) parameter("duration", duration / 1000)
-                    if (videoId != null) parameter("videoId", videoId)
-                }
-
-            if (response.status == HttpStatusCode.OK) {
-                val data = response.body<LyricsPlusResponse>()
-                convertToLrc(data)
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            null
+    ): String? = try {
+        val response = httpClient.get("${backend.removeSuffix("/")}/v2/lyrics/get") {
+            parameter("title", title)
+            parameter("artist", artist)
+            if (duration != null && duration > 0) parameter("duration", duration / 1000)
+            if (videoId != null) parameter("videoId", videoId)
         }
+        if (response.status == HttpStatusCode.OK) {
+            convertToMlx(response.body<LyricsPlusResponse>(), title, artist)
+        } else null
+    } catch (_: Exception) { null }
 
-    private fun convertToLrc(response: LyricsPlusResponse): String? {
-        val lyrics = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
+    private fun convertToMlx(response: LyricsPlusResponse, title: String, artist: String): String? {
+        val lyrics     = response.lyrics?.takeIf { it.isNotEmpty() } ?: return null
         val isWordSync = response.type.equals("Word", ignoreCase = true)
 
-        // Agent mapping
-        val agentMap = mutableMapOf<String, String>() // raw alias -> lrc id (v1, o1, g1, etc)
-        val typeCounts = mutableMapOf<String, Int>()
+        // Build agent ID
+        data class AgentEntry(val mlxId: String, val type: AgentType, val name: String?)
+
+        val agentEntries = mutableMapOf<String, AgentEntry>()
+        val personCount  = intArrayOf(0)
+        val groupCount   = intArrayOf(0)
+        val otherCount   = intArrayOf(0)
 
         response.metadata?.agents?.forEach { (id, info) ->
-            val type = info.type?.lowercase() ?: "person"
-            val prefix =
-                when (type) {
-                    "person" -> "v"
-                    "other" -> "o"
-                    "group" -> "g"
-                    else -> "v"
-                }
-            val count = typeCounts.getOrDefault(prefix, 0) + 1
-            typeCounts[prefix] = count
-            agentMap[id.lowercase()] = "$prefix$count"
+            val type = when (info.type?.lowercase()) {
+                "group" -> AgentType.GROUP
+                "other" -> AgentType.OTHER
+                else    -> AgentType.PERSON
+            }
+            val mlxId = when (type) {
+                AgentType.GROUP  -> "v${1000 + ++groupCount[0]}"
+                AgentType.OTHER  -> "v${2000 + ++otherCount[0]}"
+                AgentType.PERSON -> "v${++personCount[0]}"
+            }
+            agentEntries[id.lowercase()] = AgentEntry(mlxId, type, info.name?.takeIf { it.isNotBlank() })
         }
 
-        // Check if we need to show agent tags
-        val isMultiAgent = agentMap.size > 1 || (agentMap.size == 1 && agentMap.values.first() != "v1")
+        val isMultiAgent = agentEntries.size > 1
 
-        val sb = StringBuilder(lyrics.size * 128)
-        var lastWasBg = false
+        val builder = MlxBuilder()
+            .meta(source = "LyricsPlus")
+            .song(title = title, artist = artist)
+
+        if (isMultiAgent) {
+            agentEntries.values.forEach { e -> builder.agent(e.mlxId, e.type, e.name) }
+        }
 
         for (line in lyrics) {
-            val mainWords = line.syllabus?.filter { !it.isBackground } ?: emptyList()
-            val bgWords = line.syllabus?.filter { it.isBackground } ?: emptyList()
+            val startMs  = line.time
+            val endMs    = line.time + line.duration
+            val agentKey = line.element?.singer?.lowercase()
+            val agentId  = if (isMultiAgent) agentEntries[agentKey]?.mlxId else null
 
-            val isFullBgLine =
-                line.syllabus != null &&
-                    mainWords.isEmpty() && bgWords.isNotEmpty()
+            val mainSyls = line.syllabus?.filter { !it.isBackground } ?: emptyList()
+            val bgSyls   = line.syllabus?.filter { it.isBackground }  ?: emptyList()
 
-            val mainText =
-                when {
-                    isWordSync && mainWords.isNotEmpty() -> buildText(mainWords)
-                    isFullBgLine -> ""
-                    else -> line.text.trim()
+            if (isWordSync && mainSyls.isNotEmpty()) {
+                val mainWords = mainSyls.map { w ->
+                    MlxWord(
+                        text             = w.text.trimEnd(),
+                        startMs          = w.time,
+                        endMs            = w.time + w.duration,
+                        hasTrailingSpace = w.text.endsWith(' '),
+                    )
                 }
+                val bgWords = if (bgSyls.isNotEmpty()) bgSyls.map { w ->
+                    MlxWord(
+                        text             = w.text.trimEnd(),
+                        startMs          = w.time,
+                        endMs            = w.time + w.duration,
+                        hasTrailingSpace = w.text.endsWith(' '),
+                    )
+                } else null
 
-            // main line
-            if (mainText.isNotBlank()) {
-                lastWasBg = false
-                val agentId = agentMap[line.element?.singer?.lowercase()]
-                val agentTag = if (isMultiAgent && agentId != null) "{agent:$agentId}" else ""
-                sb.appendLrcLine(line.time, line.duration, agentTag, mainText)
-                if (isWordSync && mainWords.isNotEmpty()) sb.appendWordBlock(mainWords)
-            }
-
-            // background vocals
-            val bgToEmit =
-                when {
-                    bgWords.isNotEmpty() -> bgWords
-                    else -> emptyList()
-                }
-            if (bgToEmit.isNotEmpty()) {
-                val bgText = if (isWordSync) buildText(bgToEmit) else line.text.trim()
-                if (bgText.isNotBlank()) {
-                    val bgTime = bgWords.minOf { it.time }
-                    val bgDuration = bgWords.maxOf { it.time + it.duration } - bgTime
-                    val bgTag = if (lastWasBg) "" else "{bg}"
-                    sb.appendLrcLine(bgTime, bgDuration, bgTag, bgText)
-                    lastWasBg = true
-                    if (isWordSync) sb.appendWordBlock(bgWords)
+                builder.line(startMs, endMs, agentId, mainWords, bgWords)
+            } else {
+                val mainText = if (mainSyls.isNotEmpty()) mainSyls.joinToString("") { it.text }.trim()
+                               else line.text.trim()
+                if (mainText.isNotBlank()) {
+                    val bgText = if (bgSyls.isNotEmpty()) bgSyls.joinToString("") { it.text }.trim() else null
+                    builder.line(startMs, endMs, mainText, agentId, bgText)
                 }
             }
         }
 
-        return sb.toString().trimEnd().ifBlank { null }
-    }
-
-    private fun buildText(words: List<LyricWord>): String = words.joinToString("") { it.text }.trim()
-
-    private fun StringBuilder.appendLrcLine(
-        timeMs: Long,
-        durationMs: Long,
-        tag: String,
-        text: String,
-    ) {
-        append(formatLrcTime(timeMs))
-        append(tag)
-        append(text)
-        if (durationMs > 0) {
-            append(formatLrcTime(timeMs + durationMs))
-        }
-        append('\n')
-    }
-
-    private fun StringBuilder.appendWordBlock(words: List<LyricWord>) {
-        val valid = words.filter { it.text.isNotBlank() }
-        if (valid.isEmpty()) return
-        append('<')
-        valid.forEachIndexed { i, w ->
-            val startSec = w.time / 1000.0
-            val endSec = (w.time + w.duration) / 1000.0
-            append(w.text.trim())
-            append(':').append(startSec)
-            append(':').append(endSec)
-            if (i < valid.lastIndex) append('|')
-        }
-        append(">\n")
-    }
-
-    private fun formatLrcTime(timeMs: Long): String {
-        val m = timeMs / 60000
-        val s = (timeMs % 60000) / 1000
-        val c = (timeMs % 1000) / 10
-        return buildString {
-            append('[')
-            if (m < 10) append('0')
-            append(m).append(':')
-            if (s < 10) append('0')
-            append(s).append('.')
-            if (c < 10) append('0')
-            append(c).append(']')
-        }
+        return builder.build().takeIf { it.contains("[lyrics]") }
     }
 
     private fun getPrioritizedBackends(): List<String> {
-        val backends =
-            listOf(
-                "https://lyricsplus.binimum.org",
-                "https://lyricsplus.atomix.one/",
-                "https://lyricsplus.prjktla.my.id",
-                "https://lyricsplus-seven.vercel.app",
-            )
+        val backends = listOf(
+            "https://lyricsplus.binimum.org",
+            "https://lyricsplus.atomix.one/",
+            "https://lyricsplus.prjktla.my.id",
+            "https://lyricsplus-seven.vercel.app",
+        )
         val last = lastWorkingBackend
-        return if (last != null && backends.contains(last)) {
-            listOf(last) + backends.filter { it != last }
-        } else {
-            backends
-        }
+        return if (last != null && backends.contains(last)) listOf(last) + backends.filter { it != last }
+        else backends
     }
 }
