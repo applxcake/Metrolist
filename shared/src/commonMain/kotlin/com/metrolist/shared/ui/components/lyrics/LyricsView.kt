@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -88,8 +89,8 @@ internal fun retimeLyrics(lyrics: List<LyricsEntry>): List<RetimedEntry> {
 
     val lines = lyrics.map { e ->
         val endMs = when {
-            !e.words.isNullOrEmpty() -> (e.words.last().endTime * 1000).toLong()
             e.endTime != null -> e.endTime
+            !e.words.isNullOrEmpty() -> (e.words.last().endTime * 1000).toLong()
             else -> e.time
         }
         Work(entry = e, startMs = e.time, originalEndMs = endMs, newEndMs = endMs)
@@ -166,6 +167,7 @@ internal sealed class ProcessedItem {
 @Composable
 fun LyricsView(
     lyrics: List<LyricsEntry>,
+    agents: Map<String, AgentInfo> = emptyMap(),
     provider: String? = null,
     currentPosition: Long,
     onSeek: (Long) -> Unit,
@@ -202,10 +204,10 @@ fun LyricsView(
                     val next = lyrics[i + 1]
                     val words = current.words
                     val currentEnd =
-                        if (!words.isNullOrEmpty()) {
-                            (words.last().endTime * 1000).toLong()
-                        } else if (current.endTime != null) {
+                        if (current.endTime != null) {
                             current.endTime
+                        } else if (!words.isNullOrEmpty()) {
+                            (words.last().endTime * 1000).toLong()
                         } else if (current.text.isBlank()) {
                             current.time
                         } else {
@@ -227,9 +229,10 @@ fun LyricsView(
         }
 
     val lineAlignments =
-        remember(lyrics, Settings.shared.respectAgentPositioning, Settings.shared.lyricsTextPosition) {
+        remember(lyrics, agents, Settings.shared.respectAgentPositioning, Settings.shared.lyricsTextPosition) {
             LyricsUtils.assignLineAlignments(
                 lyrics,
+                agents = agents,
                 respectAgentPositioning = Settings.shared.respectAgentPositioning,
                 lyricsTextPosition = Settings.shared.lyricsTextPosition,
             )

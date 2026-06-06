@@ -11,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,119 +71,142 @@ internal fun InlineLyricsLine(
     isSelectionMode: Boolean = false,
     textSizeMultiplier: Float = 1.0f,
 ) {
-    val words = entry.words
-    val isBackground = entry.isBackground
-    val colorScheme = MaterialTheme.colorScheme
+    val allWords  = entry.words
+    val mainWords = allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
+    val bgWords   = allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() }
+    val hasBg     = bgWords != null
 
-    val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
+    val colorScheme       = MaterialTheme.colorScheme
+    val lyricsTextSize    = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    val fontSizeSp = if (isBackground) (lyricsTextSize * 0.7f).sp else lyricsTextSize.sp
-    val lineHeightSp =
-        if (isBackground) (lyricsTextSize * 0.7f * lyricsLineSpacing).sp else (lyricsTextSize * lyricsLineSpacing).sp
-
-    val inactiveAlpha = if (isBackground) 0.08f else 0.2f
-    val activeAlpha = 1f
-    val focusedAlpha = if (isBackground) 0.5f else 0.3f
-    val targetAlpha =
-        if (isBackground || isActive || isSelectionMode) {
-            activeAlpha
-        } else if (isAutoScrollEnabled) {
-            when (distance) {
-                0 -> focusedAlpha
-                1 -> 0.2f
-                2 -> 0.2f
-                3 -> 0.15f
-                4 -> 0.1f
-                else -> 0.08f
-            }
-        } else {
-            inactiveAlpha
+    val activeAlpha  = 1f
+    val focusedAlpha = 0.3f
+    val targetAlpha  = if (isActive || isSelectionMode) {
+        activeAlpha
+    } else if (isAutoScrollEnabled) {
+        when (distance) {
+            0    -> focusedAlpha
+            1, 2 -> 0.2f
+            3    -> 0.15f
+            4    -> 0.1f
+            else -> 0.08f
         }
+    } else {
+        0.2f
+    }
 
-    val animatedAlpha by animateFloatAsState(targetAlpha, tween(250), label = "lyricsLineAlpha")
+    val animatedAlpha    by animateFloatAsState(targetAlpha, tween(250), label = "lyricsLineAlpha")
     val visibilityFactor by animateFloatAsState(
         if (isActive || isSelectionMode) 1f else 0f,
-        tween(250),
-        label = "lyricsLineVisibility",
+        tween(250), label = "lyricsLineVisibility",
     )
-    val lineColor = Color.White.copy(alpha = if (isBackground) focusedAlpha else animatedAlpha)
+
+    val lineColor        = Color.White.copy(alpha = animatedAlpha)
     val expressiveAccent = Color.White
 
-    val lyricStyle =
-        TextStyle(
-            fontSize = fontSizeSp,
-            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
-            fontWeight = FontWeight.Bold,
-            fontStyle = if (isBackground) FontStyle.Italic else FontStyle.Normal,
-            lineHeight = lineHeightSp,
-            letterSpacing = (-0.5).sp,
-            textAlign = alignment,
-            lineHeightStyle =
-                LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Center,
-                    trim = LineHeightStyle.Trim.Both,
-                ),
-        )
+    val mainStyle = TextStyle(
+        fontSize      = lyricsTextSize.sp,
+        fontWeight    = FontWeight.Bold,
+        lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
+        letterSpacing = (-0.5).sp,
+        textAlign     = alignment,
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim      = LineHeightStyle.Trim.Both,
+        ),
+    )
 
-    val mainText = if (isBackground) entry.text.removePrefix("(").removeSuffix(")") else entry.text
+    val bgStyle = mainStyle.copy(
+        fontSize   = (lyricsTextSize * 0.7f).sp,
+        lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
+        fontStyle  = FontStyle.Italic,
+    )
+
+    val mainText = entry.text
+    val bgText   = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+
+    val hAlign = when (alignment) {
+        TextAlign.Center -> Alignment.CenterHorizontally
+        TextAlign.End    -> Alignment.End
+        else             -> Alignment.Start
+    }
 
     Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isBackground) {
-                        Modifier.layout { measurable, constraints ->
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
+                shape = RoundedCornerShape(12.dp),
+            )
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onSeek() }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        contentAlignment = when (alignment) {
+            TextAlign.Center -> Alignment.Center
+            TextAlign.End    -> Alignment.CenterEnd
+            else             -> Alignment.CenterStart
+        },
+    ) {
+        Column(horizontalAlignment = hAlign) {
+            // Main vocal 
+            if (isLrcSynced && !mainWords.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
+                WordLevelLyrics(
+                    mainText        = mainText,
+                    words           = mainWords,
+                    isActiveLine    = isActive,
+                    currentPosition = currentPosition,
+                    lyricStyle      = mainStyle,
+                    lineColor       = lineColor,
+                    expressiveAccent = expressiveAccent,
+                    isBackground    = false,
+                    focusedAlpha    = focusedAlpha,
+                    alignment       = alignment,
+                )
+            } else {
+                Text(
+                    text     = mainText,
+                    style    = mainStyle.copy(color = lineColor),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            //  Background/harmony vocal
+            if (hasBg && bgText.isNotBlank()) {
+                val bgColor = Color.White.copy(
+                    alpha = (0.5f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.08f else 0.2f)
+                )
+                Box(
+                    modifier = Modifier
+                        .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             val h = (placeable.height * visibilityFactor).toInt()
-                            layout(placeable.width, h) {
-                                placeable.placeRelative(0, 0)
-                            }
+                            layout(placeable.width, h) { placeable.placeRelative(0, 0) }
                         }
-                    } else {
-                        Modifier
-                    },
-                ).graphicsLayer {
-                    alpha = if (isBackground) visibilityFactor else 1f
-                    if (isBackground) clip = true
-                }.background(
-                    color = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent,
-                    shape = RoundedCornerShape(12.dp),
-                ).clip(RoundedCornerShape(12.dp))
-                .clickable { onSeek() }
-                .padding(
-                    top = if (isBackground) 0.dp else 12.dp,
-                    bottom = if (isBackground) (2.dp.value * visibilityFactor).dp else 12.dp,
-                    start = 12.dp,
-                    end = 12.dp,
-                ),
-        contentAlignment =
-            when (alignment) {
-                TextAlign.Center -> Alignment.Center
-                TextAlign.End -> Alignment.CenterEnd
-                else -> Alignment.CenterStart
-            },
-    ) {
-        if (isLrcSynced && !words.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
-            WordLevelLyrics(
-                mainText = mainText,
-                words = words,
-                isActiveLine = isActive,
-                currentPosition = currentPosition,
-                lyricStyle = lyricStyle,
-                lineColor = lineColor,
-                expressiveAccent = expressiveAccent,
-                isBackground = isBackground,
-                focusedAlpha = focusedAlpha,
-                alignment = alignment,
-            )
-        } else {
-            Text(
-                text = mainText,
-                style = lyricStyle.copy(color = lineColor),
-                modifier = Modifier.fillMaxWidth(),
-            )
+                        .graphicsLayer { alpha = visibilityFactor; clip = true },
+                ) {
+                    if (isLrcSynced && !bgWords.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
+                        WordLevelLyrics(
+                            mainText        = bgText,
+                            words           = bgWords,
+                            isActiveLine    = isActive,
+                            currentPosition = currentPosition,
+                            lyricStyle      = bgStyle,
+                            lineColor       = bgColor,
+                            expressiveAccent = expressiveAccent,
+                            isBackground    = true,
+                            focusedAlpha    = 0.5f,
+                            alignment       = alignment,
+                        )
+                    } else if (bgText.isNotBlank()) {
+                        Text(
+                            text     = bgText,
+                            style    = bgStyle.copy(color = bgColor),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -370,22 +395,14 @@ internal fun WordLevelLyricsImpl(
             return charXMap[offset]
         }
 
-        val alignedSyllables = remember(words, mainText, isBackground) {
+        val alignedSyllables = remember(words, mainText) {
             var searchIdx = 0
-            words.mapIndexed { idx, syl ->
-                var sylText = syl.text
-                if (isBackground) {
-                    if (idx == 0) {
-                        sylText = sylText.removePrefix("(")
-                    }
-                    if (idx == words.lastIndex) {
-                        sylText = sylText.removeSuffix(")")
-                    }
-                }
-                val found = mainText.indexOf(sylText, searchIdx, ignoreCase = true)
-                val si = if (found != -1) found else searchIdx
-                val ei = si + sylText.length
-                searchIdx = ei
+            words.mapIndexed { _, syl ->
+                val sylText = syl.text
+                val found   = mainText.indexOf(sylText, searchIdx, ignoreCase = true)
+                val si      = if (found != -1) found else searchIdx
+                val ei      = si + sylText.length
+                searchIdx   = ei
                 AlignedSyllable(syl, si, ei)
             }
         }
