@@ -35,8 +35,8 @@ class EqualizerService {
         if (shouldDisable) {
             processor.disable()
             // Don't clear shouldDisable here, as we might add more processors
-        } else if (pendingProfile != null) {
-            val profile = pendingProfile!!
+        } else {
+            val profile = pendingProfile ?: return
             applyProfileToProcessor(processor, profile)
             // Don't clear pendingProfile here
         }

@@ -34,7 +34,8 @@ class PlaylistViewModel(
             _errorMessage.value = null
             try {
                 println("PlaylistViewModel: Loading playlist $playlistId")
-                val data = GlobalYouTubeRepository.instance.getPlaylist(playlistId!!)
+                val id = playlistId ?: return@launch
+                val data = GlobalYouTubeRepository.instance.getPlaylist(id)
                 println("PlaylistViewModel: Data received, keys: ${data.keys}")
 
                 // Extract playlist info from header

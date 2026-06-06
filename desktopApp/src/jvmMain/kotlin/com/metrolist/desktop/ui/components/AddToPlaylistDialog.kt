@@ -90,7 +90,7 @@ fun AddToPlaylistDialog() {
 
                 addResult != null -> {
                     Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                        Text(addResult!!, color = MaterialTheme.colorScheme.primary)
+                        Text(addResult ?: "", color = MaterialTheme.colorScheme.primary)
                     }
                 }
 

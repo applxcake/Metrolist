@@ -87,7 +87,8 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                                     .padding(8.dp),
                         ) {
                             LazyColumn {
-                                items(logContent!!.lines()) { line ->
+                                val lines = logContent?.lines() ?: return@LazyColumn
+                                items(lines) { line ->
                                     Text(
                                         line,
                                         style =

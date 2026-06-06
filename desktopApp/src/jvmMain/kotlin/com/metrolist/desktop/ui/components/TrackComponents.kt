@@ -771,14 +771,17 @@ fun YTListItem(
                 }
             }
 
-            if (item is SongItem && item.duration != null) {
+            if (item is SongItem) {
+                val duration = item.duration
+                if (duration != null) {
                 Text(
-                    text = formatListDuration(item.duration!!),
+                    text = formatListDuration(duration),
                     style = MaterialTheme.typography.bodySmall,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     modifier = Modifier.padding(end = 4.dp).widthIn(min = 36.dp).alpha(1f - iconAlpha),
                     textAlign = TextAlign.End,
                 )
+                }
             }
 
             IconButton(

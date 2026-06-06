@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -172,7 +171,7 @@ fun ArtistScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text("An error occurred :(")
-                    ErrorBox(viewModel.errorMessage.value!!)
+                    ErrorBox(viewModel.errorMessage.value ?: "Unknown error")
                 }
             }
         }

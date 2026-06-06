@@ -662,11 +662,12 @@ object PlayerState {
             crossfadeOutTriggered = false // reset for incoming track
 
             // Handle repeat one mode: replay current song when it ends naturally
-            if (repeatMode == RepeatMode.ONE && fromEOF && currentTrack != null) {
-                val resource = fetchPlaybackResource(currentTrack!!)
+            val track = currentTrack
+            if (repeatMode == RepeatMode.ONE && fromEOF && track != null) {
+                val resource = fetchPlaybackResource(track)
                 if (resource != null) {
                     if (crossfadeEnabled) player.setVolume(0)
-                    player.play(currentTrack!!, resource)
+                    player.play(track, resource)
                     if (crossfadeEnabled) triggerCrossfadeIn()
                 }
                 return@launch

@@ -5,8 +5,9 @@
 
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.utils.OsUtil
+import com.metrolist.shared.utils.XdgUtils
 import java.io.File
-import com.metrolist.desktop.utils.XdgUtils
 
 object WaylandScale {
     private val LOG_FILE = File(XdgUtils.getXdgDataHome(), "metrolist/wayland_scale.log")
@@ -16,8 +17,10 @@ object WaylandScale {
         if (applied) return
         if (!isWayland()) return
 
-        val scale = detectScale()
-        if (scale > 1.0f) {
+        val override = System.getProperty("metrolist.overrideScale")?.toFloatOrNull()
+        val scale = override?.coerceIn(1.0f, 6.0f) ?: detectScale()
+
+        if (scale >= 1.0f && scale <= 6.0f) {
             applyScale(scale)
             applied = true
         }
@@ -31,7 +34,7 @@ object WaylandScale {
 
     fun main(args: Array<String>) {
         // Fix for oversized mouse cursors on Linux/Wayland HiDPI environments
-        if (System.getProperty("os.name").contains("Linux", ignoreCase = true)) {
+        if (OsUtil.isLinux) {
             // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
             System.setProperty("sun.java2d.uiScale", "1")
 
@@ -43,62 +46,73 @@ object WaylandScale {
     }
     private fun detectScale(): Float {
         log("Starting scale detection...")
-        
-        // Try AWT and environment as fallbacks first for more immediate context
-        getScaleFromAWT()?.let { 
-            log("AWT detected: $it")
-            return it 
-        }
-        getScaleFromEnv()?.let { 
+
+        // Environment variables first (user override)
+        getScaleFromEnv()?.let {
             log("EnvVar detected: $it")
-            return it 
+            return it
         }
 
-        // Try various Wayland compositors
-        detectScaleFromKScreen()?.let { 
+        // On Wayland, prefer compositor-reported scale over AWT heuristics
+        detectScaleFromKScreen()?.let {
             log("KScreen detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromWlrRandr()?.let { 
+        detectScaleFromWlrRandr()?.let {
             log("WlrRandr detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromSway()?.let { 
+        detectScaleFromSway()?.let {
             log("Sway detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromHyprctl()?.let { 
+        detectScaleFromHyprctl()?.let {
             log("Hyprctl detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromGnome()?.let { 
+        detectScaleFromGnome()?.let {
             log("GNOME detected: $it")
-            return it 
+            return it
         }
 
-        // Try X11 methods
-        detectScaleFromXrandr()?.let { 
+        // On Wayland, AWT's defaultTransform reports DPI-based scale,
+        // not the compositor scale. Skip it to avoid false 2x on HiDPI laptops.
+        if (isWayland()) {
+            log("Wayland: no compositor scale detected, defaulting to 1.0f")
+            return 1.0f
+        }
+
+        // Fall back to AWT (only on X11 where it's reliable)
+        getScaleFromAWT()?.let {
+            log("AWT detected: $it")
+            return it
+        }
+
+        // Try X11 methods (unlikely on Wayland but harmless)
+        detectScaleFromXrandr()?.let {
             log("Xrandr detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromXdpyinfo()?.let { 
+        detectScaleFromXdpyinfo()?.let {
             log("Xdpyinfo detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromKdeConfig()?.let { 
+        detectScaleFromKdeConfig()?.let {
             log("KDE Config detected: $it")
-            return it 
+            return it
         }
-        detectScaleFromGsettings()?.let { 
+        detectScaleFromGsettings()?.let {
             log("GSettings detected: $it")
-            return it 
+            return it
         }
 
-        // Try KDE Plasma config last
-        readKWinConfigScale()?.let { 
+    // Try KDE Plasma config last (only if KWin is actually running)
+    if (isKWinRunning()) {
+        readKWinConfigScale()?.let {
             log("KWinConfigScale detected: $it")
-            return it 
+            return it
         }
+    }
 
         log("No scale detected, defaulting to 1.0f")
         return 1.0f
@@ -170,6 +184,8 @@ object WaylandScale {
             null
         }
 
+    private fun isKWinRunning(): Boolean = runCommand("pidof", "kwin_wayland") != null
+
     private fun runCommand(vararg cmd: String): String? =
         try {
             val process =
@@ -183,17 +199,20 @@ object WaylandScale {
             null
         }
 
+    private fun runNixCommand(vararg cmd: String): String? =
+        runCommand(*cmd)
+            ?: runCommand("/run/current-system/sw/bin/${cmd[0]}", *cmd.drop(1).toTypedArray())
+            ?: runCommand("${System.getenv("HOME")}/.nix-profile/bin/${cmd[0]}", *cmd.drop(1).toTypedArray())
+
     private fun detectScaleFromKScreen(): Float? {
         val output =
             runCommand("/usr/bin/kscreen-doctor")
                 ?: runCommand("kscreen-doctor")
         return output?.let {
-            val scaleRegex = """Scale:\s*(\d+)""".toRegex()
-            scaleRegex
+            Regex("""Scale:\s*(\d+)""")
                 .findAll(it)
-                .map { match -> match.groupValues[1].toFloatOrNull() }
-                .filterNotNull()
-                .maxOrNull()
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .minOrNull()
         }
     }
 
@@ -202,12 +221,10 @@ object WaylandScale {
             runCommand("/usr/bin/wlr-randr")
                 ?: runCommand("wlr-randr")
         return output?.let {
-            val scaleRegex = """scale:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex
+            Regex("""scale:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .map { match -> match.groupValues[1].toFloatOrNull() }
-                .filterNotNull()
-                .maxOrNull()
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .minOrNull()
         }
     }
 
@@ -216,26 +233,25 @@ object WaylandScale {
             runCommand("/usr/bin/swaymsg", "-t", "get_outputs")
                 ?: runCommand("swaymsg", "-t", "get_outputs")
         return output?.let {
-            val scaleRegex = """"scale"\s*:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex
+            Regex(""""scale"\s*:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .map { match -> match.groupValues[1].toFloatOrNull() }
-                .filterNotNull()
-                .maxOrNull()
+                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .minOrNull()
         }
     }
 
     private fun detectScaleFromHyprctl(): Float? {
         val output =
-            runCommand("/usr/bin/hyprctl", "monitors")
-                ?: runCommand("hyprctl", "monitors")
+            runCommand("/usr/bin/hyprctl", "monitors", "-j")
+                ?: runCommand("hyprctl", "monitors", "-j")
         return output?.let {
-            val scaleRegex = """scale:\s*(\d+\.?\d*)""".toRegex()
-            scaleRegex
-                .findAll(it)
-                .map { match -> match.groupValues[1].toFloatOrNull() }
-                .filterNotNull()
-                .maxOrNull()
+            // JSON output: find the focused monitor's scale
+            val focusedRegex = Regex(""""focused"\s*:\s*true\s*,\s*"scale"\s*:\s*([\d.]+)""")
+            focusedRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
+                ?: Regex(""""scale"\s*:\s*([\d.]+)""")
+                    .findAll(it)
+                    .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                    .minOrNull()
         }
     }
 
@@ -287,7 +303,10 @@ object WaylandScale {
     private fun applyScale(scale: Float) {
         val scaleStr = scale.toString()
         System.setProperty("skiko.uiScale", scaleStr)
-        System.setProperty("sun.java2d.uiScale", scaleStr)
+        // Only set AWT scale when >1x to avoid interfering with cursor theme on XWayland
+        if (scale > 1.0f) {
+            System.setProperty("sun.java2d.uiScale", scaleStr)
+        }
         log("Applied Wayland scale: $scale")
     }
 

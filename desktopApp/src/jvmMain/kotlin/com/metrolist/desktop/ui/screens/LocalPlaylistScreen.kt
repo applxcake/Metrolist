@@ -49,7 +49,6 @@ import com.metrolist.desktop.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.utils.CachedSongEntry
-import com.metrolist.desktop.utils.HistoryStat
 import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
@@ -582,9 +581,10 @@ private fun LocalTrackRow(
 
             extraInfo(index, song)
 
-            if (song.duration != null) {
+            val songDuration = song.duration
+            if (songDuration != null) {
                 Spacer(Modifier.width(8.dp))
-                Text(formatDurationSeconds(song.duration!!), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
+                Text(formatDurationSeconds(songDuration), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), textAlign = TextAlign.End, modifier = Modifier.width(48.dp))
             }
 
             IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {

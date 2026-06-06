@@ -6,6 +6,7 @@
 package com.metrolist.desktop.utils
 
 import com.metrolist.desktop.state.PlayerState
+import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,7 @@ object MprisManager {
     var onRaise: (() -> Unit)? = null
 
     fun initialize() {
-        if (!System.getProperty("os.name").contains("Linux", ignoreCase = true)) return
+        if (!OsUtil.isLinux) return
 
         scope.launch {
             try {

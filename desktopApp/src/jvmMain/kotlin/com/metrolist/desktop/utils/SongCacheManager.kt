@@ -197,12 +197,13 @@ object SongCacheManager {
                 tempFile.renameTo(finalFile)
 
                 var thumbnailPath: String? = null
-                if (!song.thumbnail.isNullOrEmpty()) {
+                val songThumbnail = song.thumbnail
+                if (!songThumbnail.isNullOrEmpty()) {
                     try {
                         val thumbBase = File(cacheDir, "${song.id}-thumb").absolutePath
                         val thumbTemp = File("$thumbBase.tmp")
                         val thumbResponse =
-                            client.get(song.thumbnail!!) {
+                            client.get(songThumbnail) {
                                 header("User-Agent", "Mozilla/5.0")
                             }
                         if (thumbResponse.status.isSuccess()) {

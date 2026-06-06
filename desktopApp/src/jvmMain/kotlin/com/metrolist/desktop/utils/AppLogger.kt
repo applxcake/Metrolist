@@ -87,8 +87,6 @@ object AppLogger {
         }
     }
 
-    fun isLoggingEnabled(): Boolean = isEnabled.get()
-
     fun shutdown() {
         flushJob?.cancel()
         flush()
@@ -239,7 +237,7 @@ object AppLogger {
             FileWriter(logFile, true).use { writer ->
                 var entry: LogEntry?
                 while (logBuffer.poll().also { entry = it } != null) {
-                    writer.write(formatEntry(entry!!))
+                    writer.write(formatEntry(entry ?: continue))
                     writer.write("\n")
                 }
             }
@@ -308,15 +306,6 @@ object AppLogger {
         } catch (e: Exception) {
             error("AppLogger", "Failed to export logs", e)
             false
-        }
-    }
-
-    fun clearLogs() {
-        try {
-            getLogFiles().forEach { it.delete() }
-            logBuffer.clear()
-        } catch (e: Exception) {
-            error("AppLogger", "Failed to clear logs", e)
         }
     }
 

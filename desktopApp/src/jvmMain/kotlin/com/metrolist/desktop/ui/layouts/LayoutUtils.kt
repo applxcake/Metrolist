@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.SideRailCollapsedWidth
 import com.metrolist.desktop.constants.SideRailExpandThreshold
 import com.metrolist.desktop.constants.SideRailWidth
-import com.metrolist.desktop.state.AppState
 import java.awt.Cursor
 import kotlin.math.abs
 import com.metrolist.shared.state.NavigationState
@@ -119,19 +118,19 @@ object LayoutUtils {
             derivedStateOf {
                 when (PlaylistAlbumState.selectedLocalPlaylist) {
                     LayoutConstants.PlaylistTypes.TOP50 -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50]!!
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
                     }
 
                     LayoutConstants.PlaylistTypes.DOWNLOADED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED]!!
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
                     }
 
                     LayoutConstants.PlaylistTypes.CACHED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED]!!
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
                     }
 
                     LayoutConstants.PlaylistTypes.UPLOADED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED]!!
+                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
                     }
 
                     else -> {

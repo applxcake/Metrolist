@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.utils
 
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -33,7 +32,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.prefs.Preferences
-import com.metrolist.desktop.utils.XdgUtils
+import com.metrolist.shared.utils.XdgUtils
 
 enum class DownloadState {
     NOT_DOWNLOADED,
@@ -298,8 +297,9 @@ object DownloadManager {
                         updateProgress(song.id, 0.7f)
 
                         var thumbnailPath: String? = null
-                        if (!song.thumbnail.isNullOrEmpty()) {
-                            thumbnailPath = downloadUrlToFinalPath(song.thumbnail!!, getThumbnailBasePath(song.id), true)
+                        val songThumbnail = song.thumbnail
+                        if (!songThumbnail.isNullOrEmpty()) {
+                            thumbnailPath = downloadUrlToFinalPath(songThumbnail, getThumbnailBasePath(song.id), true)
                         }
 
                         updateProgress(song.id, 1f)

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.OsUtil
 
 enum class OperatingSystem {
     WINDOWS,
@@ -52,10 +53,9 @@ enum class OperatingSystem {
 
 fun getEffectiveOS(): OperatingSystem {
     if (Settings.shared.macosWindowButtons) return OperatingSystem.MACOS
-    val osName = System.getProperty("os.name").lowercase()
     return when {
-        osName.contains("win") -> OperatingSystem.WINDOWS
-        osName.contains("mac") || osName.contains("darwin") -> OperatingSystem.MACOS
+        OsUtil.isWindows -> OperatingSystem.WINDOWS
+        OsUtil.isMac -> OperatingSystem.MACOS
         else -> OperatingSystem.LINUX
     }
 }
@@ -220,8 +220,6 @@ fun FloatingAccountPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showToken by remember { mutableStateOf(false) }
-    var showAuthDialog by remember { mutableStateOf(false) }
 
     Popup(
         alignment = Alignment.BottomStart,

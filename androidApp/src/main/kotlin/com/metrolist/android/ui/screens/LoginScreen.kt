@@ -142,10 +142,11 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                                                     clearFormData()
                                                 }
 
-                                                val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-                                                intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                                                context.startActivity(intent)
-                                                Runtime.getRuntime().exit(0)
+                                                context.startActivity(
+                                                    context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                                                    }
+                                                )
                                             } catch (e: Exception) {
                                                 errorMessage = "Login failed: ${e.message}"
                                                 hasCompletedLogin = false

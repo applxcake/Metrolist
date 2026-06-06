@@ -9,17 +9,17 @@ import com.metrolist.shared.model.WordTimestamp
  * KMP-compatible version of the Android LyricsUtils.
  */
 object LyricsUtils {
-    val LINE_REGEX = "((\\[\\d\\d:\\d\\d\\.\\d{2,3}\\] ?)+)(.*)".toRegex()
-    val TIME_REGEX = "\\[(\\d\\d):(\\d\\d)\\.(\\d{2,3})\\]".toRegex()
+    val LINE_REGEX = "((\\[\\d\\d:\\d\\d\\.\\d{2,3}] ?)+)(.*)".toRegex()
+    val TIME_REGEX = "\\[(\\d\\d):(\\d\\d)\\.(\\d{2,3})]".toRegex()
 
     // Regex for rich sync format: [MM:SS.mm]<MM:SS.mm> word <MM:SS.mm> word ...
-    private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](.*)".toRegex()
+    private val RICH_SYNC_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})](.*)".toRegex()
     private val RICH_SYNC_WORD_REGEX = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>([^<]+)".toRegex()
     private val TRAILING_TIME_REGEX = "[<\\[](\\d{1,2}):(\\d{2})\\.(\\d{2,3})[>\\]]\\s*$".toRegex()
 
     // Regex for Paxsenix v1/v2/bg format
-    private val PAXSENIX_AGENT_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\](v\\d+):\\s*(.*)".toRegex()
-    private val PAXSENIX_BG_LINE_REGEX = "^\\[bg:\\s*(.*)\\]$".toRegex()
+    private val PAXSENIX_AGENT_LINE_REGEX = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})](v\\d+):\\s*(.*)".toRegex()
+    private val PAXSENIX_BG_LINE_REGEX = "^\\[bg:\\s*(.*)]$".toRegex()
 
     // Regex for agent and background markers
     private val AGENT_REGEX = "\\{agent:([^}]+)\\}".toRegex()
@@ -56,10 +56,10 @@ object LyricsUtils {
                     val prevLength = textContent.length
                     textContent =
                         textContent
-                            .replaceFirst(Regex("^\\[\\d\\d:\\d\\d\\.\\d{2,3}\\]"), "")
+                            .replaceFirst(Regex("^\\[\\d\\d:\\d\\d\\.\\d{2,3}]"), "")
                             .replaceFirst(Regex("^\\{agent:[^}]+\\}"), "")
                             .replaceFirst(Regex("^\\{bg\\}"), "")
-                            .replaceFirst(Regex("^\\[bg:.*\\]"), "")
+                            .replaceFirst(Regex("^\\[bg:.*]"), "")
                             .replaceFirst(Regex("^v\\d+:"), "")
                             .trim()
                     stripping = textContent.length < prevLength
@@ -383,7 +383,7 @@ object LyricsUtils {
         val lastMatchEnd = wordMatches.last().range.last
         val trailingContent = content.substring(lastMatchEnd + 1).trim()
         val angleTrailingMatch = "<(\\d{1,2}):(\\d{2})\\.(\\d{2,3})>".toRegex().find(trailingContent)
-        val squareTrailingMatch = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})\\]".toRegex().find(trailingContent)
+        val squareTrailingMatch = "\\[(\\d{1,2}):(\\d{2})\\.(\\d{2,3})]".toRegex().find(trailingContent)
         val trailingTimeMatch = angleTrailingMatch ?: squareTrailingMatch
 
         val trailingEndTime: Double? =
@@ -799,7 +799,7 @@ object LyricsUtils {
                     when (assignments[idx]) {
                         TextAlign.Start -> TextAlign.End
                         TextAlign.End -> TextAlign.Start
-                        else -> assignments[idx]!!
+                        else -> assignments[idx] ?: TextAlign.Start
                     }
             }
         }

@@ -94,7 +94,7 @@ class YouTubeCipherService(
             }
 
             if (sigTasks.isNotEmpty()) {
-                val sigChallenges = sigTasks.map { it.params["s"]!! }.distinct()
+                val sigChallenges = sigTasks.mapNotNull { it.params["s"] }.distinct()
                 val requestOrder = listOf("sig" to sigChallenges)
                 val ejsSig =
                     ejs.solve(
@@ -104,10 +104,10 @@ class YouTubeCipherService(
                     )
 
                 for (task in sigTasks) {
-                    val s = task.params["s"]!!
+                    val s = task.params["s"] ?: continue
                     val solved = ejsSig.sigByChallenge[s]
                     if (solved != null) {
-                        val url = task.params["url"]!!
+                        val url = task.params["url"] ?: continue
                         val sp = task.params["sp"] ?: "signature"
                         val joiner = if ('?' in url) "&" else "?"
                         val newUrl = "$url$joiner$sp=$solved"
@@ -121,7 +121,7 @@ class YouTubeCipherService(
                     }
                 }
 
-                val failedSig = sigTasks.filter { ejsSig.sigByChallenge[it.params["s"]!!] == null }
+                val failedSig = sigTasks.filter { it.params["s"] != null && ejsSig.sigByChallenge[it.params["s"]] == null }
                 if (failedSig.isNotEmpty()) {
                     val solver = getOrCreateSolver(playerUrl, playerCode)
                     for (task in failedSig) {

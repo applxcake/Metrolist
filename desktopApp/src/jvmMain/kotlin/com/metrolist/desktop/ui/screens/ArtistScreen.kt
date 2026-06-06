@@ -213,10 +213,11 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                 color = colorScheme.onSurface,
                             )
 
-                            if (artistInfo?.subscribers != null) {
+                            val subscribers = artistInfo?.subscribers
+                            if (subscribers != null) {
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "${artistInfo.subscribers!!} subscribers",
+                                    text = "$subscribers subscribers",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                 )
@@ -397,7 +398,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                 if (artistInfo?.description != null) {
                     item {
-                        val desc = artistInfo.description!!
+                        val desc = artistInfo.description ?: ""
                         val isLong = desc.length > 180
                         Column(
                             modifier =
@@ -460,14 +461,17 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         "See all",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colorScheme.primary,
-                                        modifier =
-                                            Modifier.clickable {
-                                                ArtistState.fetchArtistSection(
-                                                    sectionTitle,
-                                                    browseLink.first!!,
-                                                    browseLink.second,
-                                                )
-                                            },
+                                                modifier =
+                                                    Modifier.clickable {
+                                                        val linkFirst = browseLink.first
+                                                        if (linkFirst != null) {
+                                                            ArtistState.fetchArtistSection(
+                                                                sectionTitle,
+                                                                linkFirst,
+                                                                browseLink.second,
+                                                            )
+                                                        }
+                                                    },
                                     )
                                 } else if (sectionTitle != "Songs" && sectionItems.size > 6) {
                                     // Fallback "Show all" for sections without browse links but with many items

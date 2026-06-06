@@ -579,10 +579,11 @@ class ListenTogetherClient {
 
                 MessageTypes.USER_JOINED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserJoinedPayload ?: return
-                    _roomState.value =
-                        _roomState.value?.copy(
-                            users = _roomState.value!!.users + UserInfo(payload.userId, payload.username, false),
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
+                            users = state.users + UserInfo(payload.userId, payload.username, false),
                         )
+                    }
                     _pendingJoinRequests.value = _pendingJoinRequests.value.filter { it.userId != payload.userId }
 
                     log(LogLevel.INFO, "User joined", payload.username)
@@ -591,24 +592,25 @@ class ListenTogetherClient {
 
                 MessageTypes.USER_LEFT -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? UserLeftPayload ?: return
-                    _roomState.value =
-                        _roomState.value?.copy(
-                            users = _roomState.value!!.users.filter { it.userId != payload.userId },
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
+                            users = state.users.filter { it.userId != payload.userId },
                         )
+                    }
                     log(LogLevel.INFO, "User left", payload.username)
                     scope.launch { _events.emit(ListenTogetherEvent.UserLeft(payload.userId, payload.username)) }
                 }
 
                 MessageTypes.HOST_CHANGED -> {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? HostChangedPayload ?: return
-                    _roomState.value =
-                        _roomState.value?.copy(
+                    _roomState.value = _roomState.value?.let { state ->
+                        state.copy(
                             hostId = payload.newHostId,
-                            users =
-                                _roomState.value!!.users.map {
-                                    it.copy(isHost = it.userId == payload.newHostId)
-                                },
+                            users = state.users.map {
+                                it.copy(isHost = it.userId == payload.newHostId)
+                            },
                         )
+                    }
                     if (payload.newHostId == _userId.value) {
                         _role.value = RoomRole.HOST
                     } else if (_role.value == RoomRole.HOST) {
@@ -640,26 +642,29 @@ class ListenTogetherClient {
 
                     when (payload.action) {
                         PlaybackActions.PLAY -> {
-                            _roomState.value =
-                                _roomState.value?.copy(
+                            _roomState.value = _roomState.value?.let { state ->
+                                state.copy(
                                     isPlaying = true,
-                                    position = payload.position ?: _roomState.value!!.position,
+                                    position = payload.position ?: state.position,
                                 )
+                            }
                         }
 
                         PlaybackActions.PAUSE -> {
-                            _roomState.value =
-                                _roomState.value?.copy(
+                            _roomState.value = _roomState.value?.let { state ->
+                                state.copy(
                                     isPlaying = false,
-                                    position = payload.position ?: _roomState.value!!.position,
+                                    position = payload.position ?: state.position,
                                 )
+                            }
                         }
 
                         PlaybackActions.SEEK -> {
-                            _roomState.value =
-                                _roomState.value?.copy(
-                                    position = payload.position ?: _roomState.value!!.position,
+                            _roomState.value = _roomState.value?.let { state ->
+                                state.copy(
+                                    position = payload.position ?: state.position,
                                 )
+                            }
                         }
 
                         PlaybackActions.CHANGE_TRACK -> {

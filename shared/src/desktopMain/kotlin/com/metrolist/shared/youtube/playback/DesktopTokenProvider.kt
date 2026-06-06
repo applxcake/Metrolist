@@ -1,5 +1,6 @@
 package com.metrolist.shared.youtube.playback
 
+import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -76,7 +77,7 @@ class DesktopTokenProvider : TokenProvider {
     private fun startServer() {
         val binaryName =
             when {
-                System.getProperty("os.name").lowercase().contains("win") -> "bgutil-ytdlp-pot-provider-rs.exe"
+                OsUtil.isWindows -> "bgutil-ytdlp-pot-provider-rs.exe"
                 else -> "bgutil-ytdlp-pot-provider-rs"
             }
 

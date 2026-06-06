@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +60,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.utils.formatDurationSeconds
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.NowPlayingBars
@@ -84,8 +82,8 @@ fun AlbumScreen(
         return
     }
 
-    val album = PlaylistAlbumState.albumPageData!!.album
-    val songs = PlaylistAlbumState.albumPageData!!.songs
+    val album = PlaylistAlbumState.albumPageData?.album ?: return
+    val songs = PlaylistAlbumState.albumPageData?.songs ?: return
     val listState = HomeState.getLazyListState("album_$albumId")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -558,9 +556,10 @@ private fun AlbumTrackRow(
             }
 
             // Duration
-            if (song.duration != null) {
+            val songDuration = song.duration
+            if (songDuration != null) {
                 Text(
-                    text = formatDurationSeconds(song.duration!!),
+                    text = formatDurationSeconds(songDuration),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     textAlign = TextAlign.End,

@@ -11,6 +11,7 @@
 
 package com.metrolist.desktop
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.utils.OsUtil
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -82,6 +83,8 @@ import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.MemoryMonitor
+import com.metrolist.desktop.utils.SongCacheManager
+import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import java.awt.GraphicsEnvironment
@@ -252,16 +255,24 @@ private fun Color.toAwtColor(): java.awt.Color =
     java.awt.Color(red, green, blue, alpha)
 
 fun main() {
-    val isLinux = System.getProperty("os.name").contains("Linux", ignoreCase = true)
+    val isLinux = OsUtil.isLinux
+
 
     // Apply Wayland scale detection for Linux
     if (isLinux) {
         println("[Main] Linux detected, applying Wayland scale and initializing MPRIS")
         WaylandScale.detectAndApply()
         MprisManager.initialize()
-        MprisManager.onQuit = { 
-            println("[MPRIS] Quit requested")
-            System.exit(0) 
+        MprisManager.onQuit = {
+            AppLogger.info("Main", "MPRIS quit requested, shutting down")
+            PlayerState.player.release()
+            ComposeTrayManager.cleanup()
+            SongCacheManager.release()
+            DownloadManager.release()
+            org.koin.core.context.stopKoin()
+            MemoryMonitor.shutdown()
+            AppLogger.shutdown()
+            java.awt.EventQueue.invokeLater { System.exit(0) }
         }
     }
 
@@ -270,7 +281,7 @@ fun main() {
     AppLogger.initialize(appScope)
     AppLogger.setEnabled(Settings.shared.enableLogging)
     AppLogger.info("Main", "Metrolist starting up")
-    AppLogger.info("Main", "OS: ${System.getProperty("os.name")}")
+    AppLogger.info("Main", "OS: ${OsUtil.name}")
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
@@ -597,8 +608,8 @@ fun main() {
                     saveWindowState(windowState)
                     PlayerState.release()
                     ComposeTrayManager.cleanup()
-                    com.metrolist.desktop.utils.SongCacheManager.release()
-                    com.metrolist.desktop.utils.DownloadManager.release()
+                    SongCacheManager.release()
+                    DownloadManager.release()
                     org.koin.core.context.stopKoin()
                     PlayerState.player.release()
                     MemoryMonitor.shutdown()

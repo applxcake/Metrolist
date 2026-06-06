@@ -21,6 +21,7 @@ import io.github.kdroidfilter.webview.web.WebView
 import io.github.kdroidfilter.webview.web.rememberWebViewNavigator
 import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.flow.filter
+import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -145,18 +146,14 @@ private suspend fun evaluateJs(
     }
 
 private fun buildBrowserUserAgent(): String {
-    val osName = System.getProperty("os.name")?.lowercase().orEmpty()
     val platformToken =
         when {
-            osName.contains("win") -> "Windows NT 10.0; Win64; x64"
-            osName.contains("mac") -> "Macintosh; Intel Mac OS X 10_15_7"
+            OsUtil.isWindows -> "Windows NT 10.0; Win64; x64"
+            OsUtil.isMac -> "Macintosh; Intel Mac OS X 10_15_7"
             else -> "X11; Linux x86_64"
         }
     // this works for mac, probably could be fixed for better in the future but im lazy
-    if (osName.contains(
-            "mac",
-        )
-    ) {
+    if (OsUtil.isMac) {
         return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0"
     }
     return "Mozilla/5.0 ($platformToken) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"

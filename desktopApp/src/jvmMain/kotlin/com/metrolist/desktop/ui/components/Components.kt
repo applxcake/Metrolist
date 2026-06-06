@@ -59,7 +59,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.images.AsyncImage as SharedAsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URI
@@ -285,8 +284,9 @@ fun AsyncImage(
     }
 
     Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
-        if (bitmap != null) {
-            Image(bitmap!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        val currentBitmap = bitmap
+        if (currentBitmap != null) {
+            Image(currentBitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Box(
                 Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),

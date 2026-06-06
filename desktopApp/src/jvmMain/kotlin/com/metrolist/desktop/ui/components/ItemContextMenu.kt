@@ -126,15 +126,21 @@ fun SongContextMenu(
         if (navigableArtists.isNotEmpty() || albumId != null) {
             HorizontalDivider()
             if (navigableArtists.size == 1) {
-                MenuItem("Go to Artist") {
-                    ArtistState.fetchArtistData(navigableArtists[0].id!!)
-                    onDismiss()
-                }
-            } else if (navigableArtists.size > 1) {
-                navigableArtists.forEach { artist ->
-                    MenuItem("Go to ${artist.name}") {
-                        ArtistState.fetchArtistData(artist.id!!)
+                val artistId = navigableArtists[0].id
+                if (artistId != null) {
+                    MenuItem("Go to Artist") {
+                        ArtistState.fetchArtistData(artistId)
                         onDismiss()
+                    }
+                }
+            } else {
+                navigableArtists.forEach { artist ->
+                    val artistId = artist.id
+                    if (artistId != null) {
+                        MenuItem("Go to ${artist.name}") {
+                            ArtistState.fetchArtistData(artistId)
+                            onDismiss()
+                        }
                     }
                 }
             }
@@ -191,15 +197,21 @@ fun AlbumContextMenu(
         if (navigableArtists.isNotEmpty()) {
             HorizontalDivider()
             if (navigableArtists.size == 1) {
-                MenuItem("Go to Artist") {
-                    ArtistState.fetchArtistData(navigableArtists[0].id!!)
-                    onDismiss()
+                val artistId = navigableArtists[0].id
+                if (artistId != null) {
+                    MenuItem("Go to Artist") {
+                        ArtistState.fetchArtistData(artistId)
+                        onDismiss()
+                    }
                 }
             } else {
                 navigableArtists.forEach { artist ->
-                    MenuItem("Go to ${artist.name}") {
-                        ArtistState.fetchArtistData(artist.id!!)
-                        onDismiss()
+                    val artistId = artist.id
+                    if (artistId != null) {
+                        MenuItem("Go to ${artist.name}") {
+                            ArtistState.fetchArtistData(artistId)
+                            onDismiss()
+                        }
                     }
                 }
             }

@@ -33,7 +33,6 @@ import com.metrolist.desktop.ui.screens.LoginScreen
 import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
-import com.metrolist.desktop.state.UiState
 
 @Composable
 fun AppContentHost(
@@ -79,9 +78,10 @@ fun AppContentHost(
                 }
 
                 "album" -> {
-                    if (PlaylistAlbumState.selectedAlbumId != null) {
+                    val albumId = PlaylistAlbumState.selectedAlbumId
+                    if (albumId != null) {
                         AlbumScreen(
-                            PlaylistAlbumState.selectedAlbumId!!,
+                            albumId,
                             colorScheme,
                         )
                     } else {

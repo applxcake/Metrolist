@@ -8,6 +8,7 @@
 
 package com.metrolist.shared.playback
 
+import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.sun.jna.Library
@@ -82,7 +83,7 @@ interface MpvLib : Library {
 
             val userDir = System.getProperty("user.dir")
             val appDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
-            val osName = System.getProperty("os.name").lowercase()
+            val osName = OsUtil.name.lowercase()
 
             val searchPaths = mutableListOf<String>()
 
@@ -232,7 +233,7 @@ interface MpvLib : Library {
                 else -> "See https://mpv.io/installation/"
             }
             loadError = "$errorMsg $installHint"
-            YtLogger.w(TAG, loadError!!)
+            YtLogger.w(TAG, loadError ?: errorMsg)
             attemptFinished = true
             return null
         }
@@ -267,8 +268,8 @@ class MpvPlayer {
                         lib.mpv_set_property_string(it, "vo", "null")
                         lib.mpv_set_property_string(it, "input-terminal", "no")
                         val aoList = when {
-                            System.getProperty("os.name").lowercase().contains("win") -> "wasapi,directsound,sdl2"
-                            System.getProperty("os.name").lowercase().contains("mac") -> "coreaudio,sdl2"
+                            OsUtil.isWindows -> "wasapi,directsound,sdl2"
+                            OsUtil.isMac -> "coreaudio,sdl2"
                             else -> "pulse,pipewire,alsa,sdl2,jack"
                         }
                         lib.mpv_set_property_string(it, "ao", aoList)

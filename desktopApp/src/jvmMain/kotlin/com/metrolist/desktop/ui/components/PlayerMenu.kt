@@ -186,8 +186,9 @@ fun PlayerMenuPanel(
                                     subtitle = track.artists.joinToString { it.name },
                                     colorScheme = colorScheme,
                                 ) {
-                                    if (track.artists.size == 1 && track.artists[0].id != null) {
-                                        ArtistState.fetchArtistData(track.artists[0].id!!)
+                                    val artistId = track.artists.firstOrNull()?.id
+                                    if (artistId != null) {
+                                        ArtistState.fetchArtistData(artistId)
                                     }
                                     onDismiss()
                                 }

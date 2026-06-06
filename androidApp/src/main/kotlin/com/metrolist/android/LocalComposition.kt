@@ -5,7 +5,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.component.BottomSheetPageState
+import com.metrolist.android.ui.component.MenuState
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.listentogether.AndroidListenTogetherManager
 
 /**
  * CompositionLocal for PlayerConnection
@@ -20,36 +23,30 @@ val LocalMiniPlayerBottomInset: ProvidableCompositionLocal<Dp> = compositionLoca
 
 /**
  * CompositionLocal for Database
- * TODO: Implement database in KMP base
  */
 val LocalDatabase: ProvidableCompositionLocal<MusicDatabase?> = compositionLocalOf { null }
 
 /**
  * CompositionLocal for DownloadUtil
- * TODO: Implement download util in KMP base
  */
 val LocalDownloadUtil: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
 
 /**
  * CompositionLocal for ListenTogetherManager
- * TODO: Implement Listen Together in KMP base
  */
-val LocalListenTogetherManager: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
+val LocalListenTogetherManager: ProvidableCompositionLocal<AndroidListenTogetherManager?> = compositionLocalOf { null }
 
 /**
  * CompositionLocal for PlayerAwareWindowInsets
- * TODO: Implement window insets handling
  */
 val LocalPlayerAwareWindowInsets: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
 
 /**
  * CompositionLocal for BottomSheetPageState
- * TODO: Implement bottom sheet state
  */
-val LocalBottomSheetPageState: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
+val LocalBottomSheetPageState: ProvidableCompositionLocal<BottomSheetPageState?> = compositionLocalOf { null }
 
 /**
  * CompositionLocal for MenuState
- * TODO: Implement menu state
  */
-val LocalMenuState: ProvidableCompositionLocal<Any?> = compositionLocalOf { null }
+val LocalMenuState: ProvidableCompositionLocal<MenuState?> = compositionLocalOf { null }

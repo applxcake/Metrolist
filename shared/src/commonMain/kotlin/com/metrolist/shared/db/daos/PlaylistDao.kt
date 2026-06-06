@@ -1,0 +1,192 @@
+package com.metrolist.shared.db.daos
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.metrolist.shared.constants.PlaylistSortType
+import com.metrolist.shared.db.entities.Playlist
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSong
+import com.metrolist.shared.db.entities.PlaylistSongMap
+import com.metrolist.shared.extensions.reversed
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+
+@Dao
+interface PlaylistDao {
+    @Transaction
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId ORDER BY position")
+    fun playlistSongs(playlistId: String): Flow<List<PlaylistSong>>
+
+    // ==================== PLAYLIST QUERIES ====================
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY rowId",
+    )
+    fun playlistsByCreateDateAsc(): Flow<List<Playlist>>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY lastUpdateTime",
+    )
+    fun playlistsByUpdatedDateAsc(): Flow<List<Playlist>>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name",
+    )
+    fun playlistsByNameAsc(): Flow<List<Playlist>>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY name",
+    )
+    fun editablePlaylistsByNameAsc(): Flow<List<Playlist>>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY songCount",
+    )
+    fun playlistsBySongCountAsc(): Flow<List<Playlist>>
+
+    fun playlists(
+        sortType: PlaylistSortType,
+        descending: Boolean,
+    ): Flow<List<Playlist>> =
+        when (sortType) {
+            PlaylistSortType.CREATE_DATE -> playlistsByCreateDateAsc()
+            PlaylistSortType.NAME -> playlistsByNameAsc()
+            PlaylistSortType.SONG_COUNT -> playlistsBySongCountAsc()
+            PlaylistSortType.LAST_UPDATED -> playlistsByUpdatedDateAsc()
+        }.map { it.reversed(descending) }
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE id = :playlistId",
+    )
+    fun playlist(playlistId: String): Flow<Playlist?>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE isEditable AND bookmarkedAt IS NOT NULL ORDER BY rowId",
+    )
+    fun editablePlaylistsByCreateDateAsc(): Flow<List<Playlist>>
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE browseId = :browseId",
+    )
+    fun playlistByBrowseId(browseId: String): Flow<Playlist?>
+
+    @Transaction
+    @Query("SELECT COUNT(*) from playlist_song_map WHERE playlistId = :playlistId AND songId = :songId LIMIT 1")
+    suspend fun checkInPlaylist(
+        playlistId: String,
+        songId: String,
+    ): Int
+
+    @Query("SELECT songId from playlist_song_map WHERE playlistId = :playlistId AND songId IN (:songIds)")
+    suspend fun playlistDuplicates(
+        playlistId: String,
+        songIds: List<String>,
+    ): List<String>
+
+    @Query("UPDATE playlist SET lastUpdateTime = :now WHERE id = :playlistId")
+    suspend fun updatePlaylistLastUpdated(
+        playlistId: String,
+        now: LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+    )
+
+    @Transaction
+    suspend fun addSongToPlaylist(
+        playlist: Playlist,
+        songIds: List<String>,
+    ) {
+        var position = playlist.songCount
+        songIds.forEach { id ->
+            insert(
+                PlaylistSongMap(
+                    songId = id,
+                    playlistId = playlist.id,
+                    position = position++,
+                ),
+            )
+        }
+        updatePlaylistLastUpdated(playlist.id)
+    }
+
+    @Transaction
+    @Query(
+        """
+        UPDATE playlist_song_map SET position =
+            CASE
+                WHEN position < :fromPosition THEN position + 1
+                WHEN position > :fromPosition THEN position - 1
+                ELSE :toPosition
+            END
+        WHERE playlistId = :playlistId AND position BETWEEN MIN(:fromPosition, :toPosition) AND MAX(:fromPosition, :toPosition)
+    """,
+    )
+    suspend fun move(
+        playlistId: String,
+        fromPosition: Int,
+        toPosition: Int,
+    )
+
+    @Transaction
+    @Query("DELETE FROM playlist_song_map WHERE playlistId = :playlistId")
+    suspend fun clearPlaylist(playlistId: String)
+
+    @Transaction
+    @Query("SELECT * FROM playlist_song_map WHERE songId = :songId")
+    suspend fun playlistSongMaps(songId: String): List<PlaylistSongMap>
+
+    @Transaction
+    @Query("SELECT * FROM playlist_song_map WHERE playlistId = :playlistId AND position >= :from ORDER BY position")
+    suspend fun playlistSongMaps(
+        playlistId: String,
+        from: Int,
+    ): List<PlaylistSongMap>
+
+    @Query("DELETE FROM playlist WHERE browseId = :browseId")
+    suspend fun deletePlaylistById(browseId: String)
+
+    @Transaction
+    @Query(
+        "SELECT *, (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = playlist.id) AS songCount FROM playlist WHERE name LIKE '%' || :query || '%' LIMIT :previewSize",
+    )
+    fun searchPlaylists(
+        query: String,
+        previewSize: Int = Int.MAX_VALUE,
+    ): Flow<List<Playlist>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(playlist: PlaylistEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(map: PlaylistSongMap)
+
+    @Update
+    suspend fun update(playlist: PlaylistEntity)
+
+    @Delete
+    suspend fun delete(playlist: PlaylistEntity)
+
+    @Delete
+    suspend fun delete(playlistSongMap: PlaylistSongMap)
+
+    @Query("SELECT * FROM playlist ORDER BY name")
+    fun allPlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist WHERE bookmarkedAt IS NOT NULL ORDER BY name")
+    fun bookmarkedPlaylists(): Flow<List<PlaylistEntity>>
+}
