@@ -5,43 +5,112 @@
 
 package com.metrolist.desktop.utils
 
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import java.awt.Component
 import java.awt.MouseInfo
+import java.awt.Point
 import java.awt.Window
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import java.awt.event.MouseMotionAdapter
+import kotlin.math.roundToInt
 
 object WindowRestore {
-    fun dragModifier(
+    @Composable
+    fun WindowDragHandle(
         window: Window,
         isMaximized: Boolean,
         onRestoreFromMaximized: () -> Unit,
-    ): Modifier {
-        if (!isMaximized) return Modifier
+        content: @Composable () -> Unit,
+    ) {
+        var titlebarHeight by remember { mutableStateOf(0) }
+        var isDragging by remember { mutableStateOf(false) }
+        var dragStartScreen by remember { mutableStateOf<Point?>(null) }
+        var windowOriginOnDrag by remember { mutableStateOf<Point?>(null) }
+        val isWayland = remember { WaylandScale.isWayland() }
 
-        return Modifier.pointerInput(isMaximized) {
-            var dragStartX = 0
-            var dragStartY = 0
+        Box(
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                titlebarHeight = coordinates.size.height
+            },
+        ) {
+            content()
+        }
 
-            detectDragGestures(
-                onDragStart = {
-                    val mouseLocation = MouseInfo.getPointerInfo().location
-                    dragStartX = mouseLocation.x - window.x
-                    dragStartY = mouseLocation.y - window.y
-                },
-                onDrag = { change, _ ->
-                    change.consume()
-                    val mouseLocation = MouseInfo.getPointerInfo().location
+        DisposableEffect(window) {
+            val pressAdapter =
+                object : MouseAdapter() {
+                    override fun mousePressed(e: MouseEvent) {
+                        if (e.button != MouseEvent.BUTTON1) return
+                        if (e.y < 0 || e.y >= titlebarHeight) return
 
-                    if (isMaximized) {
-                        onRestoreFromMaximized()
-                        dragStartX = window.width / 2
-                        dragStartY = 20
+                        if (isWayland) {
+                            if (tryStartNativeMove(window)) return
+                        }
+
+                        if (isMaximized) {
+                            onRestoreFromMaximized()
+                            val pointer = MouseInfo.getPointerInfo()?.location ?: return
+                            dragStartScreen = pointer
+                            windowOriginOnDrag =
+                                Point(
+                                    pointer.x - (window.width * 0.5f).roundToInt(),
+                                    pointer.y - 20,
+                                )
+                        } else {
+                            dragStartScreen = MouseInfo.getPointerInfo()?.location ?: return
+                            windowOriginOnDrag = window.location
+                        }
+                        isDragging = true
                     }
 
-                    window.setLocation(mouseLocation.x - dragStartX, mouseLocation.y - dragStartY)
-                },
-            )
+                    override fun mouseReleased(e: MouseEvent) {
+                        if (e.button != MouseEvent.BUTTON1) return
+                        isDragging = false
+                        dragStartScreen = null
+                        windowOriginOnDrag = null
+                    }
+                }
+
+            val moveAdapter =
+                object : MouseMotionAdapter() {
+                    override fun mouseDragged(e: MouseEvent) {
+                        if (!isDragging) return
+                        val current = MouseInfo.getPointerInfo()?.location ?: return
+                        val start = dragStartScreen ?: return
+                        val origin = windowOriginOnDrag ?: return
+                        window.setLocation(
+                            origin.x + current.x - start.x,
+                            origin.y + current.y - start.y,
+                        )
+                    }
+                }
+
+            window.addMouseListener(pressAdapter)
+            window.addMouseMotionListener(moveAdapter)
+
+            onDispose {
+                window.removeMouseListener(pressAdapter)
+                window.removeMouseMotionListener(moveAdapter)
+            }
+        }
+    }
+
+    private fun tryStartNativeMove(window: Window): Boolean {
+        return try {
+            val peer = Component::class.java.getMethod("getPeer").invoke(window) ?: return false
+            peer::class.java.getMethod("startMove").invoke(peer)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 }
