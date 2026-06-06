@@ -254,6 +254,18 @@ private fun saveWindowState(state: WindowState) {
 private fun Color.toAwtColor(): java.awt.Color =
     java.awt.Color(red, green, blue, alpha)
 
+private fun shutdownApp(windowState: WindowState?) {
+    if (windowState != null) saveWindowState(windowState)
+    PlayerState.release()
+    ComposeTrayManager.cleanup()
+    SongCacheManager.release()
+    DownloadManager.release()
+    org.koin.core.context.stopKoin()
+    PlayerState.player.release()
+    MemoryMonitor.shutdown()
+    AppLogger.shutdown()
+}
+
 fun main() {
     val isLinux = OsUtil.isLinux
 
@@ -265,13 +277,7 @@ fun main() {
         MprisManager.initialize()
         MprisManager.onQuit = {
             AppLogger.info("Main", "MPRIS quit requested, shutting down")
-            PlayerState.player.release()
-            ComposeTrayManager.cleanup()
-            SongCacheManager.release()
-            DownloadManager.release()
-            org.koin.core.context.stopKoin()
-            MemoryMonitor.shutdown()
-            AppLogger.shutdown()
+            shutdownApp(null)
             java.awt.EventQueue.invokeLater { System.exit(0) }
         }
     }
@@ -426,8 +432,7 @@ fun main() {
 
         Window(
             onCloseRequest = {
-                saveWindowState(windowState)
-                PlayerState.player.release()
+                shutdownApp(windowState)
                 exitApplication()
             },
             title = "Metrolist",
@@ -602,18 +607,18 @@ fun main() {
                 UiState.isMaximized = windowState.placement == WindowPlacement.Maximized
             }
 
+            LaunchedEffect(UiState.restartRequested) {
+                if (UiState.restartRequested) {
+                    AppLogger.info("Main", "Restarting application for setting change")
+                    shutdownApp(windowState)
+                    java.awt.EventQueue.invokeLater { System.exit(0) }
+                }
+            }
+
             App(
                 onClose = {
                     AppLogger.info("Main", "Application shutting down")
-                    saveWindowState(windowState)
-                    PlayerState.release()
-                    ComposeTrayManager.cleanup()
-                    SongCacheManager.release()
-                    DownloadManager.release()
-                    org.koin.core.context.stopKoin()
-                    PlayerState.player.release()
-                    MemoryMonitor.shutdown()
-                    AppLogger.shutdown()
+                    shutdownApp(windowState)
                     exitApplication()
                 },
                 onMinimize = { windowState.isMinimized = true },

@@ -45,5 +45,7 @@ object UiState {
     var showTokenLogin by mutableStateOf(false)
     var showFloatingSearch by mutableStateOf(false)
 
+    var restartRequested by mutableStateOf(false)
+
     var pageKey by mutableStateOf("home")
 }

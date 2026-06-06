@@ -426,7 +426,10 @@ fun AppearanceSettingsScreen(
                     title = "System window frame",
                     subtitle = "Use the system window frame instead of custom decorations (requires restart)",
                     checked = Settings.shared.enableSystemWindowFrame,
-                    onCheckedChange = { Settings.shared.enableSystemWindowFrame = it },
+                    onCheckedChange = {
+                        Settings.shared.enableSystemWindowFrame = it
+                        UiState.restartRequested = true
+                    },
                     colorScheme = colorScheme,
                 )
             }
