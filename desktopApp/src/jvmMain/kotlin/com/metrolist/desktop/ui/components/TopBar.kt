@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -127,7 +128,9 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.SearchState
+import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.WindowRestore
+import com.metrolist.shared.utils.OsUtil
 
 @Composable
 fun WindowScope.CustomTitleBar(
@@ -153,17 +156,19 @@ fun WindowScope.CustomTitleBar(
 
     val searchWidth = 420.dp
 
-    WindowRestore.WindowDragHandle(
-        window = window,
-        isMaximized = UiState.isMaximized,
-        onRestoreFromMaximized = onMaximize,
-    ) {
+    val useWaylandDrag = remember { OsUtil.isLinux && WaylandScale.isWayland() }
+    val titlebarContent: @Composable () -> Unit = {
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(colorScheme.surfaceContainer),
+                    .background(colorScheme.surfaceContainer)
+                    .let { mod ->
+                        if (!useWaylandDrag) mod.then(
+                            WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
+                        ) else mod
+                    },
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -406,6 +411,17 @@ fun WindowScope.CustomTitleBar(
             }
         }
     }
+
+    if (useWaylandDrag) {
+        WindowRestore.WindowDragHandle(
+            window = window,
+            isMaximized = UiState.isMaximized,
+            onRestoreFromMaximized = onMaximize,
+            content = titlebarContent,
+        )
+    } else {
+        WindowDraggableArea(content = titlebarContent)
+    }
 }
 
 @Composable
@@ -526,18 +542,20 @@ fun WindowScope.TopBarWithPlayer(
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
-    WindowRestore.WindowDragHandle(
-        window = window,
-        isMaximized = UiState.isMaximized,
-        onRestoreFromMaximized = onMaximize,
-    ) {
+    val useWaylandDrag2 = remember { OsUtil.isLinux && WaylandScale.isWayland() }
+    val titlebarContent2: @Composable () -> Unit = {
         val bgColor = colorScheme.surfaceContainer
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(bgColor),
+                    .background(bgColor)
+                    .let { mod ->
+                        if (!useWaylandDrag2) mod.then(
+                            WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
+                        ) else mod
+                    },
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -943,6 +961,17 @@ fun WindowScope.TopBarWithPlayer(
                 }
             }
         }
+    }
+
+    if (useWaylandDrag2) {
+        WindowRestore.WindowDragHandle(
+            window = window,
+            isMaximized = UiState.isMaximized,
+            onRestoreFromMaximized = onMaximize,
+            content = titlebarContent2,
+        )
+    } else {
+        WindowDraggableArea(content = titlebarContent2)
     }
 }
 
