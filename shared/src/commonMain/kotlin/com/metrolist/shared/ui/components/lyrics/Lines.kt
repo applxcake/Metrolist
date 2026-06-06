@@ -185,7 +185,8 @@ internal fun InlineLyricsLine(
                             val h = (placeable.height * visibilityFactor).toInt()
                             layout(placeable.width, h) { placeable.placeRelative(0, 0) }
                         }
-                        .graphicsLayer { alpha = visibilityFactor; clip = true },
+                        .graphicsLayer { alpha = visibilityFactor; clip = true }
+                        .padding(top = 4.dp),
                 ) {
                     if (isLrcSynced && !bgWords.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
                         WordLevelLyrics(
@@ -724,7 +725,28 @@ internal fun WordLevelLyricsImpl(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(with(density) { textLayoutResult.size.height.toDp() })
+                .layout { measurable, constraints ->
+                    val extraPx = extraPaddingPx.toInt()
+                    val originalHeight = textLayoutResult.size.height
+                    val newConstraints = if (constraints.hasBoundedWidth) {
+                        constraints.copy(
+                            minWidth = (constraints.minWidth + extraPx * 2).coerceAtLeast(0),
+                            maxWidth = constraints.maxWidth + extraPx * 2,
+                            minHeight = originalHeight + extraPx * 2,
+                            maxHeight = originalHeight + extraPx * 2
+                        )
+                    } else {
+                        constraints.copy(
+                            minHeight = originalHeight + extraPx * 2,
+                            maxHeight = originalHeight + extraPx * 2
+                        )
+                    }
+                    val placeable = measurable.measure(newConstraints)
+                    val originalWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width - extraPx * 2
+                    layout(originalWidth, originalHeight) {
+                        placeable.placeRelative(-extraPx, -extraPx)
+                    }
+                }
                 .graphicsLayer {
                     clip = false
                     compositingStrategy = CompositingStrategy.Offscreen
@@ -798,11 +820,11 @@ internal fun WordLevelLyricsImpl(
                         blurRadius = shadowBlurRadius * cd.glowAlpha * 2f
                     )
                     withTransform({
-                        if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + cd.vc.width / 2f, cd.drawY))
+                        if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + extraPaddingPx + cd.vc.width / 2f, cd.drawY + extraPaddingPx))
                     }) {
                         drawText(
                             textLayoutResult = cd.vc.subLayout,
-                            topLeft = Offset(cd.drawX, cd.drawY),
+                            topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx),
                             color = Color(0x00FFFFFF),
                             shadow = shadow
                         )
@@ -818,16 +840,16 @@ internal fun WordLevelLyricsImpl(
                 val lge = lgs + lw
 
                 withTransform({
-                    if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + vc.width / 2f, cd.drawY))
+                    if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + extraPaddingPx + vc.width / 2f, cd.drawY + extraPaddingPx))
                 }) {
                     if (!isActiveLine) {
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
-                        drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), color = c)
+                        drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), color = c)
                     } else {
                         if (curGX >= lge + gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = SolidColor(pastColor))
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = SolidColor(pastColor))
                         } else if (curGX <= lgs - gradientWidth) {
-                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = SolidColor(unlitColor))
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = SolidColor(unlitColor))
                         } else {
                             val localX = curGX - lgs
                             val progress = (localX / lw).coerceIn(0f, 1f)
@@ -837,7 +859,7 @@ internal fun WordLevelLyricsImpl(
                                 0.9f to unlitColor, 1.0f to unlitColor,
                                 start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
                             )
-                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX, cd.drawY), brush = brush)
+                            drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = brush)
                         }
                     }
                 }
