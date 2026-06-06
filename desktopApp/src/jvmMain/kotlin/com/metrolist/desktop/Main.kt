@@ -447,6 +447,10 @@ fun main() {
                 }
             }
 
+            LaunchedEffect(window) {
+                (window as? java.awt.Frame)?.extendedState = java.awt.Frame.NORMAL
+            }
+
             LaunchedEffect(PlayerState.isExpanded) {
                 if (PlayerState.isExpanded) {
                     if (windowState.placement != WindowPlacement.Fullscreen) {

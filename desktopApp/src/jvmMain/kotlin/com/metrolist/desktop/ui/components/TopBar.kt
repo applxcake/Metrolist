@@ -39,7 +39,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -154,20 +153,17 @@ fun WindowScope.CustomTitleBar(
 
     val searchWidth = 420.dp
 
-    WindowDraggableArea {
+    WindowRestore.WindowDragHandle(
+        window = window,
+        isMaximized = UiState.isMaximized,
+        onRestoreFromMaximized = onMaximize,
+    ) {
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(colorScheme.surfaceContainer)
-                    .then(
-                        WindowRestore.dragModifier(
-                            window = window,
-                            isMaximized = UiState.isMaximized,
-                            onRestoreFromMaximized = onMaximize,
-                        ),
-                    ),
+                    .background(colorScheme.surfaceContainer),
         ) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -530,21 +526,18 @@ fun WindowScope.TopBarWithPlayer(
             },
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
     )
-    WindowDraggableArea {
+    WindowRestore.WindowDragHandle(
+        window = window,
+        isMaximized = UiState.isMaximized,
+        onRestoreFromMaximized = onMaximize,
+    ) {
         val bgColor = colorScheme.surfaceContainer
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(48.dp)
-                    .background(bgColor)
-                    .then(
-                        WindowRestore.dragModifier(
-                            window = window,
-                            isMaximized = UiState.isMaximized,
-                            onRestoreFromMaximized = onMaximize,
-                        ),
-                    ),
+                    .background(bgColor),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
