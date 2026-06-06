@@ -66,8 +66,8 @@ object WindowRestore {
                                     pointer.y - 20,
                                 )
                         } else {
-                            dragStartScreen = MouseInfo.getPointerInfo()?.location ?: return
-                            windowOriginOnDrag = window.location
+                            dragStartScreen = Point(e.getXOnScreen(), e.getYOnScreen())
+                            windowOriginOnDrag = Point(e.getXOnScreen() - e.getX(), e.getYOnScreen() - e.getY())
                         }
                         isDragging = true
                     }
