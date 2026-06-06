@@ -13,7 +13,6 @@ package com.metrolist.desktop
 import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.UiState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -27,11 +26,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,11 +64,8 @@ import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.metrolist.shared.settings.AppLayout
 import com.metrolist.desktop.state.AuthState
 import com.metrolist.desktop.state.AuthCallbacks
-import com.metrolist.shared.settings.ThemeMode
-import com.metrolist.shared.model.HomePageData
 
 import com.metrolist.desktop.ui.components.FullscreenPlayerView
 import com.metrolist.desktop.input.DesktopShortcutLayer
@@ -84,7 +82,6 @@ import com.metrolist.desktop.utils.ComposeTrayManager
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.MemoryMonitor
-import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import java.awt.GraphicsEnvironment
@@ -154,6 +151,18 @@ fun WindowScope.App(
             if (UiState.showTokenLogin) {
                 com.metrolist.desktop.ui.components.TokenLoginDialog(
                     onDismiss = { UiState.showTokenLogin = false },
+                )
+            }
+            if (PlayerState.showMpvError) {
+                AlertDialog(
+                    onDismissRequest = { PlayerState.showMpvError = false },
+                    title = { Text("mpv Not Found") },
+                    text = { Text(PlayerState.mpvErrorMessage) },
+                    confirmButton = {
+                        TextButton(onClick = { PlayerState.showMpvError = false }) {
+                            Text("OK")
+                        }
+                    },
                 )
             }
             Surface(
@@ -265,11 +274,7 @@ fun main() {
     AppLogger.info("Main", "Java Version: ${System.getProperty("java.version")}")
     AppLogger.info("Main", "App Version: ${BuildConfig.APP_VERSION}")
 
-    // Initialize memory monitoring
     MemoryMonitor.initialize(appScope)
-
-    // Initialize theme detection
-    ThemeUtils
 
     org.koin.core.context.startKoin {
         modules(
@@ -364,6 +369,7 @@ fun main() {
                 size = DpSize(savedWidth.dp, savedHeight.dp),
             )
 
+        @Suppress("DEPRECATION")
         val logoPainter = painterResource("logo.svg")
         val animatedPrimary by animateColorAsState(targetValue = UiState.seedColor, animationSpec = tween(1000))
 

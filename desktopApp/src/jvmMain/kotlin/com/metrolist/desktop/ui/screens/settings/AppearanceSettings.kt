@@ -9,6 +9,7 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.settings.AppLayout
+import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.SliderStyle
@@ -52,14 +53,12 @@ import androidx.compose.material.icons.outlined.Brightness4
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,7 +107,6 @@ private val desktopPaletteColors = listOf(
 @Composable
 fun AppearanceSettingsScreen(
     colorScheme: ColorScheme,
-    onNavigateToTheme: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(32.dp),
@@ -273,6 +271,62 @@ fun AppearanceSettingsScreen(
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                var fontExpanded by remember { mutableStateOf(false) }
+
+                SettingsExpandableActionRow(
+                    title = "App Font",
+                    subtitle =
+                        when (Settings.shared.appFont) {
+                            FontOption.SYSTEM -> "System Default"
+                            FontOption.INTER -> "Inter"
+                            FontOption.GOOGLE_SANS -> "Google Sans"
+                            FontOption.MAPLE_MONO -> "Maple Mono"
+                        },
+                    colorScheme = colorScheme,
+                    expanded = fontExpanded,
+                    onToggle = { fontExpanded = !fontExpanded },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FontOption.entries.forEach { option ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            Settings.shared.appFont = option
+                                            fontExpanded = false
+                                        }
+                                        .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
+                                    selected = Settings.shared.appFont == option,
+                                    onClick = {
+                                        Settings.shared.appFont = option
+                                        fontExpanded = false
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text =
+                                        when (option) {
+                                            FontOption.SYSTEM -> "System Default"
+                                            FontOption.INTER -> "Inter"
+                                            FontOption.GOOGLE_SANS -> "Google Sans"
+                                            FontOption.MAPLE_MONO -> "Maple Mono"
+                                        },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colorScheme.onSurface,
+                                )
                             }
                         }
                     }
@@ -782,7 +836,7 @@ private fun PalettePreviewItem(
 }
 
 @Composable
-fun ThemeSettingsScreen(colorScheme: ColorScheme) {
+fun ThemeSettingsScreen() {
     Column(
         modifier = Modifier.fillMaxSize().padding(32.dp).verticalScroll(rememberScrollState()),
     ) {
@@ -803,93 +857,3 @@ fun ThemeSettingsScreen(colorScheme: ColorScheme) {
     }
 }
 
-@Composable
-fun ThemeModeButton(
-    mode: ThemeMode,
-    isSelected: Boolean,
-    colorScheme: ColorScheme,
-    onClick: () -> Unit,
-) {
-    ModeCircle(
-        mode = mode,
-        pureBlack = mode == ThemeMode.PURE_BLACK,
-        showIcon = mode == ThemeMode.AUTO,
-        isSelected = isSelected,
-        onClick = onClick,
-    )
-}
-
-@Composable
-fun PaletteItem(
-    name: String,
-    color: Color,
-    isSelected: Boolean,
-    colorScheme: ColorScheme,
-    onClick: () -> Unit,
-) {
-    PalettePreviewItem(
-        palette = DesktopThemePalette(name = name, seedColor = color),
-        isSelected = isSelected,
-        onClick = onClick,
-    )
-}
-
-@Composable
-fun AppLayoutDialog(
-    colorScheme: ColorScheme,
-    onDismiss: () -> Unit,
-    onLayoutSelected: (AppLayout) -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                "Choose App Layout",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val layouts =
-                    listOf(
-                        AppLayout.EXPRESS to "Canvas",
-                        AppLayout.COMFORTABLE to "Studio",
-                        AppLayout.FOCUSED to "Stage",
-                        AppLayout.DYNAMIC to "Flow",
-                    )
-
-                layouts.forEach { (layout, label) ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onLayoutSelected(layout) }
-                                .background(
-                                    if (Settings.shared.appLayout == layout) {
-                                        colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                ).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (Settings.shared.appLayout == layout) FontWeight.SemiBold else FontWeight.Normal,
-                            color = colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        },
-    )
-}

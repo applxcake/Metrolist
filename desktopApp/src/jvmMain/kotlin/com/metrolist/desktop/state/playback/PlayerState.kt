@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.desktop.listentogether.ListenTogetherClient
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
@@ -25,11 +24,6 @@ import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.state.GlobalInnerTube
-import com.metrolist.desktop.state.ListenTogetherState
-import com.metrolist.desktop.state.DiscordRpcState
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.LyricsState
-import com.metrolist.desktop.state.AuthState
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +38,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
 
 object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
@@ -79,6 +72,9 @@ object PlayerState {
     var swapPlayerControls by Settings.shared::swapPlayerControls
     var animatedGradient by Settings.shared::animatedGradient
 
+    var showMpvError by mutableStateOf(false)
+    var mpvErrorMessage by mutableStateOf("")
+
     // Liked songs
     var likedSongs by mutableStateOf(loadLikedSongs())
     var userPlaylists by mutableStateOf<List<PlaylistItem>>(emptyList())
@@ -101,7 +97,7 @@ object PlayerState {
                     for (s in queued) {
                         try {
                             com.metrolist.shared.api.lastfm.LastFM.scrobble(
-                                httpClient = com.metrolist.shared.state.GlobalInnerTube.client,
+                                httpClient = GlobalInnerTube.client,
                                 artist = s.artist,
                                 track = s.track,
                                 timestamp = s.timestamp,
@@ -122,6 +118,16 @@ object PlayerState {
         }
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
+
+        // Observe mpv load error
+        scope.launch {
+            player.mpvLoadError.collectLatest { error ->
+                if (error != null) {
+                    mpvErrorMessage = error
+                    showMpvError = true
+                }
+            }
+        }
 
         // Initialize Listen Together manager
         ListenTogetherState.listenTogetherManager.initialize()
@@ -426,7 +432,6 @@ object PlayerState {
 
     // Miniplayer
     var showMiniplayer by Settings.shared::showMiniplayer
-    var miniplayerNightMode by Settings.shared::miniplayerNightMode
     var miniplayerFocusMode by Settings.shared::miniplayerFocusMode
 
     fun toggleShuffle() {
@@ -446,20 +451,6 @@ object PlayerState {
     fun setVolumeLevel(level: Float) {
         volume = level
         player.setVolume((level * 100).toInt())
-    }
-
-    fun toggleCrossfade(enabled: Boolean) {
-        crossfadeEnabled = enabled
-        if (!enabled) {
-            crossfadeOutJob?.cancel()
-            crossfadeInJob?.cancel()
-            crossfadeOutTriggered = false
-            player.setVolume((volume * 100).toInt())
-        }
-    }
-
-    fun updateCrossfadeDuration(seconds: Float) {
-        crossfadeDuration = seconds
     }
 
     internal fun triggerCrossfadeOut(remainingMs: Long) {
@@ -497,14 +488,6 @@ object PlayerState {
             }
     }
 
-    fun toggleSwapPlayerControls(enabled: Boolean) {
-        swapPlayerControls = enabled
-    }
-
-    fun toggleAnimatedGradient(enabled: Boolean) {
-        animatedGradient = enabled
-    }
-
     /**
      * Check if user is a guest in a Listen Together room (not the host).
      * Guests should not be able to control playback via UI, but sync operations should work.
@@ -525,26 +508,18 @@ object PlayerState {
     internal suspend fun fetchPlaybackResource(song: SongItem): com.metrolist.shared.youtube.playback.PlaybackResource? =
         fetchPlaybackResource(song.id, song.toContentHints())
 
-    internal suspend fun fetchPlaybackResource(videoId: String): com.metrolist.shared.youtube.playback.PlaybackResource? {
-        val queuedSong = queue.items.value.firstOrNull { it.id == videoId }
-        val hints =
-            queuedSong?.toContentHints() ?: com.metrolist.shared.youtube.extraction.models
-                .ContentHints()
-        return fetchPlaybackResource(videoId, hints)
-    }
-
     internal suspend fun fetchPlaybackResource(
         videoId: String,
         hints: com.metrolist.shared.youtube.extraction.models.ContentHints,
     ): com.metrolist.shared.youtube.playback.PlaybackResource? =
         try {
-            val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
+            val resolver = GlobalYouTubeRepository.streamResolver
             if (resolver != null) {
                 val quality =
                     try {
                         com.metrolist.shared.youtube.playback.AudioQuality
                             .valueOf(Settings.shared.audioQuality)
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         com.metrolist.shared.youtube.playback.AudioQuality.AUTO
                     }
                 resolver.resolve(videoId, hints, quality)

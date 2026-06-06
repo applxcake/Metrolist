@@ -29,7 +29,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
-import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
@@ -46,7 +45,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
@@ -198,20 +196,6 @@ class YouTubeRepository(
                     .e(TAG, "getAccountInfo raw parse also failed: ${e2.message}", e2)
             }
             null
-        }
-
-    suspend fun getHomeData(): Map<String, List<YTItem>> =
-        try {
-            val response =
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        browseId = "FEmusic_home",
-                        setLogin = true,
-                    ).body<BrowseResponse>()
-            parseBrowseResponse(response).sections
-        } catch (_: Exception) {
-            emptyMap()
         }
 
     suspend fun getHomePageData(params: String? = null): HomePageData =
@@ -720,7 +704,7 @@ class YouTubeRepository(
                     }
             }
             ArtistPageResult(sections, sectionBrowseIds)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             ArtistPageResult(emptyMap())
         }
 
@@ -1176,8 +1160,7 @@ class YouTubeRepository(
                 // Try to fetch artist thumbnail if available
                 if (header != null) {
                     val runs =
-                        header
-                            .get("straplineTextOne")
+                        header["straplineTextOne"]
                             ?.jsonObject
                             ?.get("runs")
                             ?.jsonArray
@@ -1283,27 +1266,13 @@ class YouTubeRepository(
     ): List<SongItem> {
         val songs = mutableListOf<SongItem>()
         try {
-            var response =
+            val response =
                 innerTube
                     .browse(
                         YouTubeClient.WEB_REMIX,
                         browseId = "VL$playlistId",
                         setLogin = true,
                     ).body<BrowseResponse>()
-
-            fun processPlaylistShelf(shelf: JsonObject) {
-                shelf["contents"]?.jsonArray?.forEach {
-                    val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
-                    if (item is SongItem) {
-                        songs.add(
-                            item.copy(
-                                album = AlbumTiny(album.id, album.title),
-                                thumbnail = item.thumbnail ?: album.thumbnail,
-                            ),
-                        )
-                    }
-                }
-            }
 
             val contents =
                 response.contents
@@ -1386,23 +1355,6 @@ class YouTubeRepository(
         return songs
     }
 
-    suspend fun loadContinuation(token: String): com.metrolist.shared.api.innertube.models.YouTubeDataPage<YTItem> =
-        try {
-            val response =
-                innerTube
-                    .browse(
-                        YouTubeClient.WEB_REMIX,
-                        continuation = token,
-                        setLogin = true,
-                    ).body<BrowseResponse>()
-            val parsed = parseBrowseResponse(response)
-            com.metrolist.shared.api.innertube.models
-                .YouTubeDataPage(parsed.sections.values.flatten(), parsed.continuation)
-        } catch (_: Exception) {
-            com.metrolist.shared.api.innertube.models
-                .YouTubeDataPage(emptyList())
-        }
-
     suspend fun search(query: String): List<YTItem> =
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
@@ -1411,53 +1363,10 @@ class YouTubeRepository(
             emptyList()
         }
 
-    suspend fun getSearchSuggestions(query: String): SearchSuggestions =
-        try {
-            val response = innerTube.getSearchSuggestions(YouTubeClient.WEB_REMIX, query).body<JsonObject>()
-            val contents = response["contents"]?.jsonArray
-            val queries = mutableListOf<String>()
-            val recommendedItems = mutableListOf<YTItem>()
-
-            contents
-                ?.getOrNull(
-                    0,
-                )?.jsonObject
-                ?.get("searchSuggestionsSectionRenderer")
-                ?.jsonObject
-                ?.get("contents")
-                ?.jsonArray
-                ?.forEach { element ->
-                    val suggestionRenderer = element.jsonObject["searchSuggestionRenderer"]?.jsonObject
-                    suggestionRenderer?.get("suggestion")?.jsonObject?.get("runs")?.jsonArray?.forEach { run ->
-                        run.jsonObject["text"]
-                            ?.jsonPrimitive
-                            ?.contentOrNull
-                            ?.let { queries.add(it) }
-                    }
-                }
-
-            contents
-                ?.getOrNull(
-                    1,
-                )?.jsonObject
-                ?.get("searchSuggestionsSectionRenderer")
-                ?.jsonObject
-                ?.get("contents")
-                ?.jsonArray
-                ?.forEach { element ->
-                    val renderer = element.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject
-                    parseItem(renderer)?.let { recommendedItems.add(it) }
-                }
-
-            SearchSuggestions(queries, recommendedItems)
-        } catch (e: Exception) {
-            SearchSuggestions(emptyList(), emptyList())
-        }
-
     suspend fun getSearchSummary(query: String): SearchSummaryPage =
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
-            YtLogger.d("SearchResponse", "Full response: ${response.toString()}")
+            YtLogger.d("SearchResponse", "Full response: $response")
             // Keyed by title so the API shelves and the inferred categories don't produce
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is
@@ -1636,7 +1545,6 @@ class YouTubeRepository(
                     item.musicVideoType != null -> "Videos"
                     else -> "Songs"
                 }
-                else -> "Other"
             }
         }
         val sectionOrder = listOf(
@@ -1925,13 +1833,6 @@ class YouTubeRepository(
         }
     }
 
-    suspend fun sendFeedback(tokens: List<String>) {
-        try {
-            innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)
-        } catch (_: Exception) {
-        }
-    }
-
     suspend fun getPlaybackTrackingUrl(
         videoId: String,
         playlistId: String? = null,
@@ -1945,7 +1846,7 @@ class YouTubeRepository(
                         playlistId = playlistId,
                     ).body<PlayerResponse>()
             response.playbackTracking?.videostatsPlaybackUrl?.baseUrl
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         }
 
@@ -2222,99 +2123,6 @@ class YouTubeRepository(
         return items
     }
 
-    /** Fetches the library feedback tokens (add/remove) for a single video from the /next endpoint.
-     *  These are needed to like/unlike songs that weren't fetched from a library context. */
-    suspend fun getSongLibraryTokens(videoId: String): Pair<String?, String?> {
-        return try {
-            val response =
-                innerTube
-                    .next(
-                        YouTubeClient.WEB_REMIX,
-                        videoId = videoId,
-                    ).body<JsonObject>()
-
-            val queueContents =
-                response["contents"]
-                    ?.jsonObject
-                    ?.get("singleColumnMusicWatchNextResultsRenderer")
-                    ?.jsonObject
-                    ?.get("tabbedRenderer")
-                    ?.jsonObject
-                    ?.get("watchNextTabbedResultsRenderer")
-                    ?.jsonObject
-                    ?.get("tabs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("tabRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("musicQueueRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("playlistPanelRenderer")
-                    ?.jsonObject
-                    ?.get("contents")
-                    ?.jsonArray
-
-            val renderer =
-                queueContents
-                    ?.firstOrNull()
-                    ?.jsonObject
-                    ?.get("playlistPanelVideoRenderer")
-                    ?.jsonObject ?: return Pair(null, null)
-
-            if (renderer["videoId"]?.jsonPrimitive?.contentOrNull != videoId) return Pair(null, null)
-
-            extractLibraryTokens(renderer)
-        } catch (_: Exception) {
-            Pair(null, null)
-        }
-    }
-
-    private fun extractLibraryTokens(renderer: JsonObject): Pair<String?, String?> {
-        var addToken: String? = null
-        var removeToken: String? = null
-        val menuItems =
-            renderer["menu"]
-                ?.jsonObject
-                ?.get("menuRenderer")
-                ?.jsonObject
-                ?.get("items")
-                ?.jsonArray
-        menuItems?.forEach { menuItem ->
-            val toggle = menuItem.jsonObject["toggleMenuServiceItemRenderer"]?.jsonObject ?: return@forEach
-            val defaultToken =
-                toggle["defaultServiceEndpoint"]
-                    ?.jsonObject
-                    ?.get("feedbackEndpoint")
-                    ?.jsonObject
-                    ?.get("feedbackToken")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            val toggledToken =
-                toggle["toggledServiceEndpoint"]
-                    ?.jsonObject
-                    ?.get("feedbackEndpoint")
-                    ?.jsonObject
-                    ?.get("feedbackToken")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            if (defaultToken != null && addToken == null) addToken = defaultToken
-            if (toggledToken != null && removeToken == null) removeToken = toggledToken
-        }
-        return Pair(addToken, removeToken)
-    }
-
-    suspend fun fetchArtistIcon(artistName: String): String? =
-        fetchArtistIconFromITunes(
-            artistName,
-            innerTube.httpClient,
-        )
-
-    // Kizzy-style: browse artist page by YTM channel ID to get their real thumbnail
     suspend fun fetchArtistThumbnail(browseId: String): String? =
         try {
             val response =
@@ -2486,8 +2294,7 @@ class YouTubeRepository(
                 val continuationRenderer = lastItem?.get("continuationItemRenderer")?.jsonObject
                 if (continuationRenderer != null) {
                     val token =
-                        continuationRenderer
-                            .get("continuationEndpoint")
+                        continuationRenderer["continuationEndpoint"]
                             ?.jsonObject
                             ?.get("continuationCommand")
                             ?.jsonObject
@@ -2555,8 +2362,7 @@ class YouTubeRepository(
                 val continuationRenderer = lastItem?.get("continuationItemRenderer")?.jsonObject
                 if (continuationRenderer != null) {
                     val token =
-                        continuationRenderer
-                            .get("continuationEndpoint")
+                        continuationRenderer["continuationEndpoint"]
                             ?.jsonObject
                             ?.get("continuationCommand")
                             ?.jsonObject

@@ -162,7 +162,6 @@ fun PlayerScreen(
          targetValue =
              when (playerBackground) {
                  PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
-                 else -> MaterialTheme.colorScheme.onBackground
              },
          label = "TextBackgroundColor",
      )
@@ -195,21 +194,17 @@ fun PlayerScreen(
      val backgroundColor =
          when (playerBackground) {
              PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
-             else -> MaterialTheme.colorScheme.surface
          }
 
      val (textButtonColor, iconButtonColor) =
          when (playerBackground) {
              PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Pair(Color.White, Color.Black)
-             else -> Pair(Color.White, Color.Black)
          }
 
      val (sideButtonContainerColor, sideButtonContentColor) =
          when (playerBackground) {
              PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT ->
                  Pair(Color.White.copy(alpha = 0.2f), Color.White)
-             else ->
-                 Pair(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
          }
 
     val gradientColorStops =

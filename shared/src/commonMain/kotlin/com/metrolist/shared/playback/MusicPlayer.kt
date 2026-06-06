@@ -38,4 +38,5 @@ expect class MusicPlayer() {
     val currentPosition: StateFlow<Long>
     val duration: StateFlow<Long>
     val onEOF: SharedFlow<Unit>
+    val mpvLoadError: StateFlow<String?>
 }

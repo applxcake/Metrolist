@@ -71,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.UiState
 
 private enum class SettingsSection(
@@ -265,7 +264,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             if (UiState.showThemeSettings) {
-                                ThemeSettingsScreen(colorScheme)
+                                ThemeSettingsScreen()
                             } else {
                                 androidx.compose.animation.AnimatedContent(
                                     targetState = selectedSection,
@@ -289,7 +288,6 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         SettingsSection.APPEARANCE -> {
                                             AppearanceSettingsScreen(
                                                 colorScheme = colorScheme,
-                                                onNavigateToTheme = { UiState.showThemeSettings = true },
                                             )
                                         }
 

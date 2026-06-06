@@ -29,11 +29,6 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 
 @Composable
-private fun MenuSection(vararg items: @Composable () -> Unit) {
-    items.forEach { it() }
-}
-
-@Composable
 private fun MenuItem(
     text: String,
     leadingIcon: ImageVector? = null,
@@ -101,10 +96,10 @@ fun SongContextMenu(
             MenuItem("Remove Download", leadingIcon = Icons.Outlined.Download) {
                 com.metrolist.desktop.utils.DownloadManager
                     .removeDownloadMetadata(song.id)
-                com.metrolist.desktop.state.LibraryState.downloadedFiles =
+                LibraryState.downloadedFiles =
                     com.metrolist.desktop.utils.DownloadManager
                         .getDownloadedFiles()
-                com.metrolist.desktop.state.LibraryState.downloadStates =
+                LibraryState.downloadStates =
                     com.metrolist.desktop.utils.DownloadManager.downloadStates.value
                 onDismiss()
             }

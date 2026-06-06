@@ -5,13 +5,8 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.PlayerState
-
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,7 +25,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,15 +33,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.outlined.LibraryAddCheck
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,26 +55,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.desktop.constants.ListItemHeight
 import com.metrolist.desktop.constants.ListThumbnailSize
 import com.metrolist.desktop.constants.ThumbnailCornerRadius
-import com.metrolist.desktop.state.AppState
-import androidx.compose.material.icons.filled.Share
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
+import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
@@ -92,8 +91,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.desktop.state.DiscordRpcState
-import com.metrolist.desktop.state.LibraryState
+import com.metrolist.shared.ui.components.images.AsyncImage
 
 @Composable
 fun NowPlayingBars(
@@ -109,19 +107,19 @@ fun NowPlayingBars(
     val bar1 by infiniteTransition.animateFloat(
         0.3f,
         1f,
-        infiniteRepeatable(tween(400), RepeatMode.Reverse),
+        infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
         label = "b1",
     )
     val bar2 by infiniteTransition.animateFloat(
         1f,
         0.3f,
-        infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
         label = "b2",
     )
     val bar3 by infiniteTransition.animateFloat(
         0.5f,
         1f,
-        infiniteRepeatable(tween(350, easing = LinearEasing), RepeatMode.Reverse),
+        infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
         label = "b3",
     )
 
@@ -164,6 +162,7 @@ fun ExplicitBadge(modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun YTGridItem(
     item: YTItem,
@@ -177,6 +176,7 @@ fun YTGridItem(
     val hoverIS = remember { MutableInteractionSource() }
     val isHovered by hoverIS.collectIsHoveredAsState()
     val hoverAlpha by animateFloatAsState(if (isHovered) 1f else 0f, label = "hoverAlpha")
+    val playButtonScale by animateFloatAsState(if (isHovered) 1.08f else 1f, label = "playButtonScale")
 
     val finalOnClick = {
         when (item) {
@@ -249,10 +249,17 @@ fun YTGridItem(
                                 .matchParentSize()
                                 .alpha(hoverAlpha)
                                 .clip(shape)
-                                .background(Color.Black.copy(alpha = 0.6f)),
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.1f),
+                                            Color.Black.copy(alpha = 0.6f),
+                                        ),
+                                    ),
+                                ),
                     ) {
                         Box(
-                            modifier = Modifier.align(Alignment.Center),
+                            modifier = Modifier.align(Alignment.Center).graphicsLayer(scaleX = playButtonScale, scaleY = playButtonScale),
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
@@ -282,7 +289,7 @@ fun YTGridItem(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Outlined.PlayArrow,
+                                        Icons.Rounded.PlayArrow,
                                         contentDescription = "Play",
                                         tint = colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(20.dp),
@@ -292,40 +299,15 @@ fun YTGridItem(
                         }
 
                         if (item is SongItem) {
-                            Row(
+                            IconButton(
+                                onClick = { showContextMenu = true },
                                 modifier =
                                     Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(4.dp),
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(32.dp),
                             ) {
-                                IconButton(
-                                    onClick = { PlayerState.toggleLike(item) },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.FavoriteBorder,
-                                        null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(Icons.Default.Share, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                }
-                                IconButton(
-                                    onClick = { showContextMenu = true },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.MoreVert,
-                                        null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
+                                Icon(Icons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         } else {
                             IconButton(
@@ -359,47 +341,78 @@ fun YTGridItem(
                     when (item) {
                         is SongItem -> {
                             item.artists.forEachIndexed { index, artist ->
-                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
+                                val link =
+                                    artist.id?.let { id ->
+                                        LinkAnnotation.Clickable("ARTIST") {
+                                            ArtistState.fetchArtistData(id)
+                                        }
+                                    }
+                                if (link != null) {
+                                    withLink(link) {
+                                        withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                            append(artist.name)
+                                        }
+                                    }
+                                } else {
                                     append(artist.name)
                                 }
-                                if (artist.id != null) pop()
+
                                 if (index < item.artists.lastIndex || item.album != null) {
                                     append(if (index < item.artists.lastIndex) ", " else " • ")
                                 }
                             }
                             item.album?.let { album ->
-                                album.id?.let { pushStringAnnotation("ALBUM", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    append(
-                                        album.name,
-                                    )
+                                val link =
+                                    album.id?.let { id ->
+                                        LinkAnnotation.Clickable("ALBUM") {
+                                            PlaylistAlbumState.fetchAlbumData(id)
+                                        }
+                                    }
+                                if (link != null) {
+                                    withLink(link) {
+                                        withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                            append(
+                                                album.name,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    append(album.name)
                                 }
-                                if (album.id != null) pop()
                             }
                         }
 
                         is AlbumItem -> {
                             item.artists.forEachIndexed { index, artist ->
-                                artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                withStyle(
-                                    SpanStyle(
-                                        color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    ),
-                                ) {
-                                    append(
-                                        artist.name,
-                                    )
+                                val link =
+                                    artist.id?.let { id ->
+                                        LinkAnnotation.Clickable("ARTIST") {
+                                            ArtistState.fetchArtistData(id)
+                                        }
+                                    }
+                                if (link != null) {
+                                    withLink(link) {
+                                        withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                            append(
+                                                artist.name,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    append(artist.name)
                                 }
-                                if (artist.id != null) pop()
                                 if (index < item.artists.lastIndex) append(", ")
                             }
                         }
@@ -422,8 +435,7 @@ fun YTGridItem(
                     }
                 }
 
-            // TODO: do not use this deprecated component
-            ClickableText(
+            Text(
                 text = subtitle,
                 style =
                     MaterialTheme.typography.bodyMedium.copy(
@@ -433,16 +445,6 @@ fun YTGridItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { offset ->
-                    subtitle
-                        .getStringAnnotations("ARTIST", offset, offset)
-                        .firstOrNull()
-                        ?.let { ArtistState.fetchArtistData(it.item) }
-                    subtitle
-                        .getStringAnnotations("ALBUM", offset, offset)
-                        .firstOrNull()
-                        ?.let { PlaylistAlbumState.fetchAlbumData(it.item) }
-                },
             )
 
             if (item is SongItem) {
@@ -464,9 +466,9 @@ fun YTGridItem(
                         ExplicitBadge(modifier = Modifier.padding(end = 2.dp))
                     }
 
-                    if (item.id.hashCode() % 5 == 0) {
+                    if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
                         Icon(
-                            imageVector = Icons.Outlined.Download,
+                            imageVector = Icons.Outlined.LibraryAddCheck,
                             contentDescription = "Downloaded",
                             tint = colorScheme.primary,
                             modifier = Modifier.size(14.dp).padding(end = 2.dp),
@@ -507,10 +509,13 @@ fun YTGridItem(
     }
 }
 
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun YTListItem(
     item: YTItem,
     colorScheme: ColorScheme,
+    modifier: Modifier = Modifier,
+    trailingContent: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
@@ -550,7 +555,7 @@ fun YTListItem(
     Box {
         Row(
             modifier =
-                Modifier
+                modifier
                     .fillMaxWidth()
                     .height(ListItemHeight)
                     .clip(RoundedCornerShape(8.dp))
@@ -579,7 +584,7 @@ fun YTListItem(
                     }
                 }
 
-                if (!isCurrentTrack && (item is SongItem || item is AlbumItem)) {
+                if (!isCurrentTrack && item is SongItem) {
                     Box(
                         modifier =
                             Modifier
@@ -591,10 +596,7 @@ fun YTListItem(
                     ) {
                         Surface(
                             onClick = {
-                                when (item) {
-                                    is SongItem -> PlayerState.playTrack(item)
-                                    is AlbumItem -> PlaylistAlbumState.playAlbum(item.id)
-                                }
+                                PlayerState.playTrack(item)
                             },
                             shape = CircleShape,
                             color = colorScheme.primaryContainer,
@@ -603,7 +605,7 @@ fun YTListItem(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Outlined.PlayArrow,
+                                    Icons.Rounded.PlayArrow,
                                     contentDescription = "Play",
                                     tint = colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp),
@@ -629,49 +631,78 @@ fun YTListItem(
                         when (item) {
                             is SongItem -> {
                                 item.artists.forEachIndexed { index, artist ->
-                                    artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                    withStyle(
-                                        SpanStyle(
-                                            color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                        ),
-                                    ) {
-                                        append(
-                                            artist.name,
-                                        )
+                                    val link =
+                                        artist.id?.let { id ->
+                                            LinkAnnotation.Clickable("ARTIST") {
+                                                ArtistState.fetchArtistData(id)
+                                            }
+                                        }
+                                    if (link != null) {
+                                        withLink(link) {
+                                            withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                                append(artist.name)
+                                            }
+                                        }
+                                    } else {
+                                        append(artist.name)
                                     }
-                                    if (artist.id != null) pop()
+
                                     if (index < item.artists.lastIndex || item.album != null) {
                                         append(if (index < item.artists.lastIndex) ", " else " • ")
                                     }
                                 }
                                 item.album?.let { album ->
-                                    album.id?.let { pushStringAnnotation("ALBUM", it) }
-                                    withStyle(
-                                        SpanStyle(
-                                            color = if (album.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                        ),
-                                    ) {
-                                        append(
-                                            album.name,
-                                        )
+                                    val link =
+                                        album.id?.let { id ->
+                                            LinkAnnotation.Clickable("ALBUM") {
+                                                PlaylistAlbumState.fetchAlbumData(id)
+                                            }
+                                        }
+                                    if (link != null) {
+                                        withLink(link) {
+                                            withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                                append(
+                                                    album.name,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        append(album.name)
                                     }
-                                    if (album.id != null) pop()
                                 }
                             }
 
                             is AlbumItem -> {
                                 item.artists.forEachIndexed { index, artist ->
-                                    artist.id?.let { pushStringAnnotation("ARTIST", it) }
-                                    withStyle(
-                                        SpanStyle(
-                                            color = if (artist.id != null) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                        ),
-                                    ) {
-                                        append(
-                                            artist.name,
-                                        )
+                                    val link =
+                                        artist.id?.let { id ->
+                                            LinkAnnotation.Clickable("ARTIST") {
+                                                ArtistState.fetchArtistData(id)
+                                            }
+                                        }
+                                    if (link != null) {
+                                        withLink(link) {
+                                            withStyle(
+                                            SpanStyle(
+                                                textDecoration = if (isHovered) TextDecoration.Underline else TextDecoration.None,
+                                            ),
+                                        ) {
+                                                append(
+                                                    artist.name,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        append(artist.name)
                                     }
-                                    if (artist.id != null) pop()
                                     if (index < item.artists.lastIndex) append(", ")
                                 }
                             }
@@ -694,22 +725,11 @@ fun YTListItem(
                         }
                     }
 
-                @Suppress("DEPRECATION")
-                ClickableText(
+                Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    onClick = { offset ->
-                        subtitle
-                            .getStringAnnotations("ARTIST", offset, offset)
-                            .firstOrNull()
-                            ?.let { ArtistState.fetchArtistData(it.item) }
-                        subtitle
-                            .getStringAnnotations("ALBUM", offset, offset)
-                            .firstOrNull()
-                            ?.let { PlaylistAlbumState.fetchAlbumData(it.item) }
-                    },
                 )
 
                 if (item is SongItem) {
@@ -730,9 +750,9 @@ fun YTListItem(
                             ExplicitBadge()
                         }
 
-                        if (LibraryState.downloadStates[item.id] == com.metrolist.desktop.utils.DownloadState.DOWNLOADED) {
+                        if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
                             Icon(
-                                imageVector = Icons.Outlined.Download,
+                                imageVector = Icons.Outlined.LibraryAddCheck,
                                 contentDescription = "Downloaded",
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -769,6 +789,12 @@ fun YTListItem(
             }
         }
 
+        if (trailingContent != null) {
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 48.dp)) {
+                trailingContent()
+            }
+        }
+
         when (item) {
             is SongItem -> {
                 SongContextMenu(item, showContextMenu) { showContextMenu = false }
@@ -788,65 +814,6 @@ fun YTListItem(
 
             else -> {}
         }
-    }
-}
-
-@Composable
-fun SpeedDialGridItem(
-    item: YTItem,
-    onClick: () -> Unit,
-) {
-    val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
-
-    val finalOnClick = {
-        when (item) {
-            is ArtistItem -> ArtistState.fetchArtistData(item.id)
-            is PlaylistItem -> PlaylistAlbumState.fetchPlaylistData(item.id, item.thumbnail)
-            is AlbumItem -> PlaylistAlbumState.fetchAlbumData(item.id)
-            else -> onClick()
-        }
-    }
-
-    Box(
-        modifier =
-            Modifier
-                .aspectRatio(1f)
-                .clip(shape)
-                .clickable(onClick = finalOnClick),
-    ) {
-        AsyncImage(
-            url = item.thumbnail ?: "",
-            modifier = Modifier.fillMaxSize(),
-            shape = shape,
-        )
-
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors =
-                                listOf(
-                                    Color.Black.copy(alpha = 0.2f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.7f),
-                                ),
-                        ),
-                    ),
-        )
-
-        Text(
-            text = item.title,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(8.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 

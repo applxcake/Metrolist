@@ -1,11 +1,7 @@
 package com.metrolist.desktop.utils
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.WindowPlacement
@@ -13,11 +9,8 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.ApplicationScope
 import com.kdroid.composetray.tray.api.TrayApp
 import com.kdroid.composetray.tray.api.ExperimentalTrayAppApi
-import com.kdroid.composetray.menu.api.TrayMenuBuilder
 import com.metrolist.desktop.state.PlayerState
-import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.UiState
-import java.awt.image.BufferedImage
 
 /**
  * Modern system tray manager using ComposeNativeTray
@@ -39,11 +32,7 @@ object ComposeTrayManager {
     fun initialize(mainWindowState: WindowState) {
         windowState = mainWindowState
     }
-    
-    /**
-     * Allow Compose side to push theme color overrides into the tray manager.
-     * `bgArgb`, `fgArgb`, and `borderArgb` are ARGB ints from Compose `toArgb()`.
-     */
+
     fun setThemeColors(
         bgArgb: Int,
         fgArgb: Int,
@@ -88,6 +77,7 @@ object ComposeTrayManager {
         val currentTrack = PlayerState.currentTrack
         
         // Always use the app logo (SVG for better quality)
+        @Suppress("DEPRECATION")
         val icon = painterResource("logo.svg")
         
         // Build tooltip based on current track
@@ -152,13 +142,10 @@ object ComposeTrayManager {
                 Divider()
                 
                 Item(label = "Quit Metrolist") {
-                    // This should trigger app cleanup and exit
-                    ComposeTrayManager.cleanup()
-                    // Note: actual exit should be handled in Main.kt
+                    cleanup()
                 }
             }
         ) {
-            // Empty content - we're just using the tray icon, not the popup
         }
     }
     

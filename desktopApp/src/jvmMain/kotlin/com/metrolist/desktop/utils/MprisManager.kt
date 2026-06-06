@@ -17,7 +17,6 @@ import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.annotations.DBusInterfaceName
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
-import org.freedesktop.dbus.exceptions.DBusException
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
 import org.freedesktop.dbus.types.Variant
@@ -34,21 +33,17 @@ object MprisManager {
 
         scope.launch {
             try {
-                println("[MPRIS] Initializing (V5)...")
+                println("[MPRIS] Initializing (V14)...")
                 connection = DBusConnectionBuilder.forSessionBus().build()
-                val result = connection?.requestBusName("org.mpris.MediaPlayer2.Metrolist")
-                println("[MPRIS] Bus name request result: $result")
+                connection?.requestBusName("org.mpris.MediaPlayer2.metrolist")
 
                 mediaPlayer = MprisMediaPlayer()
 
                 connection?.exportObject("/org/mpris/MediaPlayer2", mediaPlayer)
-                println("[MPRIS] Object exported at /org/mpris/MediaPlayer2")
-
                 observePlayerState()
                 println("[MPRIS] Initialization complete")
             } catch (e: Exception) {
                 println("[MPRIS] Failed to initialize: ${e.message}")
-                e.printStackTrace()
             }
         }
     }
@@ -58,7 +53,7 @@ object MprisManager {
             PlayerState.player.isPlaying.collectLatest { playing ->
                 val status = if (playing) "Playing" else "Paused"
                 mediaPlayer?.updatePlaybackStatus(status)
-                emitPropertyChange("org.mpris.MediaPlayer2.Player", "PlaybackStatus", Variant(status))
+                emitPropertyChange("org.mpris.MediaPlayer2.Player", "PlaybackStatus", Variant(status, "s"))
             }
         }
 
@@ -67,7 +62,7 @@ object MprisManager {
                 mediaPlayer?.updateMetadata(song)
                 val meta = mediaPlayer?.getMetadata()
                 if (meta != null && !meta.isEmpty()) {
-                    emitPropertyChange("org.mpris.MediaPlayer2.Player", "Metadata", Variant(meta, "a{sv}"))
+                    emitPropertyChange("org.mpris.MediaPlayer2.Player", "Metadata", Variant(java.util.HashMap(meta), "a{sv}"))
                 }
             }
         }
@@ -84,19 +79,9 @@ object MprisManager {
         try {
             val changedProps = java.util.HashMap<String, Variant<*>>()
             changedProps[propertyName] = variantValue
-            
-            val invalidatedProps = java.util.ArrayList<String>()
-            
-            val signal = Properties.PropertiesChanged(
-                "/org/mpris/MediaPlayer2",
-                interfaceName,
-                changedProps,
-                invalidatedProps
-            )
+            val signal = Properties.PropertiesChanged("/org/mpris/MediaPlayer2", interfaceName, changedProps, java.util.ArrayList<String>())
             conn.sendMessage(signal)
-        } catch (e: Exception) {
-            println("[MPRIS] Failed to emit property change for $propertyName: ${e.message}")
-        }
+        } catch (_: Exception) { }
     }
 
     @DBusInterfaceName("org.mpris.MediaPlayer2")
@@ -124,7 +109,7 @@ object MprisManager {
         private var position: Long = 0
 
         init {
-            metadata.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none")))
+            metadata.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o"))
         }
 
         override fun isRemote(): Boolean = false
@@ -138,18 +123,17 @@ object MprisManager {
         fun updateMetadata(song: SongItem?) {
             val map = java.util.HashMap<String, Variant<*>>()
             if (song != null) {
-                // trackid MUST be a DBus Object Path
-                val trackIdStr = "/com/metrolist/track/${song.id.replace("-", "_").replace(" ", "_")}"
-                map.put("mpris:trackid", Variant(DBusPath(trackIdStr)))
-                map.put("mpris:length", Variant((song.duration ?: 0) * 1000L))
-                map.put("xesam:title", Variant(song.title))
-                
+                // trackid MUST be a DBus Object Path. Path components MUST NOT start with a digit.
+                val trackIdStr = "/com/metrolist/track/v${song.id.replace("-", "_").replace(" ", "_")}"
+                map.put("mpris:trackid", Variant(DBusPath(trackIdStr), "o"))
+                map.put("mpris:length", Variant((song.duration ?: 0) * 1000000L, "x"))
+                map.put("xesam:title", Variant(song.title, "s"))
                 val artists = song.artists.map { it.name }.toTypedArray()
-                map.put("xesam:artist", Variant(artists))
-                map.put("xesam:album", Variant(song.album?.name ?: ""))
-                map.put("mpris:artUrl", Variant(song.thumbnail ?: ""))
+                map.put("xesam:artist", Variant(artists, "as"))
+                map.put("xesam:album", Variant(song.album?.name ?: "", "s"))
+                map.put("mpris:artUrl", Variant(song.thumbnail ?: "", "s"))
             } else {
-                map.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none")))
+                map.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o"))
             }
             metadata = map
         }
@@ -163,14 +147,13 @@ object MprisManager {
 
         @Suppress("UNCHECKED_CAST")
         override fun <A : Any> Get(interface_name: String?, property_name: String?): A {
-            println("[MPRIS] Get: $interface_name -> $property_name")
             val value: Any? = when (interface_name) {
                 "org.mpris.MediaPlayer2" -> when (property_name) {
                     "CanQuit" -> true
                     "CanRaise" -> true
                     "HasTrackList" -> false
                     "Identity" -> "Metrolist"
-                    "DesktopEntry" -> "Metrolist"
+                    "DesktopEntry" -> "metrolist"
                     "SupportedUriSchemes" -> arrayOf("https")
                     "SupportedMimeTypes" -> arrayOf("audio/mpeg", "audio/ogg", "audio/flac")
                     else -> null
@@ -202,7 +185,7 @@ object MprisManager {
             return value as A
         }
 
-        override fun <A : Any?> Set(interface_name: String?, property_name: String?, value: A) {
+        override fun <A> Set(interface_name: String?, property_name: String?, value: A) {
             if (interface_name == "org.mpris.MediaPlayer2.Player") {
                 when (property_name) {
                     "LoopStatus" -> {
@@ -227,71 +210,47 @@ object MprisManager {
             val props = java.util.HashMap<String, Variant<*>>()
             when (interface_name) {
                 "org.mpris.MediaPlayer2" -> {
-                    props.put("CanQuit", Variant(true))
-                    props.put("CanRaise", Variant(true))
-                    props.put("HasTrackList", Variant(false))
-                    props.put("Identity", Variant("Metrolist"))
-                    props.put("DesktopEntry", Variant("Metrolist"))
-                    props.put("SupportedUriSchemes", Variant(arrayOf("https")))
-                    props.put("SupportedMimeTypes", Variant(arrayOf("audio/mpeg", "audio/ogg", "audio/flac")))
+                    props.put("CanQuit", Variant(true, "b"))
+                    props.put("CanRaise", Variant(true, "b"))
+                    props.put("HasTrackList", Variant(false, "b"))
+                    props.put("Identity", Variant("Metrolist", "s"))
+                    props.put("DesktopEntry", Variant("metrolist", "s"))
+                    props.put("SupportedUriSchemes", Variant(arrayOf("https"), "as"))
+                    props.put("SupportedMimeTypes", Variant(arrayOf("audio/mpeg", "audio/ogg", "audio/flac"), "as"))
                 }
                 "org.mpris.MediaPlayer2.Player" -> {
-                    props.put("PlaybackStatus", Variant(playbackStatus))
+                    props.put("PlaybackStatus", Variant(playbackStatus, "s"))
                     props.put("LoopStatus", Variant(when (PlayerState.repeatMode) {
                         RepeatMode.OFF -> "None"
                         RepeatMode.ALL -> "Playlist"
                         RepeatMode.ONE -> "Track"
-                    }))
-                    props.put("Rate", Variant(1.0))
-                    props.put("Shuffle", Variant(PlayerState.shuffleEnabled))
+                    }, "s"))
+                    props.put("Rate", Variant(1.0, "d"))
+                    props.put("Shuffle", Variant(PlayerState.shuffleEnabled, "b"))
                     props.put("Metadata", Variant(java.util.HashMap(metadata), "a{sv}"))
-                    props.put("Volume", Variant(PlayerState.volume.toDouble()))
-                    props.put("Position", Variant(position))
-                    props.put("MinimumRate", Variant(1.0))
-                    props.put("MaximumRate", Variant(1.0))
-                    props.put("CanGoNext", Variant(true))
-                    props.put("CanGoPrevious", Variant(true))
-                    props.put("CanPlay", Variant(true))
-                    props.put("CanPause", Variant(true))
-                    props.put("CanSeek", Variant(true))
-                    props.put("CanControl", Variant(true))
+                    props.put("Volume", Variant(PlayerState.volume.toDouble(), "d"))
+                    props.put("Position", Variant(position, "x"))
+                    props.put("MinimumRate", Variant(1.0, "d"))
+                    props.put("MaximumRate", Variant(1.0, "d"))
+                    props.put("CanGoNext", Variant(true, "b"))
+                    props.put("CanGoPrevious", Variant(true, "b"))
+                    props.put("CanPlay", Variant(true, "b"))
+                    props.put("CanPause", Variant(true, "b"))
+                    props.put("CanSeek", Variant(true, "b"))
+                    props.put("CanControl", Variant(true, "b"))
                 }
             }
             return props
         }
 
-        override fun Quit() {
-            onQuit?.invoke()
-        }
-
-        override fun Raise() {
-            onRaise?.invoke()
-        }
-
-        override fun Next() {
-            PlayerState.skipNext()
-        }
-
-        override fun Previous() {
-            PlayerState.skipPrevious()
-        }
-
-        override fun Pause() {
-            if (PlayerState.isPlaying) PlayerState.togglePlay()
-        }
-
-        override fun PlayPause() {
-            PlayerState.togglePlay()
-        }
-
-        override fun Stop() {
-            if (PlayerState.isPlaying) PlayerState.togglePlay()
-        }
-
-        override fun Play() {
-            if (!PlayerState.isPlaying) PlayerState.togglePlay()
-        }
-
+        override fun Quit() = onQuit?.invoke() ?: Unit
+        override fun Raise() = onRaise?.invoke() ?: Unit
+        override fun Next() = PlayerState.skipNext()
+        override fun Previous() = PlayerState.skipPrevious()
+        override fun Pause() { if (PlayerState.isPlaying) PlayerState.togglePlay() }
+        override fun PlayPause() = PlayerState.togglePlay()
+        override fun Stop() { if (PlayerState.isPlaying) PlayerState.togglePlay() }
+        override fun Play() { if (!PlayerState.isPlaying) PlayerState.togglePlay() }
         override fun Seek(Offset: Long) {
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
@@ -300,15 +259,12 @@ object MprisManager {
                 PlayerState.seekTo(newPos.toFloat() / dur.toFloat())
             }
         }
-
         override fun SetPosition(TrackId: DBusPath, Position: Long) {
             val dur = PlayerState.player.duration.value
             if (dur > 0) {
                 PlayerState.seekTo((Position / 1000).toFloat() / dur.toFloat())
             }
         }
-
-        override fun OpenUri(Uri: String) {
-        }
+        override fun OpenUri(Uri: String) { }
     }
 }

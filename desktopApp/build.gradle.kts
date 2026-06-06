@@ -1,8 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
-import java.net.URL
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
@@ -57,11 +54,11 @@ kotlin {
 
         val commonMain by getting {
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.ui)
-                implementation(compose.components.resources)
+                implementation(libs.runtime)
+                implementation(libs.foundation)
+                implementation(libs.material3)
+                implementation(libs.ui)
+                implementation(libs.components.resources)
             }
         }
 
@@ -83,7 +80,6 @@ kotlin {
                 implementation(libs.gson)
 
                 implementation(libs.dbusJavaCore)
-                implementation(libs.dbusJavaTransportJnrUnix)
                 implementation(libs.dbusJavaTransportNativeUnix)
 
                 implementation(libs.ktor.client.core)
@@ -320,13 +316,6 @@ tasks.register<Sync>("copyKotlinToDesktop") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-kotlin {
-    sourceSets {
-        val jvmMain by getting {
-            // BuildConfig is now generated in shared module
-        }
-    }
-}
 
 // Helper task: create a reproducible AppImage locally using appimagetool
 tasks.register("createAppImageLocal") {
@@ -383,10 +372,9 @@ Terminal=false
     }
 
     doLast {
-        val process =
-            ProcessBuilder(appImageTool.absolutePath, "--appimage-extract-and-run", appDir.absolutePath, outFile.absolutePath)
-                .inheritIO()
-                .start()
+        val processBuilder = ProcessBuilder(appImageTool.absolutePath, "--appimage-extract-and-run", appDir.absolutePath, outFile.absolutePath)
+        processBuilder.environment().remove("SOURCE_DATE_EPOCH")
+        val process = processBuilder.inheritIO().start()
 
         val exitCode = process.waitFor()
         if (exitCode != 0) {

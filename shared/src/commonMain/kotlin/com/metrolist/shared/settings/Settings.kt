@@ -31,13 +31,11 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Appearance & Theme ---
     var dynamicTheme by preference(true)
     var themeMode by preference(ThemeMode.AUTO)
-    var autoNightMode by preference(false)
-    var autoNightModeIsBright by preference(false)
-    var autoNightModeSeedColor by preference(0L)
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
     var pureBlack by preference(false)
     
+    var appFont by preference(FontOption.SYSTEM)
     var useGoogleSans by preference(false)
     var animatedGradient by preference(true)
     var enableHighRefreshRate by preference(false)
@@ -47,7 +45,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var appLayout by preference(AppLayout.EXPRESS)
     var newPlayerDesign by preference(true)
     var showMiniplayer by preference(false)
-    var miniplayerNightMode by preference(false)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.BLURRED_ARTWORK)
@@ -55,22 +52,17 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var useRoundedRectPlayButton by preference(false)
     var hidePlayerThumbnail by preference(false)
     var cropAlbumArt by preference(false)
-    var miniPlayerOutline by preference(false)
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
-    var isFloatingPlayer by preference(false)
-    var persistentSideDrawer by preference(false)
     var slimNavBar by preference(false)
     var floatingSearch by preference(false)
 
     // --- Playback ---
     var audioQuality by preference("AUTO")
     var audioNormalization by preference(false)
-    var loudnessLevel by preference("BALANCED")
     var audioOffload by preference(false)
     var volume by preference(0.7f)
-    var autoplay by preference(true)
     var persistentQueue by preference(true)
     var persistentShuffleAcrossQueues by preference(false)
     var rememberShuffleAndRepeat by preference(true)
@@ -124,15 +116,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var showTopPlaylist by preference(true)
     var showUploadedPlaylist by preference(true)
     var showCachedPlaylist by preference(true)
-    var showMixedForYou by preference(true)
-    var showListenAgain by preference(true)
-    var showRecentlyPlayed by preference(true)
-    var showQuickPicks by preference(true)
-    var showCharts by preference(true)
-    var showNewReleases by preference(true)
-    var showMadeForYou by preference(true)
-    var showSimilarTo by preference(true)
-    var showTrendingMusic by preference(true)
 
     // --- Cache & Storage ---
     var songCacheEnabled by preference(true)
@@ -142,7 +125,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
 
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
-    var developerMode by preference(false)
     var enableLogging by preference(false)
     var disableScreenshot by preference(false)
     var keepScreenOn by preference(false)
@@ -170,15 +152,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lastFmPhotoCycleInterval by preference(6f)
     var systemInDarkTheme by preference(false)
     var enableGoogleCast by preference(false)
-    var enableAndroidAuto by preference(true)
-    var showLyricsOnAndroidAuto by preference(true)
-
-    // --- Proxy ---
-    var proxyEnabled by preference(false)
-    var proxyUrl by preference("")
-    var proxyType by preference("HTTP")
-    var proxyUsername by preference("")
-    var proxyPassword by preference("")
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
@@ -191,10 +164,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var shufflePlaylistFirst by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
-    var queueEditLock by preference(true)
     var isQueueLocked by preference(false)
-    var showIntervalIndicator by preference(true)
-    var simpMusicMigrationDone by preference(false)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)
@@ -278,10 +248,11 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
             ThemeMode.AUTO -> systemInDarkTheme
         }
 
-    fun applyAutoNightMode(isBright: Boolean, r: Float, g: Float, b: Float) {
-        autoNightModeIsBright = isBright
-        // Simple color packing for persistence if needed, or just store components
-        // For now, matching the usage in Components.kt
+    fun applyAutoNightMode(
+        isBright: Boolean,
+    ) {
+        if (themeMode != ThemeMode.AUTO) return
+        themeMode = if (isBright) ThemeMode.LIGHT else ThemeMode.DARK
     }
 
     companion object {

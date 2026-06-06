@@ -7,7 +7,6 @@
 
 package com.metrolist.android.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -33,24 +31,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Shuffle
-
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,13 +66,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -101,7 +92,6 @@ import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
-import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
@@ -782,8 +772,8 @@ private fun SongContextMenu(
             Spacer(modifier = Modifier.height(16.dp))
 
             MenuAction("Play next", Icons.Filled.SkipNext, onPlayNext)
-            MenuAction("Add to queue", Icons.Filled.QueueMusic, onAddToQueue)
-            MenuAction("Add to playlist", Icons.Filled.PlaylistAdd, onAddToPlaylist)
+            MenuAction("Add to queue", Icons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Add to playlist", Icons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -810,7 +800,7 @@ private fun AlbumContextMenu(
             Spacer(modifier = Modifier.height(16.dp))
 
             MenuAction("Play album", Icons.Filled.PlayArrow, onPlayAlbum)
-            MenuAction("Add to queue", Icons.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Add to queue", Icons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
 
             Spacer(modifier = Modifier.height(16.dp))
         }

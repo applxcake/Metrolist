@@ -14,33 +14,23 @@ import com.metrolist.shared.ui.components.sliders.WavySlider
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.EaseInBack
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,49 +56,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PictureInPicture
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -131,18 +99,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -152,13 +114,6 @@ import com.metrolist.desktop.constants.BottomPlayerHeight
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.desktop.state.AppState
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.VolumeDown
-import androidx.compose.material.icons.filled.VolumeMute
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import com.metrolist.desktop.ui.theme.toHsv
-import com.metrolist.shared.api.innertube.models.response.PlayerResponse
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -166,7 +121,6 @@ import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
@@ -174,12 +128,8 @@ import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
-import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
-import com.metrolist.shared.utils.formatDuration
-
-
 
 
 @Composable
@@ -371,60 +321,6 @@ fun LyricsDrawer(
 }
 
 @Composable
-fun LyricsDrawerToggle(
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-) {
-    val isOpen = UiState.showLyricsDrawer && PlayerState.currentTrack != null
-
-    IconButton(
-        onClick = {
-            if (UiState.showLyricsDrawer) {
-                UiState.showLyricsDrawer = false
-            } else {
-                UiState.showPersistentPlayerDrawer = false
-                UiState.showLyricsDrawer = true
-            }
-        },
-        modifier = modifier.size(28.dp),
-    ) {
-        Icon(
-            Icons.Outlined.Lyrics,
-            contentDescription = if (isOpen) "Close lyrics drawer" else "Open lyrics drawer",
-            tint = if (isOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
-fun PersistentPlayerToggle(
-    colorScheme: ColorScheme,
-    modifier: Modifier = Modifier,
-) {
-    val isOpen = UiState.showPersistentPlayerDrawer && PlayerState.currentTrack != null
-
-    IconButton(
-        onClick = {
-            if (UiState.showPersistentPlayerDrawer) {
-                UiState.showPersistentPlayerDrawer = false
-            } else {
-                UiState.showLyricsDrawer = false
-                UiState.showPersistentPlayerDrawer = true
-            }
-        },
-        modifier = modifier.size(28.dp),
-    ) {
-        Icon(
-            Icons.AutoMirrored.Outlined.QueueMusic,
-            contentDescription = if (isOpen) "Close queue" else "Open queue",
-            tint = if (isOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
-
-@Composable
 private fun QueueContent(colorScheme: ColorScheme) {
     val queueItems by PlayerState.queue.items.collectAsState()
     val currentIndex by PlayerState.queue.currentIndex.collectAsState()
@@ -526,7 +422,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
             }
 
             else -> {
-                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { index, song ->
+                itemsIndexed(PlayerState.relatedSongs, key = { _, song -> "rec_${song.id}" }) { _, song ->
                     QueueListItem(
                         song = song,
                         colorScheme = colorScheme,
@@ -741,13 +637,6 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
-}
-
-private fun formatSleepTime(ms: Long): String {
-    val totalSeconds = ms / 1000
-    val m = totalSeconds / 60
-    val s = totalSeconds % 60
-    return if (m > 0) "${m}m ${s}s" else "${s}s"
 }
 
 
@@ -1051,12 +940,10 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                     PlayerSlider(
                         value = displayProgress,
                         onValueChange = {
-                            isDragging = true
                             dragValue = it
                         },
                         onValueChangeFinished = {
                             PlayerState.seekTo(dragValue)
-                            isDragging = false
                         },
                         style = Settings.shared.sliderStyle,
                         isPlaying = PlayerState.isPlaying,
@@ -1224,35 +1111,32 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     if (showPlayerMenu) {
         PlayerMenuPanel(
             colorScheme = colorScheme,
-            onDismiss = { showPlayerMenu = false },
+            onDismiss = { },
             onShowAddToPlaylistDialog = {
                 PlayerState.currentTrack?.let { song ->
                     PlayerState.showAddToPlaylistSong = song
                     PlayerState.fetchUserPlaylists()
                 }
-                showPlayerMenu = false
             },
             onShowDetailsDialog = {
                 showDetailsDialog = true
-                showPlayerMenu = false
             },
             onShowSleepTimerDialog = {
                 showSleepDialog = true
-                showPlayerMenu = false
             },
         )
     }
 
     // Sleep Timer Dialog
     if (showSleepDialog) {
-        SleepTimerDialog(onDismiss = { showSleepDialog = false })
+        SleepTimerDialog(onDismiss = { })
     }
 
     // Media Details Dialog
     if (showDetailsDialog) {
         MediaDetailsDialog(
             song = PlayerState.currentTrack,
-            onDismiss = { showDetailsDialog = false },
+            onDismiss = { },
         )
     }
 }
@@ -1262,7 +1146,6 @@ private fun MediaDetailsDialog(
     song: SongItem?,
     onDismiss: () -> Unit,
 ) {
-    var playerResponse by remember { mutableStateOf<PlayerResponse?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(song?.id) {

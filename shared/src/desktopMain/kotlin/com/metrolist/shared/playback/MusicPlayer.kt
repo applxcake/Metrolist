@@ -34,6 +34,8 @@ actual class MusicPlayer actual constructor() {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
+    actual val mpvLoadError: StateFlow<String?> = mpvPlayer.mpvLoadError
+
     var currentPlaybackResource: PlaybackResource? = null
         private set
 
@@ -50,7 +52,7 @@ actual class MusicPlayer actual constructor() {
                     _duration.value = (dur * 1000.0).toLong()
                 }
 
-                delay(50) // Poll faster for smoother UI progress
+                delay(50)
             }
         }
 
@@ -67,6 +69,8 @@ actual class MusicPlayer actual constructor() {
     ) {
         println("[MusicPlayer] play() called for song: ${song.title}, url: $url")
         _currentSong.value = song
+        _duration.value = (song.duration ?: 0L) * 1000L
+        _currentPosition.value = 0L
         currentPlaybackResource = null
         mpvPlayer.play(url)
     }
@@ -77,6 +81,8 @@ actual class MusicPlayer actual constructor() {
     ) {
         println("[MusicPlayer] play() called for song: ${song.title}, resource: ${resource.url}")
         _currentSong.value = song
+        _duration.value = (song.duration ?: 0L) * 1000L
+        _currentPosition.value = 0L
         currentPlaybackResource = resource
         mpvPlayer.play(resource)
     }
@@ -109,10 +115,6 @@ actual class MusicPlayer actual constructor() {
         startPlaying: Boolean,
     ) {
         println("[MusicPlayer] setQueue called with ${songs.size} songs (handled by AppState.queue)")
-        if (startPlaying && songs.isNotEmpty()) {
-            // This would typically start playing the first song, but we handle this elsewhere
-            println("[MusicPlayer] setQueue with startPlaying=true, but playback handled by AppState")
-        }
     }
 
     actual fun release() {

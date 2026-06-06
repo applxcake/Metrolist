@@ -47,3 +47,10 @@ enum class LibraryViewType {
     LIST,
     GRID,
 }
+
+enum class FontOption {
+    SYSTEM,
+    INTER,
+    GOOGLE_SANS,
+    MAPLE_MONO,
+}
