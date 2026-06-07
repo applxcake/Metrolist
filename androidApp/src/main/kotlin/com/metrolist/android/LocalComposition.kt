@@ -8,7 +8,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.component.BottomSheetPageState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.listentogether.AndroidListenTogetherManager
 
 /**
  * CompositionLocal for PlayerConnection

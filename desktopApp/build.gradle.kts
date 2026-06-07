@@ -93,13 +93,13 @@ kotlin {
                 implementation(libs.koin.compose)
 
                 implementation(libs.protobuf.java)
-                
+
                 // System theme detection
                 implementation("org.openani.jsystemthemedetector:jSystemThemeDetector:3.9")
-                
+
                 // Better Linux system tray support with ComposeNativeTray
                 implementation("io.github.kdroidfilter:composenativetray:1.3.0")
-                
+
                 // Add proto bytecode for compilation
                 implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
             }
@@ -118,7 +118,7 @@ kotlin {
 }
 
 val protocConfiguration = configurations.detachedConfiguration(
-    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" + 
+    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
         org.gradle.internal.os.OperatingSystem.current().let { os ->
             val arch = System.getProperty("os.arch").lowercase()
             when {

@@ -62,8 +62,55 @@ android {
     }
 }
 
+// Protobuf compilation: generate Java classes from listentogether.proto
+val protocConfiguration = configurations.detachedConfiguration(
+    dependencies.create("com.google.protobuf:protoc:${libs.versions.protobufJava.get()}:" +
+        org.gradle.internal.os.OperatingSystem.current().let { os ->
+            val arch = System.getProperty("os.arch").lowercase()
+            when {
+                os.isWindows -> "windows-x86_64"
+                os.isMacOsX -> "osx-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+                else -> "linux-" + if (arch.contains("aarch64") || arch.contains("arm64")) "aarch_64" else "x86_64"
+            }
+        } + "@exe")
+)
+
+val generateProto by tasks.registering(Exec::class) {
+    val protoSourceDir = rootProject.file("metroproto")
+    val outputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
+
+    inputs.file(protoSourceDir.resolve("listentogether.proto"))
+    outputs.dir(outputDir)
+
+    val protocPath = protocConfiguration.singleFile.absolutePath
+    File(protocPath).setExecutable(true)
+
+    commandLine(
+        protocPath,
+        "--java_out=$outputDir",
+        "--proto_path=$protoSourceDir",
+        "$protoSourceDir/listentogether.proto",
+    )
+
+    doFirst {
+        outputDir.mkdirs()
+    }
+}
+
+// Wire proto generation into the Android build
+val protoOutputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
+android.sourceSets.getByName("main") {
+    java.srcDir(protoOutputDir)
+}
+// Ensure proto generation runs before any compilation task
+// that may use the generated Java proto source files
+tasks.named("preBuild") {
+    dependsOn(generateProto)
+}
+
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.protobuf.java)
 
     // Core Android / Compose
     implementation(libs.activity)
@@ -105,6 +152,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.websockets)
     implementation(libs.splashscreen)
 

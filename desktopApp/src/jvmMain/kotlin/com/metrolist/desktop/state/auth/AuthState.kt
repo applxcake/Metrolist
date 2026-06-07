@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.desktop.state
+
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 
@@ -21,6 +22,8 @@ import kotlinx.coroutines.launch
 
 object AuthState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
+
+
 
     var callbacks: AuthCallbacks? = null
 

@@ -41,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -79,6 +80,8 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
     val serverUrl by manager.serverUrl.collectAsState()
     val blockedUsers by manager.blockedUsernames.collectAsState()
     val savedUsername by manager.username.collectAsState()
+    val pairedRoomCode by manager.pairedRoomCode.collectAsState()
+    val autoJoinPairedRoom by manager.autoJoinPairedRoom.collectAsState()
 
     var showLogsDialog by remember { mutableStateOf(false) }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
@@ -159,7 +162,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
             SettingsGroup(
                 title = "Guest Options",
                 colorScheme = colorScheme,
-                searchKeywords = listOf("guest", "sync", "volume"),
+                searchKeywords = listOf("guest", "sync", "volume", "pair", "paired", "devices"),
             ) {
                 SettingsToggle(
                     title = "Sync Volume with Host",
@@ -168,6 +171,44 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                     onCheckedChange = { manager.setSyncVolume(it) },
                     colorScheme = colorScheme,
                 )
+
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Paired devices",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        "Save a shared room code so your devices can quickly join the same Listen Together session.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = pairedRoomCode,
+                        onValueChange = { manager.setPairedRoomCode(it) },
+                        label = { Text("Shared Room Code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-join paired room")
+                            Text(
+                                "When active, this device joins the saved room code on startup if possible.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = autoJoinPairedRoom,
+                            onCheckedChange = { manager.setAutoJoinPairedRoom(it) },
+                        )
+                    }
+                }
             }
         }
 

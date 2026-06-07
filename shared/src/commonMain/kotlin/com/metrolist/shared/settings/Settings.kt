@@ -34,7 +34,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var selectedThemeColor by preference(0L)
     var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
     var pureBlack by preference(false)
-    
+
     var appFont by preference(FontOption.SYSTEM)
     var useGoogleSans by preference(false)
     var animatedGradient by preference(true)
@@ -83,7 +83,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var showLyrics by preference(true)
     var lyricsAnimationStyle by preference("APPLE")
     var lyricsGlowEffect by preference(false)
-    var lyricsTextSize by preference(24f)
+    var lyricsTextSize by preference(36f)
     var lyricsLineSpacing by preference(1.3f)
     var lyricsClickToSeek by preference(true)
     /** LEFT, CENTER, or RIGHT */
@@ -153,6 +153,9 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var lastFmPhotoCycleInterval by preference(6f)
     var systemInDarkTheme by preference(false)
     var enableGoogleCast by preference(false)
+    var listenTogetherDesktopSession by preference("")
+    var listenTogetherPairedRoomCode by preference("")
+    var listenTogetherAutoJoinPairedRoom by preference(false)
 
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)

@@ -13,21 +13,21 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Koin DI - uses reflection for bean definition lookup
--keep class org.koin.core.** { *; }
--keep class org.koin.android.** { *; }
+# Koin DI / Compose integration
+-keep class org.koin.core.annotation.** { *; }
+-keep class org.koin.mp.KoinPlatformTools { *; }
+-keep class org.koin.core.context.** { *; }
+-keep class org.koin.android.ext.koin.** { *; }
+-keep class org.koin.compose.** { *; }
 -keep class org.koin.androidx.compose.** { *; }
 -keepclassmembers class * {
     @org.koin.core.annotation.Single <init>(...);
     @org.koin.core.annotation.Factory <init>(...);
 }
 
-# Keep app classes registered with Koin DI
+# Keep app entry points and service/session surfaces that may be referenced indirectly
 -keep class com.metrolist.android.viewmodels.** { *; }
--keep class com.metrolist.shared.repository.** { *; }
--keep class com.metrolist.shared.state.** { *; }
--keep class com.metrolist.shared.youtube.** { *; }
--keep class com.metrolist.android.playback.** { *; }
+-keep class com.metrolist.android.playback.MusicService { *; }
 -keep class com.metrolist.android.utils.CrashHandler { *; }
 
 # Keep classes used with enumEntries() reflection
@@ -39,3 +39,12 @@
 # Ktor client - keep engine selection and platform-specific classes
 -keep class io.ktor.client.engine.** { *; }
 -dontwarn io.ktor.client.plugins.websocket.**
+
+# Kotlin serialization payloads used by ListenTogether and API models
+-keepclassmembers class kotlinx.serialization.** { *; }
+-keep @kotlinx.serialization.Serializable class * { *; }
+
+# Protobuf classes for ListenTogether
+-keep class com.metrolist.music.listentogether.proto.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**

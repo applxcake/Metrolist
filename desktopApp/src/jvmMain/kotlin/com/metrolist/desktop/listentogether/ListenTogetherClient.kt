@@ -6,6 +6,7 @@
 package com.metrolist.desktop.listentogether
 
 import com.metrolist.shared.listentogether.network.*
+import com.metrolist.shared.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -188,6 +189,7 @@ sealed class ListenTogetherEvent {
 
 class ListenTogetherClient {
     companion object {
+        private const val SECRET_SEPARATOR = "\n---\n"
         private const val TAG = "ListenTogether"
         private val DEFAULT_SERVER_URL = ListenTogetherServers.defaultServerUrl
         private const val MAX_RECONNECT_ATTEMPTS = 15
@@ -253,6 +255,10 @@ class ListenTogetherClient {
     private var pendingAction: PendingAction? = null
 
     private var serverUrl: String = DEFAULT_SERVER_URL
+
+    init {
+        restorePersistedSession()
+    }
 
     private val client =
         HttpClient(CIO) {
@@ -384,6 +390,40 @@ class ListenTogetherClient {
         }
     }
 
+    private fun persistSession() {
+        val token = sessionToken
+        val roomCode = storedRoomCode
+        val username = storedUsername
+        if (token.isNullOrBlank() || roomCode.isNullOrBlank() || username.isNullOrBlank()) {
+            clearPersistedSession()
+            return
+        }
+        val raw = listOf(token, roomCode, username, wasHost.toString(), sessionStartTime.toString(), serverUrl).joinToString(SECRET_SEPARATOR)
+        Settings.shared.listenTogetherDesktopSession = raw
+    }
+
+    private fun clearPersistedSession() {
+        Settings.shared.listenTogetherDesktopSession = ""
+    }
+
+    private fun restorePersistedSession() {
+        val raw = Settings.shared.listenTogetherDesktopSession
+        if (raw.isBlank()) return
+        val parts = raw.split(SECRET_SEPARATOR)
+        if (parts.size < 3) return
+        sessionToken = parts.getOrNull(0)
+        storedRoomCode = parts.getOrNull(1)
+        storedUsername = parts.getOrNull(2)
+        wasHost = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false
+        sessionStartTime = parts.getOrNull(4)?.toLongOrNull() ?: 0L
+        serverUrl = parts.getOrNull(5).takeUnless { it.isNullOrBlank() } ?: serverUrl
+    }
+
+    fun tryResumeSession() {
+        if (_connectionState.value == ConnectionState.CONNECTED || sessionToken.isNullOrBlank()) return
+        connect()
+    }
+
     fun disconnect() {
         log(LogLevel.INFO, "Disconnecting from server")
         pingJob?.cancel()
@@ -398,6 +438,7 @@ class ListenTogetherClient {
         sessionToken = null
         storedRoomCode = null
         storedUsername = null
+        clearPersistedSession()
         pendingAction = null
         _roomState.value = null
         _role.value = RoomRole.NONE
@@ -511,6 +552,7 @@ class ListenTogetherClient {
                     storedRoomCode = payload.roomCode
                     wasHost = true
                     sessionStartTime = System.currentTimeMillis()
+                    persistSession()
 
                     _roomState.value =
                         RoomState(
@@ -556,6 +598,7 @@ class ListenTogetherClient {
                     storedRoomCode = payload.roomCode
                     wasHost = false
                     sessionStartTime = System.currentTimeMillis()
+                    persistSession()
 
                     _roomState.value = payload.state
 
@@ -631,6 +674,7 @@ class ListenTogetherClient {
                     val payload = codec.decodePayload(msgType, payloadBytes) as? KickedPayload ?: return
                     log(LogLevel.WARNING, "Kicked from room", payload.reason)
                     sessionToken = null
+                    clearPersistedSession()
                     _roomState.value = null
                     _role.value = RoomRole.NONE
                     scope.launch { _events.emit(ListenTogetherEvent.Kicked(payload.reason)) }
@@ -738,6 +782,7 @@ class ListenTogetherClient {
                     _userId.value = payload.userId
                     _role.value = if (payload.isHost) RoomRole.HOST else RoomRole.GUEST
                     _roomState.value = payload.state
+                    persistSession()
                     log(LogLevel.INFO, "Reconnected to room", "Code: ${payload.roomCode}, isHost: ${payload.isHost}")
                     scope.launch {
                         _events.emit(

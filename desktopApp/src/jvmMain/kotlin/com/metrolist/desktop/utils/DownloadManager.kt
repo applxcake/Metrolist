@@ -31,7 +31,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
-import java.util.prefs.Preferences
 import com.metrolist.shared.utils.XdgUtils
 
 enum class DownloadState {
@@ -95,6 +94,12 @@ object DownloadManager {
          val dir = File(XdgUtils.getXdgDataHome(), "metrolist/downloads")
          if (!dir.exists()) dir.mkdirs()
          dir
+     }
+
+     private val downloadMetadataFile: File by lazy {
+         val dir = File(XdgUtils.getXdgStateHome(), "metrolist")
+         if (!dir.exists()) dir.mkdirs()
+         File(dir, "downloads.json")
      }
 
     private suspend fun downloadFile(
@@ -226,10 +231,9 @@ object DownloadManager {
     }
 
     fun getDownloadedFiles(): List<DownloadedFile> {
-        val metadataJson =
-            Preferences
-                .userNodeForPackage(DownloadManager::class.java)
-                .get("DOWNLOADED_FILES_V1", "")
+        if (!downloadMetadataFile.exists()) return emptyList()
+
+        val metadataJson = downloadMetadataFile.readText()
         if (metadataJson.isBlank()) return emptyList()
 
         return try {
@@ -241,7 +245,7 @@ object DownloadManager {
 
     private fun saveDownloadedFiles(files: List<DownloadedFile>) {
         val metadataJson = Json.encodeToString(files)
-        Preferences.userNodeForPackage(DownloadManager::class.java).put("DOWNLOADED_FILES_V1", metadataJson)
+        downloadMetadataFile.writeText(metadataJson)
     }
 
     private fun loadDownloadedFiles() {
@@ -359,9 +363,6 @@ object DownloadManager {
         activeJobs.clear()
         scope.cancel()
         client.close()
-        try {
-            Preferences.userNodeForPackage(DownloadManager::class.java).flush()
-        } catch (_: Exception) { }
     }
 
     fun clearAllDownloads() {

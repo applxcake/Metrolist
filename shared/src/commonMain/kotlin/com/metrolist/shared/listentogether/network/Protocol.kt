@@ -324,6 +324,12 @@ data class UserDisconnectedPayload(
 )
 
 /**
+ * Empty payload for messages with no data
+ */
+@Serializable
+class EmptyPayload
+
+/**
  * Generic message envelope for WebSocket messages
  */
 @Serializable

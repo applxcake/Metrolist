@@ -46,6 +46,7 @@ import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.dismissedAnchor
@@ -145,6 +146,11 @@ fun MetrolistApp() {
         val navigator = remember { Navigator(navigationState) }
 
         val playerConnection = playbackViewModel.playerConnection
+        val listenTogetherManager = remember { com.metrolist.android.listentogether.AndroidListenTogetherManager }
+
+        LaunchedEffect(playerConnection) {
+            listenTogetherManager.initialize(context, playerConnection)
+        }
 
         val isLoggedIn = authManager.isLoggedIn
 
@@ -182,6 +188,7 @@ fun MetrolistApp() {
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
+            LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {

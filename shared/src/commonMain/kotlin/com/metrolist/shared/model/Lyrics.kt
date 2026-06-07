@@ -2,7 +2,7 @@ package com.metrolist.shared.model
 
 import kotlinx.serialization.Serializable
 
-//  Word-level timing 
+//  Word-level timing
 
 @Serializable
 data class WordTimestamp(
@@ -28,6 +28,8 @@ data class LyricsEntry(
     val words: List<WordTimestamp>? = null,
     val agent: String? = null,
     val endTime: Long? = null,
+    /** Whether this line is a background/harmony vocal that should be rendered smaller. */
+    val isBackground: Boolean = false,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
@@ -36,7 +38,7 @@ data class LyricsEntry(
     }
 }
 
-//  MLX document models 
+//  MLX document models
 
 /** The vocal role of an agent in a lyrics document. */
 enum class AgentType {
@@ -85,7 +87,7 @@ data class MlxDocument(
     val lines: List<LyricsEntry>,
 )
 
-//  Legacy provider wrappers (kept for compatibility) 
+//  Legacy provider wrappers (kept for compatibility)
 
 data class LyricsWithProvider(
     val lyrics: String,

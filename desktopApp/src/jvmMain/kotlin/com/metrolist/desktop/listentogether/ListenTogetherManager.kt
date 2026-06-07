@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.prefs.Preferences
+import com.metrolist.shared.utils.XdgUtils
+import java.io.File
+import java.util.Properties
 
 /**
  * Data class representing a join request
@@ -64,6 +66,8 @@ class ListenTogetherManager(
         private const val KEY_SYNC_VOLUME = "sync_volume"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_BLOCKED_USERS = "blocked_users"
+        private const val KEY_PAIRED_ROOM_CODE = "paired_room_code"
+        private const val KEY_AUTO_JOIN_PAIRED_ROOM = "auto_join_paired_room"
 
         // Latency tracking constants
         private const val LATENCY_WINDOW_SIZE = 10
@@ -72,7 +76,13 @@ class ListenTogetherManager(
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private val prefs = Preferences.userNodeForPackage(ListenTogetherManager::class.java).node(PREFS_LISTEN_TOGETHER)
+    private val prefsFile: File = File(XdgUtils.getXdgConfigHome(), "metrolist/listen_together.properties").apply {
+        parentFile?.mkdirs()
+        if (!exists()) createNewFile()
+    }
+    private val prefs = Properties().apply {
+        prefsFile.inputStream().use { load(it) }
+    }
 
     private var eventCollectorJob: Job? = null
     private var heartbeatJob: Job? = null
@@ -122,11 +132,13 @@ class ListenTogetherManager(
     val hasPersistedSession: Boolean get() = client.hasPersistedSession
 
     // Settings
-    val username = MutableStateFlow(prefs.get(KEY_USERNAME, ""))
-    val autoApproveJoins = MutableStateFlow(prefs.getBoolean(KEY_AUTO_APPROVE_JOINS, false))
-    val autoApproveSuggestions = MutableStateFlow(prefs.getBoolean(KEY_AUTO_APPROVE_SUGGESTIONS, false))
-    val syncHostVolumeEnabled = MutableStateFlow(prefs.getBoolean(KEY_SYNC_VOLUME, true))
-    val serverUrl = MutableStateFlow(prefs.get(KEY_SERVER_URL, ListenTogetherServers.defaultServerUrl))
+    val username = MutableStateFlow(prefs.getProperty(KEY_USERNAME, ""))
+    val autoApproveJoins = MutableStateFlow(prefs.getProperty(KEY_AUTO_APPROVE_JOINS, false.toString()).toBoolean())
+    val autoApproveSuggestions = MutableStateFlow(prefs.getProperty(KEY_AUTO_APPROVE_SUGGESTIONS, false.toString()).toBoolean())
+    val syncHostVolumeEnabled = MutableStateFlow(prefs.getProperty(KEY_SYNC_VOLUME, true.toString()).toBoolean())
+    val serverUrl = MutableStateFlow(prefs.getProperty(KEY_SERVER_URL, ListenTogetherServers.defaultServerUrl))
+    val pairedRoomCode = MutableStateFlow(prefs.getProperty(KEY_PAIRED_ROOM_CODE, ""))
+    val autoJoinPairedRoom = MutableStateFlow(prefs.getProperty(KEY_AUTO_JOIN_PAIRED_ROOM, false.toString()).toBoolean())
 
     init {
         // Transform client flows to manager types
@@ -157,7 +169,7 @@ class ListenTogetherManager(
     }
 
     private fun loadBlockedUsers() {
-        val blocked = prefs.get(KEY_BLOCKED_USERS, "")
+        val blocked = prefs.getProperty(KEY_BLOCKED_USERS, "")
         if (blocked.isNotEmpty()) {
             blocked.split(",").forEach { username ->
                 if (username.isNotBlank()) {
@@ -169,8 +181,8 @@ class ListenTogetherManager(
 
     private fun saveBlockedUsers() {
         val blocked = blockedUsernames.value.joinToString(",")
-        prefs.put(KEY_BLOCKED_USERS, blocked)
-        prefs.flush()
+        prefs.setProperty(KEY_BLOCKED_USERS, blocked)
+        flushPrefs()
     }
 
     /**
@@ -195,38 +207,65 @@ class ListenTogetherManager(
         // Auto-approve settings listeners
         scope.launch {
             username.collectLatest { name ->
-                prefs.put(KEY_USERNAME, name)
-                prefs.flush()
+                prefs.setProperty(KEY_USERNAME, name)
+                flushPrefs()
             }
         }
 
         scope.launch {
             autoApproveJoins.collectLatest { enabled ->
-                prefs.putBoolean(KEY_AUTO_APPROVE_JOINS, enabled)
-                prefs.flush()
+                prefs.setProperty(KEY_AUTO_APPROVE_JOINS, enabled.toString())
+                flushPrefs()
             }
         }
 
         scope.launch {
             autoApproveSuggestions.collectLatest { enabled ->
-                prefs.putBoolean(KEY_AUTO_APPROVE_SUGGESTIONS, enabled)
-                prefs.flush()
+                prefs.setProperty(KEY_AUTO_APPROVE_SUGGESTIONS, enabled.toString())
+                flushPrefs()
             }
         }
 
         scope.launch {
             syncHostVolumeEnabled.collectLatest { enabled ->
-                prefs.putBoolean(KEY_SYNC_VOLUME, enabled)
-                prefs.flush()
+                prefs.setProperty(KEY_SYNC_VOLUME, enabled.toString())
+                flushPrefs()
             }
         }
 
         scope.launch {
             serverUrl.collectLatest { url ->
-                prefs.put(KEY_SERVER_URL, url)
-                prefs.flush()
+                prefs.setProperty(KEY_SERVER_URL, url)
+                flushPrefs()
             }
         }
+
+        scope.launch {
+            pairedRoomCode.collectLatest { roomCode ->
+                prefs.setProperty(KEY_PAIRED_ROOM_CODE, roomCode.uppercase())
+                flushPrefs()
+            }
+        }
+
+        scope.launch {
+            autoJoinPairedRoom.collectLatest { enabled ->
+                prefs.setProperty(KEY_AUTO_JOIN_PAIRED_ROOM, enabled.toString())
+                flushPrefs()
+            }
+        }
+
+        scope.launch {
+            if (autoJoinPairedRoom.value && pairedRoomCode.value.isNotBlank() && username.value.isNotBlank() && !isInRoom.value) {
+                delay(500)
+                joinRoom(pairedRoomCode.value)
+            } else if (hasPersistedSession) {
+                client.tryResumeSession()
+            }
+        }
+    }
+
+    private fun flushPrefs() {
+        prefsFile.outputStream().use { prefs.store(it, "Metrolist Listen Together settings") }
     }
 
     /**
@@ -1103,7 +1142,17 @@ class ListenTogetherManager(
         username.value = name
     }
 
+    fun setPairedRoomCode(roomCode: String) {
+        pairedRoomCode.value = roomCode.filter { it.isLetterOrDigit() }.take(8).uppercase()
+    }
+
+    fun setAutoJoinPairedRoom(enabled: Boolean) {
+        autoJoinPairedRoom.value = enabled
+    }
+
     fun copyRoomCode(roomCode: String) {
+        if (roomCode.isBlank()) return
+        AppState.copyToClipboard(roomCode)
         println("[$TAG] Room code copied: $roomCode")
     }
 

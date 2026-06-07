@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.util.prefs.Preferences
+import com.metrolist.shared.utils.XdgUtils
 
 @Serializable
 data class CachedSongEntry(
@@ -83,7 +83,13 @@ object SongCacheManager {
     private val _cacheStatusMessage = MutableStateFlow("")
     val cacheStatusMessage: StateFlow<String> = _cacheStatusMessage.asStateFlow()
 
-    private val prefs = Preferences.userNodeForPackage(SongCacheManager::class.java)
+    private val settingsDir: File by lazy {
+        val dir = File(XdgUtils.getXdgConfigHome(), "metrolist")
+        if (!dir.exists()) dir.mkdirs()
+        dir
+    }
+
+    private val cacheSettingsFile: File by lazy { File(settingsDir, "cache.properties") }
 
      val cacheDir: File by lazy {
          val dir = File(XdgUtils.getXdgCacheHome(), "metrolist/cache")
@@ -94,17 +100,22 @@ object SongCacheManager {
     private val json = Json { ignoreUnknownKeys = true }
 
     private const val DEFAULT_MAX_CACHE_SIZE_MB = 1024L
-    private const val PREF_CACHE_INDEX = "SONG_CACHE_INDEX_V1"
     private const val CACHE_INDEX_FILE_NAME = "cache_index_v1.json"
 
     init {
         loadCacheIndex()
     }
 
-    fun getMaxCacheSizeMB(): Long = prefs.getLong("MAX_SONG_CACHE_SIZE_MB", DEFAULT_MAX_CACHE_SIZE_MB)
+    fun getMaxCacheSizeMB(): Long =
+        cacheSettingsFile
+            .takeIf { it.exists() }
+            ?.readText()
+            ?.trim()
+            ?.toLongOrNull()
+            ?: DEFAULT_MAX_CACHE_SIZE_MB
 
     fun setMaxCacheSizeMB(sizeMB: Long) {
-        prefs.putLong("MAX_SONG_CACHE_SIZE_MB", sizeMB)
+        cacheSettingsFile.writeText(sizeMB.toString())
     }
 
     fun isSongCached(songId: String): Boolean {
@@ -322,37 +333,14 @@ object SongCacheManager {
             }
         }
 
-        // Fallback/migration from Preferences (older versions)
-        val prefJson = prefs.get(PREF_CACHE_INDEX, "")
-        if (prefJson.isBlank()) return emptyList()
-        return try {
-            val entries = json.decodeFromString<List<CachedSongEntry>>(prefJson)
-            try {
-                // attempt to migrate into file storage
-                val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
-                tmp.writeText(json.encodeToString(entries))
-                tmp.renameTo(indexFile)
-                try { prefs.remove(PREF_CACHE_INDEX) } catch (_: Exception) {}
-            } catch (_: Exception) {}
-            entries
-        } catch (_: Exception) {
-            emptyList()
-        }
+        return emptyList()
     }
 
     private fun saveCacheIndex(entries: List<CachedSongEntry>) {
-        try {
-            val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
-            val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
-            tmp.writeText(json.encodeToString(entries))
-            tmp.renameTo(indexFile)
-        } catch (e: Exception) {
-            // as a last resort, try saving to Preferences (may fail for large payloads)
-            try {
-                prefs.put(PREF_CACHE_INDEX, json.encodeToString(entries))
-            } catch (_: Exception) {
-            }
-        }
+        val indexFile = File(cacheDir, CACHE_INDEX_FILE_NAME)
+        val tmp = File(cacheDir, "$CACHE_INDEX_FILE_NAME.tmp")
+        tmp.writeText(json.encodeToString(entries))
+        tmp.renameTo(indexFile)
     }
 
     private fun getCacheEntry(songId: String): CachedSongEntry? = getCacheIndex().find { it.songId == songId }
@@ -377,7 +365,6 @@ object SongCacheManager {
     fun release() {
         client.close()
         scope.cancel()
-        prefs.flush()
     }
 
     fun formatFileSize(bytes: Long): String =

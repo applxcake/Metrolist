@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledIconButton
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.metrolist.shared.utils.formatDuration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.listentogether.ConnectionState
 import com.metrolist.desktop.listentogether.JoinRequest
@@ -233,6 +235,8 @@ private fun ListenTogetherWelcomeScreen(
     connectionState: ConnectionState,
 ) {
     val savedUsername by manager.username.collectAsState()
+    val pairedRoomCode by manager.pairedRoomCode.collectAsState()
+    val autoJoinPairedRoom by manager.autoJoinPairedRoom.collectAsState()
     var username by remember { mutableStateOf(savedUsername) }
     var roomCode by remember { mutableStateOf("") }
 
@@ -341,6 +345,58 @@ private fun ListenTogetherWelcomeScreen(
                         ),
                     )
 
+                    if (pairedRoomCode.isNotBlank()) {
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    "Paired devices",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    "Saved room: $pairedRoomCode",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    if (autoJoinPairedRoom) "Auto-join is enabled for this device." else "Auto-join is disabled for this device.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            roomCode = pairedRoomCode
+                                            if (usernameValid && pairedRoomCode.length == 8) manager.joinRoom(pairedRoomCode)
+                                        },
+                                        enabled = usernameValid && pairedRoomCode.length == 8 && connectionState != ConnectionState.CONNECTING,
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Join paired room")
+                                    }
+                                    OutlinedButton(
+                                        onClick = { AppState.copyToClipboard(pairedRoomCode) },
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Copy")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -418,6 +474,8 @@ private fun RoomSection(
     isHost: Boolean,
     onShowLeaveDialog: () -> Unit,
 ) {
+    val pairedRoomCode by manager.pairedRoomCode.collectAsState()
+    val autoJoinPairedRoom by manager.autoJoinPairedRoom.collectAsState()
     val playerPosition by PlayerState.player.currentPosition.collectAsState(0L)
     var showSuggestDialog by remember { mutableStateOf(false) }
 
@@ -434,6 +492,60 @@ private fun RoomSection(
             onLeaveRoom = onShowLeaveDialog,
             onReconnect = { manager.forceReconnect() },
         )
+
+        roomState?.roomCode?.let { roomCode ->
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "Paired devices",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (pairedRoomCode == roomCode) {
+                            if (autoJoinPairedRoom) "This room is saved for paired-device auto-join." else "This room is saved, but auto-join is currently off."
+                        } else {
+                            "Save this room if you want your other devices to reconnect to the same shared playback session."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AssistChip(
+                            onClick = {
+                                manager.setPairedRoomCode(roomCode)
+                                manager.setAutoJoinPairedRoom(true)
+                            },
+                            label = { Text(if (pairedRoomCode == roomCode) "Saved as paired room" else "Pair this room") },
+                            leadingIcon = {
+                                Icon(
+                                    if (pairedRoomCode == roomCode) Icons.Default.Check else Icons.Default.Link,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                        )
+                        OutlinedButton(
+                            onClick = { manager.copyRoomCode(roomCode) },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy code")
+                        }
+                    }
+                }
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxSize().weight(1f),
@@ -1242,4 +1354,3 @@ private fun QueueItemRow(track: TrackInfo) {
         }
     }
 }
-

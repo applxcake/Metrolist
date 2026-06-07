@@ -137,27 +137,33 @@ object MlxParser {
             val bgContent   = bgMatch?.groupValues?.get(1)
             val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
 
-            val bgWords: List<WordTimestamp>? = if (!bgContent.isNullOrBlank()) {
-                val (_, parsed) = parseContent(bgContent, startMs, endMs)
-                parsed?.map { it.copy(isBackground = true) }
-            } else null
-
-            val allWords: List<WordTimestamp>? = when {
-                mainWords != null && bgWords != null -> mainWords + bgWords
-                mainWords != null                    -> mainWords
-                bgWords   != null                    -> bgWords
-                else                                 -> null
-            }
-
+            // Add main line
             result.add(
                 LyricsEntry(
                     time    = startMs,
                     text    = mainText,
-                    words   = allWords,
+                    words   = mainWords,
                     agent   = agentId,
                     endTime = endMs,
                 )
             )
+
+            // Add background line as a separate entry if present
+            if (!bgContent.isNullOrBlank()) {
+                val (bgText, bgWords) = parseContent(bgContent, startMs, endMs)
+                if (bgText.isNotBlank() || bgWords != null) {
+                    result.add(
+                        LyricsEntry(
+                            time         = startMs,
+                            text         = bgText,
+                            words        = bgWords?.map { it.copy(isBackground = true) },
+                            agent        = agentId,
+                            endTime      = endMs,
+                            isBackground = true,
+                        )
+                    )
+                }
+            }
         }
 
         return result.sortedBy { it.time }
@@ -167,7 +173,7 @@ object MlxParser {
      * Parse the text/word content of a lyric line.
      *
      * Returns a pair of (plainText, wordTimestamps?).
-     * Syllable text is stored exactly as-is between `<ts>` markers, there is no trimming or splitting 
+     * Syllable text is stored exactly as-is between `<ts>` markers, there is no trimming or splitting
      * so syllable-level sync is preserved. Only the trailing space is stripped from
      * [WordTimestamp.text] and encoded in [WordTimestamp.hasTrailingSpace].
      */
