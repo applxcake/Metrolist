@@ -48,6 +48,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -154,6 +155,7 @@ internal fun InlineLyricsLine(
         lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
         letterSpacing = (-0.5).sp,
         textAlign     = alignment,
+        fontFamily    = MaterialTheme.typography.bodyLarge.fontFamily,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
             trim      = LineHeightStyle.Trim.Both,
