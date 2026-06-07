@@ -113,6 +113,7 @@ internal fun InlineLyricsLine(
     val expressiveAccent = textColor
 
     val mainStyle = TextStyle(
+        fontFamily    = MaterialTheme.typography.bodyLarge.fontFamily,
         fontSize      = lyricsTextSize.sp,
         fontWeight    = FontWeight.Bold,
         lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
