@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.restartApp
 import com.metrolist.shared.api.innertube.models.AccountInfo
 import com.metrolist.shared.api.innertube.utils.parseCookieString
@@ -135,6 +136,8 @@ fun buildTokenText(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TokenLoginScreen(onNavigateBack: () -> Unit) {
+    BlockScreenshots()
+
     val authManager = remember { AuthManager() }
     val coroutineScope = rememberCoroutineScope()
 

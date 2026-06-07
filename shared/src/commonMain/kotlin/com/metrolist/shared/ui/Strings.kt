@@ -7,7 +7,7 @@ object Strings {
     const val token_login_error_missing_auth_cookie = "Cookie is missing SAPISID/APISID auth fields. Make sure you copied the full cookie."
     const val token_login_error_failed = "Login failed: %s"
     const val token_login_sensitive_warning_title = "Sensitive data"
-    const val token_login_sensitive_warning = "This token contains sensitive data. Do not share it."
+    const val token_login_sensitive_warning = "This token contains sensitive data. Do not share it. Screenshots are blocked on this screen for your safety."
     const val token_adv_login_description = "This is an ADVANCED login method. As an alternative to the web portal, you may directly enter or update your login token here."
     const val token_login_do_not_share = "Do not share the token."
     const val token_login_show_token = "Show token"

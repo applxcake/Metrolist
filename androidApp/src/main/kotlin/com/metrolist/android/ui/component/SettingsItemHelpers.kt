@@ -54,7 +54,7 @@ fun SwitchSettingsItem(
                     ExpressiveSwitch(
                         checked = checked,
                         onCheckedChange = onCheckedChange,
-                        // Note: ExpressiveSwitch doesn't have enabled parameter
+                        enabled = enabled,
                     )
                 }
             }

@@ -152,7 +152,7 @@
     <string name="token_login_show_token">Show token</string>
     <string name="token_login_do_not_share">Do not share the token.</string>
     <string name="token_login_sensitive_warning_title">Sensitive data</string>
-    <string name="token_login_sensitive_warning">This token contains sensitive data. Do not share it.</string>
+    <string name="token_login_sensitive_warning">This token contains sensitive data. Do not share it. Screenshots are blocked on this screen for your safety.</string>
     <string name="token_adv_login_description">This is an ADVANCED login method. As an alternative to the web portal, you may directly enter or update your login token here. For example, this can speed up logging in on multiple devices. Please note that any invalid token formats the app fails to parse will not be accepted</string>
     <string name="token_login_intro">Paste your full Innertube token below. The app will automatically extract the required fields.</string>
     <string name="token_login_token_label">Token</string>

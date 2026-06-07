@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.api.innertube.models.AccountInfo
+import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -45,6 +46,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LoginScreen(onNavigateBack: () -> Unit) {
+    BlockScreenshots()
+
     val context = LocalContext.current
     val authManager = AuthManager()
     val coroutineScope = rememberCoroutineScope()
