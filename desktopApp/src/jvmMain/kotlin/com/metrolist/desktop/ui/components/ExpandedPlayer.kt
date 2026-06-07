@@ -87,11 +87,11 @@ fun ExpandedPlayerView(
     val isPlaying = PlayerState.isPlaying
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Lyrics", "Queue", "Up Next")
-    
+
     // YouTube Music style: Bottom sheet that slides up, keeping bottom player visible
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxHeight = maxHeight - BottomPlayerHeight
-        
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,7 +118,7 @@ fun ExpandedPlayerView(
                             )
                     )
                 }
-                
+
                 // Header with album art and song info
                 Row(
                     modifier = Modifier
@@ -137,9 +137,9 @@ fun ExpandedPlayerView(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    
+
                     Spacer(Modifier.width(16.dp))
-                    
+
                     // Song info
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -157,13 +157,13 @@ fun ExpandedPlayerView(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    
+
                     // Close button
                     IconButton(onClick = { PlayerState.isExpanded = false }) {
                         Icon(Icons.Default.Close, contentDescription = "Close")
                     }
                 }
-                
+
                 // Tab row
                 PrimaryTabRow(
                     selectedTabIndex = selectedTab,
@@ -177,7 +177,7 @@ fun ExpandedPlayerView(
                         )
                     }
                 }
-                
+
                 // Tab content
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (selectedTab) {
@@ -197,7 +197,7 @@ private fun LyricsTabContent() {
     val playerPos by PlayerState.player.currentPosition.collectAsState(0L)
     val lyrics = remember(lyricsRaw) { LyricsUtils.parseLyrics(lyricsRaw) }
     val textSize = Settings.shared.lyricsTextSize * 1.2f
-    
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -209,6 +209,7 @@ private fun LyricsTabContent() {
             currentPosition = playerPos,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
             isLoading = LyricsState.isLyricsLoading,
+            textSizeMultiplier = 0.85f,
             isSelectionMode = false,
             selectedIndices = emptySet(),
             onToggleSelection = {},
