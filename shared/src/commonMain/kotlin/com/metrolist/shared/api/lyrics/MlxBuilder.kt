@@ -99,6 +99,7 @@ class MlxBuilder {
             lyricLines.append(wts(w.startMs))
             lyricLines.append(w.text)
             if (w.hasTrailingSpace) lyricLines.append(' ')
+            lyricLines.append(wts(w.endMs))
         }
         // Trailing end-time marker
         lyricLines.append(wts(endMs))
@@ -109,6 +110,7 @@ class MlxBuilder {
                 lyricLines.append(wts(w.startMs))
                 lyricLines.append(w.text)
                 if (w.hasTrailingSpace) lyricLines.append(' ')
+                lyricLines.append(wts(w.endMs))
             }
             lyricLines.append(wts(endMs))
             lyricLines.append(']')

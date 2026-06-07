@@ -6,6 +6,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.FastOutSlowInEasing
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -79,8 +82,8 @@ internal fun InlineLyricsLine(
     textColor: Color = Color.White,
 ) {
     val allWords  = entry.words
-    val mainWords = allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
-    val bgWords   = allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() }
+    val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+    val bgWords   = remember(allWords) { allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val hasBg     = bgWords != null
 
     val colorScheme       = MaterialTheme.colorScheme
@@ -112,27 +115,32 @@ internal fun InlineLyricsLine(
     val lineColor        = textColor.copy(alpha = animatedAlpha)
     val expressiveAccent = textColor
 
-    val mainStyle = TextStyle(
-        fontFamily    = MaterialTheme.typography.bodyLarge.fontFamily,
-        fontSize      = lyricsTextSize.sp,
-        fontWeight    = FontWeight.Bold,
-        lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
-        letterSpacing = (-0.5).sp,
-        textAlign     = alignment,
-        lineHeightStyle = LineHeightStyle(
-            alignment = LineHeightStyle.Alignment.Center,
-            trim      = LineHeightStyle.Trim.Both,
-        ),
-    )
+    val fontFamily = MaterialTheme.typography.bodyLarge.fontFamily
+    val mainStyle = remember(fontFamily, lyricsTextSize, lyricsLineSpacing, alignment) {
+        TextStyle(
+            fontFamily    = fontFamily,
+            fontSize      = lyricsTextSize.sp,
+            fontWeight    = FontWeight.Bold,
+            lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
+            letterSpacing = (-0.5).sp,
+            textAlign     = alignment,
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Center,
+                trim      = LineHeightStyle.Trim.Both,
+            ),
+        )
+    }
 
-    val bgStyle = mainStyle.copy(
-        fontSize   = (lyricsTextSize * 0.7f).sp,
-        lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
-        fontStyle  = FontStyle.Italic,
-    )
+    val bgStyle = remember(mainStyle, lyricsTextSize, lyricsLineSpacing) {
+        mainStyle.copy(
+            fontSize   = (lyricsTextSize * 0.7f).sp,
+            lineHeight = (lyricsTextSize * 0.7f * lyricsLineSpacing).sp,
+            fontStyle  = FontStyle.Italic,
+        )
+    }
 
     val mainText = entry.text
-    val bgText   = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+    val bgText   = remember(bgWords) { bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: "" }
 
     val hAlign = when (alignment) {
         TextAlign.Center -> Alignment.CenterHorizontally
@@ -251,19 +259,32 @@ fun WordLevelLyrics(
     )
 }
 
+internal class ClusterDraw(
+    var vc: VisualCluster,
+    var scale: Float,
+    var shift: Float,
+    var glowAlpha: Float,
+    var drawX: Float,
+    var drawY: Float
+)
+
 internal class LyricAnimationState {
     val globalX = Animatable(0f)
     val colorState = Animatable(0f)
     val simpleState = Animatable(0f)
-    val elevations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
-    val growAnimations = mutableMapOf<Int, Animatable<Float, AnimationVector1D>>()
+    val elevations = ArrayList<Animatable<Float, AnimationVector1D>>()
+    val growAnimations = ArrayList<Animatable<Float, AnimationVector1D>>()
     var isFirstRun = true
 
-    fun elevationFor(index: Int): Animatable<Float, AnimationVector1D> =
-        elevations.getOrPut(index) { Animatable(0f) }
+    fun elevationFor(index: Int): Animatable<Float, AnimationVector1D> {
+        while (elevations.size <= index) elevations.add(Animatable(0f))
+        return elevations[index]
+    }
 
-    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> =
-        growAnimations.getOrPut(index) { Animatable(0f) }
+    fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> {
+        while (growAnimations.size <= index) growAnimations.add(Animatable(0f))
+        return growAnimations[index]
+    }
 }
 
 internal class VisualCluster(
@@ -273,6 +294,7 @@ internal class VisualCluster(
     var x: Float = 0f,
     var y: Float = 0f,
     var width: Float = 0f,
+    var lineLeft: Float = 0f,
     var isHeavy: Boolean = false,
     var disableScale: Boolean = false,
     var wordStartMs: Long = 0L,
@@ -356,10 +378,10 @@ internal fun WordLevelLyricsImpl(
     val density = LocalDensity.current
 
     val fontSizePx = remember(lyricStyle) { with(density) { lyricStyle.fontSize.toPx() } }
-    val gradientWidth = fontSizePx * 1.25f
-    val elevationAmount = fontSizePx * 0.05f
-    val shadowBlurRadius = fontSizePx * 0.15f
-    val extraPaddingPx = fontSizePx * 0.4f
+    val gradientWidth    = remember(fontSizePx) { fontSizePx * 1.25f }
+    val elevationAmount  = remember(fontSizePx) { fontSizePx * 0.05f }
+    val shadowBlurRadius = remember(fontSizePx) { fontSizePx * 0.15f }
+    val extraPaddingPx   = remember(fontSizePx) { fontSizePx * 0.4f }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth
@@ -375,20 +397,21 @@ internal fun WordLevelLyricsImpl(
 
         val lineCount = textLayoutResult.lineCount
 
-        val lineStarts = remember(textLayoutResult) {
+        val lineStarts: FloatArray
+        val lineWidths: FloatArray
+        remember(textLayoutResult) {
             val starts = FloatArray(lineCount)
+            val widths = FloatArray(lineCount)
             var cum = 0f
             for (i in 0 until lineCount) {
+                val w = maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
                 starts[i] = cum
-                cum += maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
+                widths[i] = w
+                cum += w
             }
-            starts
-        }
-
-        val lineWidths = remember(textLayoutResult) {
-            FloatArray(lineCount) { i ->
-                maxOf(1f, textLayoutResult.getLineRight(i) - textLayoutResult.getLineLeft(i))
-            }
+            starts to widths
+        }.also { (s, w) ->
+            lineStarts = s; lineWidths = w
         }
 
         val totalWidth = remember(lineWidths) { lineWidths.sum() }
@@ -506,19 +529,26 @@ internal fun WordLevelLyricsImpl(
                     x = x,
                     y = y,
                     width = w,
+                    lineLeft = textLayoutResult.getLineLeft(li),
                     subLayout = subLayout
                 ))
             }
+
+            val startOffsetToClusterIndex = HashMap<Int, Int>(list.size * 2)
+            list.forEachIndexed { idx, vc -> startOffsetToClusterIndex[vc.start] = idx }
 
             fun assignSharedElev(syls: List<AlignedSyllable>) {
                 for (s in syls) {
                     val sx = globalX(s.startOffset)
                     val ex = globalX(s.endOffset)
                     val center = sx + (ex - sx) / 2f
-                    for (vc in list) {
-                        if (vc.start >= s.startOffset && vc.end <= s.endOffset) {
-                            vc.sharedElevationCenter = center
-                        }
+                    var pos = s.startOffset
+                    while (pos < s.endOffset) {
+                        val idx = startOffsetToClusterIndex[pos] ?: break
+                        val vc = list[idx]
+                        if (vc.end > s.endOffset) break
+                        vc.sharedElevationCenter = center
+                        pos = vc.end
                     }
                 }
             }
@@ -566,7 +596,16 @@ internal fun WordLevelLyricsImpl(
                             maxDecayRate = decayStrength.coerceIn(0f, 0.85f)
                         }
 
-                        val wordClusters = list.filter { it.start >= word.startIndex && it.end <= word.endIndex }
+                        val wordClusters = buildList {
+                            var pos = word.startIndex
+                            while (pos < word.endIndex) {
+                                val idx = startOffsetToClusterIndex[pos] ?: break
+                                val vc = list[idx]
+                                if (vc.end > word.endIndex) break
+                                add(vc)
+                                pos = vc.end
+                            }
+                        }
                         val numChars = wordClusters.size
 
                         val baseDelayPerChar = (word.wordEndTimeMs - word.wordStartTimeMs) * 0.09f
@@ -577,7 +616,8 @@ internal fun WordLevelLyricsImpl(
                             vc.wordEndMs = word.wordEndTimeMs
                             vc.intensity = intensity
                             vc.disableScale = shouldDisableScale
-                            val cc = globalX(vc.start) + (globalX(vc.end) - globalX(vc.start)) / 2f
+                            val vcStartX = globalX(vc.start); val vcEndX = globalX(vc.end)
+                            val cc = vcStartX + (vcEndX - vcStartX) / 2f
                             vc.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
                             vc.charDelayMs = (baseDelayPerChar * charIdx).toLong()
 
@@ -602,6 +642,20 @@ internal fun WordLevelLyricsImpl(
             list
         }
 
+        val clusterSylIndexMap = remember(clusters, alignedSyllables) {
+            val sylStarts = IntArray(alignedSyllables.size) { alignedSyllables[it].startOffset }
+            val sylEnds   = IntArray(alignedSyllables.size) { alignedSyllables[it].endOffset }
+            IntArray(clusters.size) { i ->
+                val vc = clusters[i]
+                var lo = 0; var hi = alignedSyllables.size - 1; var result = 0
+                while (lo <= hi) {
+                    val mid = (lo + hi) ushr 1
+                    if (sylStarts[mid] <= vc.start) { result = mid; lo = mid + 1 } else hi = mid - 1
+                }
+                if (vc.start >= sylStarts[result] && vc.end <= sylEnds[result]) result else 0
+            }
+        }
+
         val lineStartTime = remember(words) { words.firstOrNull()?.let { (it.startTime * 1000).toLong() } ?: 0L }
         val lineEndTime   = remember(words) { words.lastOrNull()?.let { (it.endTime   * 1000).toLong() } ?: 0L }
         val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
@@ -609,7 +663,7 @@ internal fun WordLevelLyricsImpl(
         val progressMs = currentPosition
         val animState = remember { LyricAnimationState() }
 
-        val targetGX = remember(progressMs, alignedSyllables, totalWidth, lineStartTime, lineEndTime) {
+        val targetGX: Float = run {
             var gx = 0f; var found = false; var lastEnd = 0f; var lastEndTime = lineStartTime
             if (progressMs < lastEndTime) { gx = 0f; found = true }
             if (!found) {
@@ -677,15 +731,33 @@ internal fun WordLevelLyricsImpl(
 
         LaunchedEffect(Unit) { animState.isFirstRun = false }
 
+        val sylOffsetToWord = remember(reconstructedWords, alignedSyllables) {
+            buildMap {
+                for (word in reconstructedWords) {
+                    for (s in word.syllables) put(s.startOffset, word)
+                }
+            }
+        }
+
+         val growableSylOffsets = remember(clusters, alignedSyllables) {
+            buildSet {
+                for (vc in clusters) {
+                    if (!vc.isHeavy) continue
+                    for (s in alignedSyllables) {
+                        if (s.startOffset > vc.start) break
+                        if (vc.start >= s.startOffset && vc.end <= s.endOffset) {
+                            add(s.startOffset); break
+                        }
+                    }
+                }
+            }
+        }
+
         alignedSyllables.forEachIndexed { sylIdx, as_ ->
             val sylStartMs = (as_.syllable.startTime * 1000).toLong()
             val sylEndMs   = (as_.syllable.endTime   * 1000).toLong()
-            val word = reconstructedWords.firstOrNull { w ->
-                w.syllables.any { s -> s.startOffset == as_.startOffset }
-            }
-            val isGrowableSyl = word != null && clusters.any { vc ->
-                vc.isHeavy && vc.start >= as_.startOffset && vc.end <= as_.endOffset
-            }
+            val word = sylOffsetToWord[as_.startOffset]
+            val isGrowableSyl = word != null && as_.startOffset in growableSylOffsets
             val liftStart = if (isGrowableSyl) word!!.wordStartTimeMs else sylStartMs
             val liftEnd   = if (isGrowableSyl) word!!.wordEndTimeMs   else sylEndMs
             val targetElev = if (isActiveLine && progressMs >= liftStart) -elevationAmount else 0f
@@ -698,32 +770,42 @@ internal fun WordLevelLyricsImpl(
             }
         }
 
-        val clusterGrowStates: List<State<Float>> = clusters.mapIndexed { idx, vc ->
-            val charStart = vc.wordStartMs + vc.charDelayMs
-            val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
-            val growFraction = if (!isActiveLine || !vc.isHeavy) {
-                0f
-            } else {
-                if (progressMs >= charStart) 1f else 0f
+        val clusterGrowStates: List<State<Float>> = remember(clusters) {
+            clusters.indices.map { idx -> animState.growAnimFor(idx).asState() }
+        }
+
+        val heavyWordKeys = remember(clusters) {
+            clusters.filter { it.isHeavy }.map { it.wordStartMs }.distinct()
+        }
+
+        heavyWordKeys.forEach { wordStartMs ->
+            val wordClusterIndices = remember(clusters, wordStartMs) {
+                clusters.indices.filter { clusters[it].isHeavy && clusters[it].wordStartMs == wordStartMs }
             }
-            val growAnim = animState.growAnimFor(idx)
-            LaunchedEffect(growFraction) {
-                if (growFraction == 0f) {
-                    if (growAnim.value < 0.05f) {
-                        growAnim.snapTo(0f)
-                    } else {
-                        val remaining = ((1f - growAnim.value) * growDuration).toInt()
-                        growAnim.animateTo(1f, tween(durationMillis = remaining, easing = LinearEasing))
-                    }
+            val wordTriggered = isActiveLine && progressMs >= wordStartMs
+
+            LaunchedEffect(isActiveLine, wordTriggered) {
+                if (!wordTriggered) {
+                    wordClusterIndices.forEach { idx -> animState.growAnimFor(idx).snapTo(0f) }
                 } else {
-                    growAnim.animateTo(
-                        1f,
-                        tween(durationMillis = growDuration.toInt(), easing = LinearEasing)
-                    )
+                    coroutineScope {
+                        wordClusterIndices.forEach { idx ->
+                            val vc = clusters[idx]
+                            val growDuration = maxOf(1L, ((vc.wordEndMs - vc.wordStartMs) * 1.2f).toLong())
+                            launch {
+                                delay(vc.charDelayMs)
+                                animState.growAnimFor(idx).animateTo(
+                                    1f,
+                                    tween(durationMillis = growDuration.toInt(), easing = LinearEasing)
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            growAnim.asState()
         }
+
+        val drawsBuffer = remember(clusters) { Array(clusters.size) { ClusterDraw(clusters[it], 1f, 0f, 0f, 0f, 0f) } }
 
         val curGX by animState.globalX.asState()
         val curColorState by animState.colorState.asState()
@@ -762,20 +844,11 @@ internal fun WordLevelLyricsImpl(
             val pastColor = lerp(expressiveAccent, expressiveAccent.copy(alpha = 0.5f), curColorState)
             val unlitColor = expressiveAccent.copy(alpha = 0.15f)
 
-            data class ClusterDraw(
-                val vc: VisualCluster,
-                val scale: Float,
-                val shift: Float,
-                val glowAlpha: Float,
-                val drawX: Float,
-                val drawY: Float
-            )
-
-            val draws = clusters.mapIndexed { idx, vc ->
+            clusters.forEachIndexed { idx, vc ->
+                val cd = drawsBuffer[idx]
+                cd.vc = vc
                 val growFraction = clusterGrowStates[idx].value
-                val sylIdx = alignedSyllables.indexOfFirst { s ->
-                    vc.start >= s.startOffset && vc.end <= s.endOffset
-                }.coerceAtLeast(0)
+                val sylIdx = clusterSylIndexMap[idx]
                 val elevValue = animState.elevationFor(sylIdx).value
 
                 var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
@@ -805,21 +878,21 @@ internal fun WordLevelLyricsImpl(
 
                     val spreadT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
                     shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
-
-                    val glowT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
-                    glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
+                    glowAlpha = (vc.charShadowIntensity * spreadT).coerceIn(0f, 1f)
                 } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
                     val p = growFraction
                     val glowT = if (p <= 0.27f) p / 0.27f else 1f - ((p - 0.27f) / 0.73f)
                     glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                 }
 
-                val drawX = vc.x + shift
-                val drawY = vc.y + elevValue + translateY
-                ClusterDraw(vc, scale, shift, glowAlpha, drawX, drawY)
+                cd.scale = scale
+                cd.shift = shift
+                cd.glowAlpha = glowAlpha
+                cd.drawX = vc.x + shift
+                cd.drawY = vc.y + elevValue + translateY
             }
 
-            for (cd in draws) {
+            for (cd in drawsBuffer) {
                 if (cd.glowAlpha > 0.01f) {
                     val shadow = Shadow(
                         color = expressiveAccent.copy(alpha = cd.glowAlpha),
@@ -839,9 +912,9 @@ internal fun WordLevelLyricsImpl(
                 }
             }
 
-            for (cd in draws) {
+            for (cd in drawsBuffer) {
                 val vc = cd.vc
-                val ll = textLayoutResult.getLineLeft(vc.lineIdx)
+                val ll = vc.lineLeft
                 val lgs = lineStarts[vc.lineIdx]
                 val lw = lineWidths[vc.lineIdx]
                 val lge = lgs + lw
@@ -861,10 +934,11 @@ internal fun WordLevelLyricsImpl(
                             val localX = curGX - lgs
                             val progress = (localX / lw).coerceIn(0f, 1f)
                             val translate = (ll - gradientWidth) + (lw + gradientWidth) * progress
+                            val startX = translate - cd.drawX
                             val brush = Brush.linearGradient(
                                 0.0f to expressiveAccent, 0.1f to expressiveAccent,
                                 0.9f to unlitColor, 1.0f to unlitColor,
-                                start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
+                                start = Offset(startX, 0f), end = Offset(startX + gradientWidth, 0f)
                             )
                             drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = brush)
                         }
