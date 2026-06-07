@@ -6,6 +6,7 @@ import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.clearWebCookies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ class AuthManager {
     }
 
     fun clearAllCredentials() {
+        clearWebCookies()
         Settings.shared.innerTubeCookie = ""
         Settings.shared.visitorData = ""
         Settings.shared.dataSyncId = ""
