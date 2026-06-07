@@ -209,7 +209,7 @@ private fun LyricsTabContent() {
             currentPosition = playerPos,
             onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
             isLoading = LyricsState.isLyricsLoading,
-            textSizeMultiplier = 0.85f,
+            textSizeMultiplier = 0.67f,
             isSelectionMode = false,
             selectedIndices = emptySet(),
             onToggleSelection = {},

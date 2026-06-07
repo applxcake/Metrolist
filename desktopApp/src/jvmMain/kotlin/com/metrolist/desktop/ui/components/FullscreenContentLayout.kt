@@ -151,7 +151,7 @@ fun FullscreenContentLayout(
                           val colorScheme = MaterialTheme.colorScheme
                           var isSelectionMode by remember { mutableStateOf(false) }
                           val selectedIndices = remember { mutableStateListOf<Int>() }
-                      
+
                           Box(modifier = Modifier.fillMaxSize()) {
                               LyricsView(
                                   lyrics = lyrics,
@@ -159,7 +159,7 @@ fun FullscreenContentLayout(
                                   currentPosition = playerPos,
                                   onSeek = { pos -> if (Settings.shared.lyricsClickToSeek) PlayerState.player.seekTo(pos) },
                                   isLoading = LyricsState.isLyricsLoading,
-                                  textSizeMultiplier = 1.5f,
+                                  textSizeMultiplier = 1.2f,
                                   isSelectionMode = isSelectionMode,
                                   selectedIndices = selectedIndices.toSet(),
                                   onToggleSelection = { idx ->
