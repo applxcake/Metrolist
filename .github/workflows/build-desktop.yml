@@ -106,7 +106,7 @@ jobs:
           fi
           echo "Downloading from $URL"
           curl -sL "$URL" -o mpv-dev.7z
-          7z e mpv-dev.7z -oexternal *.dll -r
+          7z e mpv-dev.7z -oexternal *.dll -r -y
 
       - name: Grant execute permission for gradlew
         if: runner.os != 'Windows'
