@@ -612,6 +612,24 @@ fun LyricsView(
                                     }
                                 }
                             }
+                            .pointerInput(Unit) {
+                                // Mouse scroll wheel support for desktop
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val scrollDelta = event.changes.firstOrNull()?.scrollDelta ?: continue
+                                        val yDelta = scrollDelta.y
+                                        if (yDelta != 0f) {
+                                            if (isAutoScrollEnabled) {
+                                                isAutoScrollEnabled = false
+                                            }
+                                            flingJob?.cancel()
+                                            userManualOffset = (userManualOffset - yDelta * 48f)
+                                                .coerceIn(scrollLow, scrollHigh)
+                                        }
+                                    }
+                                }
+                            }
                     ) {
                         processedItems.forEachIndexed { listIndex, listItem ->
                             key(listItem) {
