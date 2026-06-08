@@ -23,13 +23,27 @@ import io.github.kdroidfilter.webview.web.rememberWebViewState
 import kotlinx.coroutines.flow.filter
 import com.metrolist.shared.utils.OsUtil
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.rememberDialogState
+import androidx.compose.ui.unit.dp
 
 // TODO: dont actually store the cookies after logging in
 
 @Composable
-fun LoginScreen(onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit) {
-    WebViewContent(onAuthDataExtracted)
+fun LoginDialog(
+    onDismissRequest: () -> Unit,
+    onAuthDataExtracted: (cookie: String, visitorData: String, dataSyncId: String) -> Unit
+) {
+    DialogWindow(
+        onCloseRequest = onDismissRequest,
+        title = "Login",
+        state = rememberDialogState(width = 600.dp, height = 700.dp),
+        visible = true
+    ) {
+        WebViewContent(onAuthDataExtracted)
+    }
 }
 
 @Composable
@@ -52,15 +66,45 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
                 if (hasCompletedLogin) return@collect
 
                 val lastLoadedUrl = webViewState.lastLoadedUrl ?: return@collect
-                if (!lastLoadedUrl.startsWith("https://music.youtube.com")) return@collect
+                if (!lastLoadedUrl.startsWith("https://music.youtube.com/") && lastLoadedUrl != "https://music.youtube.com") return@collect
 
-                val musicCookies =
-                    webViewState.cookieManager.getCookies("https://music.youtube.com")
-                val youtubeCookies =
-                    webViewState.cookieManager.getCookies("https://www.youtube.com")
+                var musicCookies: List<Cookie> = emptyList()
+                var youtubeCookies: List<Cookie> = emptyList()
+                var rootYoutubeCookies: List<Cookie> = emptyList()
+                var hasSapisid = false
 
-                val rootYoutubeCookies =
-                    webViewState.cookieManager.getCookies("https://youtube.com")
+                val maxAttempts = if (OsUtil.isWindows) 6 else 2
+                for (attempt in 1..maxAttempts) {
+                    kotlinx.coroutines.delay(500)
+
+                    try {
+                        musicCookies = webViewState.cookieManager.getCookies("https://music.youtube.com")
+                        youtubeCookies = webViewState.cookieManager.getCookies("https://www.youtube.com")
+                        rootYoutubeCookies = webViewState.cookieManager.getCookies("https://youtube.com")
+                    } catch (e: Exception) {
+                        println("cookieManager attempt $attempt/$maxAttempts failed: ${e.message}")
+                    }
+
+                    hasSapisid = buildCookieString(
+                        primaryCookies = musicCookies,
+                        fallbackCookies = youtubeCookies + rootYoutubeCookies,
+                    ).contains("SAPISID")
+
+                    if (hasSapisid) break
+                }
+
+                if (OsUtil.isWindows && !hasSapisid) {
+                    try {
+                        val iWebView = webViewState.javaClass.getMethod("getWebView").invoke(webViewState) ?: throw Exception("getWebView returned null")
+                        val nativeWebView = iWebView.javaClass.getMethod("getNativeWebView").invoke(iWebView) ?: throw Exception("getNativeWebView returned null")
+                        val getCookiesForUrl = nativeWebView.javaClass.getMethod("getCookiesForUrl", String::class.java)
+                        musicCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://music.youtube.com")
+                        youtubeCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://www.youtube.com")
+                        rootYoutubeCookies = invokeCookieGetter(getCookiesForUrl, nativeWebView, "https://youtube.com")
+                    } catch (e: Exception) {
+                        println("nativeWebView fallback failed: ${e.message}")
+                    }
+                }
 
                 var cookieString =
                     buildCookieString(
@@ -137,12 +181,18 @@ private suspend fun evaluateJs(
     navigator: io.github.kdroidfilter.webview.web.WebViewNavigator,
     script: String,
 ): String =
-    suspendCancellableCoroutine { continuation ->
-        navigator.evaluateJavaScript(script) { result ->
-            if (continuation.isActive) {
-                continuation.resume(result)
+    try {
+        withTimeoutOrNull(2000L) {
+            suspendCancellableCoroutine { continuation ->
+                navigator.evaluateJavaScript(script) { result ->
+                    if (continuation.isActive) {
+                        continuation.resume(result)
+                    }
+                }
             }
-        }
+        } ?: ""
+    } catch (e: Exception) {
+        ""
     }
 
 private fun buildBrowserUserAgent(): String {
@@ -152,7 +202,6 @@ private fun buildBrowserUserAgent(): String {
             OsUtil.isMac -> "Macintosh; Intel Mac OS X 10_15_7"
             else -> "X11; Linux x86_64"
         }
-    // this works for mac, probably could be fixed for better in the future but im lazy
     if (OsUtil.isMac) {
         return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:150.0) Gecko/20100101 Firefox/150.0"
     }
@@ -175,4 +224,27 @@ private fun buildCookieString(
         }
     }
     return cookieByName.entries.joinToString(separator = "; ") { "${it.key}=${it.value}" }
+}
+
+private fun invokeCookieGetter(
+    method: java.lang.reflect.Method,
+    target: Any,
+    url: String,
+): List<Cookie> {
+    val result = method.invoke(target, url) as? List<*> ?: return emptyList()
+    return result.mapNotNull { item ->
+        if (item == null) return@mapNotNull null
+        if (item is Cookie) return@mapNotNull item
+        try {
+            val nameProp = item.javaClass.getMethod("getName").invoke(item) as? String ?: ""
+            val valueProp = item.javaClass.getMethod("getValue").invoke(item) as? String ?: ""
+            if (nameProp.isNotBlank()) {
+                Cookie(name = nameProp, value = valueProp)
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
 }

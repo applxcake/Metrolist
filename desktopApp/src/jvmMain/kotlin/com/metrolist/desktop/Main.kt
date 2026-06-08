@@ -156,6 +156,15 @@ fun WindowScope.App(
                     onDismiss = { UiState.showTokenLogin = false },
                 )
             }
+            if (UiState.showSignIn) {
+                com.metrolist.desktop.ui.screens.LoginDialog(
+                    onDismissRequest = { UiState.showSignIn = false },
+                    onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
+                        AuthState.updateAuth(cookie, visitorData, dataSyncId)
+                        UiState.showSignIn = false
+                    }
+                )
+            }
             if (PlayerState.showMpvError) {
                 AlertDialog(
                     onDismissRequest = { PlayerState.showMpvError = false },

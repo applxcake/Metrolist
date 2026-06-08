@@ -29,7 +29,7 @@ import com.metrolist.desktop.ui.screens.HomeScreen
 import com.metrolist.desktop.ui.screens.LibraryScreen
 import com.metrolist.desktop.ui.screens.ListenTogetherScreen
 import com.metrolist.desktop.ui.screens.LocalPlaylistScreen
-import com.metrolist.desktop.ui.screens.LoginScreen
+
 import com.metrolist.desktop.ui.screens.PlaylistScreen
 import com.metrolist.desktop.ui.screens.SearchResultsList
 import com.metrolist.desktop.ui.screens.StatsScreen
@@ -49,14 +49,6 @@ fun AppContentHost(
     ) {
         com.metrolist.desktop.ui.components.PageTransition(pageKey = pageKey) { key ->
             when (key) {
-                "signIn" -> {
-                    LoginScreen(
-                        onAuthDataExtracted = { cookie, visitorData, dataSyncId ->
-                            AuthState.updateAuth(cookie, visitorData, dataSyncId)
-                        },
-                    )
-                }
-
                 "artist" -> {
                     if (ArtistState.selectedArtistId != null) {
                         ArtistScreen(

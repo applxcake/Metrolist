@@ -89,8 +89,6 @@ object LayoutUtils {
         ) {
             derivedStateOf {
                 when {
-                    UiState.showSignIn -> LayoutConstants.PageKeys.SIGN_IN
-
                     UiState.showIntegrations -> LayoutConstants.PageKeys.INTEGRATIONS
 
                     PlaylistAlbumState.selectedLocalPlaylist != null -> LayoutConstants.PageKeys.LOCAL_PLAYLIST
