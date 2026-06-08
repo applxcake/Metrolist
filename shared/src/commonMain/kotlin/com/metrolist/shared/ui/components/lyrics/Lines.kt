@@ -168,7 +168,7 @@ internal fun InlineLyricsLine(
     )
 
     val mainText = entry.text
-    val bgText   = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim() ?: ""
+    val bgText   = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()?.replace("(", "")?.replace(")", "") ?: ""
 
     val hAlign = when (alignment) {
         TextAlign.Center -> Alignment.CenterHorizontally
