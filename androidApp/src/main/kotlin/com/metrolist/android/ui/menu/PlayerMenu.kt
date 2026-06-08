@@ -8,6 +8,7 @@
 package com.metrolist.android.ui.menu
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Download
@@ -40,7 +41,7 @@ import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -132,6 +133,7 @@ fun PlayerMenu(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
                     )
                     Text(
                         text = artistName,
@@ -139,6 +141,7 @@ fun PlayerMenu(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
                     )
                 }
 
@@ -173,7 +176,7 @@ fun PlayerMenu(
                     ),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         modifier = Modifier.size(22.dp),
                     )
@@ -224,7 +227,7 @@ fun PlayerMenu(
                             NewAction(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Radio,
+                                        imageVector = Icons.Outlined.Sensors,
                                         contentDescription = null,
                                         modifier = Modifier.size(28.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -322,7 +325,6 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Add to Library") },
-                                description = { Text("Save to your library") },
                                 onClick = { onDismiss() },
                             ),
                             Material3MenuItemData(
@@ -334,7 +336,6 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Download") },
-                                description = { Text("Save for offline listening") },
                                 onClick = { onDismiss() },
                             ),
                             Material3MenuItemData(
@@ -346,7 +347,6 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Block song") },
-                                description = { Text("Auto-skip this song and dislike it on YouTube Music") },
                                 onClick = {
                                     playerViewModel.blockCurrentSong()
                                     onDismiss()
@@ -390,7 +390,6 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Equalizer") },
-                                description = { Text("Equalizer and audio effects") },
                                 onClick = { onDismiss() },
                             ),
                             Material3MenuItemData(
@@ -402,7 +401,6 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Tempo & pitch") },
-                                description = { Text("Change the song's tempo and pitch") },
                                 onClick = { onDismiss() },
                             ),
                         ),
