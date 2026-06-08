@@ -39,9 +39,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.metrolist.shared.utils.formatDuration
+import com.metrolist.android.ui.component.ExpressiveSwitch
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -298,26 +297,9 @@ private fun RoundedToggleButton(
                 color = contentColor,
             )
 
-            Switch(
+            ExpressiveSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
-                colors =
-                    SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primary,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                thumbContent = {
-                    if (checked) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                },
             )
         }
     }
@@ -696,4 +678,3 @@ private fun ButtonPreview(
         )
     }
 }
-

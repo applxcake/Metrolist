@@ -162,6 +162,18 @@ fun AppearanceSettingsScreen(
                         checked = Settings.shared.enableHighRefreshRate,
                         onCheckedChange = { Settings.shared.enableHighRefreshRate = it },
                     ),
+                    SwitchSettingsItem(
+                        title = "Show home greeting",
+                        description = "Display a personalized greeting on the home screen",
+                        checked = Settings.shared.showHomeGreeting,
+                        onCheckedChange = { Settings.shared.showHomeGreeting = it },
+                    ),
+                    SwitchSettingsItem(
+                        title = "Colorful menu icons",
+                        description = "Use different accent colors for menu icons",
+                        checked = Settings.shared.useColorfulIcons,
+                        onCheckedChange = { Settings.shared.useColorfulIcons = it },
+                    ),
                 ),
         )
         val visiblePlaylists =

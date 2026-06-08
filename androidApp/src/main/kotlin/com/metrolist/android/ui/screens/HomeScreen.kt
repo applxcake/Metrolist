@@ -23,8 +23,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.InsertChart
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.auth.AuthManager
@@ -93,6 +95,8 @@ fun HomeScreen(
     onNavigateToAccount: () -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
+    onNavigateToStatistics: () -> Unit = {},
+    onNavigateToListentogether: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>()
 ) {
     val authManager = AuthManager()
@@ -111,11 +115,15 @@ fun HomeScreen(
 
     val greeting =
         remember {
-            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-            when (hour) {
-                in 5..11 -> "Good morning"
-                in 12..17 -> "Good afternoon"
-                else -> "Good evening"
+            if (Settings.shared.showHomeGreeting) {
+                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                when (hour) {
+                    in 5..11 -> "Good morning"
+                    in 12..17 -> "Good afternoon"
+                    else -> "Good evening"
+                }
+            } else {
+                "Home"
             }
         }
 
@@ -145,7 +153,7 @@ fun HomeScreen(
                             fontWeight = FontWeight.Bold,
                         )
 
-                        if (accountName.isNotEmpty()) {
+                        if (accountName.isNotEmpty() && Settings.shared.showHomeGreeting) {
                             Text(
                                 text = accountName,
                                 style = MaterialTheme.typography.titleMedium,
@@ -155,13 +163,7 @@ fun HomeScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* TODO: make this work */ }) {
-                        Icon(
-                            Icons.Outlined.Notifications,
-                            contentDescription = "Notifications",
-                        )
-                    }
-
+                    // History button
                     IconButton(onClick = onNavigateToHistory) {
                         Icon(
                             Icons.Outlined.History,
@@ -169,6 +171,23 @@ fun HomeScreen(
                         )
                     }
 
+                    // Statistics button
+                    IconButton(onClick = onNavigateToStatistics) {
+                        Icon(
+                            Icons.Outlined.InsertChart,
+                            contentDescription = "Statistics",
+                        )
+                    }
+
+                    // Listen Together button
+                    IconButton(onClick = onNavigateToListentogether) {
+                        Icon(
+                            Icons.Outlined.Group,
+                            contentDescription = "Listen Together",
+                        )
+                    }
+
+                    // Profile button
                     IconButton(onClick = { onNavigateToAccount() }) {
                         Box(
                             modifier =

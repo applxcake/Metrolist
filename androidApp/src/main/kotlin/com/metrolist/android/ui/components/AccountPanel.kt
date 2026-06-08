@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.settings.Settings
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
@@ -78,6 +79,13 @@ fun AccountPanel(
     val accountImageUrl = authManager.accountThumbnail
     val coroutineScope = rememberCoroutineScope()
     val iconTones = rememberSettingsIconTones()
+    val palette = MaterialTheme.colorScheme
+    val tonicColors = Pair(palette.onPrimaryContainer, palette.primaryContainer)
+
+    fun tone(name: String) =
+        if (Settings.shared.useColorfulIcons) {
+            iconTones[name] ?: iconTones.getValue("neutral")
+        } else tonicColors
 
     var showLoginChoice by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -128,8 +136,8 @@ fun AccountPanel(
                             add(
                                 Material3SettingsItem(
                                     icon = Icons.AutoMirrored.Outlined.Login,
-                                    iconContainerColor = iconTones.getValue("orange").second,
-                                    iconTint = iconTones.getValue("orange").first,
+                                    iconContainerColor = tone("orange").second,
+                                    iconTint = tone("orange").first,
                                     title = { Text(stringResource(R.string.action_login)) },
                                     description = {
                                         Text(stringResource(R.string.account_login_google_description))
@@ -141,8 +149,8 @@ fun AccountPanel(
                             add(
                                 Material3SettingsItem(
                                     icon = Icons.Outlined.Key,
-                                    iconContainerColor = iconTones.getValue("rose").second,
-                                    iconTint = iconTones.getValue("rose").first,
+                                    iconContainerColor = tone("rose").second,
+                                    iconTint = tone("rose").first,
                                     title = { Text(stringResource(R.string.advanced_login)) },
                                     description = {
                                         Text(stringResource(R.string.account_login_token_description))
@@ -153,8 +161,8 @@ fun AccountPanel(
                             add(
                                 Material3SettingsItem(
                                     icon = Icons.AutoMirrored.Outlined.Logout,
-                                    iconContainerColor = iconTones.getValue("amber").second,
-                                    iconTint = iconTones.getValue("amber").first,
+                                    iconContainerColor = tone("amber").second,
+                                    iconTint = tone("amber").first,
                                     title = {
                                         Text(
                                             text = stringResource(R.string.action_logout),
@@ -175,15 +183,15 @@ fun AccountPanel(
                     listOf(
                         Material3SettingsItem(
                             icon = Icons.Outlined.History,
-                            iconContainerColor = iconTones.getValue("purple").second,
-                            iconTint = iconTones.getValue("purple").first,
+                            iconContainerColor = tone("purple").second,
+                            iconTint = tone("purple").first,
                             title = { Text(stringResource(R.string.history)) },
                             onClick = onNavigateToHistory,
                         ),
                         Material3SettingsItem(
                             icon = Icons.Outlined.BarChart,
-                            iconContainerColor = iconTones.getValue("blue").second,
-                            iconTint = iconTones.getValue("blue").first,
+                            iconContainerColor = tone("blue").second,
+                            iconTint = tone("blue").first,
                             title = { Text(stringResource(R.string.statistics)) },
                             onClick = onNavigateToStatistics,
                         ),
@@ -197,8 +205,8 @@ fun AccountPanel(
                     listOf(
                         Material3SettingsItem(
                             icon = Icons.Outlined.Sync,
-                            iconContainerColor = iconTones.getValue("cyan").second,
-                            iconTint = iconTones.getValue("cyan").first,
+                            iconContainerColor = tone("cyan").second,
+                            iconTint = tone("cyan").first,
                             title = { Text(stringResource(R.string.integrations)) },
                             onClick = onNavigateToIntegrations,
                         ),
@@ -212,8 +220,8 @@ fun AccountPanel(
                     listOf(
                         Material3SettingsItem(
                             icon = Icons.Outlined.Settings,
-                            iconContainerColor = iconTones.getValue("neutral").second,
-                            iconTint = iconTones.getValue("neutral").first,
+                            iconContainerColor = tone("neutral").second,
+                            iconTint = tone("neutral").first,
                             title = { Text(stringResource(R.string.settings)) },
                             onClick = onNavigateToSettings,
                         ),

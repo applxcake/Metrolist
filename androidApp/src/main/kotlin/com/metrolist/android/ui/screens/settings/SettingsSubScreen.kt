@@ -28,12 +28,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,29 +64,21 @@ fun SettingsSubScreen(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
-    // Calculate collapsed fraction (0.0 = expanded, 1.0 = collapsed)
-    val collapsedFraction = scrollBehavior.state.collapsedFraction
-
-    // Interpolate font size from 32.sp (expanded) to 24.sp (collapsed)
-    val titleFontSize = lerp(32.sp, 24.sp, collapsedFraction)
+    // Use pinned scroll behavior to keep app bar fixed (non-collapsing)
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            MediumTopAppBar(
+            TopAppBar(
                 title = {
                     Text(
                         text = title,
-                        fontSize = titleFontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 40.sp,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {
-                    FilledTonalIconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -105,7 +97,6 @@ fun SettingsSubScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .verticalScroll(rememberScrollState())
                     .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
             verticalArrangement = Arrangement.spacedBy(16.dp),

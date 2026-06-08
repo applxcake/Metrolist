@@ -497,14 +497,6 @@ fun SpeedDialGridItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (item is ArtistItem) {
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
         }
     }
 }
@@ -880,14 +872,6 @@ fun YtGridItem(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (item is ArtistItem) {
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
 
         val subtitle =
@@ -1136,27 +1120,8 @@ fun TrackItemCarousel(
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                     )
                 }
-                if (item is ArtistItem) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.5f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
             }
-            Column(
-                modifier = Modifier.graphicsLayer {
+        Column(modifier = Modifier.graphicsLayer {
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
             ) {
@@ -1316,24 +1281,6 @@ fun TrackItemCard(
                             .clip(shape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-            }
-            if (item is ArtistItem) {
-                Box(
-                    modifier =
-                        Modifier
-                            .padding(4.dp)
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
         }
 

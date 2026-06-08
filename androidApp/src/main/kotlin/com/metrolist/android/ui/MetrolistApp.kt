@@ -49,6 +49,9 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
+import com.metrolist.android.ui.component.BottomSheetMenu
+import com.metrolist.android.ui.component.LocalMenuState
+import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.MiniPlayer
@@ -304,6 +307,12 @@ fun MetrolistApp() {
                             navigator.navigate(Screen.Artist(artistId))
                         },
                     )
+
+                    // BottomSheetMenu for lyrics overflow and other menus
+                    val menuState = remember { MenuState() }
+                    CompositionLocalProvider(LocalMenuState provides menuState) {
+                        BottomSheetMenu(state = menuState)
+                    }
                 }
             }
         }
@@ -337,6 +346,12 @@ fun getEntryProvider(
                 onNavigateToHistory = {
                     navigator.navigate(Screen.History)
                 },
+                onNavigateToStatistics = {
+                    navigator.navigate(Screen.Statistics)
+                },
+                onNavigateToListentogether = {
+                    navigator.navigate(Screen.ListenTogether)
+                },
             )
         }
 
@@ -350,6 +365,18 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
+                },
+                onNavigateToHistory = {
+                    navigator.navigate(Screen.History)
+                },
+                onNavigateToStatistics = {
+                    navigator.navigate(Screen.Statistics)
+                },
+                onNavigateToListentogether = {
+                    navigator.navigate(Screen.ListenTogether)
+                },
+                onNavigateToAccount = {
+                    navigator.navigate(Screen.Account)
                 },
             )
         }

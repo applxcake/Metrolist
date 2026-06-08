@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -69,6 +70,7 @@ fun Material3SettingsGroup(
                 text = it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Start,
                 modifier =
                     Modifier.padding(
                         bottom = 12.dp,

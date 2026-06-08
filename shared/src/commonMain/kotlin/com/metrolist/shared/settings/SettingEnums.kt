@@ -28,6 +28,7 @@ enum class SliderStyle {
 
 enum class PlayerBackgroundStyle {
     BLURRED_ARTWORK,
+    SOLID,
     GRADIENT,
     ANIMATED_GRADIENT,
 }

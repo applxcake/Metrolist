@@ -31,16 +31,22 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Podcasts
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.InsertChart
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,10 +59,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -107,9 +115,17 @@ fun LibraryScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToHistory: () -> Unit = {},
+    onNavigateToStatistics: () -> Unit = {},
+    onNavigateToListentogether: () -> Unit = {},
+    onNavigateToAccount: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
+    val authManager = remember { AuthManager() }
+    val accountName = authManager.accountName
+    val accountThumbnail = authManager.accountThumbnail
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var selectedChip by remember { mutableStateOf<Chip?>(libraryFilterChips.first()) }
     var libraryItems by remember { mutableStateOf<List<YTItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -127,10 +143,52 @@ fun LibraryScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = {
                     Text("Library", fontWeight = FontWeight.Bold)
+                },
+                scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = onNavigateToHistory) {
+                        Icon(Icons.Outlined.History, contentDescription = "History")
+                    }
+                    IconButton(onClick = onNavigateToStatistics) {
+                        Icon(Icons.Outlined.InsertChart, contentDescription = "Statistics")
+                    }
+                    IconButton(onClick = onNavigateToListentogether) {
+                        Icon(Icons.Outlined.Group, contentDescription = "Listen Together")
+                    }
+                    IconButton(onClick = { onNavigateToAccount() }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(
+                                    if (accountName.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
+                                 AsyncImage(
+                                     url = accountThumbnail,
+                                     contentDescription = "Profile",
+                                     modifier = Modifier.fillMaxSize(),
+                                 )
+                            } else {
+                                Icon(
+                                    Icons.Outlined.Person,
+                                    contentDescription = "Profile",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 },
             )
         },

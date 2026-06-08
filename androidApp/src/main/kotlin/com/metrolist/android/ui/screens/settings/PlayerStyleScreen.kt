@@ -65,6 +65,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
 private fun PlayerBackgroundStyle.toDisplayName(): String =
     when (this) {
         PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+        PlayerBackgroundStyle.SOLID -> "Solid color"
         PlayerBackgroundStyle.GRADIENT -> "Gradient"
         PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
     }

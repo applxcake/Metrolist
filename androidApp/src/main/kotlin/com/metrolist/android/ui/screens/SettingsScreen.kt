@@ -15,21 +15,20 @@ import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,12 +47,11 @@ import androidx.compose.ui.unit.sp
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import coil3.imageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.android.ui.utils.formatFileSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -75,10 +73,10 @@ import java.io.File
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val titleFontSize = 32.sp
 
     var totalCacheSize by remember { mutableLongStateOf(0L) }
-    var showSleepTimerDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -92,59 +90,37 @@ import java.io.File
         }
     }
 
-    // Calculate collapsed fraction (0.0 = expanded, 1.0 = collapsed)
-    val collapsedFraction = scrollBehavior.state.collapsedFraction
-
-    // Interpolate font size from 32.sp (expanded) to 24.sp (collapsed)
-    val titleFontSize = lerp(32.sp, 24.sp, collapsedFraction)
-
     val palette = MaterialTheme.colorScheme
-
-    val iconTones =
-        remember(palette) {
-            mapOf(
-                "amber" to Pair(Color(0xFF8A4B00), Color(0xFFFFE0B2)),
-                "orange" to Pair(Color(0xFF8C3D00), Color(0xFFFFD7BF)),
-                "pink" to Pair(Color(0xFF9C1458), Color(0xFFFFD0E6)),
-                "rose" to Pair(Color(0xFF8E0D5F), Color(0xFFFFC7E3)),
-                "purple" to Pair(Color(0xFF5A3BB2), Color(0xFFE0D4FF)),
-                "cyan" to Pair(Color(0xFF005B73), Color(0xFFBEEBFF)),
-                "gold" to Pair(Color(0xFF73510B), Color(0xFFFFE9A8)),
-                "blue" to Pair(Color(0xFF0057B8), Color(0xFFD6E4FF)),
-                "neutral" to Pair(palette.onSurfaceVariant, palette.surfaceContainerHighest),
-            )
-        }
+    val iconTones = rememberSettingsIconTones()
 
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            MediumTopAppBar(
-                title = {
-                    Text(
-                        text = "Settings",
-                        fontSize = titleFontSize,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 40.sp,
-                    )
-                },
-                navigationIcon = {
-                    FilledTonalIconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                        navigationIconContentColor = Color.Unspecified,
-                        titleContentColor = Color.Unspecified,
-                        actionIconContentColor = Color.Unspecified,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
-        },
+            modifier = Modifier,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                            navigationIconContentColor = Color.Unspecified,
+                            titleContentColor = Color.Unspecified,
+                            actionIconContentColor = Color.Unspecified,
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
+            },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
@@ -201,14 +177,6 @@ import java.io.File
                                 iconContainerColor = tone("rose").second,
                                 iconTint = tone("rose").first,
                                 onClick = onNavigateToContentFilters,
-                            ),
-                            Material3SettingsItem(
-                                Icons.Outlined.NightsStay,
-                                title = { Text("Sleep timer") },
-                                description = { Text("Starts sleep timer at a set time") },
-                                iconContainerColor = tone("rose").second,
-                                iconTint = tone("rose").first,
-                                onClick = { showSleepTimerDialog = true },
                             ),
                             Material3SettingsItem(
                                 Icons.Outlined.Lyrics,
@@ -302,65 +270,6 @@ import java.io.File
             }
         }
     }
-
-    // Sleep timer dialog
-    if (showSleepTimerDialog) {
-        SleepTimerDialog(
-            onDismiss = { showSleepTimerDialog = false },
-        )
-    }
-}
-
-@Composable
-private fun SleepTimerDialog(onDismiss: () -> Unit) {
-    val timerOptions =
-        listOf(
-            5 to "5 minutes",
-            10 to "10 minutes",
-            15 to "15 minutes",
-            30 to "30 minutes",
-            60 to "1 hour",
-        )
-    var selectedMinutes by remember { mutableStateOf<Int?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sleep timer") },
-        text = {
-            Column {
-                timerOptions.forEach { (minutes, label) ->
-                    TextButton(
-                        onClick = { selectedMinutes = minutes },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (selectedMinutes == minutes) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    selectedMinutes?.let { minutes ->
-                        // TODO: implement actual sleep timer logic
-                    }
-                    onDismiss()
-                },
-                enabled = selectedMinutes != null,
-            ) {
-                Text("Start")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
 }
 
 private fun File.calculateDirectorySize(): Long {

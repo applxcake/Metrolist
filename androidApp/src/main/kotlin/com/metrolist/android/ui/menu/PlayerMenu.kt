@@ -7,205 +7,324 @@
 
 package com.metrolist.android.ui.menu
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.HideSource
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.metrolist.android.ui.component.Material3CardItem
-import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.android.R
+import com.metrolist.android.ui.component.Material3MenuGroup
+import com.metrolist.android.ui.component.Material3MenuItemData
+import com.metrolist.android.ui.component.NewAction
+import com.metrolist.android.ui.component.NewActionGrid
+import com.metrolist.android.ui.component.VolumeSlider
 import com.metrolist.android.viewmodels.PlayerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerMenu(
     playerViewModel: PlayerViewModel,
+    volume: Float,
+    onVolumeChange: (Float) -> Unit,
     onDismiss: () -> Unit,
     onNavigateToArtist: (String) -> Unit = {},
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
+    val songTitle = currentSong?.title ?: "Unknown"
+    val artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist"
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
+        // Volume slider row (no EQ button)
+        VolumeSlider(
+            value = volume,
+            onValueChange = onVolumeChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(top = 24.dp, bottom = 6.dp),
+            accentColor = MaterialTheme.colorScheme.primary,
+        )
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        HorizontalDivider()
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         LazyColumn(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(
+                bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            ),
         ) {
             // Header with song info
-            // TODO: add song image right next to the song label/artist, while also adding a heart and play icon towards the end in line with project sketch
             item {
                 PlayerMenuHeader(
-                    songTitle = currentSong?.title ?: "Unknown",
-                    artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                    songTitle = songTitle,
+                    artistName = artistName,
                 )
             }
 
             // Primary Action Grid
             item {
                 Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp), // Gap between buttons
-                ) {
-                    PlayerMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Outlined.Sensors,
-                        title = "Start Radio",
-                        onClick = { /* TODO: Start radio */ },
-                    )
-                    PlayerMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
-                        title = "Add to Playlist",
-                        onClick = { /* TODO: Add to playlist */ },
-                    )
-                    PlayerMenuActionButton(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Outlined.Share,
-                        title = "Share",
-                        onClick = { /* TODO: Sharing link */ },
-                    )
-                }
+                NewActionGrid(
+                    actions = listOf(
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Radio,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.start_radio),
+                            onClick = {
+                                // TODO: Start radio
+                                onDismiss()
+                            },
+                        ),
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.add_to_playlist),
+                            onClick = {
+                                // TODO: Add to playlist
+                                onDismiss()
+                            },
+                        ),
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Link,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.copy_link),
+                            onClick = {
+                                // TODO: Copy link
+                                onDismiss()
+                            },
+                        ),
+                    ),
+                    columns = 3,
+                )
             }
 
             // Navigation Menu Group
             item {
                 Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items =
-                        listOf(
-                            Material3CardItem(
-                                icon = Icons.Outlined.Person,
-                                title = { Text("View Artist") },
-                                description = { Text("${currentSong?.artists?.firstOrNull()?.name}") },
-                                onClick = {
-                                    currentSong
-                                        ?.artists
-                                        ?.firstOrNull()
-                                        ?.id
-                                        ?.let { onNavigateToArtist(it) }
-                                },
-                            ),
-                            Material3CardItem(
-                                icon = Icons.Outlined.Album,
-                                title = { Text("View Album") },
-                                onClick = { /* TODO: Navigate to album */ },
-                            ),
-                            Material3CardItem(
-                                icon = Icons.Outlined.Info,
-                                title = { Text("Song Details") },
-                                onClick = { /* TODO: Song details */ },
-                            ),
+                Material3MenuGroup(
+                    items = listOf(
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("View Artist") },
+                            description = { Text(artistName) },
+                            onClick = {
+                                currentSong
+                                    ?.artists
+                                    ?.firstOrNull()
+                                    ?.id
+                                    ?.let { onNavigateToArtist(it) }
+                                onDismiss()
+                            },
                         ),
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Album,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("View Album") },
+                            onClick = {
+                                // TODO: Navigate to album
+                                onDismiss()
+                            },
+                        ),
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Song Details") },
+                            onClick = {
+                                // TODO: Song details
+                                onDismiss()
+                            },
+                        ),
+                    ),
                 )
             }
 
+            // Library & Download Group
             item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items =
-                        listOf(
-                            Material3CardItem(
-                                icon = Icons.Outlined.LibraryAdd,
-                                title = { Text("Add to Library") },
-                                description = { Text("Save to your library") },
-                                onClick = { /* TODO: Add to library */ },
-                            ),
-                            Material3CardItem(
-                                icon = Icons.Outlined.Download,
-                                title = { Text("Download") },
-                                description = { Text("Save for offline listening") },
-                                onClick = { /* TODO: Add downloading support */ },
-                            ),
-                            Material3CardItem(
-                                icon = Icons.Outlined.HideSource,
-                                title = { Text("Block song") },
-                                description = { Text("Auto-skip this song and dislike it on YouTube Music") },
-                                onClick = {
-                                    playerViewModel.blockCurrentSong()
-                                    onDismiss()
-                                },
-                            ),
+                Spacer(modifier = Modifier.height(4.dp))
+                Material3MenuGroup(
+                    items = listOf(
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.LibraryAdd,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Add to Library") },
+                            description = { Text("Save to your library") },
+                            onClick = {
+                                onDismiss()
+                            },
                         ),
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Download") },
+                            description = { Text("Save for offline listening") },
+                            onClick = {
+                                onDismiss()
+                            },
+                        ),
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Block,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Block song") },
+                            description = { Text("Auto-skip this song and dislike it on YouTube Music") },
+                            onClick = {
+                                playerViewModel.blockCurrentSong()
+                                onDismiss()
+                            },
+                        ),
+                    ),
                 )
             }
 
             // Listen Together
             item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items =
-                        listOf(
-                            Material3CardItem(
-                                icon = Icons.Outlined.Group,
-                                title = { Text("Listen together") },
-                                onClick = { /* TODO: Add support for Listen Together */ },
-                            ),
+                Spacer(modifier = Modifier.height(4.dp))
+                Material3MenuGroup(
+                    items = listOf(
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Group,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Listen together") },
+                            onClick = {
+                                onDismiss()
+                            },
                         ),
+                    ),
                 )
             }
 
             // Additional Options
             item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Material3CardsGroup(
-                    items =
-                        listOf(
-                            Material3CardItem(
-                                icon = Icons.Outlined.Equalizer,
-                                title = { Text("Equalizer") },
-                                description = { Text("Equalizer and audio effects") },
-                                onClick = { /* TODO: Audio Settings */ },
-                            ),
-                            Material3CardItem(
-                                icon = Icons.Outlined.Tune,
-                                title = { Text("Tempo & pitch") },
-                                description = { Text("Change the song's tempo and pitch") },
-                                onClick = { /* TODO: Tempo/pitch */ },
-                            ),
+                Spacer(modifier = Modifier.height(4.dp))
+                Material3MenuGroup(
+                    items = listOf(
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Equalizer,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Equalizer") },
+                            description = { Text("Equalizer and audio effects") },
+                            onClick = {
+                                onDismiss()
+                            },
                         ),
+                        Material3MenuItemData(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            title = { Text("Tempo & pitch") },
+                            description = { Text("Change the song's tempo and pitch") },
+                            onClick = {
+                                onDismiss()
+                            },
+                        ),
+                    ),
                 )
             }
         }
@@ -238,41 +357,5 @@ private fun PlayerMenuHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun PlayerMenuActionButton(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Column(
-            modifier = Modifier.padding(top = 14.dp, start = 17.dp, bottom = 14.dp, end = 17.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                overflow = TextOverflow.Ellipsis,
-                softWrap = false,
-                fontSize = 12.sp,
-                text = title,
-            )
-        }
     }
 }

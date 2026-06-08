@@ -16,8 +16,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -63,14 +67,13 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -107,8 +110,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.shared.ui.components.images.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.toBitmap
+import androidx.palette.graphics.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.toArgb
+import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.ui.component.BottomSheet
@@ -116,13 +128,16 @@ import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import org.koin.compose.viewmodel.koinViewModel
+import kotlinx.coroutines.delay
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
@@ -146,13 +161,13 @@ fun PlayerScreen(
     val currentQueueIndex = uiState.currentQueueIndex
     val isQueueLoading = uiState.isQueueLoading
     val isLiked = uiState.isLiked
-    val gradientColors = uiState.gradientColors
+    val gradientUiColors = uiState.gradientColors
 
     var showPlayerMenu by remember { mutableStateOf(false) }
-    var showSleepTimer by remember { mutableStateOf(false) }
+    var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var showLyricsMenu by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
     var isDraggingSlider by remember { mutableStateOf(false) }
-    var showLyricsOverflowMenu by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
 
     BackHandler {
@@ -163,6 +178,52 @@ fun PlayerScreen(
     val isImmersive = Settings.shared.immersivePlayer
     val playerBackground = if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
+
+    // Gradient state (matching reference implementation)
+    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
+    val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
+    val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
+    val contextForGradient = LocalContext.current
+
+    LaunchedEffect(currentSong?.id, playerBackground) {
+        if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+            val song = currentSong
+            if (song != null && song.thumbnail != null) {
+                val cached = gradientColorsCache[song.id]
+                if (cached != null) {
+                    gradientColors = cached
+                    return@LaunchedEffect
+                }
+                withContext(Dispatchers.IO) {
+                    val request = ImageRequest.Builder(contextForGradient)
+                        .data(song.thumbnail)
+                        .size(100, 100)
+                        .memoryCacheKey("gradient_${song.id}")
+                        .build()
+                    val result = runCatching { contextForGradient.imageLoader.execute(request) }.getOrNull()
+                    if (result != null) {
+                        val bitmap = (result as? coil3.request.SuccessResult)?.image?.toBitmap()
+                        if (bitmap != null) {
+                            val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            if (swBitmap != null) {
+                                val palette = withContext(Dispatchers.Default) {
+                                    Palette.from(swBitmap)
+                                        .maximumColorCount(8)
+                                        .resizeBitmapArea(100 * 100)
+                                        .generate()
+                                }
+                                val extracted = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
+                                gradientColorsCache[song.id] = extracted
+                                withContext(Dispatchers.Main) { gradientColors = extracted }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            gradientColors = emptyList()
+        }
+    }
     val playButtonShape = if (useRoundedRectPlayButton) {
         RoundedCornerShape(4.dp)
     } else {
@@ -173,6 +234,7 @@ fun PlayerScreen(
          targetValue =
              when (playerBackground) {
                  PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
+                 PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
              },
          label = "TextBackgroundColor",
      )
@@ -204,33 +266,45 @@ fun PlayerScreen(
 
      val backgroundColor =
          when (playerBackground) {
-             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> MaterialTheme.colorScheme.surfaceContainer
+             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainer
          }
 
      val (textButtonColor, iconButtonColor) =
          when (playerBackground) {
              PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Pair(Color.White, Color.Black)
+             PlayerBackgroundStyle.SOLID -> Pair(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surface)
          }
 
      val (sideButtonContainerColor, sideButtonContentColor) =
          when (playerBackground) {
-             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT ->
+             PlayerBackgroundStyle.BLURRED_ARTWORK ->
                  Pair(Color.White.copy(alpha = 0.2f), Color.White)
+             PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID ->
+                 Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
          }
 
+    val palette = MaterialTheme.colorScheme
+
     val gradientColorStops =
-        remember(gradientColors) {
-            if (gradientColors.size >= 3) {
+        remember(gradientColors, palette) {
+            val colors = gradientColors
+            if (colors.size >= 3) {
                 arrayOf(
-                    0.0f to gradientColors[0],
-                    0.5f to gradientColors[1],
-                    1.0f to gradientColors[2],
+                    0.0f to colors[0],
+                    0.5f to colors[1],
+                    1.0f to colors[2],
                 )
-            } else if (gradientColors.isNotEmpty()) {
+            } else if (colors.isNotEmpty()) {
                 arrayOf(
-                    0.0f to gradientColors[0],
-                    0.6f to gradientColors[0].copy(alpha = 0.7f),
+                    0.0f to colors[0],
+                    0.6f to colors[0].copy(alpha = 0.7f),
                     1.0f to Color.Black,
+                )
+            } else if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+                arrayOf(
+                    0.0f to palette.primaryContainer,
+                    0.5f to palette.tertiaryContainer,
+                    1.0f to palette.surfaceContainer,
                 )
             } else {
                 emptyArray()
@@ -349,9 +423,24 @@ fun PlayerScreen(
                 )
             }
 
-            if (gradientColorStops.isNotEmpty()) {
+            if (gradientColorStops.isNotEmpty() && (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)) {
+                val animatedStops = if (playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+                    var gradientShift by remember { mutableFloatStateOf(0f) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(50)
+                            gradientShift = (gradientShift + 0.00625f) % 1f
+                        }
+                    }
+                    gradientColorStops.map { stop ->
+                        ((stop.first + gradientShift) % 1f) to stop.second
+                    }.sortedBy { it.first }.toTypedArray()
+                } else {
+                    gradientColorStops
+                }
+
                 AnimatedContent(
-                    targetState = gradientColorStops,
+                    targetState = animatedStops,
                     transitionSpec = { fadeIn(tween(800)) togetherWith fadeOut(tween(800)) },
                     label = "gradientBackground",
                 ) { stops ->
@@ -552,52 +641,26 @@ fun PlayerScreen(
                                     )
                                 }
                                 // More Lyrics Options Button
-                                Box {
-                                    FilledIconButton(
-                                        onClick = {
-                                            Timber.tag("Haptics").d("Trigger PlayerScreen lyrics overflow click")
-                                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                            showLyricsOverflowMenu = true
-                                        },
-                                        shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
-                                        colors =
-                                            IconButtonDefaults.filledIconButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            ),
-                                        modifier = Modifier.size(42.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.MoreVert,
-                                            contentDescription = "More options",
-                                            modifier = Modifier.size(24.dp),
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = showLyricsOverflowMenu,
-                                        onDismissRequest = { showLyricsOverflowMenu = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.refetch)) },
-                                            onClick = {
-                                                Timber.tag("Haptics").d("Trigger PlayerScreen refetch lyrics click")
-                                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                                                showLyricsOverflowMenu = false
-                                                currentSong?.let { song ->
-                                                    viewModel.loadLyrics(
-                                                        songId = song.id,
-                                                        title = song.title,
-                                                        artist = song.artists.firstOrNull()?.name ?: "Unknown",
-                                                        duration = song.duration,
-                                                        album = song.album,
-                                                        providerOrder = Settings.shared.lyricsProviderOrder,
-                                                        enabledProviders = Settings.shared.lyricsEnabledProviders,
-                                                        skipCache = true,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    }
+                                // More Lyrics Options Button - Opens LyricsMenu bottom sheet
+                                FilledIconButton(
+                                    onClick = {
+                                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics menu click")
+                                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                        showLyricsMenu = true
+                                    },
+                                    shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                    colors =
+                                        IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        ),
+                                    modifier = Modifier.size(42.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MoreHoriz,
+                                        contentDescription = "More lyrics options",
+                                        modifier = Modifier.size(24.dp),
+                                    )
                                 }
                             } else {
                                 // Original Share/Like buttons
@@ -827,8 +890,8 @@ fun PlayerScreen(
                     onDismiss = null,
                     collapsedContent = {
                         BottomControlButtons(
-                            showSleepTimer = showSleepTimer,
-                            onShowSleepTimerChange = { show -> showSleepTimer = show },
+                            showSleepTimer = showSleepTimerDialog,
+                            onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
                             isShuffleOn = isShuffleOn,
                             onToggleShuffle = viewModel::toggleShuffle,
                             repeatMode = repeatMode,
@@ -838,6 +901,8 @@ fun PlayerScreen(
                             onShowPlayerMenu = { showPlayerMenu = true },
                             isLyricsVisible = uiState.isLyricsVisible,
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                            sideButtonContainerColor = sideButtonContainerColor,
+                            isBlurBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK,
                         )
                     },
                 ) {
@@ -852,10 +917,38 @@ fun PlayerScreen(
             }
 
             if (showPlayerMenu) {
+                val pc = LocalPlayerConnection.current
+                val volume by pc?.volume?.collectAsState() ?: remember { mutableStateOf(1f) }
                 PlayerMenu(
                     playerViewModel = viewModel,
+                    volume = volume,
+                    onVolumeChange = { pc?.setVolume(it) },
                     onDismiss = { showPlayerMenu = false },
                     onNavigateToArtist = onNavigateToArtist,
+                )
+            }
+
+            if (showLyricsMenu) {
+                LyricsMenu(
+                    lyrics = uiState.lyrics,
+                    songTitle = currentSong?.title ?: "Unknown",
+                    artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
+                    onDismiss = { showLyricsMenu = false },
+                    onNavigateToLyricsSettings = { /* TODO: Navigate to lyrics settings */ },
+                    onRefetchLyrics = {
+                        currentSong?.let { song ->
+                            viewModel.loadLyrics(
+                                songId = song.id,
+                                title = song.title,
+                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                duration = song.duration,
+                                album = song.album,
+                                providerOrder = Settings.shared.lyricsProviderOrder,
+                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                skipCache = true,
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -875,6 +968,8 @@ private fun BottomControlButtons(
     onShowPlayerMenu: () -> Unit,
     isLyricsVisible: Boolean,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
+    sideButtonContainerColor: Color,
+    isBlurBackground: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val bottomBarInteractionSource = remember { MutableInteractionSource() }
@@ -917,6 +1012,7 @@ private fun BottomControlButtons(
                     shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
                     btnSize = btnSize,
                     groupHeight = groupHeight,
+                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.QueueMusic,
@@ -926,14 +1022,15 @@ private fun BottomControlButtons(
                 }
 
                 ConnectedButton(
-                    onClick = { onShowSleepTimerChange(!showSleepTimer) },
-                    active = showSleepTimer,
+                    onClick = { onShowSleepTimerChange(true) },
+                    active = false,
                     shape = RoundedCornerShape(4.dp),
                     btnSize = btnSize,
                     groupHeight = groupHeight,
+                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        Icons.Rounded.Timer,
+                        Icons.Rounded.Bedtime,
                         contentDescription = "Sleep Timer",
                         modifier = Modifier.size(22.dp),
                     )
@@ -945,6 +1042,7 @@ private fun BottomControlButtons(
                     shape = RoundedCornerShape(4.dp),
                     btnSize = btnSize,
                     groupHeight = groupHeight,
+                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
                         Icons.Rounded.Shuffle,
@@ -959,6 +1057,7 @@ private fun BottomControlButtons(
                     shape = RoundedCornerShape(4.dp),
                     btnSize = btnSize,
                     groupHeight = groupHeight,
+                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
                         Icons.Rounded.Lyrics,
@@ -973,6 +1072,7 @@ private fun BottomControlButtons(
                     shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
                     btnSize = btnSize,
                     groupHeight = groupHeight,
+                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
                         when (repeatMode) {
@@ -1017,14 +1117,15 @@ private fun ConnectedButton(
     shape: RoundedCornerShape,
     btnSize: Dp,
     groupHeight: Dp,
+    fillColor: Color = Color.Transparent,
     content: @Composable () -> Unit,
 ) {
     val hapticManager = rememberHapticManager()
 
     Surface(
         shape = shape,
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        border = if (!active) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else fillColor,
+        border = if (!active && fillColor == Color.Transparent) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
         IconButton(
