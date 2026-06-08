@@ -137,33 +137,27 @@ object MlxParser {
             val bgContent   = bgMatch?.groupValues?.get(1)
             val (mainText, mainWords) = parseContent(mainContent, startMs, endMs)
 
-            // Add main line
+            val bgWords: List<WordTimestamp>? = if (!bgContent.isNullOrBlank()) {
+                val (_, parsed) = parseContent(bgContent, startMs, endMs)
+                parsed?.map { it.copy(isBackground = true) }
+            } else null
+
+            val allWords: List<WordTimestamp>? = when {
+                mainWords != null && bgWords != null -> mainWords + bgWords
+                mainWords != null                    -> mainWords
+                bgWords   != null                    -> bgWords
+                else                                 -> null
+            }
+
             result.add(
                 LyricsEntry(
                     time    = startMs,
                     text    = mainText,
-                    words   = mainWords,
+                    words   = allWords,
                     agent   = agentId,
                     endTime = endMs,
                 )
             )
-
-            // Add background line as a separate entry if present
-            if (!bgContent.isNullOrBlank()) {
-                val (bgText, bgWords) = parseContent(bgContent, startMs, endMs)
-                if (bgText.isNotBlank() || bgWords != null) {
-                    result.add(
-                        LyricsEntry(
-                            time         = startMs,
-                            text         = bgText,
-                            words        = bgWords?.map { it.copy(isBackground = true) },
-                            agent        = agentId,
-                            endTime      = endMs,
-                            isBackground = true,
-                        )
-                    )
-                }
-            }
         }
 
         return result.sortedBy { it.time }

@@ -281,26 +281,12 @@ fun LyricsView(
         remember(currentPosition, retimedLyrics, isLrcSynced) {
             if (!isLrcSynced || retimedLyrics.isEmpty()) emptySet()
             else {
-                val baseIndices = retimedLyrics
+                retimedLyrics
                     .mapIndexedNotNull { idx, r ->
                         if (currentPosition >= r.entry.time - HIGHLIGHT_LOOK_AHEAD_MS &&
                             currentPosition <= r.adjustedEndTimeMs - HIGHLIGHT_LOOK_AHEAD_MS) idx else null
                     }
-                    .toMutableSet()
-
-                val result = mutableSetOf<Int>()
-                result.addAll(baseIndices)
-                for (i in baseIndices) {
-                    if (retimedLyrics.getOrNull(i)?.entry?.isBackground == true) {
-                        for (j in i - 1 downTo 0) {
-                            if (retimedLyrics.getOrNull(j)?.entry?.isBackground == false) {
-                                result.add(j)
-                                break
-                            }
-                        }
-                    }
-                }
-                result
+                    .toSet()
             }
         }
 
@@ -392,21 +378,8 @@ fun LyricsView(
                 it is LyricsListItem.Indicator && currentPosition >= it.gapStartMs && currentPosition < it.gapEndMs
             }
             if (gapIndex != -1) return@derivedStateOf gapIndex
-            val backgroundEntryIndex = processedItems.indexOfFirst {
-                it is LyricsListItem.Line &&
-                    it.entry.isBackground &&
-                    activeLineIndices.contains(it.index)
-            }
-            if (backgroundEntryIndex != -1) {
-                processedItems.indexOfLast { item ->
-                    item is LyricsListItem.Line &&
-                        !item.entry.isBackground &&
-                        item.index < (processedItems[backgroundEntryIndex] as LyricsListItem.Line).index
-                }
-            } else {
-                processedItems.indexOfFirst {
-                    it is LyricsListItem.Line && it.index == predictiveLineIndex
-                }
+            processedItems.indexOfFirst {
+                it is LyricsListItem.Line && it.index == predictiveLineIndex
             }.coerceAtLeast(0)
         }
     }
@@ -447,7 +420,7 @@ fun LyricsView(
             for (i in activeListIndex - 1 downTo 0) {
                 val item = processedItems[i]
                 val height = itemHeights[i]?.toFloat() ?: fallbackHeightPx
-                val noGap = (item as? LyricsListItem.Line)?.entry?.isBackground == true || item is LyricsListItem.Indicator
+                val noGap = item is LyricsListItem.Indicator
                 currentY -= (height + if (noGap) 0f else gapPx)
                 map[i] = currentY
             }
@@ -457,7 +430,7 @@ fun LyricsView(
                 val currentItem = processedItems[i]
                 val nextItem = processedItems[i + 1]
                 val height = itemHeights[i]?.toFloat() ?: fallbackHeightPx
-                val nextNoGap = (nextItem as? LyricsListItem.Line)?.entry?.isBackground == true || nextItem is LyricsListItem.Indicator
+                val nextNoGap = nextItem is LyricsListItem.Indicator
                 currentY += (height + if (nextNoGap) 0f else gapPx)
                 map[i + 1] = currentY
             }
@@ -473,7 +446,7 @@ fun LyricsView(
                 val currentItem = processedItems[i]
                 val nextItem = processedItems[i + 1]
                 val height = itemHeights[i]?.toFloat() ?: constraintFallbackPx
-                val nextNoGap = (nextItem as? LyricsListItem.Line)?.entry?.isBackground == true || nextItem is LyricsListItem.Indicator
+                val nextNoGap = nextItem is LyricsListItem.Indicator
                 (height + if (nextNoGap) 0f else gapPx).toDouble()
             }.toFloat()
             val lastItem = processedItems.last()
@@ -486,7 +459,7 @@ fun LyricsView(
             val totalAbove = (0 until activeListIndex).sumOf { i ->
                 val item = processedItems[i]
                 val height = itemHeights[i]?.toFloat() ?: constraintFallbackPx
-                val noGap = (item as? LyricsListItem.Line)?.entry?.isBackground == true || item is LyricsListItem.Indicator
+                val noGap = item is LyricsListItem.Indicator
                 (height + if (noGap) 0f else gapPx).toDouble()
             }.toFloat()
             viewportHeightPx - with(density) { 150.dp.toPx() } - anchorY + totalAbove
@@ -708,7 +681,6 @@ fun LyricsView(
                                         is LyricsListItem.Line -> {
                                             val entry = listItem.entry
                                             val idx = listItem.index
-                                            val isBackgroundLine = entry.isBackground
                                             val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
                                             val signedDistance =
                                                 if (predictiveLineIndex >= 0) {
@@ -746,7 +718,6 @@ fun LyricsView(
                                                 alignment = lineAlignments[idx] ?: TextAlign.Start,
                                                 textSizeMultiplier = textSizeMultiplier,
                                                 textColor = textColor,
-                                                isBackgroundLine = isBackgroundLine,
                                             )
                                         }
 

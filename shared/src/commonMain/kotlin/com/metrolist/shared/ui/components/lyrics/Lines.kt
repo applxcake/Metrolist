@@ -82,11 +82,10 @@ internal fun InlineLyricsLine(
     isSelectionMode: Boolean = false,
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
-    isBackgroundLine: Boolean = false,
 ) {
     val allWords  = entry.words
-    val mainWords = if (isBackgroundLine) null else allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() }
-    val bgWords   = if (isBackgroundLine) allWords else allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() }
+    val mainWords = remember(allWords) { allWords?.filter { !it.isBackground }.takeIf { !it.isNullOrEmpty() } }
+    val bgWords   = remember(allWords) { allWords?.filter {  it.isBackground }.takeIf { !it.isNullOrEmpty() } }
     val hasBg     = bgWords != null
 
     val colorScheme       = MaterialTheme.colorScheme
@@ -723,16 +722,7 @@ internal fun WordLevelLyricsImpl(
 
         alignedSyllables.forEachIndexed { sylIdx, as_ ->
             val sylStartMs = (as_.syllable.startTime * 1000).toLong()
-            val sylEndMs   = (as_.syllable.endTime   * 1000).toLong()
-            val word = reconstructedWords.firstOrNull { w ->
-                w.syllables.any { s -> s.startOffset == as_.startOffset }
-            }
-            val isGrowableSyl = word != null && clusters.any { vc ->
-                vc.isHeavy && vc.start >= as_.startOffset && vc.end <= as_.endOffset
-            }
-            val liftStart = word?.wordStartTimeMs ?: sylStartMs
-            val liftEnd   = word?.wordEndTimeMs   ?: sylEndMs
-            val targetElev = if (isActiveLine && progressMs >= liftStart) -elevationAmount else 0f
+            val targetElev = if (isActiveLine && progressMs >= sylStartMs) -elevationAmount else 0f
             val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(
