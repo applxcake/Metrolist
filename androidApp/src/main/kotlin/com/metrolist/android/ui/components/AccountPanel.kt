@@ -30,7 +30,7 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ElevatedCard
+
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -291,38 +291,34 @@ private fun AccountHeaderCard(
     accountName: String,
     accountImageUrl: String,
 ) {
-    ElevatedCard(
+    Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                .then(
+                    Modifier.padding(20.dp)
+                ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccountAvatar(
-                isLoggedIn = isLoggedIn,
-                accountImageUrl = accountImageUrl,
-            )
+        AccountAvatar(
+            isLoggedIn = isLoggedIn,
+            accountImageUrl = accountImageUrl,
+        )
 
-            Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
-            Text(
-                text =
-                    if (isLoggedIn && accountName.isNotBlank()) {
-                        accountName
-                    } else {
-                        stringResource(R.string.guest)
-                    },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        Text(
+            text =
+                if (isLoggedIn && accountName.isNotBlank()) {
+                    accountName
+                } else {
+                    stringResource(R.string.guest)
+                },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

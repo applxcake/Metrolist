@@ -2,61 +2,49 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.viewmodels.HistoryViewModel as SharedHistoryViewModel
+import com.metrolist.android.data.HistoryEntry
+import com.metrolist.android.data.PlayHistoryRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-class HistoryViewModel : ViewModel() {
-    private val sharedViewModel = SharedHistoryViewModel(viewModelScope)
+data class HistoryUiState(
+    val entries: List<HistoryEntry> = emptyList(),
+    val isLoading: Boolean = true,
+)
 
+class HistoryViewModel(
+    private val repository: PlayHistoryRepository,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(HistoryUiState())
     val uiState: StateFlow<HistoryUiState> = _uiState.asStateFlow()
 
     init {
+        loadHistory()
+    }
+
+    fun loadHistory() {
         viewModelScope.launch {
-            sharedViewModel.uiState.collectLatest { state ->
-                _uiState.value = HistoryUiState(
-                    history = state.history.map { it.toAndroid() },
-                    todayHistory = state.todayHistory.map { it.toAndroid() },
-                    yesterdayHistory = state.yesterdayHistory.map { it.toAndroid() },
-                    totalPlays = state.totalPlays,
-                    todayPlays = state.todayPlays
-                )
-            }
+            _uiState.value = _uiState.value.copy(isLoading = true)
+            val entries = withContext(Dispatchers.IO) { repository.getRecentHistory(500) }
+            _uiState.value = HistoryUiState(entries = entries, isLoading = false)
         }
     }
 
-    fun clearHistory() {
-        sharedViewModel.clearHistory()
+    fun deleteEntry(id: Long) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.deleteHistoryEntry(id) }
+            loadHistory()
+        }
     }
 
-    private fun SharedHistoryViewModel.HistoryItem.toAndroid() = HistoryItem(
-        id = id,
-        title = title,
-        artist = artist,
-        playedAt = playedAt,
-        playCount = playCount
-    )
+    fun updateEntry(id: Long, title: String, artists: String, album: String?) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { repository.updateHistoryEntry(id, title, artists, album) }
+            loadHistory()
+        }
+    }
 }
-
-data class HistoryItem(
-    val id: String,
-    val title: String,
-    val artist: String,
-    val playedAt: Long,
-    val playCount: Int,
-)
-
-data class HistoryUiState(
-    val history: List<HistoryItem> = emptyList(),
-    val todayHistory: List<HistoryItem> = emptyList(),
-    val yesterdayHistory: List<HistoryItem> = emptyList(),
-    val thisWeekHistory: List<HistoryItem> = emptyList(),
-    val thisMonthHistory: List<HistoryItem> = emptyList(),
-    val totalPlays: Int = 0,
-    val todayPlays: Int = 0,
-    val weekPlays: Int = 0,
-)

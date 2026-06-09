@@ -3613,7 +3613,7 @@
     <issue
         id="UnusedResources"
         message="The resource `R.string.advanced_login` appears to be unused"
-        errorLine1="    &lt;string name=&quot;advanced_login&quot;>Login with token&lt;/string>"
+        errorLine1="    &lt;string name=&quot;advanced_login&quot;>Login token&lt;/string>"
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/res/values/metrolist_strings.xml"

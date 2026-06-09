@@ -24,8 +24,11 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.discord.DiscordGatewayClient
 import com.metrolist.android.discord.DiscordPresenceMapper
 import com.metrolist.android.discord.DiscordTokenManager
+import com.metrolist.shared.BuildConfig
+import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Event
+import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -143,6 +146,9 @@ class MusicService :
         Timber.tag(TAG).d("onCreate service init start")
         player = ExoMusicPlayer()
         player.initialize(this)
+
+        LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
+        LastFM.sessionKey = Settings.shared.lastFmSession.ifBlank { null }
 
         scrobbleManager = ScrobbleManager(serviceScope)
 
@@ -707,13 +713,27 @@ class MusicService :
         }
 
         serviceScope.launch {
+            var previousSong: SongItem? = null
+            var previousSongStartMs: Long = System.currentTimeMillis()
+
             player.currentSong.collect { song ->
+                val now = System.currentTimeMillis()
+
+                val finishedSong = previousSong
+                if (finishedSong != null && finishedSong != song) {
+                    val playTimeMs = now - previousSongStartMs
+                    recordPlayHistory(finishedSong, playTimeMs)
+                }
+
                 if (song == null) {
                     lastBlockedAutoSkipSongId = null
                 } else {
                     autoSkipBlockedCurrentSong(song.id)
                 }
                 scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
+
+                previousSong = song
+                previousSongStartMs = now
             }
         }
 
@@ -745,24 +765,6 @@ class MusicService :
     ) {
         val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem
         val historyDurationMs = Settings.shared.historyDuration.times(1000f)
-
-        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
-            !Settings.shared.pauseListenHistory
-        ) {
-            serviceScope.launch(Dispatchers.IO) {
-                try {
-                    database.dao().incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
-                    database.dao().insert(
-                        Event(
-                            songId = mediaItem.mediaId,
-                            timestamp = Clock.System.now().toLocalDateTime(TimeZone.UTC),
-                            playTime = playbackStats.totalPlayTimeMs,
-                        ),
-                    )
-                } catch (_: SQLException) {
-                }
-            }
-        }
 
         if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
             serviceScope.launch(Dispatchers.IO) {
@@ -1183,4 +1185,32 @@ class MusicService :
                 error.message?.takeIf { it.isNotBlank() } ?: "Unknown playback error."
             }
         }
+
+    private fun recordPlayHistory(song: SongItem, playTimeMs: Long) {
+        val historyDurationMs = Settings.shared.historyDuration.times(1000f)
+        if (playTimeMs < historyDurationMs || Settings.shared.pauseListenHistory) return
+
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                database.dao().upsert(
+                    SongEntity(
+                        id = song.id,
+                        title = song.title,
+                        duration = song.duration?.toInt() ?: -1,
+                        thumbnailUrl = song.thumbnail,
+                        albumName = song.album?.name,
+                        albumId = song.album?.id,
+                    ),
+                )
+                database.dao().insert(
+                    Event(
+                        songId = song.id,
+                        timestamp = Clock.System.now().toLocalDateTime(TimeZone.UTC),
+                        playTime = playTimeMs,
+                    ),
+                )
+            } catch (_: SQLException) {
+            }
+        }
+    }
 }
