@@ -541,6 +541,7 @@ fun AppearanceSettingsScreen(
                     subtitle =
                         when (Settings.shared.playerBackgroundStyle) {
                             PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                            PlayerBackgroundStyle.SOLID -> "Solid"
                             PlayerBackgroundStyle.GRADIENT -> "Gradient"
                             PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
                         },
@@ -556,6 +557,7 @@ fun AppearanceSettingsScreen(
                             val label =
                                 when (style) {
                                     PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred artwork"
+                                    PlayerBackgroundStyle.SOLID -> "Solid"
                                     PlayerBackgroundStyle.GRADIENT -> "Gradient"
                                     PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
                                 }

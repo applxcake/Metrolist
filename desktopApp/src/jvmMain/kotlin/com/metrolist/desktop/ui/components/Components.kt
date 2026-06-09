@@ -297,7 +297,6 @@ fun AsyncImage(
                     if (modifier.size(48.dp) == modifier) {
                         ContainedLoadingIndicator(
                             modifier = Modifier.width(24.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
                         )
                     }
                 } else {

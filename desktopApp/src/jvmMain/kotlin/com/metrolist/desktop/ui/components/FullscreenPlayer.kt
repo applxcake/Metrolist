@@ -147,6 +147,11 @@ fun FullscreenPlayerView(
                         content()
                         closeButton()
                     }
+
+                    PlayerBackgroundStyle.SOLID -> {
+                        content()
+                        closeButton()
+                    }
                 }
             }
 
@@ -294,7 +299,7 @@ internal fun QueueSideSheet(
                                         Modifier.fillMaxWidth().padding(24.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        ContainedLoadingIndicator(color = colorScheme.primary, modifier = Modifier.width(100.dp))
+                                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
                                     }
                                 }
                             }

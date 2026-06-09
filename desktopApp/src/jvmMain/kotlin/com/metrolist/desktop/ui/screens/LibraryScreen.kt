@@ -1081,7 +1081,6 @@ private fun ViewTypeButton(
 private fun LoadingItem(colorScheme: ColorScheme) {
     ContainedLoadingIndicator(
         modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-        color = colorScheme.primary,
     )
 }
 

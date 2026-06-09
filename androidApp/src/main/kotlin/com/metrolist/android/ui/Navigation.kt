@@ -5,18 +5,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import com.metrolist.android.R
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import timber.log.Timber
@@ -27,20 +23,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 sealed class Screen(
     val label: String? = null,
-    @Contextual val icon: ImageVector? = null,
+    @Contextual val iconRes: Int = 0,
+    @Contextual val iconFilledRes: Int = 0,
 ) : NavKey {
     // Navigation bar items
     @Serializable
-    data object Home : Screen("Home", Icons.Default.Home)
+    data object Home : Screen("Home", R.drawable.ic_home_outlined, R.drawable.ic_home_filled)
 
     @Serializable
-    data object Library : Screen("Library", Icons.Default.LibraryMusic)
+    data object Library : Screen("Library", R.drawable.ic_library_music_outlined, R.drawable.ic_library_music_filled)
 
     @Serializable
-    data object Search : Screen("Search", Icons.Default.Search)
+    data object Search : Screen("Search", R.drawable.ic_search_outlined, R.drawable.ic_search_filled)
 
     @Serializable
-    data object Settings : Screen("Settings", Icons.Default.Settings)
+    data object Settings : Screen("Settings", R.drawable.ic_settings_outlined, R.drawable.ic_settings_filled)
 
     @Serializable
     data object Account : Screen()
@@ -194,10 +191,16 @@ fun BottomBar(
     ) {
         NavigationBar {
             items.forEach { screen ->
+                val isSelected = currentRoute == screen
                 NavigationBarItem(
-                    icon = { screen.icon?.let { Icon(it, contentDescription = screen.label) } },
+                    icon = {
+                        val iconRes = if (isSelected) screen.iconFilledRes else screen.iconRes
+                        if (iconRes != 0) {
+                            Icon(painterResource(iconRes), contentDescription = screen.label)
+                        }
+                    },
                     label = { screen.label?.let { Text(it) } },
-                    selected = currentRoute == screen,
+                    selected = isSelected,
                     onClick = {
                         Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)

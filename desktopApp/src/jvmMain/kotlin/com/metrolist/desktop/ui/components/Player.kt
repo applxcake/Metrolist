@@ -400,7 +400,7 @@ private fun QueueContent(colorScheme: ColorScheme) {
                             .padding(24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        ContainedLoadingIndicator(color = colorScheme.primary, modifier = Modifier.width(100.dp))
+                        ContainedLoadingIndicator(modifier = Modifier.width(100.dp))
                     }
                 }
             }
@@ -1112,17 +1112,20 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
     if (showPlayerMenu) {
         PlayerMenuPanel(
             colorScheme = colorScheme,
-            onDismiss = { },
+            onDismiss = { showPlayerMenu = false },
             onShowAddToPlaylistDialog = {
+                showPlayerMenu = false
                 PlayerState.currentTrack?.let { song ->
                     PlayerState.showAddToPlaylistSong = song
                     PlayerState.fetchUserPlaylists()
                 }
             },
             onShowDetailsDialog = {
+                showPlayerMenu = false
                 showDetailsDialog = true
             },
             onShowSleepTimerDialog = {
+                showPlayerMenu = false
                 showSleepDialog = true
             },
         )
@@ -1130,14 +1133,14 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
 
     // Sleep Timer Dialog
     if (showSleepDialog) {
-        SleepTimerDialog(onDismiss = { })
+        SleepTimerDialog(onDismiss = { showSleepDialog = false })
     }
 
     // Media Details Dialog
     if (showDetailsDialog) {
         MediaDetailsDialog(
             song = PlayerState.currentTrack,
-            onDismiss = { },
+            onDismiss = { showDetailsDialog = false },
         )
     }
 }

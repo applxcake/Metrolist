@@ -898,6 +898,7 @@ fun PlayerBackgroundStyleDialog(
                                 text =
                                     when (style) {
                                         PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred Artwork"
+                                        PlayerBackgroundStyle.SOLID -> "Solid"
                                         PlayerBackgroundStyle.GRADIENT -> "Gradient"
                                         PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated Gradient"
                                     },
@@ -907,6 +908,7 @@ fun PlayerBackgroundStyleDialog(
                                 text =
                                     when (style) {
                                         PlayerBackgroundStyle.BLURRED_ARTWORK -> "Blurred album artwork as background"
+                                        PlayerBackgroundStyle.SOLID -> "Solid surface background"
                                         PlayerBackgroundStyle.GRADIENT -> "Static gradient based on album color"
                                         PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient based on album color"
                                     },
