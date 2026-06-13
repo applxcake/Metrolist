@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -364,20 +361,20 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(3.dp), // Gap from CSS
             ) {
                 CacheInfoCard(
-                    icon = Icons.Outlined.Download,
+                    icon = MetrolistIcons.Outlined.Download,
                     label = stringResource(R.string.downloads),
                     size = downloadSize,
                     progress = downloadProgress,
                     isFirst = true,
                 )
                 CacheInfoCard(
-                    icon = Icons.Outlined.MusicNote,
+                    icon = MetrolistIcons.Outlined.MusicNote,
                     label = stringResource(R.string.song_cache),
                     size = songCacheSize,
                     progress = songCacheProgress,
                 )
                 CacheInfoCard(
-                    icon = Icons.Outlined.Image,
+                    icon = MetrolistIcons.Outlined.Image,
                     label = stringResource(R.string.image_cache),
                     size = imageCacheSize,
                     progress = imageCacheProgress,

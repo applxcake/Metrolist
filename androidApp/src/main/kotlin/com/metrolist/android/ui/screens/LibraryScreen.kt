@@ -1,5 +1,11 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
 package com.metrolist.android.ui
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +21,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -23,31 +32,16 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Podcasts
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.InsertChart
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,12 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -87,11 +79,11 @@ private data class AutoPlaylist(
 )
 
 private val autoPlaylists = listOf(
-    AutoPlaylist("liked", "Liked Songs", "Favorite songs", Icons.Rounded.FavoriteBorder),
-    AutoPlaylist("downloaded", "Downloaded", "Offline songs", Icons.Outlined.Download),
-    AutoPlaylist("top50", "My Top 50", "Your top songs", Icons.AutoMirrored.Outlined.TrendingUp),
-    AutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", Icons.Outlined.CloudUpload),
-    AutoPlaylist("podcasts", "Podcasts", "Your podcasts", Icons.Filled.Podcasts),
+    AutoPlaylist("liked", "Liked Songs", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
+    AutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download),
+    AutoPlaylist("top50", "My Top 50", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
+    AutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
+    AutoPlaylist("podcasts", "Podcasts", "Your podcasts", MetrolistIcons.Filled.Podcasts),
 )
 
 private val libraryFilterChips = listOf(
@@ -115,17 +107,9 @@ fun LibraryScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
-    onNavigateToHistory: () -> Unit = {},
-    onNavigateToStatistics: () -> Unit = {},
-    onNavigateToListentogether: () -> Unit = {},
-    onNavigateToAccount: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    val authManager = remember { AuthManager() }
-    val accountName = authManager.accountName
-    val accountThumbnail = authManager.accountThumbnail
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var selectedChip by remember { mutableStateOf<Chip?>(libraryFilterChips.first()) }
     var libraryItems by remember { mutableStateOf<List<YTItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -138,130 +122,117 @@ fun LibraryScreen(
         try {
             val page = GlobalYouTubeRepository.instance.getLibrary()
             libraryItems = page.items
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         isLoading = false
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text("Library", fontWeight = FontWeight.Bold)
-                },
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    IconButton(onClick = onNavigateToHistory) {
-                        Icon(Icons.Outlined.History, contentDescription = "History")
-                    }
-                    IconButton(onClick = onNavigateToStatistics) {
-                        Icon(Icons.Outlined.InsertChart, contentDescription = "Statistics")
-                    }
-                    IconButton(onClick = onNavigateToListentogether) {
-                        Icon(Icons.Outlined.Group, contentDescription = "Listen Together")
-                    }
-                    IconButton(onClick = { onNavigateToAccount() }) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(
-                                    if (accountName.isNotEmpty()) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                                 AsyncImage(
-                                     url = accountThumbnail,
-                                     contentDescription = "Profile",
-                                     modifier = Modifier.fillMaxSize(),
-                                 )
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Person,
-                                    contentDescription = "Profile",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                },
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topAppBarHeight = 64.dp
+    val topPadding = statusBarPadding + topAppBarHeight
+
+    val pullToRefreshState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            isRefreshing = true
+            scope.launch {
+                try {
+                    val page = GlobalYouTubeRepository.instance.getLibrary()
+                    libraryItems = page.items
+                } catch (_: Exception) {
+                }
+                isRefreshing = false
+            }
+        },
+        state = pullToRefreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
             )
         },
-    ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = miniPlayerInset),
+    ) {
+        val filterLabel = selectedChip?.title ?: "Mix"
 
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                scope.launch {
-                    try {
-                        val page = GlobalYouTubeRepository.instance.getLibrary()
-                        libraryItems = page.items
-                    } catch (_: Exception) { }
-                    isRefreshing = false
-                }
-            },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(bottom = miniPlayerInset),
-        ) {
-            val filterLabel = selectedChip?.title ?: "Mix"
+        if (filterLabel == "Mix") {
+            LibraryMixView(
+                autoPlaylists = autoPlaylists,
+                libraryItems = libraryItems,
+                isLoading = isLoading,
+                isGridView = isGridView,
+                sortType = sortType,
+                filterChips = libraryFilterChips,
+                selectedChip = selectedChip,
+                topPadding = topPadding,
+                onFilterChange = { selectedChip = it },
+                onToggleView = { isGridView = !isGridView },
+                onSortClick = { showSortMenu = true },
+                showSortMenu = showSortMenu,
+                onSortMenuDismiss = { showSortMenu = false },
+                onSortTypeChange = { sortType = it; showSortMenu = false },
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope
+                    )
+                },
+            )
+        } else {
+            val items = when (filterLabel) {
+                "Songs" -> libraryItems.filterIsInstance<SongItem>()
+                "Artists" -> libraryItems.filterIsInstance<ArtistItem>()
+                "Playlists" -> libraryItems.filterIsInstance<PlaylistItem>()
+                    .filterNot {
+                        it.id.startsWith("LM:") || it.title.equals(
+                            "Liked Music",
+                            ignoreCase = true
+                        ) || it.title.equals("Episodes for Later", ignoreCase = true)
+                    }
 
-            if (filterLabel == "Mix") {
-                LibraryMixView(
-                    autoPlaylists = autoPlaylists,
-                    libraryItems = libraryItems,
-                    isLoading = isLoading,
-                    isGridView = isGridView,
-                    sortType = sortType,
-                    filterChips = libraryFilterChips,
-                    selectedChip = selectedChip,
-                    onFilterChange = { selectedChip = it },
-                    onToggleView = { isGridView = !isGridView },
-                    onSortClick = { showSortMenu = true },
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = { showSortMenu = false },
-                    onSortTypeChange = { sortType = it; showSortMenu = false },
-                    onItemClick = { item ->
-                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
-                    },
-                )
-            } else {
-                val items = when (filterLabel) {
-                    "Songs" -> libraryItems.filterIsInstance<SongItem>()
-                    "Artists" -> libraryItems.filterIsInstance<ArtistItem>()
-                    "Playlists" -> libraryItems.filterIsInstance<PlaylistItem>()
-                        .filterNot { it.id.startsWith("LM:") || it.title.equals("Liked Music", ignoreCase = true) || it.title.equals("Episodes for Later", ignoreCase = true) }
-                    "Albums" -> libraryItems.filterIsInstance<PlaylistItem>()
-                    else -> emptyList()
-                }
-
-                LibraryFilteredView(
-                    items = items,
-                    isLoading = isLoading,
-                    isGridView = isGridView && filterLabel != "Songs",
-                    filterLabel = filterLabel,
-                    filterChips = libraryFilterChips,
-                    selectedChip = selectedChip,
-                    sortType = sortType,
-                    onFilterChange = { selectedChip = it },
-                    onToggleView = { isGridView = !isGridView },
-                    onSortClick = { showSortMenu = true },
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = { showSortMenu = false },
-                    onSortTypeChange = { sortType = it; showSortMenu = false },
-                    onItemClick = { item ->
-                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
-                    },
-                )
+                "Albums" -> libraryItems.filterIsInstance<PlaylistItem>()
+                else -> emptyList()
             }
+
+            LibraryFilteredView(
+                items = items,
+                isLoading = isLoading,
+                isGridView = isGridView && filterLabel != "Songs",
+                filterLabel = filterLabel,
+                filterChips = libraryFilterChips,
+                selectedChip = selectedChip,
+                sortType = sortType,
+                topPadding = topPadding,
+                onFilterChange = { selectedChip = it },
+                onToggleView = { isGridView = !isGridView },
+                onSortClick = { showSortMenu = true },
+                showSortMenu = showSortMenu,
+                onSortMenuDismiss = { showSortMenu = false },
+                onSortTypeChange = { sortType = it; showSortMenu = false },
+                onItemClick = { item ->
+                    handleItemClick(
+                        item,
+                        onNavigateToAlbum,
+                        onNavigateToArtist,
+                        onNavigateToPlaylist,
+                        onNavigateToPodcast,
+                        playerConnection,
+                        scope
+                    )
+                },
+            )
         }
     }
 }
@@ -303,12 +274,15 @@ private fun TopButtonsRow(
                 Box(
                     modifier = Modifier
                         .size(48.dp, 40.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primary,
+                            RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+                        )
                         .clickable(onClick = onSortClick),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowDown,
+                        imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
                         contentDescription = "Sort",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(22.dp),
@@ -354,7 +328,7 @@ private fun TopButtonsRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.List,
+                        imageVector = MetrolistIcons.AutoMirrored.Outlined.List,
                         contentDescription = "List",
                         tint = if (!isGridView) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(20.dp),
@@ -373,7 +347,7 @@ private fun TopButtonsRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.GridView,
+                        imageVector = MetrolistIcons.Default.GridView,
                         contentDescription = "Grid",
                         tint = if (isGridView) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(20.dp),
@@ -393,6 +367,7 @@ private fun LibraryMixView(
     sortType: SortType,
     filterChips: List<Chip>,
     selectedChip: Chip?,
+    topPadding: androidx.compose.ui.unit.Dp,
     onFilterChange: (Chip?) -> Unit,
     onToggleView: () -> Unit,
     onSortClick: () -> Unit,
@@ -402,14 +377,22 @@ private fun LibraryMixView(
     onItemClick: (YTItem) -> Unit,
 ) {
     val filtered = libraryItems.filterNot { item ->
-        item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true) || item.title.equals("Episodes for Later", ignoreCase = true))
+        item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals(
+            "Liked Music",
+            ignoreCase = true
+        ) || item.title.equals("Episodes for Later", ignoreCase = true))
     }
 
     if (isGridView) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 140.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(
+                top = topPadding,
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 16.dp,
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -457,7 +440,10 @@ private fun LibraryMixView(
             item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding)
+        ) {
             item {
                 ChipsRow(
                     chips = filterChips,
@@ -504,6 +490,7 @@ private fun LibraryFilteredView(
     filterChips: List<Chip>,
     selectedChip: Chip?,
     sortType: SortType,
+    topPadding: androidx.compose.ui.unit.Dp,
     onFilterChange: (Chip?) -> Unit,
     onToggleView: () -> Unit,
     onSortClick: () -> Unit,
@@ -516,7 +503,12 @@ private fun LibraryFilteredView(
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 140.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(
+                top = topPadding,
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 16.dp,
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -561,7 +553,10 @@ private fun LibraryFilteredView(
             item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = topPadding)
+        ) {
             item {
                 ChipsRow(
                     chips = filterChips,
@@ -716,14 +711,14 @@ private fun LibraryListItem(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.thumbnail != null) {
-             AsyncImage(
-                 url = item.thumbnail,
-                 contentDescription = null,
-                 modifier = Modifier
-                     .size(48.dp)
-                     .clip(RoundedCornerShape(4.dp)),
-                 contentScale = ContentScale.Crop,
-             )
+            AsyncImage(
+                url = item.thumbnail,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                contentScale = ContentScale.Crop,
+            )
         }
 
         Spacer(Modifier.width(12.dp))

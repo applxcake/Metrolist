@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
@@ -42,15 +43,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -160,7 +152,7 @@ fun ExpandedPlayerView(
 
                     // Close button
                     IconButton(onClick = { PlayerState.isExpanded = false }) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(MetrolistIcons.Default.Close, contentDescription = "Close")
                     }
                 }
 

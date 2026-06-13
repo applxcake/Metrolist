@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
@@ -94,7 +87,7 @@ fun AccountScreen(
                 title = { Text("Account", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
             )
@@ -261,7 +254,7 @@ private fun UserProfileCard(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.Person,
+                                MetrolistIcons.Default.Person,
                                 contentDescription = null,
                                 modifier = Modifier.size(32.dp),
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -294,7 +287,7 @@ private fun UserProfileCard(
 
             IconButton(onClick = onLogoutClick) {
                 Icon(
-                    Icons.AutoMirrored.Filled.Logout,
+                    MetrolistIcons.AutoMirrored.Filled.Logout,
                     contentDescription = "Logout",
                     tint = MaterialTheme.colorScheme.error,
                 )
@@ -513,7 +506,7 @@ private fun AccountDataCard(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Icon(
-                        Icons.Default.Download,
+                        MetrolistIcons.Default.Download,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -527,7 +520,7 @@ private fun AccountDataCard(
                     shape = RoundedCornerShape(12.dp),
                 ) {
                     Icon(
-                        Icons.Default.Clear,
+                        MetrolistIcons.Default.Clear,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -553,7 +546,7 @@ private fun SignInPromptCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                Icons.Default.AccountCircle,
+                MetrolistIcons.Default.AccountCircle,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = MaterialTheme.colorScheme.primary,
@@ -608,7 +601,7 @@ private fun PrivacyTermsCard(modifier: Modifier = Modifier) {
                 ) {
                     Text("Privacy Policy", color = MaterialTheme.colorScheme.onSurface)
                     Icon(
-                        Icons.AutoMirrored.Filled.OpenInNew,
+                        MetrolistIcons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -627,7 +620,7 @@ private fun PrivacyTermsCard(modifier: Modifier = Modifier) {
                 ) {
                     Text("Terms of Service", color = MaterialTheme.colorScheme.onSurface)
                     Icon(
-                        Icons.AutoMirrored.Filled.OpenInNew,
+                        MetrolistIcons.AutoMirrored.Filled.OpenInNew,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,

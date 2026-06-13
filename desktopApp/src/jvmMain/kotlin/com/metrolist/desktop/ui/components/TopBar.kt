@@ -6,6 +6,7 @@
 @file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.metrolist.desktop.ui.components
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
@@ -40,39 +41,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuOpen
-import androidx.compose.material.icons.automirrored.outlined.NavigateNext
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.HorizontalRule
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.CropSquare
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.FormatAlignCenter
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Upgrade
-import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -186,7 +154,7 @@ fun WindowScope.CustomTitleBar(
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                Icons.Filled.MoreHoriz,
+                                MetrolistIcons.Filled.MoreHoriz,
                                 contentDescription = "Menu",
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -215,7 +183,7 @@ fun WindowScope.CustomTitleBar(
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                if (isSidebarExpanded) Icons.AutoMirrored.Filled.MenuOpen else Icons.Filled.Menu,
+                                if (isSidebarExpanded) MetrolistIcons.AutoMirrored.Filled.MenuOpen else MetrolistIcons.Filled.Menu,
                                 contentDescription = "Toggle Sidebar",
                                 tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -228,7 +196,7 @@ fun WindowScope.CustomTitleBar(
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    if (isEditingSidebar) Icons.Default.Check else Icons.Default.Edit,
+                                    if (isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
                                     contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
                                     tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
@@ -309,7 +277,7 @@ fun WindowScope.CustomTitleBar(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
-                                            Icons.Default.Search,
+                                            MetrolistIcons.Default.Search,
                                             null,
                                             modifier = Modifier.size(18.dp),
                                             tint = colorScheme.onSurfaceVariant,
@@ -327,7 +295,7 @@ fun WindowScope.CustomTitleBar(
                                         }
                                         if (searchText.isNotEmpty()) {
                                             Icon(
-                                                Icons.Default.Close,
+                                                MetrolistIcons.Default.Close,
                                                 null,
                                                 modifier = Modifier.size(16.dp).clickable {
                                                     onSearchChange("")
@@ -374,7 +342,7 @@ fun WindowScope.CustomTitleBar(
                                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                                         ) {
                                             Icon(
-                                                Icons.Default.History,
+                                                MetrolistIcons.Default.History,
                                                 null,
                                                 modifier = Modifier.size(18.dp),
                                                 tint = colorScheme.onSurfaceVariant,
@@ -387,7 +355,7 @@ fun WindowScope.CustomTitleBar(
                                             },
                                             modifier = Modifier.size(32.dp),
                                         ) {
-                                            Icon(Icons.Default.Close, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
+                                            Icon(MetrolistIcons.Default.Close, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
                                         }
                                     }
                                 }
@@ -403,9 +371,9 @@ fun WindowScope.CustomTitleBar(
                     if (isMacOS) {
                         navItems()
                     } else if (!Settings.shared.enableSystemWindowFrame) {
-                        WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(Icons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                        WindowControlButton(MetrolistIcons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(MetrolistIcons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(MetrolistIcons.Default.Close, onClose, colorScheme.error, isClose = true)
                     }
                 }
             }
@@ -490,7 +458,7 @@ fun WindowScope.TopBarWithPlayer(
                 modifier = Modifier.size(32.dp),
             ) {
                 Icon(
-                    Icons.Filled.MoreHoriz,
+                    MetrolistIcons.Filled.MoreHoriz,
                     contentDescription = "Menu",
                     tint = colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
@@ -667,7 +635,7 @@ fun WindowScope.TopBarWithPlayer(
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(backButtonWeight),
                                 ) {
-                                    Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
+                                    Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
                                 }
 
                                 Spacer(Modifier.width(4.dp))
@@ -689,7 +657,7 @@ fun WindowScope.TopBarWithPlayer(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
-                                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                                             null,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -717,7 +685,7 @@ fun WindowScope.TopBarWithPlayer(
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(nextButtonWeight),
                                 ) {
-                                    Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                                    Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
                                 }
                             }
                         } else {
@@ -731,7 +699,7 @@ fun WindowScope.TopBarWithPlayer(
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        Icons.Outlined.Shuffle,
+                                        MetrolistIcons.Outlined.Shuffle,
                                         contentDescription = "Shuffle",
                                         tint = if (PlayerState.shuffleEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp),
@@ -752,7 +720,7 @@ fun WindowScope.TopBarWithPlayer(
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(backButtonWeight),
                                 ) {
-                                    Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
+                                    Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(18.dp))
                                 }
 
                                 Spacer(Modifier.width(4.dp))
@@ -774,7 +742,7 @@ fun WindowScope.TopBarWithPlayer(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Icon(
-                                            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                                             null,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -802,7 +770,7 @@ fun WindowScope.TopBarWithPlayer(
                                     contentPadding = PaddingValues(horizontal = 0.dp),
                                     modifier = Modifier.height(36.dp).weight(nextButtonWeight),
                                 ) {
-                                    Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                                    Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
                                 }
 
                                 Spacer(Modifier.width(4.dp))
@@ -812,7 +780,7 @@ fun WindowScope.TopBarWithPlayer(
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        if (PlayerState.repeatMode == RepeatMode.ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat,
+                                        if (PlayerState.repeatMode == RepeatMode.ONE) MetrolistIcons.Outlined.RepeatOne else MetrolistIcons.Outlined.Repeat,
                                         contentDescription = "Repeat",
                                         tint =
                                             if (PlayerState.repeatMode !=
@@ -902,7 +870,7 @@ fun WindowScope.TopBarWithPlayer(
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    Icons.Outlined.FormatAlignCenter,
+                                    MetrolistIcons.Outlined.FormatAlignCenter,
                                     contentDescription = "Lyrics",
                                     tint = if (isLyricsOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -917,7 +885,7 @@ fun WindowScope.TopBarWithPlayer(
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    Icons.AutoMirrored.Outlined.QueueMusic,
+                                    MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                     contentDescription = "Queue",
                                     tint = if (isQueueOpen) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -929,7 +897,7 @@ fun WindowScope.TopBarWithPlayer(
                                 modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    if (PlayerState.isExpanded) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                                    if (PlayerState.isExpanded) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
                                     contentDescription = if (PlayerState.isExpanded) "Exit fullscreen" else "Fullscreen",
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -950,13 +918,13 @@ fun WindowScope.TopBarWithPlayer(
                         navItems()
                     } else if (!Settings.shared.enableSystemWindowFrame) {
                         Spacer(Modifier.weight(1f))
-                        WindowControlButton(Icons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                        WindowControlButton(MetrolistIcons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
                         WindowControlButton(
-                            Icons.Default.CropSquare,
+                            MetrolistIcons.Default.CropSquare,
                             onMaximize,
                             colorScheme.onSurfaceVariant,
                         )
-                        WindowControlButton(Icons.Default.Close, onClose, colorScheme.error, isClose = true)
+                        WindowControlButton(MetrolistIcons.Default.Close, onClose, colorScheme.error, isClose = true)
                     }
                 }
             }
@@ -996,7 +964,7 @@ fun RowScope.NavigationButtons(
         modifier = Modifier.size(32.dp),
     ) {
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+            MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft,
             contentDescription = "Go back",
             tint =
                 if (NavigationState.canGoBack) {
@@ -1024,7 +992,7 @@ fun RowScope.NavigationButtons(
         modifier = Modifier.size(32.dp),
     ) {
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = "Go forward",
             tint =
                 if (NavigationState.canGoForward) {

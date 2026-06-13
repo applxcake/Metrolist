@@ -11,6 +11,7 @@ package com.metrolist.android.ui.utils
 // import com.metrolist.android.R
 // TODO: Migrate import - Database entities may not exist in KMP
 // import com.metrolist.android.db.entities.SongEntity
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,11 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +91,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
     ) {
         // TODO: Replace with actual icon resource when available
         Icon(
-            imageVector = Icons.Default.Speed,
+            imageVector = MetrolistIcons.Default.Speed,
             contentDescription = null,
             modifier = Modifier.size(40.dp),
             tint = MaterialTheme.colorScheme.primary,
@@ -202,7 +198,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
+                        imageVector = MetrolistIcons.Default.Refresh,
                         tint = MaterialTheme.colorScheme.primary,
                         contentDescription = "Reset",
                     )
@@ -223,7 +219,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Default.Remove,
+                    imageVector = MetrolistIcons.Default.Remove,
                     contentDescription = "Decrease",
                 )
             }
@@ -247,7 +243,7 @@ fun ShowOffsetDialog(songProvider: () -> SongEntity?) {
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = MetrolistIcons.Default.Add,
                     contentDescription = "Increase",
                 )
             }

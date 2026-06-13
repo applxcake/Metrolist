@@ -1,12 +1,11 @@
 package com.metrolist.android.ui.components.primitives
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -36,7 +35,7 @@ fun PlayOverlayButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Default.PlayArrow,
+            imageVector = MetrolistIcons.Default.PlayArrow,
             contentDescription = "Play",
             tint = contentColor,
             modifier = Modifier.size(iconSize),

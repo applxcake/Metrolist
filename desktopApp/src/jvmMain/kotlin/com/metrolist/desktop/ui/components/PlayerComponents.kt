@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +27,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -37,13 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -103,7 +95,7 @@ fun TopBarWithPlayer(
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.MoreVert,
+                        MetrolistIcons.Outlined.MoreVert,
                         contentDescription = "Account menu",
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -148,7 +140,7 @@ private fun TopBarSearchField(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                Icons.Outlined.Search,
+                MetrolistIcons.Outlined.Search,
                 contentDescription = "Search",
                 tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
@@ -234,20 +226,20 @@ private fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onPrevious, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
+            Icon(MetrolistIcons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(18.dp))
         }
         IconButton(
             onClick = onPlayPause,
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
-                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                 if (isPlaying) "Pause" else "Play",
                 modifier = Modifier.size(22.dp),
             )
         }
         IconButton(onClick = onNext, modifier = Modifier.size(32.dp)) {
-            Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
+            Icon(MetrolistIcons.Rounded.SkipNext, "Next", modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -327,7 +319,7 @@ fun ExpandedControls(
                     .height(52.dp)
                     .weight(expandedBackButtonWeight),
         ) {
-            Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
+            Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(24.dp))
         }
 
         Spacer(Modifier.width(8.dp))
@@ -361,7 +353,7 @@ fun ExpandedControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     null,
                     modifier = Modifier.size(28.dp),
                 )
@@ -393,7 +385,7 @@ fun ExpandedControls(
                     .height(52.dp)
                     .weight(expandedNextButtonWeight),
         ) {
-            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
+            Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -421,7 +413,7 @@ fun LyricsSelectionActions(
                     ),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                Icon(MetrolistIcons.Default.Close, null, Modifier.padding(end = 8.dp))
                 Text("Cancel")
             }
             Button(
@@ -441,7 +433,7 @@ fun LyricsSelectionActions(
                     ),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                Icon(MetrolistIcons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
                 Text("Copy")
             }
         }

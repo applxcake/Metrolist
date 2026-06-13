@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
@@ -25,19 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -83,7 +71,7 @@ fun LyricsActionsMenuCard(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 MenuActionRow(
-                    icon = Icons.Outlined.Refresh,
+                    icon = MetrolistIcons.Outlined.Refresh,
                     title = "Refetch",
                     colorScheme = colorScheme,
                 ) {
@@ -134,7 +122,7 @@ fun PlayerMenuPanel(
                 ) {
                     item {
                         AndroidStyleActionButton(
-                            icon = Icons.Outlined.Radio,
+                            icon = MetrolistIcons.Outlined.Radio,
                             text = "Start Radio",
                             backgroundColor = colorScheme.surfaceVariant,
                             contentColor = colorScheme.onSurfaceVariant,
@@ -146,7 +134,7 @@ fun PlayerMenuPanel(
 
                     item {
                         AndroidStyleActionButton(
-                            icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                            icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                             text = "Add to playlist",
                             backgroundColor = colorScheme.primaryContainer,
                             contentColor = colorScheme.onPrimaryContainer,
@@ -158,7 +146,7 @@ fun PlayerMenuPanel(
 
                     item {
                         AndroidStyleActionButton(
-                            icon = Icons.Outlined.Link,
+                            icon = MetrolistIcons.Outlined.Link,
                             text = "Copy Link",
                             backgroundColor = colorScheme.secondaryContainer,
                             contentColor = colorScheme.onSecondaryContainer,
@@ -181,7 +169,7 @@ fun PlayerMenuPanel(
 
                             if (track.artists.isNotEmpty()) {
                                 MenuActionRow(
-                                    icon = Icons.Outlined.Person,
+                                    icon = MetrolistIcons.Outlined.Person,
                                     title = "View Artist",
                                     subtitle = track.artists.joinToString { it.name },
                                     colorScheme = colorScheme,
@@ -196,7 +184,7 @@ fun PlayerMenuPanel(
 
                             track.album?.let { album ->
                                 MenuActionRow(
-                                    icon = Icons.Outlined.Album,
+                                    icon = MetrolistIcons.Outlined.Album,
                                     title = "View Album",
                                     subtitle = album.name,
                                     colorScheme = colorScheme,
@@ -208,7 +196,7 @@ fun PlayerMenuPanel(
 
                             val isLiked = PlayerState.isLiked(track.id)
                             MenuActionRow(
-                                icon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                                 title = if (isLiked) "Remove from Library" else "Add to Library",
                                 subtitle = if (isLiked) "Remove from your liked songs" else "Add to your liked songs",
                                 colorScheme = colorScheme,
@@ -218,7 +206,7 @@ fun PlayerMenuPanel(
                             }
 
                             MenuActionRow(
-                                icon = Icons.Outlined.Block,
+                                icon = MetrolistIcons.Outlined.Block,
                                 title = "Block song",
                                 subtitle = "Auto-skip this song and dislike it on YouTube Music",
                                 colorScheme = colorScheme,
@@ -237,7 +225,7 @@ fun PlayerMenuPanel(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         MenuActionRow(
-                            icon = Icons.Outlined.Info,
+                            icon = MetrolistIcons.Outlined.Info,
                             title = "Details",
                             subtitle = "View the song's information",
                             colorScheme = colorScheme,
@@ -247,7 +235,7 @@ fun PlayerMenuPanel(
 
                         val sleepActive = PlayerState.sleepTimerEnabled
                         MenuActionRow(
-                            icon = Icons.Outlined.Bedtime,
+                            icon = MetrolistIcons.Outlined.Bedtime,
                             title =
                                 if (sleepActive) {
                                     when {
@@ -278,7 +266,7 @@ fun PlayerMenuPanel(
                         if (isDownloading) {
                             val progress = LibraryState.downloadProgress[currentTrack.id] ?: 0f
                             MenuActionRow(
-                                icon = Icons.Outlined.Download,
+                                icon = MetrolistIcons.Outlined.Download,
                                 title = "Downloading... ${(progress * 100).toInt()}%",
                                 subtitle = "Save for offline listening",
                                 colorScheme = colorScheme,
@@ -288,7 +276,7 @@ fun PlayerMenuPanel(
                             }
                         } else if (isDownloaded) {
                             MenuActionRow(
-                                icon = Icons.Outlined.Download,
+                                icon = MetrolistIcons.Outlined.Download,
                                 title = "Remove Download",
                                 subtitle = "Remove from offline listening",
                                 colorScheme = colorScheme,
@@ -304,7 +292,7 @@ fun PlayerMenuPanel(
                             }
                         } else if (currentTrack != null) {
                             MenuActionRow(
-                                icon = Icons.Outlined.Download,
+                                icon = MetrolistIcons.Outlined.Download,
                                 title = "Download",
                                 subtitle = "Save for offline listening",
                                 colorScheme = colorScheme,

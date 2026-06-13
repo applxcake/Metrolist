@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
@@ -28,23 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -222,9 +206,9 @@ private enum class NavItem(
     val icon: ImageVector,
     val label: String,
 ) {
-    Room(Icons.Default.Headphones, "Room"),
-    Users(Icons.Outlined.Group, "Users"),
-    Requests(Icons.Default.PersonAdd, "Requests"),
+    Room(MetrolistIcons.Default.Headphones, "Room"),
+    Users(MetrolistIcons.Outlined.Group, "Users"),
+    Requests(MetrolistIcons.Default.PersonAdd, "Requests"),
 }
 
 // ── Welcome / Join Screen ──────────────────────────────────────────────
@@ -278,7 +262,7 @@ private fun ListenTogetherWelcomeScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Headphones,
+                            MetrolistIcons.Default.Headphones,
                             contentDescription = null,
                             modifier = Modifier.size(48.dp),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -380,7 +364,7 @@ private fun ListenTogetherWelcomeScreen(
                                         enabled = usernameValid && pairedRoomCode.length == 8 && connectionState != ConnectionState.CONNECTING,
                                         shape = RoundedCornerShape(10.dp),
                                     ) {
-                                        Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(MetrolistIcons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Join paired room")
                                     }
@@ -388,7 +372,7 @@ private fun ListenTogetherWelcomeScreen(
                                         onClick = { AppState.copyToClipboard(pairedRoomCode) },
                                         shape = RoundedCornerShape(10.dp),
                                     ) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Copy")
                                     }
@@ -407,7 +391,7 @@ private fun ListenTogetherWelcomeScreen(
                             enabled = usernameValid && connectionState != ConnectionState.CONNECTING,
                             shape = RoundedCornerShape(12.dp),
                         ) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MetrolistIcons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Create Room")
                         }
@@ -420,7 +404,7 @@ private fun ListenTogetherWelcomeScreen(
                             enabled = roomCodeValid && usernameValid && connectionState != ConnectionState.CONNECTING,
                             shape = RoundedCornerShape(12.dp),
                         ) {
-                            Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(MetrolistIcons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Join Room")
                         }
@@ -448,7 +432,7 @@ private fun ListenTogetherWelcomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Icon(MetrolistIcons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                         Text(
                             "Connection failed. Please try again.",
                             color = MaterialTheme.colorScheme.error,
@@ -528,7 +512,7 @@ private fun RoomSection(
                             label = { Text(if (pairedRoomCode == roomCode) "Saved as paired room" else "Pair this room") },
                             leadingIcon = {
                                 Icon(
-                                    if (pairedRoomCode == roomCode) Icons.Default.Check else Icons.Default.Link,
+                                    if (pairedRoomCode == roomCode) MetrolistIcons.Default.Check else MetrolistIcons.Default.Link,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -538,7 +522,7 @@ private fun RoomSection(
                             onClick = { manager.copyRoomCode(roomCode) },
                             shape = RoundedCornerShape(10.dp),
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Copy code")
                         }
@@ -615,7 +599,7 @@ private fun RoomSection(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
-                                Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(MetrolistIcons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Suggest a Track")
                             }
@@ -670,7 +654,7 @@ private fun RoomHeaderCard(
 
                 IconButton(onClick = onLeaveRoom) {
                     Icon(
-                        Icons.Default.Close,
+                        MetrolistIcons.Default.Close,
                         contentDescription = "Leave Room",
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -732,7 +716,7 @@ private fun RoomHeaderCard(
                         onClick = onCopyCode,
                         shape = RoundedCornerShape(10.dp),
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(MetrolistIcons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Copy Code")
                     }
@@ -815,7 +799,7 @@ private fun CurrentTrackCard(
                         else MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Icon(
-                        if (isPlaying) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Rounded.Pause,
                         contentDescription = if (isPlaying) "Playing" else "Paused",
                         tint = if (isPlaying) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -867,7 +851,7 @@ private fun EmptyTrackCard() {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
-                    Icons.Outlined.MusicNote,
+                    MetrolistIcons.Outlined.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(40.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -1034,7 +1018,7 @@ private fun UserCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (isHostUser) Icons.Default.Star else Icons.Outlined.Person,
+                    if (isHostUser) MetrolistIcons.Default.Star else MetrolistIcons.Outlined.Person,
                     contentDescription = null,
                     tint = if (isHostUser) MaterialTheme.colorScheme.onTertiaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1081,7 +1065,7 @@ private fun UserCard(
                     ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Kick", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.Close, contentDescription = "Kick", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1131,7 +1115,7 @@ private fun JoinRequestCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Person,
+                    MetrolistIcons.Outlined.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(20.dp),
@@ -1151,13 +1135,13 @@ private fun JoinRequestCard(
                     ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
                 }
                 FilledIconButton(
                     onClick = onApprove,
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(Icons.Default.Check, contentDescription = "Approve", modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.Check, contentDescription = "Approve", modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -1185,7 +1169,7 @@ private fun SuggestionCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Default.MusicNote,
+                    MetrolistIcons.Default.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1225,13 +1209,13 @@ private fun SuggestionCard(
                     ),
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.Close, contentDescription = "Reject", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(16.dp))
                 }
                 FilledIconButton(
                     onClick = onApprove,
                     modifier = Modifier.size(32.dp),
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Add to Queue", modifier = Modifier.size(16.dp))
+                    Icon(MetrolistIcons.Default.PlayArrow, contentDescription = "Add to Queue", modifier = Modifier.size(16.dp))
                 }
             }
         }

@@ -8,6 +8,7 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -40,9 +41,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -60,7 +61,7 @@ fun AnimatedPlayerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    iconRes: Int,
+    icon: ImageVector,
     contentDescription: String? = null,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     size: Dp = 48.dp,
@@ -110,7 +111,7 @@ fun AnimatedPlayerButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(id = iconRes),
+            imageVector = icon,
             contentDescription = contentDescription,
             tint = tint.copy(alpha = alpha),
             modifier = Modifier.size(size * 0.6f),
@@ -177,15 +178,12 @@ fun AnimatedPlayPauseButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter =
-                painterResource(
-                    id =
-                        if (isPlaying) {
-                            android.R.drawable.ic_media_pause
-                        } else {
-                            android.R.drawable.ic_media_play
-                        },
-                ),
+            imageVector =
+                if (isPlaying) {
+                    MetrolistIcons.Default.Pause
+                } else {
+                    MetrolistIcons.Default.PlayArrow
+                },
             contentDescription = if (isPlaying) "Pause" else "Play",
             tint = iconColor,
             modifier =
@@ -280,13 +278,21 @@ fun SwipeGestureHandler(
                             onDragEnd = {
                                 when {
                                     dragAmount > autoSwipeThreshold -> {
-                                        Timber.tag("Haptics").d("Trigger SwipeGestureHandler positive swipe amount=%s threshold=%s", dragAmount, autoSwipeThreshold)
+                                        Timber.tag("Haptics").d(
+                                            "Trigger SwipeGestureHandler positive swipe amount=%s threshold=%s",
+                                            dragAmount,
+                                            autoSwipeThreshold
+                                        )
                                         hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeLeft() else onSwipeRight()
                                     }
 
                                     dragAmount < -autoSwipeThreshold -> {
-                                        Timber.tag("Haptics").d("Trigger SwipeGestureHandler negative swipe amount=%s threshold=%s", dragAmount, autoSwipeThreshold)
+                                        Timber.tag("Haptics").d(
+                                            "Trigger SwipeGestureHandler negative swipe amount=%s threshold=%s",
+                                            dragAmount,
+                                            autoSwipeThreshold
+                                        )
                                         hapticManager.performHapticFeedback(HapticType.SELECTION)
                                         if (layoutDirection == LayoutDirection.Rtl) onSwipeRight() else onSwipeLeft()
                                     }

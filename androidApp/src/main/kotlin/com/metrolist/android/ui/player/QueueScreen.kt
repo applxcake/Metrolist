@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.player
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,17 +37,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.DragHandle
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -360,7 +350,7 @@ fun QueueScreen(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Delete,
+                            imageVector = MetrolistIcons.Outlined.Delete,
                             contentDescription = stringResource(R.string.delete),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -371,7 +361,7 @@ fun QueueScreen(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Download,
+                            imageVector = MetrolistIcons.Outlined.Download,
                             contentDescription = stringResource(R.string.action_download),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -382,7 +372,7 @@ fun QueueScreen(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.FavoriteBorder,
+                            imageVector = MetrolistIcons.Rounded.FavoriteBorder,
                             contentDescription = stringResource(R.string.action_like),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -424,7 +414,7 @@ private fun NowPlayingBar(
                  )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.MusicNote,
+                    imageVector = MetrolistIcons.Rounded.MusicNote,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp),
@@ -563,7 +553,7 @@ private fun PlaylistHeader(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
                             contentDescription = "Clear selection",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -581,7 +571,7 @@ private fun PlaylistHeader(
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
-                        imageVector = if (isQueueLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        imageVector = if (isQueueLocked) MetrolistIcons.Rounded.Lock else MetrolistIcons.Rounded.LockOpen,
                         contentDescription = if (isQueueLocked) "Unlock queue" else "Lock queue",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -656,7 +646,7 @@ private fun TrackItem(
         ) {
             if (isUnlocked) {
                 Icon(
-                    imageVector = Icons.Outlined.DragHandle,
+                    imageVector = MetrolistIcons.Outlined.DragHandle,
                     contentDescription = "Drag to reorder",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp).then(dragHandleModifier),
@@ -682,7 +672,7 @@ private fun TrackItem(
                      )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.MusicNote,
+                        imageVector = MetrolistIcons.Rounded.MusicNote,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
@@ -731,14 +721,14 @@ private fun TrackItem(
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MoreVert,
+                        imageVector = MetrolistIcons.Rounded.MoreVert,
                         contentDescription = "More options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else if (isSelected) {
                 Icon(
-                    imageVector = Icons.Rounded.Favorite,
+                    imageVector = MetrolistIcons.Rounded.Favorite,
                     contentDescription = "Selected",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp),
@@ -760,7 +750,7 @@ private fun MetadataIcons(
     ) {
         if (track.isLiked) {
             Icon(
-                imageVector = Icons.Rounded.Favorite,
+                imageVector = MetrolistIcons.Rounded.Favorite,
                 contentDescription = "Liked",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(14.dp),

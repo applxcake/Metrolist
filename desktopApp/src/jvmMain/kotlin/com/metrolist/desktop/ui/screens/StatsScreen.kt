@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,8 +16,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +56,7 @@ private enum class StatPeriod(val label: String) {
                 val yesterdayStart = todayStart.minusDays(1)
                 yesterdayStart.toInstant().toEpochMilli() to todayStart.toInstant().toEpochMilli() - 1
             }
+
             LAST_48H -> now.minusHours(48).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             WEEK -> now.minusWeeks(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             MONTH -> now.minusMonths(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
@@ -164,7 +164,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                         ) {
                             Icon(
-                                Icons.Default.BarChart,
+                                MetrolistIcons.Default.Whatshot,
                                 null,
                                 modifier = Modifier.size(56.dp),
                                 tint = colorScheme.primary.copy(alpha = 0.6f),
@@ -198,8 +198,14 @@ fun StatsScreen(colorScheme: ColorScheme) {
                             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.22f)),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                SectionHeader("Overview", Icons.Default.BarChart, colorScheme)
-                                SummaryStatsGrid(totalScrobbles, topArtists.size, topAlbums.size, totalTimeMs, colorScheme)
+                                SectionHeader("Overview", MetrolistIcons.Default.Whatshot, colorScheme)
+                                SummaryStatsGrid(
+                                    totalScrobbles,
+                                    topArtists.size,
+                                    topAlbums.size,
+                                    totalTimeMs,
+                                    colorScheme
+                                )
                             }
                         }
                     }
@@ -211,7 +217,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                                 colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    SectionHeader("Recent Scrobbles", Icons.Default.History, colorScheme)
+                                    SectionHeader("Recent Scrobbles", MetrolistIcons.Default.History, colorScheme)
                                     recentScrobbles.take(5).forEachIndexed { idx, entry ->
                                         RecentScrobbleRow(entry, colorScheme)
                                         if (idx < 4 && idx < recentScrobbles.size - 1) {
@@ -259,7 +265,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
-                                SectionHeader("Top Tracks", Icons.Default.MusicNote, colorScheme)
+                                SectionHeader("Top Tracks", MetrolistIcons.Default.MusicNote, colorScheme)
                                 topSongs.take(10).forEachIndexed { idx, stat ->
                                     StatSongRow(idx + 1, stat, colorScheme)
                                     if (idx < 9 && idx < topSongs.size - 1) HorizontalDivider(
@@ -279,7 +285,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                                 colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    SectionHeader("Top Albums", Icons.Default.Album, colorScheme)
+                                    SectionHeader("Top Albums", MetrolistIcons.Default.Album, colorScheme)
                                     topAlbums.take(10).forEachIndexed { idx, album ->
                                         AlbumStatRow(idx + 1, album, colorScheme)
                                         if (idx < 9 && idx < topAlbums.size - 1) HorizontalDivider(
@@ -300,7 +306,7 @@ fun StatsScreen(colorScheme: ColorScheme) {
                                 colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.18f)),
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    SectionHeader("Top Artists", Icons.Default.Person, colorScheme)
+                                    SectionHeader("Top Artists", MetrolistIcons.Default.Person, colorScheme)
                                     topArtists.take(10).forEachIndexed { idx, artist ->
                                         ArtistStatRow(idx + 1, artist, colorScheme)
                                         if (idx < 9 && idx < topArtists.size - 1) HorizontalDivider(
@@ -320,7 +326,11 @@ fun StatsScreen(colorScheme: ColorScheme) {
 }
 
 @Composable
-private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector, colorScheme: ColorScheme) {
+private fun SectionHeader(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    colorScheme: ColorScheme
+) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
         Icon(icon, null, modifier = Modifier.size(20.dp), tint = colorScheme.primary)
         Spacer(Modifier.width(8.dp))
@@ -334,19 +344,31 @@ private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vect
 }
 
 @Composable
-private fun SummaryStatsGrid(totalScrobbles: Int, artistCount: Int, albumCount: Int, totalTimeMs: Long, colorScheme: ColorScheme) {
+private fun SummaryStatsGrid(
+    totalScrobbles: Int,
+    artistCount: Int,
+    albumCount: Int,
+    totalTimeMs: Long,
+    colorScheme: ColorScheme
+) {
     val hours = totalTimeMs / 3_600_000
     val minutes = (totalTimeMs % 3_600_000) / 60_000
     val timeStr = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Scrobbles", totalScrobbles.toString(), Icons.Default.History, colorScheme, Modifier.weight(1f))
-            StatCard("Play Time", timeStr, Icons.Default.BarChart, colorScheme, Modifier.weight(1f))
+            StatCard(
+                "Scrobbles",
+                totalScrobbles.toString(),
+                MetrolistIcons.Default.History,
+                colorScheme,
+                Modifier.weight(1f)
+            )
+            StatCard("Play Time", timeStr, MetrolistIcons.Default.Whatshot, colorScheme, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Artists", artistCount.toString(), Icons.Default.Person, colorScheme, Modifier.weight(1f))
-            StatCard("Albums", albumCount.toString(), Icons.Default.Album, colorScheme, Modifier.weight(1f))
+            StatCard("Artists", artistCount.toString(), MetrolistIcons.Default.Person, colorScheme, Modifier.weight(1f))
+            StatCard("Albums", albumCount.toString(), MetrolistIcons.Default.Album, colorScheme, Modifier.weight(1f))
         }
     }
 }
@@ -356,9 +378,9 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>, colorScheme: ColorSche
     val maxScrobbles = dailyStats.values.maxOrNull() ?: 1
     val today = LocalDate.now()
     val startDate = today.minusWeeks(26).with(java.time.DayOfWeek.MONDAY)
-    
+
     Column {
-        SectionHeader("Activity", Icons.Default.BarChart, colorScheme)
+        SectionHeader("Activity", MetrolistIcons.Default.Whatshot, colorScheme)
         Card(
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(12.dp)
@@ -374,9 +396,13 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>, colorScheme: ColorSche
                             val color = if (count == 0) {
                                 colorScheme.surfaceVariant.copy(alpha = 0.5f)
                             } else {
-                                lerp(colorScheme.primary.copy(alpha = 0.2f), colorScheme.primary, (count.toFloat() / maxScrobbles).coerceIn(0f, 1f))
+                                lerp(
+                                    colorScheme.primary.copy(alpha = 0.2f),
+                                    colorScheme.primary,
+                                    (count.toFloat() / maxScrobbles).coerceIn(0f, 1f)
+                                )
                             }
-                            
+
                             Box(
                                 modifier = Modifier
                                     .size(10.dp)
@@ -394,9 +420,9 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>, colorScheme: ColorSche
 @Composable
 private fun HourlyActivityChart(hourlyStats: Map<Int, Int>, colorScheme: ColorScheme) {
     val maxCount = hourlyStats.values.maxOrNull() ?: 1
-    
+
     Column {
-        SectionHeader("Listening Habits", Icons.Default.History, colorScheme)
+        SectionHeader("Listening Habits", MetrolistIcons.Default.History, colorScheme)
         Card(
             colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(12.dp)
@@ -409,7 +435,7 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>, colorScheme: ColorSc
                 for (h in 0..23) {
                     val count = hourlyStats[h] ?: 0
                     val heightFactor = count.toFloat() / maxCount
-                    
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -441,7 +467,13 @@ private fun lerp(start: Color, stop: Color, fraction: Float): Color {
 }
 
 @Composable
-private fun StatCard(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, colorScheme: ColorScheme, modifier: Modifier = Modifier) {
+private fun StatCard(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    colorScheme: ColorScheme,
+    modifier: Modifier = Modifier
+) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceVariant.copy(alpha = 0.3f)),
@@ -454,7 +486,12 @@ private fun StatCard(label: String, value: String, icon: androidx.compose.ui.gra
                 Text(label, style = MaterialTheme.typography.labelMedium, color = colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = colorScheme.onSurface)
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Black,
+                color = colorScheme.onSurface
+            )
         }
     }
 }

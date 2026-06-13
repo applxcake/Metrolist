@@ -4,12 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Shuffle
+import com.metrolist.shared.ui.icons.LyricsIcon
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +46,7 @@ actual fun PlayerConnectedButtonGroup(
     ) {
         IconButton(onClick = onShuffleClick ?: {}, modifier = Modifier.size(btnSize)) {
             Icon(
-                Icons.Outlined.Shuffle,
+                MetrolistIcons.Outlined.Shuffle,
                 contentDescription = "Shuffle",
                 tint = if (isShuffled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),
@@ -58,8 +54,8 @@ actual fun PlayerConnectedButtonGroup(
         }
 
         val repeatIcon: ImageVector = when (repeatMode) {
-            RepeatMode.ONE -> Icons.Outlined.RepeatOne
-            else -> Icons.Outlined.Repeat
+            RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
+            else -> MetrolistIcons.Outlined.Repeat
         }
         IconButton(onClick = onRepeatClick ?: {}, modifier = Modifier.size(btnSize)) {
             Icon(
@@ -72,7 +68,7 @@ actual fun PlayerConnectedButtonGroup(
 
         IconButton(onClick = onQueueClick, modifier = Modifier.size(btnSize)) {
             Icon(
-                Icons.AutoMirrored.Outlined.QueueMusic,
+                MetrolistIcons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = "Queue",
                 tint = if (isQueueActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),
@@ -81,7 +77,7 @@ actual fun PlayerConnectedButtonGroup(
 
         IconButton(onClick = onLyricsClick, modifier = Modifier.size(btnSize)) {
             Icon(
-                Icons.Outlined.Lyrics,
+                LyricsIcon,
                 contentDescription = "Lyrics",
                 tint = if (isLyricsActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),

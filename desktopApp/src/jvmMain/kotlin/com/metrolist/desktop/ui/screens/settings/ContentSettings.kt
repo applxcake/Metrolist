@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -23,8 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.RadioButton
@@ -521,7 +520,7 @@ fun HomeSectionOrderList(colorScheme: ColorScheme) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                Icons.Default.DragIndicator,
+                                MetrolistIcons.Default.DragIndicator,
                                 contentDescription = "Drag to reorder",
                                 tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(20.dp).draggableHandle(),

@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.settings.Settings
@@ -63,13 +64,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -179,7 +173,7 @@ fun PersistentPlayerDrawer(
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            MetrolistIcons.Default.Close,
                             contentDescription = "Close",
                             modifier = Modifier.size(20.dp),
                             tint = colorScheme.onSurfaceVariant,
@@ -249,7 +243,7 @@ fun LyricsDrawer(
                                     modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(
-                                        Icons.Outlined.MoreVert,
+                                        MetrolistIcons.Outlined.MoreVert,
                                         contentDescription = "Lyrics menu",
                                         modifier = Modifier.size(20.dp),
                                         tint = colorScheme.onSurfaceVariant,
@@ -270,7 +264,7 @@ fun LyricsDrawer(
                                 modifier = Modifier.size(32.dp),
                             ) {
                                 Icon(
-                                    Icons.Default.Close,
+                                    MetrolistIcons.Default.Close,
                                     contentDescription = "Close",
                                     modifier = Modifier.size(20.dp),
                                     tint = colorScheme.onSurfaceVariant,
@@ -487,7 +481,7 @@ internal fun QueueListItem(
                         )
                     } else if (showAddIcon) {
                         Icon(
-                            Icons.Default.Add,
+                            MetrolistIcons.Default.Add,
                             contentDescription = "Add to queue",
                             tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp),
@@ -560,7 +554,7 @@ internal fun QueueListItem(
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.MoreVert,
+                        MetrolistIcons.Outlined.MoreVert,
                         contentDescription = "More options",
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -591,7 +585,7 @@ private fun SleepTimerDialog(onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Bedtime, null) },
+        icon = { Icon(MetrolistIcons.Outlined.Bedtime, null) },
         title = { Text("Sleep Timer") },
         text = {
             Column(
@@ -692,7 +686,7 @@ fun MetrolistPlayPauseButton(
                 },
             ) { playing ->
                 Icon(
-                    imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     contentDescription = null,
                     modifier = Modifier.size(if (isWide) 24.dp else 32.dp),
                     tint = colorScheme.onPrimaryContainer,
@@ -1095,7 +1089,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
-                                    Icons.Outlined.MoreVert,
+                                    MetrolistIcons.Outlined.MoreVert,
                                     contentDescription = "More",
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(18.dp),

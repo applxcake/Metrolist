@@ -4,6 +4,8 @@
  */
 
 package com.metrolist.desktop.ui.layouts
+
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.settings.Settings
 
 import com.metrolist.desktop.state.PlayerState
@@ -26,17 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.NavigateNext
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material.icons.outlined.Upgrade
-import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -119,7 +110,7 @@ fun AccountMenu(
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
                         Icon(
-                            Icons.Default.Close,
+                            MetrolistIcons.Default.Close,
                             null,
                             modifier = Modifier.size(16.dp),
                             tint = colorScheme.onSurfaceVariant,
@@ -145,7 +136,7 @@ fun AccountMenu(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    Icons.Outlined.AccountCircle,
+                                    MetrolistIcons.Outlined.AccountCircle,
                                     null,
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(32.dp),
@@ -224,7 +215,7 @@ fun AccountMenu(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.VpnKey,
+                                MetrolistIcons.Outlined.VpnKey,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -260,7 +251,7 @@ fun AccountMenu(
                         ) {
                             val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
-                                Icons.Outlined.Cached,
+                                MetrolistIcons.Outlined.Cached,
                                 null,
                                 tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
                                 modifier = Modifier.size(20.dp),
@@ -277,7 +268,7 @@ fun AccountMenu(
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (Settings.shared.useLoginForBrowse) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.useLoginForBrowse) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -292,7 +283,7 @@ fun AccountMenu(
                         ) {
                             val enabledAlpha = if (AuthState.isSignedIn) 1f else 0.4f
                             Icon(
-                                Icons.Outlined.Sync,
+                                MetrolistIcons.Outlined.Extension,
                                 null,
                                 tint = colorScheme.onSurfaceVariant.copy(alpha = enabledAlpha),
                                 modifier = Modifier.size(20.dp),
@@ -309,7 +300,7 @@ fun AccountMenu(
                                 enabled = AuthState.isSignedIn,
                                 thumbContent = {
                                     Icon(
-                                        imageVector = if (Settings.shared.ytmSync) Icons.Filled.Check else Icons.Filled.Close,
+                                        imageVector = if (Settings.shared.ytmSync) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                                         contentDescription = null,
                                         modifier = Modifier.size(SwitchDefaults.IconSize),
                                     )
@@ -337,7 +328,7 @@ fun AccountMenu(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.Extension,
+                                MetrolistIcons.Outlined.Extension,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -348,7 +339,7 @@ fun AccountMenu(
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(
-                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -371,7 +362,7 @@ fun AccountMenu(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.Settings,
+                                MetrolistIcons.Outlined.Settings,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -382,7 +373,7 @@ fun AccountMenu(
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(
-                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
                                 null,
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
@@ -415,7 +406,7 @@ fun AccountMenu(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.Upgrade,
+                                MetrolistIcons.Outlined.Upgrade,
                                 null,
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
@@ -428,7 +419,7 @@ fun AccountMenu(
                                 modifier = Modifier.weight(1f),
                             )
                             Icon(
-                                Icons.AutoMirrored.Outlined.NavigateNext,
+                                MetrolistIcons.AutoMirrored.Outlined.NavigateNext,
                                 null,
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(20.dp),
@@ -480,9 +471,9 @@ fun AccountMenu(
                     val cookieMap = parseCookieString(cookieString)
                     val hasAuth =
                         cookieMap.containsKey("SAPISID") ||
-                            cookieMap.containsKey("APISID") ||
-                            cookieMap.containsKey("__Secure-3PAPISID") ||
-                            cookieMap.containsKey("__Secure-1PAPISID")
+                                cookieMap.containsKey("APISID") ||
+                                cookieMap.containsKey("__Secure-3PAPISID") ||
+                                cookieMap.containsKey("__Secure-1PAPISID")
 
                     if (!hasAuth) {
                         loginError = "Cookie must contain SAPISID, APISID, or __Secure-3PAPISID."

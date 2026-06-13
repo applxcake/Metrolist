@@ -1,5 +1,6 @@
 package com.metrolist.android.ui
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -23,11 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -188,7 +184,7 @@ fun ArtistScreen(
             },
             navigationIcon = {
                 IconButton(onClick = onBackClick) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             },
             actions = {
@@ -199,7 +195,7 @@ fun ArtistScreen(
                         Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
                     },
                 ) {
-                    Icon(Icons.Default.Link, contentDescription = "Copy link")
+                    Icon(MetrolistIcons.Default.Link, contentDescription = "Copy link")
                 }
             },
             colors = if (transparentAppBar) {
@@ -303,7 +299,7 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        Icons.Default.Radio,
+                        MetrolistIcons.Default.Radio,
                         contentDescription = "Radio",
                         modifier = Modifier.size(18.dp),
                     )
@@ -315,7 +311,7 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(
-                        Icons.Default.Shuffle,
+                        MetrolistIcons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         modifier = Modifier.size(18.dp),
                     )

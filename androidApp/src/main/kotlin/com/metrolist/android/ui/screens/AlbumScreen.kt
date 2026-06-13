@@ -1,5 +1,6 @@
 package com.metrolist.android.ui
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -128,7 +123,7 @@ fun AlbumScreen(
                 title = { Text(albumInfo?.title ?: "Album") },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
             )
@@ -308,7 +303,7 @@ private fun AlbumInfo(
             modifier = Modifier.size(56.dp),
         ) {
             Icon(
-                Icons.Outlined.FavoriteBorder,
+                MetrolistIcons.Outlined.FavoriteBorder,
                 contentDescription = "Like",
                 modifier = Modifier.size(24.dp),
             )
@@ -326,7 +321,7 @@ private fun AlbumInfo(
                 .height(56.dp),
         ) {
             Icon(
-                Icons.Outlined.PlayArrow,
+                MetrolistIcons.Outlined.PlayArrow,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -350,7 +345,7 @@ private fun AlbumInfo(
                 .height(56.dp),
         ) {
             Icon(
-                Icons.Outlined.Shuffle,
+                MetrolistIcons.Outlined.Shuffle,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -385,7 +380,7 @@ private fun TrackListItem(
         ) {
             if (isCurrentSong && isPlaying) {
                 Icon(
-                    Icons.Outlined.PlayArrow,
+                    MetrolistIcons.Outlined.PlayArrow,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
@@ -459,7 +454,7 @@ private fun TrackListItem(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.MoreVert,
+                MetrolistIcons.Outlined.MoreVert,
                 contentDescription = "More",
                 tint = if (isCurrentSong) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

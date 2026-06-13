@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -198,7 +197,7 @@ fun PlayerCoreContent(
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             Icon(
-                                Icons.Outlined.MoreVert,
+                                MetrolistIcons.Outlined.MoreVert,
                                 contentDescription = "More",
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(20.dp),

@@ -7,7 +7,6 @@ kotlin = "2.4.0"
 compose = "1.11.1"
 composeMaterial3 = "1.11.0-alpha07"
 appcompat = "1.7.1"
-materialIconsExtendedDesktop = "1.7.3"
 nav3Core = "1.1.2"
 media3 = "1.10.1"
 protobufJava = "4.35.0"
@@ -57,9 +56,6 @@ datastore = { module = "androidx.datastore:datastore-preferences", version.ref =
 compose-reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "composeReorderable" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutinesGuava" }
 material = { module = "org.jetbrains.compose.material:material", version.ref = "compose" }
-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "materialIconsExtendedDesktop" }
-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "materialIconsExtendedDesktop" }
-material-icons-extended-desktop = { module = "org.jetbrains.compose.material:material-icons-extended-desktop", version.ref = "materialIconsExtendedDesktop" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobufJava" }
 runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqliteJdbc" }
@@ -68,6 +64,7 @@ material3 = { module = "org.jetbrains.compose.material3:material3", version.ref 
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 shimmer = { module = "com.valentinilk.shimmer:compose-shimmer", version.ref = "shimmer" }
 palette = { module = "androidx.palette:palette-ktx", version.ref = "palette" }

@@ -68,8 +68,6 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
-                implementation(libs.material.icons.extended.desktop)
-
                 implementation(libs.materialKolor)
 
                 implementation(libs.compose.reorderable)
@@ -367,6 +365,14 @@ Terminal=false
         }
         sourceIcon.copyTo(appIconFile, overwrite = true)
 
+        // Create symlink so that $APPDIR/resources points to lib/app/resources (fixes mpv time-pos)
+        val resourcesLink = file("${appDir.absolutePath}/resources")
+        if (!resourcesLink.exists()) {
+            java.nio.file.Files.createSymbolicLink(
+                resourcesLink.toPath(),
+                file("${appDir.absolutePath}/lib/app/resources").toPath()
+            )
+        }
         // ensure output directory exists so appimagetool can create the AppImage
         outFile.parentFile.mkdirs()
     }

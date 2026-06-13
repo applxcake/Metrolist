@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -38,13 +39,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -272,7 +266,7 @@ fun SectionTitle(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.ChevronRight,
+                        imageVector = MetrolistIcons.Outlined.ChevronRight,
                         contentDescription = "See all",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(20.dp),
@@ -291,7 +285,7 @@ fun SectionTitle(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Shuffle,
+                        imageVector = MetrolistIcons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onPrimary,
@@ -301,7 +295,7 @@ fun SectionTitle(
         } else if (onPlayAllClick != null) {
             IconButton(onClick = onPlayAllClick) {
                 Icon(
-                    Icons.Default.PlayArrow,
+                    MetrolistIcons.Default.PlayArrow,
                     contentDescription = "Play all",
                 )
             }
@@ -761,7 +755,7 @@ fun QuickPickSongItem(
         }
 
         IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
-            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+            Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
         }
     }
 }
@@ -1226,7 +1220,7 @@ fun QuickPickVerticalItem(
         }
 
         IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
-            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+            Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
         }
     }
 }
@@ -1412,7 +1406,7 @@ fun SimilarToSection(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Person,
+                    imageVector = MetrolistIcons.Outlined.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(24.dp),
@@ -1450,7 +1444,7 @@ fun SimilarToSection(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
+                    imageVector = MetrolistIcons.Outlined.ChevronRight,
                     contentDescription = "See all",
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.size(20.dp),
@@ -1565,7 +1559,7 @@ fun NewReleaseItem(
 
             IconButton(onClick = { /* TODO: like album */ }) {
                 Icon(
-                    imageVector = Icons.Outlined.FavoriteBorder,
+                    imageVector = MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = "Like",
                 )
             }
@@ -1574,7 +1568,7 @@ fun NewReleaseItem(
                 onClick = onPlayClick,
             ) {
                 Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                    imageVector = MetrolistIcons.Default.PlayArrow,
                     contentDescription = "Play",
                 )
             }

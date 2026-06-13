@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.model.SongItem
@@ -38,8 +39,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,7 +105,7 @@ fun FullscreenPlayerView(
                 val closeButton = @Composable {
                     if (isWide) {
                         Icon(
-                            imageVector = Icons.Default.Close,
+                            imageVector = MetrolistIcons.Default.Close,
                             contentDescription = "Close",
                             tint = Color.White.copy(alpha = 0.7f),
                             modifier = Modifier
@@ -227,7 +226,7 @@ internal fun QueueSideSheet(
                             modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                MetrolistIcons.Default.Close,
                                 contentDescription = "Close",
                                 modifier = Modifier.size(20.dp),
                                 tint = colorScheme.onSurfaceVariant,

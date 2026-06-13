@@ -5,15 +5,13 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.icons.MetrolistIconsBrand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AccountTree
-import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,31 +48,34 @@ fun IntegrationsScreen(
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
-            modifier = Modifier,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(R.string.integrations),
-                            style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.integrations),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back)
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                            navigationIconContentColor = Color.Unspecified,
-                            titleContentColor = Color.Unspecified,
-                            actionIconContentColor = Color.Unspecified,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            },
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        navigationIconContentColor = Color.Unspecified,
+                        titleContentColor = Color.Unspecified,
+                        actionIconContentColor = Color.Unspecified,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
@@ -90,7 +91,7 @@ fun IntegrationsScreen(
                     items =
                         listOf(
                             Material3SettingsItem(
-                                Icons.Outlined.AccountTree,
+                                MetrolistIconsBrand.Discord,
                                 title = { Text(stringResource(R.string.discord_integration_title)) },
                                 description = { Text(stringResource(R.string.discord_integration_description)) },
                                 iconContainerColor = tone("orange").second,
@@ -98,7 +99,7 @@ fun IntegrationsScreen(
                                 onClick = onNavigateToDiscord,
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.AccountTree,
+                                MetrolistIconsBrand.LastFm,
                                 title = { Text(stringResource(R.string.lastfm_integration_title)) },
                                 description = { Text(stringResource(R.string.lastfm_integration_description)) },
                                 iconContainerColor = tone("rose").second,
@@ -106,7 +107,7 @@ fun IntegrationsScreen(
                                 onClick = onNavigateToLastFM,
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.PeopleOutline,
+                                MetrolistIcons.Outlined.PeopleOutline,
                                 title = { Text(stringResource(R.string.listen_together_integration_title)) },
                                 description = { Text(stringResource(R.string.listen_together_integration_description)) },
                                 iconContainerColor = tone("cyan").second,

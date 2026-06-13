@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -169,7 +165,7 @@ fun TextInputDialog(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Info,
+                        imageVector = MetrolistIcons.Outlined.Info,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
@@ -243,7 +239,7 @@ fun NavigationSettingsItem(
         isBeta = isBeta,
         trailingContent = {
             Icon(
-                imageVector = Icons.Outlined.ChevronRight,
+                imageVector = MetrolistIcons.Outlined.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
@@ -320,14 +316,14 @@ internal fun ExpressiveSwitch(
         thumbContent = {
             if (checked) {
                 Icon(
-                    imageVector = Icons.Filled.Check,
+                    imageVector = MetrolistIcons.Filled.Check,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Filled.Close,
+                    imageVector = MetrolistIcons.Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,

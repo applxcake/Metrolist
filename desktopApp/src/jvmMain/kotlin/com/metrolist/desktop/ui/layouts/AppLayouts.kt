@@ -11,6 +11,7 @@
 
 package com.metrolist.desktop.ui.layouts
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 
 import androidx.compose.animation.AnimatedVisibility
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -1090,7 +1090,7 @@ private fun FloatingControlsRow(
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
-                androidx.compose.material.icons.Icons.Outlined.MoreVert,
+                MetrolistIcons.Outlined.MoreVert,
                 contentDescription = "Account menu",
                 tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

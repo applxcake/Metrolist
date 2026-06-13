@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,17 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.OfflinePin
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,7 +97,7 @@ private fun LikedPlaylistScreen(colorScheme: ColorScheme) {
         LocalPlaylistLayout(
             title = "Liked Songs",
             subtitle = "Your favorite songs",
-            icon = Icons.Filled.Favorite,
+            icon = MetrolistIcons.Filled.Favorite,
             iconBackground = colorScheme.error,
             songs = songs,
             colorScheme = colorScheme,
@@ -136,7 +126,7 @@ private fun TopPlaylistScreen(colorScheme: ColorScheme) {
     LocalPlaylistLayout(
         title = "My Top 50",
         subtitle = "Based on your play history",
-        icon = Icons.Outlined.Star,
+        icon = MetrolistIcons.Outlined.Star,
         iconBackground = colorScheme.primaryContainer,
         iconTint = colorScheme.onPrimaryContainer,
         songs = songs,
@@ -166,7 +156,7 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
     LocalPlaylistLayout(
         title = "Downloaded Songs",
         subtitle = "Available offline",
-        icon = Icons.Outlined.Download,
+        icon = MetrolistIcons.Outlined.Download,
         iconBackground = colorScheme.secondaryContainer,
         iconTint = colorScheme.onSecondaryContainer,
         songs = songs,
@@ -175,7 +165,7 @@ private fun DownloadedPlaylistScreen(colorScheme: ColorScheme) {
         emptyHint = "Download support is now available!\nClick the download button on any song to save it for offline playback.",
         extraInfoProvider = { _, _ ->
             Icon(
-                Icons.Outlined.Download,
+                MetrolistIcons.Outlined.Download,
                 contentDescription = null,
                 tint = colorScheme.primary,
                 modifier = Modifier.size(16.dp)
@@ -194,7 +184,7 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
     LocalPlaylistLayout(
         title = "Cached Songs",
         subtitle = "$cacheSizeMB MB cached while streaming",
-        icon = Icons.Outlined.OfflinePin,
+        icon = MetrolistIcons.Outlined.OfflinePin,
         iconBackground = colorScheme.tertiaryContainer,
         iconTint = colorScheme.onTertiaryContainer,
         songs = songs,
@@ -220,7 +210,7 @@ private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
     LocalPlaylistLayout(
         title = "Uploaded Songs",
         subtitle = "Songs you've uploaded to YouTube Music",
-        icon = Icons.Outlined.CloudUpload,
+        icon = MetrolistIcons.Outlined.CloudUpload,
         iconBackground = colorScheme.surfaceVariant,
         iconTint = colorScheme.onSurfaceVariant,
         songs = emptyList(),
@@ -286,7 +276,7 @@ private fun LocalPlaylistDesktopLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
                 }
 
@@ -361,7 +351,7 @@ private fun LocalPlaylistDesktopLayout(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Rounded.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                                    Icon(MetrolistIcons.Rounded.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
                                     Text("Play", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colorScheme.onPrimary)
                                 }
                             }
@@ -377,7 +367,7 @@ private fun LocalPlaylistDesktopLayout(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Default.Shuffle, "Shuffle", tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
+                                    Icon(MetrolistIcons.Default.Shuffle, "Shuffle", tint = colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
                                     Text("Shuffle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colorScheme.onSecondaryContainer)
                                 }
                             }
@@ -389,7 +379,7 @@ private fun LocalPlaylistDesktopLayout(
                                 modifier = Modifier.size(56.dp),
                             ) {
                                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+                                    Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
                                 }
                             }
                         }
@@ -461,10 +451,10 @@ private fun LocalPlaylistCompactLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedLocalPlaylist = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -493,7 +483,7 @@ private fun LocalPlaylistCompactLayout(
                             modifier = Modifier.size(48.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(Icons.Filled.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                                Icon(MetrolistIcons.Filled.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
                             }
                         }
                     }
@@ -588,7 +578,7 @@ private fun LocalTrackRow(
             }
 
             IconButton(onClick = { showContextMenu = true }, modifier = Modifier.size(if (isCompact) 40.dp else 32.dp)) {
-                Icon(Icons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))
+                Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(if (isCompact) 20.dp else 18.dp))
             }
         }
         SongContextMenu(song = song, expanded = showContextMenu) { showContextMenu = false }

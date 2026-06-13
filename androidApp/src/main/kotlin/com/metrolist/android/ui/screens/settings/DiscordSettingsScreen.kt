@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -25,11 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -208,7 +204,7 @@ fun DiscordSettingsScreen(
                             Material3SettingsItem(
                                 title = { Text(stringResource(R.string.discord_login)) },
                                 description = { Text(stringResource(R.string.discord_login_description)) },
-                                icon = Icons.AutoMirrored.Filled.Login,
+                                icon = MetrolistIcons.AutoMirrored.Filled.Login,
                                 onClick = { showLoginDialog = true },
                             ),
                             Material3SettingsItem(
@@ -468,7 +464,7 @@ private fun WarningBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Default.Warning,
+                    imageVector = MetrolistIcons.Default.Warning,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(24.dp),
@@ -562,7 +558,7 @@ private fun RichPresencePreview(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.MusicNote,
+                            imageVector = MetrolistIcons.Outlined.MusicNote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(28.dp),

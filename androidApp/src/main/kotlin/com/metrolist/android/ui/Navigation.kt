@@ -1,6 +1,6 @@
 package com.metrolist.android.ui
 
-import androidx.compose.animation.AnimatedVisibility
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,33 +11,41 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import com.metrolist.android.R
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
+import com.metrolist.android.constants.MiniPlayerHeight
+import com.metrolist.android.constants.NavigationBarHeight
+import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import kotlinx.serialization.Transient
 import timber.log.Timber
 import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 
 @Serializable
 sealed class Screen(
     val label: String? = null,
-    @Contextual val iconRes: Int = 0,
-    @Contextual val iconFilledRes: Int = 0,
+    @Transient val icon: ImageVector? = null,
+    @Transient val iconFilled: ImageVector? = null,
 ) : NavKey {
     // Navigation bar items
     @Serializable
-    data object Home : Screen("Home", R.drawable.ic_home_outlined, R.drawable.ic_home_filled)
+    data object Home : Screen("Home", MetrolistIcons.Outlined.Home, MetrolistIcons.Filled.Home)
 
     @Serializable
-    data object Library : Screen("Library", R.drawable.ic_library_music_outlined, R.drawable.ic_library_music_filled)
+    data object Library : Screen("Library", MetrolistIcons.Outlined.LibraryMusic, MetrolistIcons.Filled.LibraryMusic)
 
     @Serializable
-    data object Search : Screen("Search", R.drawable.ic_search_outlined, R.drawable.ic_search_filled)
+    data object Search : Screen("Search", MetrolistIcons.Outlined.Search, MetrolistIcons.Filled.Search)
 
     @Serializable
-    data object Settings : Screen("Settings", R.drawable.ic_settings_outlined, R.drawable.ic_settings_filled)
+    data object Settings : Screen("Settings", MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
 
     @Serializable
     data object Account : Screen()
@@ -135,7 +143,8 @@ fun NavKey.shouldHideMiniPlayerOverlay(): Boolean {
     return when (this) {
         Screen.TokenLogin,
         Screen.Discord,
-        -> true
+            -> true
+
         else -> false
     }
 }
@@ -174,40 +183,54 @@ class Navigator(
 fun BottomBar(
     navigator: Navigator,
     navigationState: NavigationState,
+    playerBottomSheetState: BottomSheetState,
+    navigationBarHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(Screen.Home, Screen.Search, Screen.Library)
-    val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
-
-    val showBottomBar = items.any { it == currentRoute }
 
     val hapticManager = rememberHapticManager()
 
-    AnimatedVisibility(
-        visible = showBottomBar,
-        enter = fadeIn() + expandVertically(),
-        exit = fadeOut() + shrinkVertically(),
-        modifier = modifier,
-    ) {
-        NavigationBar {
-            items.forEach { screen ->
-                val isSelected = currentRoute == screen
-                NavigationBarItem(
-                    icon = {
-                        val iconRes = if (isSelected) screen.iconFilledRes else screen.iconRes
-                        if (iconRes != 0) {
-                            Icon(painterResource(iconRes), contentDescription = screen.label)
-                        }
-                    },
-                    label = { screen.label?.let { Text(it) } },
-                    selected = isSelected,
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        navigator.navigate(screen)
-                    },
-                )
+    val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navBarTotalHeight = navigationBarBottomPadding + NavigationBarHeight
+
+    NavigationBar(
+        modifier = modifier
+            .height(navBarTotalHeight)
+            .graphicsLayer {
+                val navBarHeightPx = navigationBarHeight.toPx()
+                val totalHeightPx = navBarTotalHeight.toPx()
+
+                translationY =
+                    if (navBarHeightPx == 0f) {
+                        totalHeightPx
+                    } else {
+                        // Read progress only during draw phase
+                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                        val slideOffset = totalHeightPx * progress
+                        val hideOffset =
+                            totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
+                        slideOffset + hideOffset
+                    }
             }
+    ) {
+        items.forEach { screen ->
+            val isSelected = navigationState.topLevelRoute == screen
+            NavigationBarItem(
+                icon = {
+                    val icon = if (isSelected) screen.iconFilled else screen.icon
+                    if (icon != null) {
+                        Icon(icon, contentDescription = screen.label)
+                    }
+                },
+                label = { screen.label?.let { Text(it) } },
+                selected = isSelected,
+                onClick = {
+                    Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    navigator.navigate(screen)
+                },
+            )
         }
     }
 }

@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -23,13 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Cached
-import androidx.compose.material.icons.outlined.FastForward
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -173,7 +167,7 @@ fun LyricsMenu(
                         NewAction(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Edit,
+                                    imageVector = MetrolistIcons.Outlined.Edit,
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -188,7 +182,7 @@ fun LyricsMenu(
                         NewAction(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Cached,
+                                    imageVector = MetrolistIcons.Outlined.Cached,
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -203,7 +197,7 @@ fun LyricsMenu(
                         NewAction(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Search,
+                                    imageVector = MetrolistIcons.Outlined.Search,
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -219,7 +213,7 @@ fun LyricsMenu(
                         NewAction(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
+                                    imageVector = MetrolistIcons.Outlined.ContentCopy,
                                     contentDescription = null,
                                     modifier = Modifier.size(28.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +245,7 @@ fun LyricsMenu(
                             description = { Text("Follow agent positioning hints in lyrics") },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Edit,
+                                    imageVector = MetrolistIcons.Outlined.Edit,
                                     contentDescription = null,
                                 )
                             },
@@ -274,7 +268,7 @@ fun LyricsMenu(
                             description = { Text("Display gaps between lyric sections") },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Edit,
+                                    imageVector = MetrolistIcons.Outlined.Edit,
                                     contentDescription = null,
                                 )
                             },
@@ -292,7 +286,7 @@ fun LyricsMenu(
                             title = { Text("Lyrics offset") },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.FastForward,
+                                    imageVector = MetrolistIcons.Outlined.FastForward,
                                     contentDescription = null,
                                 )
                             },
@@ -311,7 +305,7 @@ fun LyricsMenu(
                             title = { Text("Romanize current track") },
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.Translate,
+                                    imageVector = MetrolistIcons.Outlined.Translate,
                                     contentDescription = null,
                                 )
                             },

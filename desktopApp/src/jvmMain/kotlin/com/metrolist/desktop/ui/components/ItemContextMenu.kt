@@ -5,14 +5,10 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -69,14 +65,14 @@ fun SongContextMenu(
         HorizontalDivider()
         MenuItem(
             if (isLiked) "Unlike" else "Like",
-            leadingIcon = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            leadingIcon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
         ) {
             PlayerState.toggleLike(song)
             onDismiss()
         }
         MenuItem(
             if (isBlocked) "Unblock song" else "Block song",
-            leadingIcon = Icons.Outlined.Block,
+            leadingIcon = MetrolistIcons.Outlined.Block,
         ) {
             if (isBlocked) {
                 PlayerState.unblockSong(song)
@@ -89,11 +85,11 @@ fun SongContextMenu(
             val progress = LibraryState.downloadProgress[song.id] ?: 0f
             MenuItem(
                 text = "Downloading... ${(progress * 100).toInt()}%",
-                leadingIcon = Icons.Outlined.Download,
+                leadingIcon = MetrolistIcons.Outlined.Download,
                 onClick = { onDismiss() },
             )
         } else if (isDownloaded) {
-            MenuItem("Remove Download", leadingIcon = Icons.Outlined.Download) {
+            MenuItem("Remove Download", leadingIcon = MetrolistIcons.Outlined.Download) {
                 com.metrolist.desktop.utils.DownloadManager
                     .removeDownloadMetadata(song.id)
                 LibraryState.downloadedFiles =
@@ -104,7 +100,7 @@ fun SongContextMenu(
                 onDismiss()
             }
         } else {
-            MenuItem("Download", leadingIcon = Icons.Outlined.Download) {
+            MenuItem("Download", leadingIcon = MetrolistIcons.Outlined.Download) {
                 com.metrolist.desktop.utils.DownloadManager
                     .download(song)
                 onDismiss()

@@ -6,38 +6,29 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.InsertChart
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,13 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -92,16 +80,9 @@ fun HomeScreen(
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
-    onNavigateToAccount: () -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
-    onNavigateToHistory: () -> Unit = {},
-    onNavigateToStatistics: () -> Unit = {},
-    onNavigateToListentogether: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>()
 ) {
-    val authManager = AuthManager()
-    val accountName = authManager.accountName
-    val accountThumbnail = authManager.accountThumbnail
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -109,23 +90,9 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val isLoggedIn = AuthManager().isLoggedIn
+    val authManager = remember { AuthManager() }
+    val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
-
-    val greeting =
-        remember {
-            if (Settings.shared.showHomeGreeting) {
-                val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                when (hour) {
-                    in 5..11 -> "Good morning"
-                    in 12..17 -> "Good afternoon"
-                    else -> "Good evening"
-                }
-            } else {
-                "Home"
-            }
-        }
 
     val selectedChip = uiState.selectedChip
 
@@ -142,166 +109,112 @@ fun HomeScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
+    val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val topAppBarHeight = 64.dp
+    val topPadding = statusBarPadding + topAppBarHeight
+
+    val pullToRefreshState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            isRefreshing = true
+            viewModel.refresh { isRefreshing = false }
+        },
+        state = pullToRefreshState,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullToRefreshState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding),
+            )
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(
+                top = topPadding,
+                bottom = NavigationBarHeight + miniPlayerInset + 16.dp,
+            ),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (Settings.shared.showHomeGreeting) {
+                item {
+                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                        val greetingText = when (hour) {
+                            in 5..11 -> "Good morning"
+                            in 12..17 -> "Good afternoon"
+                            else -> "Good evening"
+                        }
                         Text(
-                            text = greeting,
-                            fontSize = 22.sp,
+                            text = greetingText,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
 
-                        if (accountName.isNotEmpty() && Settings.shared.showHomeGreeting) {
+                        val accountName = authManager.accountName
+                        if (accountName.isNotEmpty()) {
                             Text(
                                 text = accountName,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                },
-                actions = {
-                    // History button
-                    IconButton(onClick = onNavigateToHistory) {
-                        Icon(
-                            Icons.Outlined.History,
-                            contentDescription = "History",
-                        )
-                    }
+                }
+            }
 
-                    // Statistics button
-                    IconButton(onClick = onNavigateToStatistics) {
-                        Icon(
-                            Icons.Outlined.InsertChart,
-                            contentDescription = "Statistics",
-                        )
-                    }
-
-                    // Listen Together button
-                    IconButton(onClick = onNavigateToListentogether) {
-                        Icon(
-                            Icons.Outlined.Group,
-                            contentDescription = "Listen Together",
-                        )
-                    }
-
-                    // Profile button
-                    IconButton(onClick = { onNavigateToAccount() }) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (accountName.isNotEmpty()) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant
-                                        },
-                                    ),
-                            contentAlignment = Alignment.Center,
+            when {
+                uiState.isLoading -> {
+                    item {
+                        Column(
+                            modifier = Modifier.fillParentMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                                 AsyncImage(
-                                     url = accountThumbnail,
-                                     contentDescription = "Profile",
-                                     modifier = Modifier.fillMaxSize(),
-                                 )
-                            } else {
-                                Icon(
-                                    Icons.Outlined.Person,
-                                    contentDescription = "Profile",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            ContainedLoadingIndicator()
                         }
                     }
-                },
-                scrollBehavior = scrollBehavior,
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                    ),
-            )
-        },
-    ) { padding ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = {
-                isRefreshing = true
-                viewModel.refresh { isRefreshing = false }
-            },
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = padding.calculateTopPadding()),
-        ) {
-            LazyColumn(
-                state = listState,
-                contentPadding =
-                    PaddingValues(
-                        bottom = padding.calculateBottomPadding() + NavigationBarHeight + miniPlayerInset,
-                    ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-            ) {
-                when {
-                    uiState.isLoading -> {
-                        item {
-                            Column(
-                                modifier =
-                                    Modifier
-                                        .fillParentMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                ContainedLoadingIndicator()
-                            }
+                }
+
+                !uiState.error.isNullOrBlank() -> {
+                    item {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                        ) {
+                            Text("An error occurred :(")
+                            ErrorBox(uiState.error ?: "Unknown error")
                         }
                     }
+                }
 
-                    !uiState.error.isNullOrBlank() -> {
-                        item {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                            ) {
-                                Text("An error occurred :(")
-                                ErrorBox(uiState.error ?: "Unknown error")
-                            }
-                        }
-                    }
-
-                    else -> {
-                        item {
-                            Column(modifier = Modifier.height(56.dp)) {
-                                ChipsRow(
-                                    chips = uiState.chips,
-                                    currentValue = selectedChip,
-                                    onValueUpdate = { chip -> viewModel.toggleChip(chip) },
-                                )
-                            }
-                        }
-
-                        renderHomeContent(
-                            uiState = uiState,
-                            onNavigateToAlbum = onNavigateToAlbum,
-                            onNavigateToArtist = onNavigateToArtist,
-                            onNavigateToPlaylist = onNavigateToPlaylist,
-                            onNavigateToPodcast = onNavigateToPodcast,
-                            quickPicksGridState = quickPicksGridState,
-                            forgottenFavoritesGridState = forgottenFavoritesGridState,
-                            playerConnection = playerConnection,
-                            scope = scope,
-                            isLoggedIn = isLoggedIn,
+                else -> {
+                    item {
+                        ChipsRow(
+                            chips = uiState.chips,
+                            currentValue = selectedChip,
+                            onValueUpdate = { chip -> viewModel.toggleChip(chip) },
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
+
+                    renderHomeContent(
+                        uiState = uiState,
+                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToPlaylist = onNavigateToPlaylist,
+                        onNavigateToPodcast = onNavigateToPodcast,
+                        quickPicksGridState = quickPicksGridState,
+                        forgottenFavoritesGridState = forgottenFavoritesGridState,
+                        playerConnection = playerConnection,
+                        scope = scope,
+                        isLoggedIn = isLoggedIn,
+                    )
                 }
             }
         }

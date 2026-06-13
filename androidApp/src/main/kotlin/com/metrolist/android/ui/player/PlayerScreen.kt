@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.player
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -60,20 +61,7 @@ import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.SliderStyle
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Bedtime
+import com.metrolist.shared.ui.icons.LyricsIcon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -176,7 +164,8 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val isImmersive = Settings.shared.immersivePlayer
-    val playerBackground = if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
+    val playerBackground =
+        if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
     // Gradient state (matching reference implementation)
@@ -230,58 +219,63 @@ fun PlayerScreen(
         RoundedCornerShape(0.dp)
     }
 
-     val textBackgroundColor by animateColorAsState(
-         targetValue =
-             when (playerBackground) {
-                 PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
-                 PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
-             },
-         label = "TextBackgroundColor",
-     )
+    val textBackgroundColor by animateColorAsState(
+        targetValue =
+            when (playerBackground) {
+                PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Color.White
+                PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.onSurface
+            },
+        label = "TextBackgroundColor",
+    )
 
-     // side button colors are defined below based on `playerBackground`
+    // side button colors are defined below based on `playerBackground`
 
-     LaunchedEffect(progress, isDraggingSlider) {
-         if (!isDraggingSlider) sliderValue = progress
-     }
+    LaunchedEffect(progress, isDraggingSlider) {
+        if (!isDraggingSlider) sliderValue = progress
+    }
 
-     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
+    var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
-     LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
-         if (uiState.isLyricsVisible && currentSong != null) {
-             if (lastFetchedSongId != currentSong.id) {
-                 lastFetchedSongId = currentSong.id
-                 viewModel.loadLyrics(
-                     songId = currentSong.id,
-                     title = currentSong.title,
-                     artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
-                     duration = currentSong.duration,
-                     album = currentSong.album,
-                     providerOrder = Settings.shared.lyricsProviderOrder,
-                     enabledProviders = Settings.shared.lyricsEnabledProviders,
-                 )
-             }
-         }
-     }
+    LaunchedEffect(currentSong?.id, uiState.isLyricsVisible) {
+        if (uiState.isLyricsVisible && currentSong != null) {
+            if (lastFetchedSongId != currentSong.id) {
+                lastFetchedSongId = currentSong.id
+                viewModel.loadLyrics(
+                    songId = currentSong.id,
+                    title = currentSong.title,
+                    artist = currentSong.artists.firstOrNull()?.name ?: "Unknown",
+                    duration = currentSong.duration,
+                    album = currentSong.album,
+                    providerOrder = Settings.shared.lyricsProviderOrder,
+                    enabledProviders = Settings.shared.lyricsEnabledProviders,
+                )
+            }
+        }
+    }
 
-     val backgroundColor =
-         when (playerBackground) {
-             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainer
-         }
+    val backgroundColor =
+        when (playerBackground) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainer
+        }
 
-     val (textButtonColor, iconButtonColor) =
-         when (playerBackground) {
-             PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Pair(Color.White, Color.Black)
-             PlayerBackgroundStyle.SOLID -> Pair(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surface)
-         }
+    val (textButtonColor, iconButtonColor) =
+        when (playerBackground) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT -> Pair(
+                Color.White,
+                Color.Black
+            )
 
-     val (sideButtonContainerColor, sideButtonContentColor) =
-         when (playerBackground) {
-             PlayerBackgroundStyle.BLURRED_ARTWORK ->
-                 Pair(Color.White.copy(alpha = 0.2f), Color.White)
-             PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID ->
-                 Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-         }
+            PlayerBackgroundStyle.SOLID -> Pair(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surface)
+        }
+
+    val (sideButtonContainerColor, sideButtonContentColor) =
+        when (playerBackground) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK ->
+                Pair(Color.White.copy(alpha = 0.2f), Color.White)
+
+            PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID ->
+                Pair(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        }
 
     val palette = MaterialTheme.colorScheme
 
@@ -528,7 +522,9 @@ fun PlayerScreen(
                                                 modifier =
                                                     Modifier
                                                         .sharedElement(
-                                                            sharedContentState = rememberSharedContentState(AlbumArtSharedKey),
+                                                            sharedContentState = rememberSharedContentState(
+                                                                AlbumArtSharedKey
+                                                            ),
                                                             animatedVisibilityScope = this@AnimatedContent,
                                                             boundsTransform = albumArtBoundsTransform,
                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
@@ -574,7 +570,9 @@ fun PlayerScreen(
                                             modifier =
                                                 Modifier
                                                     .sharedElement(
-                                                        sharedContentState = rememberSharedContentState(AlbumArtSharedKey),
+                                                        sharedContentState = rememberSharedContentState(
+                                                            AlbumArtSharedKey
+                                                        ),
                                                         animatedVisibilityScope = this@AnimatedVisibility,
                                                         boundsTransform = albumArtBoundsTransform,
                                                         clipInOverlayDuringTransition = OverlayClip(albumArtShape),
@@ -593,7 +591,7 @@ fun PlayerScreen(
                                     targetState = currentSong?.title ?: "Unknown",
                                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                                     label = "titleAnimation",
-                                )                             { title ->
+                                ) { title ->
                                     Text(
                                         text = title,
                                         style = MaterialTheme.typography.headlineMedium,
@@ -622,11 +620,19 @@ fun PlayerScreen(
                                 // Expand/Collapse Button
                                 FilledIconButton(
                                     onClick = {
-                                        Timber.tag("Haptics").d("Trigger PlayerScreen lyrics expand click expanded=%s", uiState.isLyricsExpanded)
+                                        Timber.tag("Haptics").d(
+                                            "Trigger PlayerScreen lyrics expand click expanded=%s",
+                                            uiState.isLyricsExpanded
+                                        )
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                         viewModel.setLyricsExpanded(!uiState.isLyricsExpanded)
                                     },
-                                    shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
+                                    shape = RoundedCornerShape(
+                                        topStart = 50.dp,
+                                        bottomStart = 50.dp,
+                                        topEnd = 3.dp,
+                                        bottomEnd = 3.dp
+                                    ),
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
@@ -635,7 +641,7 @@ fun PlayerScreen(
                                     modifier = Modifier.size(42.dp),
                                 ) {
                                     Icon(
-                                        if (uiState.isLyricsExpanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                        if (uiState.isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
                                         contentDescription = "Expand",
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -648,7 +654,12 @@ fun PlayerScreen(
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                         showLyricsMenu = true
                                     },
-                                    shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                    shape = RoundedCornerShape(
+                                        topStart = 3.dp,
+                                        bottomStart = 3.dp,
+                                        topEnd = 50.dp,
+                                        bottomEnd = 50.dp
+                                    ),
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
@@ -657,7 +668,7 @@ fun PlayerScreen(
                                     modifier = Modifier.size(42.dp),
                                 ) {
                                     Icon(
-                                        Icons.Rounded.MoreHoriz,
+                                        MetrolistIcons.Default.MoreHoriz,
                                         contentDescription = "More lyrics options",
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -670,7 +681,12 @@ fun PlayerScreen(
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                         viewModel.shareSong()
                                     },
-                                    shape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp),
+                                    shape = RoundedCornerShape(
+                                        topStart = 50.dp,
+                                        bottomStart = 50.dp,
+                                        topEnd = 3.dp,
+                                        bottomEnd = 3.dp
+                                    ),
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
@@ -679,7 +695,7 @@ fun PlayerScreen(
                                     modifier = Modifier.size(42.dp),
                                 ) {
                                     Icon(
-                                        Icons.Rounded.Share,
+                                        MetrolistIcons.Default.Share,
                                         contentDescription = "Share",
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -690,7 +706,12 @@ fun PlayerScreen(
                                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                                         viewModel.toggleLike()
                                     },
-                                    shape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp),
+                                    shape = RoundedCornerShape(
+                                        topStart = 3.dp,
+                                        bottomStart = 3.dp,
+                                        topEnd = 50.dp,
+                                        bottomEnd = 50.dp
+                                    ),
                                     colors =
                                         IconButtonDefaults.filledIconButtonColors(
                                             containerColor = MaterialTheme.colorScheme.primary,
@@ -699,7 +720,7 @@ fun PlayerScreen(
                                     modifier = Modifier.size(42.dp),
                                 ) {
                                     Icon(
-                                        if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                                         contentDescription = if (isLiked) "Unlike" else "Like",
                                         modifier = Modifier.size(24.dp),
                                         tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
@@ -738,6 +759,7 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
+
                         SliderStyle.SQUIGGLY -> {
                             SquigglySlider(
                                 value = sliderValue,
@@ -756,6 +778,7 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
+
                         SliderStyle.SLIM -> {
                             Slider(
                                 value = sliderValue,
@@ -790,6 +813,7 @@ fun PlayerScreen(
                                 }
                             )
                         }
+
                         else -> {
                             Slider(
                                 value = sliderValue,
@@ -842,7 +866,8 @@ fun PlayerScreen(
                                     viewModel.previous()
                                 },
                                 onTogglePlay = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                                    Timber.tag("Haptics")
+                                        .d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
                                     hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                                     viewModel.togglePlayPause()
                                 },
@@ -1015,7 +1040,7 @@ private fun BottomControlButtons(
                     fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
                         contentDescription = "Queue",
                         modifier = Modifier.size(22.dp),
                     )
@@ -1030,7 +1055,7 @@ private fun BottomControlButtons(
                     fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        Icons.Rounded.Bedtime,
+                        MetrolistIcons.Default.Bedtime,
                         contentDescription = "Sleep Timer",
                         modifier = Modifier.size(22.dp),
                     )
@@ -1045,7 +1070,7 @@ private fun BottomControlButtons(
                     fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        Icons.Rounded.Shuffle,
+                        MetrolistIcons.Default.Shuffle,
                         contentDescription = "Shuffle",
                         modifier = Modifier.size(22.dp),
                     )
@@ -1060,7 +1085,7 @@ private fun BottomControlButtons(
                     fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        Icons.Rounded.Lyrics,
+                        LyricsIcon,
                         contentDescription = "Lyrics",
                         modifier = Modifier.size(22.dp),
                     )
@@ -1075,10 +1100,7 @@ private fun BottomControlButtons(
                     fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
                 ) {
                     Icon(
-                        when (repeatMode) {
-                            1 -> Icons.Rounded.RepeatOne
-                            else -> Icons.Rounded.Repeat
-                        },
+                        if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
                         contentDescription = "Repeat",
                         modifier = Modifier.size(22.dp),
                     )
@@ -1099,7 +1121,7 @@ private fun BottomControlButtons(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        Icons.Rounded.MoreVert,
+                        MetrolistIcons.Default.MoreVert,
                         contentDescription = "More",
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(22.dp),
@@ -1125,7 +1147,10 @@ private fun ConnectedButton(
     Surface(
         shape = shape,
         color = if (active) MaterialTheme.colorScheme.primaryContainer else fillColor,
-        border = if (!active && fillColor == Color.Transparent) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        border = if (!active && fillColor == Color.Transparent) BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant
+        ) else null,
         modifier = Modifier.size(width = btnSize, height = groupHeight),
     ) {
         IconButton(
@@ -1137,7 +1162,7 @@ private fun ConnectedButton(
             modifier = Modifier.fillMaxSize(),
         ) {
             val tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
             CompositionLocalProvider(LocalContentColor provides tint) {
                 content()
             }

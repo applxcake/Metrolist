@@ -11,6 +11,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -37,16 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -82,40 +73,40 @@ private enum class SettingsSection(
     APPEARANCE(
         "Appearance",
         "Theme, colors, and visual preferences",
-        Icons.Outlined.Palette,
+        MetrolistIcons.Outlined.Palette,
         { cs -> AppearanceSettingsScreen(cs) },
     ),
     PLAYER(
         "Player & Audio",
         "Playback settings and audio preferences",
-        Icons.Outlined.PlayArrow,
+        MetrolistIcons.Outlined.PlayArrow,
         { cs -> PlayerSettingsScreen(cs) },
     ),
     CONTENT(
         "Content & Filters",
         "Content filtering and display options",
-        Icons.Outlined.Language,
+        MetrolistIcons.Outlined.Language,
         { cs -> ContentSettingsScreen(cs) },
     ),
     LYRICS(
         "Lyrics",
         "Lyrics providers and priority settings",
-        Icons.Outlined.Translate,
+        MetrolistIcons.Outlined.Translate,
         { cs -> LyricsSettingsScreen(cs) },
     ),
     PRIVACY(
         "Privacy",
         "History and data privacy controls",
-        Icons.Outlined.Security,
+        MetrolistIcons.Outlined.Security,
         { cs -> PrivacySettingsScreen(cs) },
     ),
     STORAGE(
         "Storage",
         "Cache management and storage settings",
-        Icons.Outlined.Storage,
+        MetrolistIcons.Outlined.Storage,
         { cs -> StorageSettingsScreen(cs) },
     ),
-    ABOUT("About", "App information and updates", Icons.Outlined.Info, { cs -> AboutScreen(cs) }),
+    ABOUT("About", "App information and updates", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
 }
 
 @Composable
@@ -169,7 +160,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    Icons.Outlined.Search,
+                                    MetrolistIcons.Outlined.Search,
                                     contentDescription = "Search",
                                     tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -310,7 +301,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Icon(
-                                            Icons.Outlined.Search,
+                                            MetrolistIcons.Outlined.Search,
                                             contentDescription = null,
                                             modifier = Modifier.size(16.dp),
                                             tint = colorScheme.onPrimaryContainer,
@@ -325,7 +316,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                                             modifier = Modifier.size(20.dp),
                                         ) {
                                             Icon(
-                                                Icons.Default.Close,
+                                                MetrolistIcons.Default.Close,
                                                 contentDescription = "Clear search",
                                                 modifier = Modifier.size(14.dp),
                                                 tint = colorScheme.onPrimaryContainer,
@@ -341,7 +332,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp),
                         ) {
                             Icon(
-                                Icons.Default.Close,
+                                MetrolistIcons.Default.Close,
                                 contentDescription = "Close",
                                 tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),

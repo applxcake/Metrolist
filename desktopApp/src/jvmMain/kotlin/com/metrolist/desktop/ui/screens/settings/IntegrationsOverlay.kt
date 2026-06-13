@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.desktop.ui.screens.settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.settings.Settings
 
 import androidx.compose.animation.AnimatedContent
@@ -34,15 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -95,9 +87,9 @@ private enum class IntegrationSection(
     val icon: ImageVector,
     val screen: @Composable (ColorScheme) -> Unit,
 ) {
-    DISCORD("Discord", "Rich presence and status", Icons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
-    LASTFM("Last.fm", "Music scrobbling and stats", Icons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
-    UPDATES("Updates", "App update settings", Icons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
+    DISCORD("Discord", "Rich presence and status", MetrolistIcons.Outlined.Forum, { cs -> DiscordSettingsScreen(cs) }),
+    LASTFM("Last.fm", "Music scrobbling and stats", MetrolistIcons.Outlined.MusicNote, { cs -> LastFmSettingsScreen(cs) }),
+    UPDATES("Updates", "App update settings", MetrolistIcons.Outlined.Update, { cs -> UpdatesSettingsScreen(cs) }),
 }
 
 @Composable
@@ -253,7 +245,7 @@ fun IntegrationsOverlay(colorScheme: ColorScheme) {
                                 .size(36.dp),
                     ) {
                         Icon(
-                            Icons.Default.Close,
+                            MetrolistIcons.Default.Close,
                             contentDescription = "Close",
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
@@ -281,7 +273,7 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggleWithIcon(
                 title = "Enable Rich Presence",
                 subtitle = "Share your current music on Discord",
-                icon = Icons.Outlined.Forum,
+                icon = MetrolistIcons.Outlined.Forum,
                 checked = DiscordRpcState.discordRpcEnabled,
                 onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                 colorScheme = colorScheme,
@@ -471,7 +463,7 @@ private fun DiscordButtonConfig(
                 onCheckedChange = onVisibleChange,
                 thumbContent = {
                     Icon(
-                        imageVector = if (visible) Icons.Filled.Check else Icons.Filled.Close,
+                        imageVector = if (visible) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),
                     )
@@ -681,7 +673,7 @@ fun LastFmSettingsScreen(colorScheme: ColorScheme) {
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
-                            val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                            val image = if (passwordVisible) MetrolistIcons.Filled.Visibility else MetrolistIcons.Filled.VisibilityOff
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(imageVector = image, contentDescription = null)
                             }
@@ -759,7 +751,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
             SettingsToggleWithIcon(
                 title = "Check for updates",
                 subtitle = "Automatically checks for new app versions",
-                icon = Icons.Outlined.Update,
+                icon = MetrolistIcons.Outlined.Update,
                 checked = Settings.shared.checkForUpdates,
                 onCheckedChange = { Settings.shared.checkForUpdates = it },
                 colorScheme = colorScheme,
@@ -769,7 +761,7 @@ fun UpdatesSettingsScreen(colorScheme: ColorScheme) {
                 SettingsNavigationWithIcon(
                     title = "Update available",
                     subtitle = "Version ${UiState.availableUpdate} is available",
-                    icon = Icons.Outlined.NewReleases,
+                    icon = MetrolistIcons.Outlined.NewReleases,
                     colorScheme = colorScheme,
                     onClick = { AppState.openUpdatePage() },
                 )

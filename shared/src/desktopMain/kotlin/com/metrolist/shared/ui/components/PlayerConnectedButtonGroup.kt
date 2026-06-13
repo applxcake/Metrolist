@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,20 +22,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeMute
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.PictureInPicture
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.PictureInPicture
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Shuffle
+import com.metrolist.shared.ui.icons.LyricsIcon
+import com.metrolist.shared.ui.icons.PictureInPictureIcon
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -112,7 +101,7 @@ actual fun PlayerConnectedButtonGroup(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    Icons.AutoMirrored.Outlined.QueueMusic,
+                    MetrolistIcons.AutoMirrored.Filled.QueueMusic,
                     contentDescription = "Queue",
                     tint = if (isQueueActive) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -132,7 +121,7 @@ actual fun PlayerConnectedButtonGroup(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    Icons.Outlined.Lyrics,
+                    LyricsIcon,
                     contentDescription = "Lyrics",
                     tint = if (isLyricsActive) MaterialTheme.colorScheme.onPrimaryContainer
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -153,7 +142,7 @@ actual fun PlayerConnectedButtonGroup(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        if (showMiniplayer) Icons.Filled.PictureInPicture else Icons.Outlined.PictureInPicture,
+                        PictureInPictureIcon,
                         contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
                         tint = if (showMiniplayer) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -175,7 +164,7 @@ actual fun PlayerConnectedButtonGroup(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        Icons.Outlined.Shuffle,
+                        MetrolistIcons.Outlined.Shuffle,
                         contentDescription = "Shuffle",
                         tint = if (isShuffled) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
@@ -187,13 +176,21 @@ actual fun PlayerConnectedButtonGroup(
 
         if (onRepeatClick != null) {
             val repeatIcon: ImageVector = when (repeatMode) {
-                RepeatMode.ONE -> Icons.Outlined.RepeatOne
-                else -> Icons.Outlined.Repeat
+                RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
+                else -> MetrolistIcons.Outlined.Repeat
             }
             Surface(
-                shape = if (onFullscreenClick == null) RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp) else RoundedCornerShape(4.dp),
+                shape = if (onFullscreenClick == null) RoundedCornerShape(
+                    topStart = 4.dp,
+                    bottomStart = 4.dp,
+                    topEnd = 20.dp,
+                    bottomEnd = 20.dp
+                ) else RoundedCornerShape(4.dp),
                 color = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (repeatMode == RepeatMode.OFF) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+                border = if (repeatMode == RepeatMode.OFF) BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant
+                ) else null,
                 modifier = Modifier.size(width = btnSize, height = groupHeight),
             ) {
                 IconButton(
@@ -223,7 +220,7 @@ actual fun PlayerConnectedButtonGroup(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                        if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
                         contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                         modifier = Modifier.size(iconSize),
@@ -297,10 +294,10 @@ private fun VolumeButtonWithSlider(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 val icon = when {
-                    volume > 0.66f -> Icons.AutoMirrored.Filled.VolumeUp
-                    volume > 0.33f -> Icons.AutoMirrored.Filled.VolumeDown
-                    volume > 0f -> Icons.AutoMirrored.Filled.VolumeMute
-                    else -> Icons.AutoMirrored.Filled.VolumeOff
+                    volume > 0.66f -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                    volume > 0.33f -> MetrolistIcons.AutoMirrored.Filled.VolumeDown
+                    volume > 0f -> MetrolistIcons.AutoMirrored.Filled.VolumeMute
+                    else -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
                 }
                 Icon(
                     icon,

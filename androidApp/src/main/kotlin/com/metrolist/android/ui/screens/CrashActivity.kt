@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,9 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -128,7 +126,7 @@ fun CrashScreen(
                 actions = {
                     IconButton(onClick = onClose) {
                         Icon(
-                            Icons.Outlined.Close,
+                            MetrolistIcons.Outlined.Close,
                             contentDescription = stringResource(R.string.crash_close),
                         )
                     }
@@ -144,7 +142,7 @@ fun CrashScreen(
                 onClick = onShare,
                 icon = {
                     Icon(
-                        Icons.Outlined.Share,
+                        MetrolistIcons.Outlined.Share,
                         contentDescription = null,
                     )
                 },

@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,15 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -248,7 +240,7 @@ fun ListenTogetherSettingsScreen(colorScheme: ColorScheme) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            Icons.Default.Info,
+                            MetrolistIcons.Default.Info,
                             contentDescription = null,
                             tint = colorScheme.primary,
                         )
@@ -360,15 +352,15 @@ private fun LogsDialog(
                                 }
                             },
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy All", tint = colorScheme.onSurfaceVariant)
+                            Icon(MetrolistIcons.Default.ContentCopy, contentDescription = "Copy All", tint = colorScheme.onSurfaceVariant)
                         }
 
                         IconButton(onClick = { manager.clearLogs() }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear Logs", tint = colorScheme.onSurfaceVariant)
+                            Icon(MetrolistIcons.Default.Delete, contentDescription = "Clear Logs", tint = colorScheme.onSurfaceVariant)
                         }
 
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
+                            Icon(MetrolistIcons.Default.Close, contentDescription = "Close", tint = colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -506,7 +498,7 @@ private fun BlockedUsersDialog(
                         },
                         enabled = newUsername.isNotBlank(),
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Block")
+                        Icon(MetrolistIcons.Default.Add, contentDescription = "Block")
                     }
                 }
 
@@ -544,7 +536,7 @@ private fun BlockedUsersDialog(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                Icons.Default.Person,
+                                                MetrolistIcons.Default.Person,
                                                 contentDescription = null,
                                                 tint = colorScheme.onErrorContainer,
                                                 modifier = Modifier.size(18.dp),
@@ -561,7 +553,7 @@ private fun BlockedUsersDialog(
                                         onClick = { manager.unblockUser(username) },
                                     ) {
                                         Icon(
-                                            Icons.Default.Close,
+                                            MetrolistIcons.Default.Close,
                                             contentDescription = "Unblock",
                                             tint = colorScheme.error,
                                         )

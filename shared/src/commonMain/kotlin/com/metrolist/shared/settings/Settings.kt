@@ -180,8 +180,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
-    var showHomeGreeting by preference(true)
-    var useColorfulIcons by preference(true)
+    var showHomeGreeting by preference(false)
+    var useColorfulIcons by preference(false)
 
     // Desktop-specific settings
     var macosWindowButtons by preference(false)

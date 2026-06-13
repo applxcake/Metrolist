@@ -33,9 +33,6 @@ kotlin {
                 implementation(libs.foundation)
                 implementation(libs.material)
                 implementation(libs.material3)
-                implementation(libs.material.icons.core)
-                implementation(libs.material.icons.extended)
-
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.json)

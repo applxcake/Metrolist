@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,13 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,7 +70,7 @@ fun StatsScreen(
                 title = { Text("Statistics") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
             )
@@ -134,7 +128,11 @@ fun StatsScreen(
             when {
                 uiState.isLoading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Loading...", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Loading...",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -142,14 +140,18 @@ fun StatsScreen(
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Card(
                             shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                    alpha = 0.25f
+                                )
+                            ),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 28.dp),
                             ) {
                                 Icon(
-                                    Icons.Default.BarChart,
+                                    MetrolistIcons.Default.Whatshot,
                                     null,
                                     modifier = Modifier.size(56.dp),
                                     tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
@@ -174,16 +176,25 @@ fun StatsScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp + miniPlayerInset),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp,
+                            bottom = 16.dp + miniPlayerInset
+                        ),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         item {
                             Card(
                                 shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                        alpha = 0.22f
+                                    )
+                                ),
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    SectionHeader("Overview", Icons.Default.BarChart)
+                                    SectionHeader("Overview", MetrolistIcons.Default.Whatshot)
                                     SummaryStatsGrid(
                                         totalScrobbles = uiState.totalScrobbles,
                                         artistCount = uiState.artistCount,
@@ -198,10 +209,14 @@ fun StatsScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.18f
+                                        )
+                                    ),
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
-                                        SectionHeader("Recent Scrobbles", Icons.Default.History)
+                                        SectionHeader("Recent Scrobbles", MetrolistIcons.Default.History)
                                         uiState.recentScrobbles.take(5).forEachIndexed { idx, entry ->
                                             RecentScrobbleRow(entry)
                                             if (idx < 4 && idx < uiState.recentScrobbles.size - 1) {
@@ -221,7 +236,11 @@ fun StatsScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.18f
+                                        )
+                                    ),
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         ActivityHeatmap(uiState.dailyStats)
@@ -234,7 +253,11 @@ fun StatsScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.18f
+                                        )
+                                    ),
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         HourlyActivityChart(uiState.hourlyStats)
@@ -246,10 +269,14 @@ fun StatsScreen(
                         item {
                             Card(
                                 shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                        alpha = 0.18f
+                                    )
+                                ),
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
-                                    SectionHeader("Top Tracks", Icons.Default.MusicNote)
+                                    SectionHeader("Top Tracks", MetrolistIcons.Default.MusicNote)
                                     uiState.topSongs.take(10).forEachIndexed { idx, stat ->
                                         StatSongRow(idx + 1, stat)
                                         if (idx < 9 && idx < uiState.topSongs.size - 1) HorizontalDivider(
@@ -266,10 +293,14 @@ fun StatsScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.18f
+                                        )
+                                    ),
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
-                                        SectionHeader("Top Albums", Icons.Default.Album)
+                                        SectionHeader("Top Albums", MetrolistIcons.Default.Album)
                                         uiState.topAlbums.take(10).forEachIndexed { idx, album ->
                                             AlbumStatRow(idx + 1, album)
                                             if (idx < 9 && idx < uiState.topAlbums.size - 1) HorizontalDivider(
@@ -287,10 +318,14 @@ fun StatsScreen(
                             item {
                                 Card(
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                            alpha = 0.18f
+                                        )
+                                    ),
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
-                                        SectionHeader("Top Artists", Icons.Default.Person)
+                                        SectionHeader("Top Artists", MetrolistIcons.Default.Person)
                                         uiState.topArtists.take(10).forEachIndexed { idx, artist ->
                                             ArtistStatRow(idx + 1, artist)
                                             if (idx < 9 && idx < uiState.topArtists.size - 1) HorizontalDivider(
@@ -332,12 +367,12 @@ private fun SummaryStatsGrid(totalScrobbles: Int, artistCount: Int, albumCount: 
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Scrobbles", totalScrobbles.toString(), Icons.Default.History, Modifier.weight(1f))
-            StatCard("Play Time", timeStr, Icons.Default.BarChart, Modifier.weight(1f))
+            StatCard("Scrobbles", totalScrobbles.toString(), MetrolistIcons.Default.History, Modifier.weight(1f))
+            StatCard("Play Time", timeStr, MetrolistIcons.Default.Whatshot, Modifier.weight(1f))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Artists", artistCount.toString(), Icons.Default.Person, Modifier.weight(1f))
-            StatCard("Albums", albumCount.toString(), Icons.Default.Album, Modifier.weight(1f))
+            StatCard("Artists", artistCount.toString(), MetrolistIcons.Default.Person, Modifier.weight(1f))
+            StatCard("Albums", albumCount.toString(), MetrolistIcons.Default.Album, Modifier.weight(1f))
         }
     }
 }
@@ -349,7 +384,7 @@ private fun ActivityHeatmap(dailyStats: Map<String, Int>) {
     val startDate = today.minusWeeks(26).with(java.time.DayOfWeek.MONDAY)
 
     Column {
-        SectionHeader("Activity", Icons.Default.BarChart)
+        SectionHeader("Activity", MetrolistIcons.Default.Whatshot)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(12.dp),
@@ -392,7 +427,7 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
     val maxCount = hourlyStats.values.maxOrNull() ?: 1
 
     Column {
-        SectionHeader("Listening Habits", Icons.Default.History)
+        SectionHeader("Listening Habits", MetrolistIcons.Default.History)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
             shape = RoundedCornerShape(12.dp),
@@ -421,9 +456,21 @@ private fun HourlyActivityChart(hourlyStats: Map<Int, Int>) {
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("12 AM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("12 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("11 PM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "12 AM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "12 PM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "11 PM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -449,10 +496,19 @@ private fun StatCard(label: String, value: String, icon: ImageVector, modifier: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

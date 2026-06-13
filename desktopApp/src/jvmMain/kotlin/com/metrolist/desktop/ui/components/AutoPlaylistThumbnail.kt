@@ -5,17 +5,11 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -36,7 +30,7 @@ fun AutoPlaylistThumbnail(
         when (iconIdentifier) {
             "auto_playlist_icon_liked" -> {
                 Triple(
-                    Icons.Outlined.FavoriteBorder,
+                    MetrolistIcons.Outlined.FavoriteBorder,
                     colorScheme.onSecondaryContainer,
                     colorScheme.secondaryContainer,
                 )
@@ -44,7 +38,7 @@ fun AutoPlaylistThumbnail(
 
             "auto_playlist_icon_downloaded" -> {
                 Triple(
-                    Icons.Outlined.Download,
+                    MetrolistIcons.Outlined.Download,
                     colorScheme.onSecondaryContainer,
                     colorScheme.secondaryContainer,
                 )
@@ -52,7 +46,7 @@ fun AutoPlaylistThumbnail(
 
             "auto_playlist_icon_top50" -> {
                 Triple(
-                    Icons.AutoMirrored.Outlined.TrendingUp,
+                    MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
                     colorScheme.onPrimaryContainer,
                     colorScheme.primaryContainer,
                 )
@@ -60,7 +54,7 @@ fun AutoPlaylistThumbnail(
 
             "auto_playlist_icon_uploaded" -> {
                 Triple(
-                    Icons.Outlined.Backup,
+                    MetrolistIcons.Outlined.Backup,
                     colorScheme.onTertiaryContainer,
                     colorScheme.tertiaryContainer,
                 )
@@ -68,7 +62,7 @@ fun AutoPlaylistThumbnail(
 
             "auto_playlist_icon_cached" -> {
                 Triple(
-                    Icons.Outlined.Storage,
+                    MetrolistIcons.Outlined.Storage,
                     colorScheme.onSurfaceVariant,
                     colorScheme.surfaceVariant,
                 )
@@ -76,7 +70,7 @@ fun AutoPlaylistThumbnail(
 
             else -> {
                 Triple(
-                    Icons.AutoMirrored.Outlined.QueueMusic,
+                    MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                     colorScheme.onSurfaceVariant,
                     colorScheme.surfaceVariant,
                 )

@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 
 import androidx.compose.animation.core.animateDpAsState
@@ -35,11 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -138,7 +134,7 @@ fun SettingsToggleWithIcon(
             onCheckedChange = onCheckedChange,
             thumbContent = {
                 Icon(
-                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                    imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )
@@ -274,7 +270,7 @@ fun SettingsToggle(
             onCheckedChange = onCheckedChange,
             thumbContent = {
                 Icon(
-                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
+                    imageVector = if (checked) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                     contentDescription = null,
                     modifier = Modifier.size(SwitchDefaults.IconSize),
                 )
@@ -352,7 +348,7 @@ fun SettingsExpandableActionRow(
             }
 
             Icon(
-                imageVector = Icons.Default.ChevronRight,
+                imageVector = MetrolistIcons.Default.ChevronRight,
                 contentDescription = if (expanded) "Collapse" else "Expand",
                 modifier = Modifier.graphicsLayer { rotationZ = rotation },
                 tint = colorScheme.onSurfaceVariant,
@@ -438,7 +434,7 @@ fun LyricsProviderPriorityDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
-                                    Icons.Default.DragIndicator,
+                                    MetrolistIcons.Default.DragIndicator,
                                     contentDescription = "Drag to reorder",
                                     tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                     modifier = Modifier.size(20.dp).draggableHandle(),

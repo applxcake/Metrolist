@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 
@@ -30,10 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ColorScheme
@@ -95,7 +92,7 @@ fun EditingSidebarNavItem(
         )
 
         Icon(
-            Icons.Default.DragIndicator,
+            MetrolistIcons.Default.DragIndicator,
             null,
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
             modifier = modifier.size(24.dp).padding(start = 4.dp),
@@ -137,7 +134,7 @@ fun EditingPlaylistItem(
             colors = CheckboxDefaults.colors(checkedColor = colorScheme.primary),
         )
         Icon(
-            Icons.Default.DragIndicator,
+            MetrolistIcons.Default.DragIndicator,
             null,
             tint = colorScheme.onSurface.copy(alpha = 0.4f),
             modifier = modifier.size(24.dp).padding(start = 4.dp),
@@ -196,7 +193,7 @@ fun SidebarPlaylistEntry(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isLikedMusic) {
                     Icon(
-                        Icons.Default.PushPin,
+                        MetrolistIcons.Default.PushPin,
                         null,
                         modifier = Modifier.size(11.dp).rotate(45f),
                         tint = colorScheme.onSurfaceVariant,
@@ -356,7 +353,7 @@ private fun BoxScope.PlayOverlayBox(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.PlayArrow,
+                MetrolistIcons.Outlined.PlayArrow,
                 null,
                 tint = colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(iconSize),

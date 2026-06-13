@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -32,13 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.outlined.AddAlert
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -196,7 +190,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     .align(Alignment.TopStart)
                                     .padding(start = 12.dp, top = 12.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back")
                         }
 
                         Column(
@@ -245,7 +239,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                         modifier = Modifier.height(40.dp),
                                     ) {
                                         Icon(
-                                            if (isSubscribed) Icons.Outlined.NotificationsNone else Icons.Outlined.AddAlert,
+                                            if (isSubscribed) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
                                             null,
                                             modifier = Modifier.size(17.dp),
                                             tint = if (isSubscribed) colorScheme.onPrimaryContainer else colorScheme.primary,
@@ -263,7 +257,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                     shape = RoundedCornerShape(50),
                                     modifier = Modifier.height(40.dp),
                                 ) {
-                                    Icon(Icons.Outlined.Radio, null, modifier = Modifier.size(17.dp))
+                                    Icon(MetrolistIcons.Outlined.Radio, null, modifier = Modifier.size(17.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Radio")
                                 }
@@ -284,7 +278,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                             ),
                                 ) {
                                     Icon(
-                                        Icons.Default.Shuffle,
+                                        MetrolistIcons.Default.Shuffle,
                                         null,
                                         tint =
                                             if (hasSongs) {
@@ -371,7 +365,7 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                                                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Icon(Icons.Default.Check, null, tint = Color.White)
+                                                Icon(MetrolistIcons.Default.Check, null, tint = Color.White)
                                             }
                                         }
                                         if (photo.source != "Last.fm") {
@@ -555,7 +549,7 @@ fun ArtistPhotosFullScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
+                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
                     tint = colorScheme.onSurface,
                 )
@@ -645,7 +639,7 @@ fun ArtistPhotosFullScreen(
                             }
                             if (showCheckmark) {
                                 Icon(
-                                    Icons.Default.Check,
+                                    MetrolistIcons.Default.Check,
                                     "Recently selected",
                                     tint = Color.White,
                                     modifier =
@@ -675,7 +669,7 @@ private fun ArtistSectionScreen(colorScheme: ColorScheme) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { ArtistState.clearArtistSection() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
             }
             Spacer(Modifier.width(8.dp))
             Text(

@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import androidx.compose.foundation.clickable
@@ -27,14 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -120,7 +113,7 @@ private fun AlbumDesktopLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
                 }
 
@@ -222,7 +215,7 @@ private fun AlbumDesktopLayout(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = if (isAlbumLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        imageVector = if (isAlbumLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Default.FavoriteBorder,
                                         contentDescription = "Like",
                                         tint = if (isAlbumLiked) colorScheme.error else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(24.dp),
@@ -243,7 +236,7 @@ private fun AlbumDesktopLayout(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.PlayArrow,
+                                        imageVector = MetrolistIcons.Rounded.PlayArrow,
                                         contentDescription = "Play",
                                         tint = colorScheme.onPrimary,
                                         modifier = Modifier.size(24.dp),
@@ -275,7 +268,7 @@ private fun AlbumDesktopLayout(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Shuffle,
+                                        imageVector = MetrolistIcons.Default.Shuffle,
                                         contentDescription = "Shuffle",
                                         tint = colorScheme.onSecondaryContainer,
                                         modifier = Modifier.size(24.dp),
@@ -301,7 +294,7 @@ private fun AlbumDesktopLayout(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.MoreVert,
+                                        imageVector = MetrolistIcons.Default.MoreVert,
                                         contentDescription = "Menu",
                                         tint = colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(24.dp),
@@ -377,12 +370,12 @@ private fun AlbumCompactLayout(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { PlaylistAlbumState.selectedAlbumId = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, "Back", tint = colorScheme.onSurface)
                     }
 
                     // Three dot menu button for compact layout
                     IconButton(onClick = { showAlbumMenu = true }) {
-                        Icon(Icons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
+                        Icon(MetrolistIcons.Default.MoreVert, "Menu", tint = colorScheme.onSurface)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -430,7 +423,7 @@ private fun AlbumCompactLayout(
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 Icon(
-                                    imageVector = Icons.Filled.PlayArrow,
+                                    imageVector = MetrolistIcons.Filled.PlayArrow,
                                     contentDescription = "Play",
                                     tint = colorScheme.onPrimary,
                                     modifier = Modifier.size(24.dp),
@@ -574,7 +567,7 @@ private fun AlbumTrackRow(
                 modifier = Modifier.size(if (isCompact) 40.dp else 32.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = MetrolistIcons.Default.MoreVert,
                     contentDescription = "Menu",
                     tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier.size(if (isCompact) 20.dp else 18.dp),

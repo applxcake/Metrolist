@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,21 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -307,11 +293,11 @@ private fun SearchBar(
                 ) {
                     Icon(
                         imageVector = if (isQuerySubmitted)
-                            Icons.AutoMirrored.Filled.ArrowBack
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack
                         else if (searchMode == SearchMode.ONLINE)
-                            Icons.Default.Search
+                            MetrolistIcons.Default.Search
                         else
-                            Icons.Default.LibraryMusic,
+                            MetrolistIcons.Default.LibraryMusic,
                         contentDescription = if (isQuerySubmitted) "Back" else "Search mode",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
@@ -353,7 +339,7 @@ private fun SearchBar(
                         modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
-                            Icons.Default.Clear,
+                            MetrolistIcons.Default.Clear,
                             contentDescription = "Clear",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -372,7 +358,7 @@ private fun SearchBar(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    Icons.Rounded.Mic,
+                    MetrolistIcons.Rounded.Mic,
                     contentDescription = "Voice search",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp),
@@ -413,7 +399,7 @@ private fun SearchEmptyState(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Icon(
-                    Icons.Default.MusicNote,
+                    MetrolistIcons.Default.MusicNote,
                     contentDescription = null,
                     modifier = Modifier.size(64.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
@@ -468,7 +454,7 @@ private fun SearchEmptyState(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        Icons.Default.History,
+                        MetrolistIcons.Default.History,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(24.dp),
@@ -482,7 +468,7 @@ private fun SearchEmptyState(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Icon(
-                        Icons.Default.Search,
+                        MetrolistIcons.Default.Search,
                         contentDescription = "Search",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.size(20.dp),
@@ -730,7 +716,7 @@ private fun NoResultsFound(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(
-            Icons.Default.SearchOff,
+            MetrolistIcons.Default.SearchOff,
             contentDescription = null,
             modifier = Modifier.size(48.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -771,9 +757,9 @@ private fun SongContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play next", Icons.Filled.SkipNext, onPlayNext)
-            MenuAction("Add to queue", Icons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
-            MenuAction("Add to playlist", Icons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
+            MenuAction("Play next", MetrolistIcons.Filled.SkipNext, onPlayNext)
+            MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Add to playlist", MetrolistIcons.AutoMirrored.Filled.PlaylistAdd, onAddToPlaylist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -799,8 +785,8 @@ private fun AlbumContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play album", Icons.Filled.PlayArrow, onPlayAlbum)
-            MenuAction("Add to queue", Icons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
+            MenuAction("Play album", MetrolistIcons.Filled.PlayArrow, onPlayAlbum)
+            MenuAction("Add to queue", MetrolistIcons.AutoMirrored.Filled.QueueMusic, onAddToQueue)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -826,8 +812,8 @@ private fun ArtistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play artist radio", Icons.Filled.Radio, onPlayArtistRadio)
-            MenuAction("Shuffle artist", Icons.Filled.Shuffle, onShuffleArtist)
+            MenuAction("Play artist radio", MetrolistIcons.Filled.Radio, onPlayArtistRadio)
+            MenuAction("Shuffle artist", MetrolistIcons.Filled.Shuffle, onShuffleArtist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -853,8 +839,8 @@ private fun PlaylistContextMenu(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            MenuAction("Play playlist", Icons.Filled.PlayArrow, onPlayPlaylist)
-            MenuAction("Shuffle playlist", Icons.Filled.Shuffle, onShufflePlaylist)
+            MenuAction("Play playlist", MetrolistIcons.Filled.PlayArrow, onPlayPlaylist)
+            MenuAction("Shuffle playlist", MetrolistIcons.Filled.Shuffle, onShufflePlaylist)
 
             Spacer(modifier = Modifier.height(16.dp))
         }

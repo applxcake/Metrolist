@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
 import com.metrolist.desktop.state.UiState
@@ -46,13 +47,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Brightness4
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
@@ -671,7 +665,7 @@ private fun ModeCircle(
         when {
             showIcon -> {
                 Icon(
-                    imageVector = Icons.Outlined.Sync,
+                    imageVector = MetrolistIcons.Outlined.Sync,
                     contentDescription = null,
                     tint = modeColorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
@@ -680,7 +674,7 @@ private fun ModeCircle(
             isSelected -> {
                 AnimatedVisibility(visible = true) {
                     Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
+                        imageVector = MetrolistIcons.Outlined.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.inversePrimary,
                         modifier = Modifier.size(20.dp),
@@ -689,7 +683,7 @@ private fun ModeCircle(
             }
             !effectiveDark -> {
                 Icon(
-                    imageVector = Icons.Outlined.LightMode,
+                    imageVector = MetrolistIcons.Outlined.LightMode,
                     contentDescription = null,
                     tint = modeColorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
@@ -697,7 +691,7 @@ private fun ModeCircle(
             }
             pureBlack -> {
                 Icon(
-                    imageVector = Icons.Outlined.Brightness4,
+                    imageVector = MetrolistIcons.Outlined.Brightness4,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(18.dp),
@@ -705,7 +699,7 @@ private fun ModeCircle(
             }
             else -> {
                 Icon(
-                    imageVector = Icons.Outlined.DarkMode,
+                    imageVector = MetrolistIcons.Outlined.DarkMode,
                     contentDescription = null,
                     tint = modeColorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
@@ -801,7 +795,7 @@ private fun PalettePreviewItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
+                        imageVector = MetrolistIcons.Outlined.AutoAwesome,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
@@ -850,7 +844,7 @@ fun ThemeSettingsScreen() {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { UiState.showThemeSettings = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(
                 "Theme & Colors",

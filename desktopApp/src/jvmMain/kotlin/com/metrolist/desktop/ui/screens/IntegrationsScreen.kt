@@ -4,6 +4,7 @@
  */
 
 package com.metrolist.desktop.ui.screens
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.settings.Settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -19,12 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,7 +71,7 @@ fun IntegrationsScreen(colorScheme: ColorScheme) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { UiState.showIntegrations = false }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(
                 "Integrations",
@@ -280,7 +275,7 @@ private fun DiscordButtonConfig(
                 onCheckedChange = onVisibleChange,
                 thumbContent = {
                     Icon(
-                        imageVector = if (visible) Icons.Filled.Check else Icons.Filled.Close,
+                        imageVector = if (visible) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Close,
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),
                     )
@@ -468,7 +463,7 @@ fun LastFmSection(colorScheme: ColorScheme) {
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         trailingIcon = {
-                            val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                            val image = if (passwordVisible) MetrolistIcons.Filled.Visibility else MetrolistIcons.Filled.VisibilityOff
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(imageVector = image, contentDescription = null)
                             }

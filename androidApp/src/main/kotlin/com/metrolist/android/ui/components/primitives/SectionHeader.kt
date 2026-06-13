@@ -1,11 +1,10 @@
 package com.metrolist.android.ui.components.primitives
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +45,7 @@ fun SectionHeader(
             onSeeAll != null -> {
                 IconButton(onClick = onSeeAll) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = "See all",
                         tint = MaterialTheme.colorScheme.primary,
                     )

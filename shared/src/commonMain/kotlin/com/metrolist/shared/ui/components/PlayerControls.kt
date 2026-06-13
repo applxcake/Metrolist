@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,19 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.RepeatOne
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -123,7 +111,7 @@ fun PlayerPrimaryControls(
                 .height(buttonHeight)
                 .weight(backButtonWeight),
         ) {
-            Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(iconSize))
+            Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(iconSize))
         }
 
         Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
@@ -147,7 +135,7 @@ fun PlayerPrimaryControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     null,
                     modifier = Modifier.size(if (isCompact) 20.dp else 28.dp),
                 )
@@ -177,7 +165,7 @@ fun PlayerPrimaryControls(
                 .height(buttonHeight)
                 .weight(nextButtonWeight),
         ) {
-            Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(iconSize))
+            Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -221,7 +209,7 @@ fun PlayerUtilityControls(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        Icons.Outlined.Share,
+                        MetrolistIcons.Outlined.Share,
                         contentDescription = "Share",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(iconSize),
@@ -245,7 +233,7 @@ fun PlayerUtilityControls(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
-                        if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                         contentDescription = "Like",
                         tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(iconSize),
@@ -258,7 +246,7 @@ fun PlayerUtilityControls(
 
         IconButton(onClick = onShuffleClick, modifier = Modifier.size(btnSize)) {
             Icon(
-                Icons.Outlined.Shuffle,
+                MetrolistIcons.Outlined.Shuffle,
                 contentDescription = "Shuffle",
                 tint = if (isShuffled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),
@@ -266,8 +254,8 @@ fun PlayerUtilityControls(
         }
 
         val repeatIcon: ImageVector = when (repeatMode) {
-            RepeatMode.ONE -> Icons.Outlined.RepeatOne
-            else -> Icons.Outlined.Repeat
+            RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
+            else -> MetrolistIcons.Outlined.Repeat
         }
         IconButton(onClick = onRepeatClick, modifier = Modifier.size(btnSize)) {
             Icon(
@@ -290,7 +278,7 @@ fun PlayerUtilityControls(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    Icons.Outlined.MoreVert,
+                    MetrolistIcons.Outlined.MoreVert,
                     contentDescription = "More",
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(if (compact) 20.dp else 24.dp),
@@ -332,7 +320,7 @@ fun PlayerLikeShareButtons(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    Icons.Outlined.Share,
+                    MetrolistIcons.Outlined.Share,
                     contentDescription = "Share",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(iconSize),
@@ -356,7 +344,7 @@ fun PlayerLikeShareButtons(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    if (isLiked) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                    if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = "Like",
                     tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(iconSize),

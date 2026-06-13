@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,9 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -53,10 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeMute
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.Dispatchers
@@ -78,10 +72,10 @@ fun MetrolistVolumeSlider(
 ) {
     var isInteracting by remember { mutableStateOf(false) }
 
-    val volumeOffIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeOff)
-    val volumeMuteIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeMute)
-    val volumeDownIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeDown)
-    val volumeUpIcon = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeUp)
+    val volumeOffIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeOff)
+    val volumeMuteIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeMute)
+    val volumeDownIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeDown)
+    val volumeUpIcon = rememberVectorPainter(MetrolistIcons.AutoMirrored.Filled.VolumeUp)
 
     val currentIcon =
         when {
@@ -198,7 +192,7 @@ fun AsyncImage(
 ) {
     if (url.isBlank()) {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
+            Icon(MetrolistIcons.Default.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f))
         }
         return
     }
@@ -301,7 +295,7 @@ fun AsyncImage(
                     }
                 } else {
                     Icon(
-                        Icons.Default.BrokenImage,
+                        MetrolistIcons.Default.BrokenImage,
                         null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f),
                     )

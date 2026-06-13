@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.LyricsState
@@ -27,9 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -98,7 +96,7 @@ fun FullscreenContentLayout(
                     Spacer(Modifier.height(24.dp))
 
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        imageVector = MetrolistIcons.Default.Close,
                         contentDescription = "Close",
                         modifier = Modifier
                             .align(Alignment.End)
@@ -179,7 +177,7 @@ fun FullscreenContentLayout(
                         containerColor = colorScheme.surfaceVariant, contentColor = colorScheme.onSurfaceVariant,
                     ), shape = RoundedCornerShape(16.dp),
                 ) {
-                    Icon(Icons.Default.Close, null, Modifier.padding(end = 8.dp))
+                    Icon(MetrolistIcons.Default.Close, null, Modifier.padding(end = 8.dp))
                     Text("Cancel")
                 }
                 Button(
@@ -192,7 +190,7 @@ fun FullscreenContentLayout(
                         containerColor = colorScheme.primaryContainer, contentColor = colorScheme.onPrimaryContainer,
                     ), shape = RoundedCornerShape(16.dp),
                 ) {
-                    Icon(Icons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
+                    Icon(MetrolistIcons.Default.ContentCopy, null, Modifier.padding(end = 8.dp))
                     Text("Copy")
                 }
             }

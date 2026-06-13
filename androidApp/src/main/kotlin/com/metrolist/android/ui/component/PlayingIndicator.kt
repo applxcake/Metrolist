@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -17,8 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,7 +107,7 @@ fun PlayingIndicatorBox(
                 )
             } else {
                 Icon(
-                    Icons.Outlined.PlayArrow,
+                    MetrolistIcons.Outlined.PlayArrow,
                     contentDescription = null,
                     tint = color,
                 )

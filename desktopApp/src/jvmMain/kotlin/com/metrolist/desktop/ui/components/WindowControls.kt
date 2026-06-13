@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,12 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HorizontalRule
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -109,7 +104,7 @@ private fun MacOSWindowControls(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (closeHovered) {
                     Icon(
-                        Icons.Default.Close,
+                        MetrolistIcons.Default.Close,
                         null,
                         modifier = Modifier.size(10.dp),
                         tint = Color(0xFFA20008),
@@ -132,7 +127,7 @@ private fun MacOSWindowControls(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (minimizeHovered) {
                     Icon(
-                        Icons.Default.HorizontalRule,
+                        MetrolistIcons.Default.HorizontalRule,
                         null,
                         modifier = Modifier.size(10.dp),
                         tint = Color(0xFFB3711A),
@@ -155,7 +150,7 @@ private fun MacOSWindowControls(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (maximizeHovered) {
                     Icon(
-                        Icons.Default.CropSquare,
+                        MetrolistIcons.Default.CropSquare,
                         null,
                         modifier = Modifier.size(10.dp),
                         tint = Color(0xFF026A15),
@@ -185,7 +180,7 @@ fun FloatingSidebarControls(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Default.Menu,
+                    MetrolistIcons.Default.Menu,
                     "Toggle sidebar",
                     modifier = Modifier.size(16.dp),
                     tint = colorScheme.onSurface,
@@ -203,7 +198,7 @@ fun FloatingSidebarControls(
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Default.Edit,
+                        MetrolistIcons.Default.Edit,
                         "Edit sidebar",
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurface,

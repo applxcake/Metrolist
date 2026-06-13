@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
@@ -32,19 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Podcasts
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
@@ -204,7 +192,7 @@ private fun LibraryHeader(
                         )
                         Spacer(Modifier.width(4.dp))
                         Icon(
-                            Icons.Outlined.KeyboardArrowDown,
+                            MetrolistIcons.Outlined.KeyboardArrowDown,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = colorScheme.onSurfaceVariant,
@@ -230,7 +218,7 @@ private fun LibraryHeader(
                             },
                             leadingIcon =
                                 if (sortType == sort) {
-                                    { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
+                                    { Icon(MetrolistIcons.Default.Check, null, modifier = Modifier.size(16.dp)) }
                                 } else {
                                     null
                                 },
@@ -250,13 +238,13 @@ private fun LibraryHeader(
                 ViewTypeButton(
                     selected = viewType == LibraryViewType.LIST,
                     onClick = { onViewTypeChange(LibraryViewType.LIST) },
-                    icon = Icons.AutoMirrored.Filled.List,
+                    icon = MetrolistIcons.AutoMirrored.Filled.List,
                     colorScheme = colorScheme,
                 )
                 ViewTypeButton(
                     selected = viewType == LibraryViewType.GRID,
                     onClick = { onViewTypeChange(LibraryViewType.GRID) },
-                    icon = Icons.Default.GridView,
+                    icon = MetrolistIcons.Default.GridView,
                     colorScheme = colorScheme,
                 )
             }
@@ -634,7 +622,7 @@ private fun LibraryPodcastsContent(
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Outlined.Podcasts,
+                MetrolistIcons.Outlined.Podcasts,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
                 tint = colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -786,7 +774,7 @@ private fun AlbumListItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Filled.Favorite,
+                        MetrolistIcons.Filled.Favorite,
                         contentDescription = "Liked",
                         modifier = Modifier.size(10.dp),
                         tint = Color.White,
@@ -853,7 +841,7 @@ private fun AlbumGridItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Filled.Favorite,
+                        MetrolistIcons.Filled.Favorite,
                         contentDescription = "Liked",
                         modifier = Modifier.size(12.dp),
                         tint = Color.White,
@@ -892,7 +880,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "liked",
                 title = "Liked Songs",
                 subtitle = "${PlayerState.likedSongs.size} songs",
-                icon = Icons.Outlined.FavoriteBorder,
+                icon = MetrolistIcons.Outlined.FavoriteBorder,
                 // Match Android: use secondary container color for all auto-playlist thumbnails
                 iconTint = { colorScheme.onSecondaryContainer },
                 iconBackground = { colorScheme.secondaryContainer },
@@ -906,7 +894,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "downloaded",
                 title = "Downloaded",
                 subtitle = "Offline songs",
-                icon = Icons.Outlined.Download,
+                icon = MetrolistIcons.Outlined.Download,
                 iconTint = { colorScheme.onSecondaryContainer },
                 iconBackground = { colorScheme.secondaryContainer },
                 route = "auto_playlist/downloaded",
@@ -919,7 +907,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "top50",
                 title = "My Top 50",
                 subtitle = "${PlayerState.topSongs.size} songs",
-                icon = Icons.AutoMirrored.Outlined.TrendingUp,
+                icon = MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
                 iconTint = { colorScheme.onSecondaryContainer },
                 iconBackground = { colorScheme.secondaryContainer },
                 route = "top_playlist/50",
@@ -932,7 +920,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "uploaded",
                 title = "Uploaded",
                 subtitle = "Your uploaded songs",
-                icon = Icons.Outlined.CloudUpload,
+                icon = MetrolistIcons.Outlined.CloudUpload,
                 iconTint = { colorScheme.onSecondaryContainer },
                 iconBackground = { colorScheme.secondaryContainer },
                 route = "auto_playlist/uploaded",
@@ -945,7 +933,7 @@ private fun getAutoPlaylists(): List<AutoPlaylist> {
                 type = "cached",
                 title = "Cached",
                 subtitle = "Cached songs",
-                icon = Icons.Outlined.Storage,
+                icon = MetrolistIcons.Outlined.Storage,
                 iconTint = { colorScheme.onSecondaryContainer },
                 iconBackground = { colorScheme.secondaryContainer },
                 route = "cache_playlist/cached",
@@ -1092,7 +1080,7 @@ private fun SignInItem(colorScheme: ColorScheme) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-                Icons.Outlined.AccountCircle,
+                MetrolistIcons.Outlined.AccountCircle,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
                 tint = colorScheme.onSurfaceVariant.copy(alpha = 0.5f),

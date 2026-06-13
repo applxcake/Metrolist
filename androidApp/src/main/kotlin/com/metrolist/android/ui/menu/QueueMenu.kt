@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,19 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,7 +98,7 @@ fun QueueMenu(
                 ) {
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Outlined.Sensors,
+                        icon = MetrolistIcons.Outlined.Sensors,
                         title = stringResource(R.string.start_radio),
                         onClick = {
                             onStartRadio()
@@ -119,7 +107,7 @@ fun QueueMenu(
                     )
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
-                        icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                         title = stringResource(R.string.add_to_playlist),
                         onClick = {
                             onAddToPlaylist()
@@ -128,7 +116,7 @@ fun QueueMenu(
                     )
                     QueueMenuActionButton(
                         modifier = Modifier.weight(1f),
-                        icon = Icons.Outlined.Share,
+                        icon = MetrolistIcons.Outlined.Share,
                         title = stringResource(R.string.share),
                         onClick = {
                             onShare()
@@ -145,7 +133,7 @@ fun QueueMenu(
                     items =
                         listOf(
                             Material3CardItem(
-                                icon = Icons.Outlined.Delete,
+                                icon = MetrolistIcons.Outlined.Delete,
                                 title = { Text(stringResource(R.string.remove_from_queue)) },
                                 onClick = {
                                     onRemoveFromQueue()
@@ -153,7 +141,7 @@ fun QueueMenu(
                                 },
                             ),
                             Material3CardItem(
-                                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                                icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                 title = { Text(stringResource(R.string.play_next)) },
                                 description = { Text(stringResource(R.string.play_next_desc)) },
                                 onClick = {
@@ -162,7 +150,7 @@ fun QueueMenu(
                                 },
                             ),
                             Material3CardItem(
-                                icon = Icons.AutoMirrored.Outlined.QueueMusic,
+                                icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                                 title = { Text(stringResource(R.string.add_to_queue)) },
                                 description = { Text(stringResource(R.string.add_to_queue_desc)) },
                                 onClick = {
@@ -181,7 +169,7 @@ fun QueueMenu(
                     items =
                         listOf(
                             Material3CardItem(
-                                icon = Icons.Outlined.Download,
+                                icon = MetrolistIcons.Outlined.Download,
                                 title = { Text(stringResource(R.string.action_download)) },
                                 description = { Text(stringResource(R.string.download_desc)) },
                                 onClick = {
@@ -200,7 +188,7 @@ fun QueueMenu(
                     items =
                         listOfNotNull(
                             Material3CardItem(
-                                icon = Icons.Outlined.Person,
+                                icon = MetrolistIcons.Outlined.Person,
                                 title = { Text(stringResource(R.string.view_artist)) },
                                 description =
                                     artistName.takeIf { it.isNotBlank() }?.let {
@@ -213,7 +201,7 @@ fun QueueMenu(
                             ),
                             albumName?.takeIf { it.isNotBlank() }?.let {
                                 Material3CardItem(
-                                    icon = Icons.Outlined.Album,
+                                    icon = MetrolistIcons.Outlined.Album,
                                     title = { Text(stringResource(R.string.view_album)) },
                                     description = { Text(it) },
                                     onClick = {
@@ -233,7 +221,7 @@ fun QueueMenu(
                     items =
                         listOf(
                             Material3CardItem(
-                                icon = Icons.Outlined.Refresh,
+                                icon = MetrolistIcons.Outlined.Refresh,
                                 title = { Text(stringResource(R.string.refetch)) },
                                 description = { Text(stringResource(R.string.refetch_desc)) },
                                 onClick = {
@@ -242,7 +230,7 @@ fun QueueMenu(
                                 },
                             ),
                             Material3CardItem(
-                                icon = Icons.Outlined.Info,
+                                icon = MetrolistIcons.Outlined.Info,
                                 title = { Text(stringResource(R.string.details)) },
                                 description = { Text(stringResource(R.string.details_desc)) },
                                 onClick = {
@@ -318,7 +306,7 @@ private fun QueueMenuHeader(
 
         IconButton(onClick = onLike) {
             Icon(
-                imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                 contentDescription = stringResource(R.string.like),
                 tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )

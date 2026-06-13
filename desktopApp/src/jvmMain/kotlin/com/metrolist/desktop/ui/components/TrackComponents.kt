@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -33,12 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.outlined.LibraryAddCheck
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,7 +95,7 @@ fun NowPlayingBars(
     modifier: Modifier = Modifier,
 ) {
     if (!isPlaying) {
-        Icon(Icons.Default.Pause, contentDescription = null, tint = color, modifier = modifier.size(20.dp))
+        Icon(MetrolistIcons.Default.Pause, contentDescription = null, tint = color, modifier = modifier.size(20.dp))
         return
     }
     val infiniteTransition = rememberInfiniteTransition(label = "bars")
@@ -289,7 +284,7 @@ fun YTGridItem(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        Icons.Rounded.PlayArrow,
+                                        MetrolistIcons.Rounded.PlayArrow,
                                         contentDescription = "Play",
                                         tint = colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(20.dp),
@@ -307,7 +302,7 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(Icons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(MetrolistIcons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         } else {
                             IconButton(
@@ -318,7 +313,7 @@ fun YTGridItem(
                                         .padding(4.dp)
                                         .size(32.dp),
                             ) {
-                                Icon(Icons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(MetrolistIcons.Default.MoreVert, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -455,7 +450,7 @@ fun YTGridItem(
                 ) {
                     if (PlayerState.isLiked(item.id)) {
                         Icon(
-                            imageVector = Icons.Filled.Favorite,
+                            imageVector = MetrolistIcons.Filled.Favorite,
                             contentDescription = "Liked",
                             tint = colorScheme.error,
                             modifier = Modifier.size(14.dp).padding(end = 2.dp),
@@ -468,7 +463,7 @@ fun YTGridItem(
 
                     if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
                         Icon(
-                            imageVector = Icons.Outlined.LibraryAddCheck,
+                            imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
                             contentDescription = "Downloaded",
                             tint = colorScheme.primary,
                             modifier = Modifier.size(14.dp).padding(end = 2.dp),
@@ -477,7 +472,7 @@ fun YTGridItem(
 
                     if (PlayerState.isLiked(item.id)) {
                         Icon(
-                            imageVector = Icons.Outlined.LibraryAddCheck,
+                            imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
                             contentDescription = "In Library",
                             tint = colorScheme.tertiary,
                             modifier = Modifier.size(14.dp).padding(end = 2.dp),
@@ -605,7 +600,7 @@ fun YTListItem(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Rounded.PlayArrow,
+                                    MetrolistIcons.Rounded.PlayArrow,
                                     contentDescription = "Play",
                                     tint = colorScheme.onPrimaryContainer,
                                     modifier = Modifier.size(20.dp),
@@ -739,7 +734,7 @@ fun YTListItem(
                     ) {
                         if (PlayerState.isLiked(item.id)) {
                             Icon(
-                                imageVector = Icons.Filled.Favorite,
+                                imageVector = MetrolistIcons.Filled.Favorite,
                                 contentDescription = "Liked",
                                 tint = colorScheme.error,
                                 modifier = Modifier.size(16.dp),
@@ -752,7 +747,7 @@ fun YTListItem(
 
                         if (LibraryState.downloadStates[item.id] == DownloadState.DOWNLOADED) {
                             Icon(
-                                imageVector = Icons.Outlined.LibraryAddCheck,
+                                imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
                                 contentDescription = "Downloaded",
                                 tint = colorScheme.primary,
                                 modifier = Modifier.size(16.dp),
@@ -761,7 +756,7 @@ fun YTListItem(
 
                         if (PlayerState.isLiked(item.id)) {
                             Icon(
-                                imageVector = Icons.Outlined.LibraryAddCheck,
+                                imageVector = MetrolistIcons.Outlined.LibraryAddCheck,
                                 contentDescription = "In Library",
                                 tint = colorScheme.tertiary,
                                 modifier = Modifier.size(16.dp),
@@ -788,7 +783,7 @@ fun YTListItem(
                 onClick = { showContextMenu = true },
                 modifier = Modifier.alpha(iconAlpha),
             ) {
-                Icon(Icons.Default.MoreVert, null, tint = colorScheme.onSurfaceVariant)
+                Icon(MetrolistIcons.Default.MoreVert, null, tint = colorScheme.onSurfaceVariant)
             }
         }
 

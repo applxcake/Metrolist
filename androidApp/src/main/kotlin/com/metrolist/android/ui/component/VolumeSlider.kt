@@ -5,16 +5,12 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeDown
-import androidx.compose.material.icons.automirrored.outlined.VolumeMute
-import androidx.compose.material.icons.automirrored.outlined.VolumeOff
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,10 +35,10 @@ fun VolumeSlider(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
 
-    val volumeOffIcon = Icons.AutoMirrored.Outlined.VolumeOff
-    val volumeMuteIcon = Icons.AutoMirrored.Outlined.VolumeMute
-    val volumeDownIcon = Icons.AutoMirrored.Outlined.VolumeDown
-    val volumeUpIcon = Icons.AutoMirrored.Outlined.VolumeUp
+    val volumeOffIcon = MetrolistIcons.AutoMirrored.Outlined.VolumeOff
+    val volumeMuteIcon = MetrolistIcons.AutoMirrored.Outlined.VolumeMute
+    val volumeDownIcon = MetrolistIcons.AutoMirrored.Outlined.VolumeDown
+    val volumeUpIcon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp
 
     val currentIcon =
         when {

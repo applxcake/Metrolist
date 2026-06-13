@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,9 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +78,7 @@ fun NavigationTitleWithCarousel(
             onClick = onPrevious,
             modifier = Modifier.size(36.dp),
         ) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous")
+            Icon(MetrolistIcons.Default.ChevronLeft, contentDescription = "Previous")
         }
 
         Spacer(Modifier.width(4.dp))
@@ -89,7 +87,7 @@ fun NavigationTitleWithCarousel(
             onClick = onNext,
             modifier = Modifier.size(36.dp),
         ) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next")
+            Icon(MetrolistIcons.Default.ChevronRight, contentDescription = "Next")
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
@@ -11,10 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -153,7 +150,7 @@ fun FloatingSearchOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Default.Search, 
+                            MetrolistIcons.Default.Search, 
                             null, 
                             Modifier.size(24.dp), 
                             tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -191,7 +188,7 @@ fun FloatingSearchOverlay(
                         }
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Close, "Clear", Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                                Icon(MetrolistIcons.Default.Close, "Clear", Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                             }
                         }
                     }
@@ -230,7 +227,7 @@ fun FloatingSearchOverlay(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        Icons.Default.History, 
+                                        MetrolistIcons.Default.History, 
                                         null,
                                         Modifier.size(18.dp),
                                         tint = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -248,7 +245,7 @@ fun FloatingSearchOverlay(
                                         modifier = Modifier.size(24.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.Close, 
+                                            MetrolistIcons.Default.Close, 
                                             "Remove",
                                             Modifier.size(14.dp),
                                             tint = colorScheme.onSurfaceVariant.copy(alpha = 0.4f),

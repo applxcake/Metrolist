@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.menu
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
@@ -26,23 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -156,7 +140,7 @@ fun PlayerMenu(
                     ),
                 ) {
                     Icon(
-                        imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Filled.FavoriteBorder,
                         contentDescription = "Like",
                         modifier = Modifier.size(20.dp),
                         tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -176,7 +160,7 @@ fun PlayerMenu(
                     ),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) "Pause" else "Play",
                         modifier = Modifier.size(22.dp),
                     )
@@ -227,7 +211,7 @@ fun PlayerMenu(
                             NewAction(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Sensors,
+                                        imageVector = MetrolistIcons.Outlined.Sensors,
                                         contentDescription = null,
                                         modifier = Modifier.size(28.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -239,7 +223,7 @@ fun PlayerMenu(
                             NewAction(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
                                         contentDescription = null,
                                         modifier = Modifier.size(28.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +235,7 @@ fun PlayerMenu(
                             NewAction(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Link,
+                                        imageVector = MetrolistIcons.Outlined.Link,
                                         contentDescription = null,
                                         modifier = Modifier.size(28.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -273,7 +257,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Person,
+                                        imageVector = MetrolistIcons.Outlined.Person,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -288,7 +272,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Album,
+                                        imageVector = MetrolistIcons.Outlined.Album,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -299,7 +283,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Info,
+                                        imageVector = MetrolistIcons.Outlined.Info,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -319,7 +303,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.LibraryAdd,
+                                        imageVector = MetrolistIcons.Outlined.LibraryAdd,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -330,7 +314,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Download,
+                                        imageVector = MetrolistIcons.Outlined.Download,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -341,7 +325,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Block,
+                                        imageVector = MetrolistIcons.Outlined.Block,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -364,7 +348,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Group,
+                                        imageVector = MetrolistIcons.Outlined.Group,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -384,7 +368,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Equalizer,
+                                        imageVector = MetrolistIcons.Outlined.Equalizer,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -395,7 +379,7 @@ fun PlayerMenu(
                             Material3MenuItemData(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.Tune,
+                                        imageVector = MetrolistIcons.Outlined.Tune,
                                         contentDescription = null,
                                         modifier = Modifier.size(24.dp),
                                     )

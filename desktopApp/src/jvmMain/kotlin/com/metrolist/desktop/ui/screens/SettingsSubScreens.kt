@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,9 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
@@ -108,7 +106,7 @@ fun ThemeColorGrid(colorScheme: ColorScheme) {
                 ) {
                     if (isSelected) {
                         Icon(
-                            Icons.Filled.Check,
+                            MetrolistIcons.Filled.Check,
                             contentDescription = "Selected",
                             tint = androidx.compose.ui.graphics.Color.White,
                             modifier = Modifier.size(24.dp),
@@ -189,7 +187,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Filled.DragIndicator,
+                        MetrolistIcons.Filled.DragIndicator,
                         contentDescription = "Drag to reorder",
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp).draggableHandle(),

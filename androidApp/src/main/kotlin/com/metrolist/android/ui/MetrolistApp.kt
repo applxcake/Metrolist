@@ -3,47 +3,74 @@ package com.metrolist.android.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
-import androidx.navigation3.ui.NavDisplay.transitionSpec
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.ui.TokenLoginScreen
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
+import com.metrolist.android.constants.NavigationBarAnimationSpec
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
@@ -54,6 +81,7 @@ import com.metrolist.android.ui.component.LocalMenuState
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.dismissedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
+import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.HistoryScreen
@@ -81,6 +109,8 @@ import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
 import com.metrolist.android.ui.theme.MetrolistTheme
+import com.metrolist.android.ui.utils.appBarScrollBehavior
+import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
 import com.metrolist.shared.settings.Settings
@@ -155,24 +185,34 @@ fun MetrolistApp() {
             listenTogetherManager.initialize(context, playerConnection)
         }
 
-        val isLoggedIn = authManager.isLoggedIn
-
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val hasMedia = currentSong != null
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
-        val showBottomBar = currentRoute in topLevelRoutes
+        val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
+        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library) }
+        val shouldShowTopBar =
+            navigationState.topLevelRoute in topLevelScreens && (currentRoute in topLevelScreens || currentRoute == Screen.Account)
+
+        val topAppBarScrollBehavior = appBarScrollBehavior()
+
+        // Uncollapse the header when switching tabs
+        LaunchedEffect(navigationState.topLevelRoute) {
+            topAppBarScrollBehavior.state.resetHeightOffset()
+        }
+
+        val navigationBarHeight by animateDpAsState(
+            targetValue = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp,
+            animationSpec = NavigationBarAnimationSpec,
+            label = "navBarHeight",
+        )
+
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val miniPlayerBottomOffset =
-            navigationBarBottomPadding +
-                    if (showBottomBar) {
-                        NavigationBarHeight
-                    } else {
-                        0.dp
-                    } +
-                    MiniPlayerBottomSpacing
+        val navPadding = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp
+
+        val miniPlayerBottomOffset = navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing
         val miniPlayerCollapsedBound =
             if (!hasMedia || hideMiniPlayer) {
                 0.dp
@@ -188,6 +228,13 @@ fun MetrolistApp() {
             }
 
         val coroutineScope = rememberCoroutineScope()
+        val routeIndexMap = remember {
+            mapOf(
+                Screen.Home to 0,
+                Screen.Search to 1,
+                Screen.Library to 2
+            )
+        }
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
@@ -213,6 +260,7 @@ fun MetrolistApp() {
                                 playerBottomSheetState.snapTo(0.dp)
                             }
                         }
+
                         else -> {
                             if (hasMedia && !playerBottomSheetState.isExpanded) {
                                 playerBottomSheetState.collapseSoft()
@@ -222,43 +270,191 @@ fun MetrolistApp() {
                 }
 
                 Scaffold(
-                    bottomBar = {
-                        BottomBar(navigator, navigationState)
+                    topBar = {
+                        AnimatedVisibility(
+                            visible = shouldShowTopBar,
+                            enter = fadeIn(animationSpec = tween(durationMillis = 300)),
+                            exit = fadeOut(animationSpec = tween(durationMillis = 200)),
+                        ) {
+                            val accountName = authManager.accountName
+                            val accountThumbnail = authManager.accountThumbnail
+
+                            TopAppBar(
+                                title = {
+                                    Text(
+                                        text = when (navigationState.topLevelRoute) {
+                                            Screen.Home -> "Home"
+                                            Screen.Library -> "Library"
+                                            else -> ""
+                                        },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                },
+                                actions = {
+                                    IconButton(onClick = { navigator.navigate(Screen.History) }) {
+                                        Icon(
+                                            MetrolistIcons.Filled.History,
+                                            contentDescription = "History",
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    IconButton(onClick = { navigator.navigate(Screen.Statistics) }) {
+                                        Icon(
+                                            MetrolistIcons.Filled.Whatshot,
+                                            contentDescription = "Statistics",
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    IconButton(onClick = { navigator.navigate(Screen.ListenTogether) }) {
+                                        Icon(
+                                            MetrolistIcons.Outlined.Group,
+                                            contentDescription = "Listen Together",
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    IconButton(onClick = { navigator.navigate(Screen.Account) }) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (accountName.isNotEmpty()) {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceVariant
+                                                    },
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
+                                                AsyncImage(
+                                                    url = accountThumbnail,
+                                                    contentDescription = "Profile",
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            } else {
+                                                Icon(
+                                                    MetrolistIcons.Outlined.AccountCircle,
+                                                    contentDescription = "Profile",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                scrollBehavior = topAppBarScrollBehavior,
+                                colors = TopAppBarDefaults.topAppBarColors(
+                                    containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                    scrolledContainerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                windowInsets = TopAppBarDefaults.windowInsets,
+                            )
+                        }
                     },
+                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                 ) { paddingValues ->
                     Box(Modifier.fillMaxSize()) {
-                        NavDisplay(
-                            entries =
-                                navigationState.toEntries(
-                                    getEntryProvider(
-                                        navigator,
-                                        authManager,
-                                        context,
-                                        coroutineScope,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bottom = paddingValues.calculateBottomPadding())
+                        ) {
+                            NavDisplay(
+                                entries =
+                                    navigationState.toEntries(
+                                        getEntryProvider(
+                                            navigator,
+                                            authManager,
+                                            context,
+                                            coroutineScope,
+                                        ),
                                     ),
-                                ),
-                            onBack = { navigator.goBack() },
-                            sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                            modifier =
-                                Modifier.padding(
-                                    start =
-                                        paddingValues.calculateStartPadding(
-                                            LocalLayoutDirection.current,
-                                        ),
-                                    end =
-                                        paddingValues.calculateEndPadding(
-                                            LocalLayoutDirection.current,
-                                        ),
-                                ),
-                            transitionSpec = {
-                                ContentTransform(fadeIn(), fadeOut())
-                            },
-                            popTransitionSpec = {
-                                ContentTransform(fadeIn(), fadeOut())
-                            },
-                            predictivePopTransitionSpec = {
-                                ContentTransform(fadeIn(), fadeOut())
-                            },
+                                onBack = { navigator.goBack() },
+                                sceneStrategies = remember { listOf(DialogSceneStrategy()) },
+                                modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                                transitionSpec = {
+                                    val targetKey = targetState.key as? Screen
+                                    val initialKey = initialState.key as? Screen
+
+                                    val targetIndex = routeIndexMap[targetKey] ?: -1
+                                    val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                    val enterTransition =
+                                        if (targetIndex == -1 || targetIndex > initialIndex) {
+                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                        } else {
+                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                        }
+
+                                    val exitTransition =
+                                        if (targetIndex == -1 || targetIndex > initialIndex) {
+                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                        } else {
+                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                        }
+
+                                    enterTransition togetherWith exitTransition
+                                },
+                                popTransitionSpec = {
+                                    val targetKey = targetState.key as? Screen
+                                    val initialKey = initialState.key as? Screen
+
+                                    val targetIndex = routeIndexMap[targetKey] ?: -1
+                                    val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                    val enterTransition =
+                                        if (initialIndex != -1 && initialIndex < targetIndex) {
+                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                        } else {
+                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                        }
+
+                                    val exitTransition =
+                                        if (initialIndex != -1 && initialIndex < targetIndex) {
+                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                        } else {
+                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                        }
+
+                                    enterTransition togetherWith exitTransition
+                                },
+                                predictivePopTransitionSpec = {
+                                    val targetKey = targetState.key as? Screen
+                                    val initialKey = initialState.key as? Screen
+
+                                    val targetIndex = routeIndexMap[targetKey] ?: -1
+                                    val initialIndex = routeIndexMap[initialKey] ?: -1
+
+                                    val enterTransition =
+                                        if (initialIndex != -1 && initialIndex < targetIndex) {
+                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                        } else {
+                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                        }
+
+                                    val exitTransition =
+                                        if (initialIndex != -1 && initialIndex < targetIndex) {
+                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                        } else {
+                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                        }
+
+                                    enterTransition togetherWith exitTransition
+                                },
+                            )
+                        }
+
+                        BottomBar(
+                            navigator = navigator,
+                            navigationState = navigationState,
+                            playerBottomSheetState = playerBottomSheetState,
+                            navigationBarHeight = navigationBarHeight,
+                            modifier = Modifier.align(Alignment.BottomCenter)
                         )
                     }
                 }
@@ -319,10 +515,7 @@ fun MetrolistApp() {
     }
 }
 
-val navTabMetadata =
-    transitionSpec {
-        ContentTransform(fadeIn(), fadeOut())
-    }
+val navTabMetadata = emptyMap<String, Any>()
 
 fun getEntryProvider(
     navigator: Navigator,
@@ -341,17 +534,7 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
-                },
-                onNavigateToAccount = { navigator.navigate(Screen.Account) },
-                onNavigateToHistory = {
-                    navigator.navigate(Screen.History)
-                },
-                onNavigateToStatistics = {
-                    navigator.navigate(Screen.Statistics)
-                },
-                onNavigateToListentogether = {
-                    navigator.navigate(Screen.ListenTogether)
-                },
+                }
             )
         }
 
@@ -365,19 +548,7 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
-                },
-                onNavigateToHistory = {
-                    navigator.navigate(Screen.History)
-                },
-                onNavigateToStatistics = {
-                    navigator.navigate(Screen.Statistics)
-                },
-                onNavigateToListentogether = {
-                    navigator.navigate(Screen.ListenTogether)
-                },
-                onNavigateToAccount = {
-                    navigator.navigate(Screen.Account)
-                },
+                }
             )
         }
 
@@ -483,14 +654,21 @@ fun getEntryProvider(
                 onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
                 onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
                 onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
-                onNavigateToStorage = { navigator.navigate(Screen.Storage) },
+                onNavigateToStorage = { navigator.navigate(Screen.Settings) },
                 onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
                 onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
                 onNavigateToAbout = { navigator.navigate(Screen.About) },
             )
         }
 
-        entry<Screen.Account>(metadata = navTabMetadata) {
+        entry<Screen.Account>(
+            metadata = DialogSceneStrategy.dialog(
+                DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = true,
+                )
+            )
+        ) {
             val isLoggedIn = authManager.isLoggedIn
             AccountPanel(
                 isLoggedIn = isLoggedIn,
@@ -500,12 +678,6 @@ fun getEntryProvider(
                 },
                 onNavigateToTokenLogin = {
                     navigator.navigate(Screen.TokenLogin)
-                },
-                onNavigateToHistory = {
-                    navigator.navigate(Screen.History)
-                },
-                onNavigateToStatistics = {
-                    navigator.navigate(Screen.Statistics)
                 },
                 onNavigateToSettings = {
                     navigator.navigate(Screen.Settings)

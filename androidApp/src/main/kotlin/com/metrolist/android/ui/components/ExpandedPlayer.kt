@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -81,7 +79,7 @@ fun ExpandedPlayer(
                 navigationIcon = {
                     IconButton(onClick = onCollapse) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
                         )
                     }
@@ -89,7 +87,7 @@ fun ExpandedPlayer(
                 actions = {
                     IconButton(onClick = { /* Show options */ }) {
                         Icon(
-                            imageVector = Icons.Default.MoreVert,
+                            imageVector = MetrolistIcons.Default.MoreVert,
                             contentDescription = "More options",
                         )
                     }

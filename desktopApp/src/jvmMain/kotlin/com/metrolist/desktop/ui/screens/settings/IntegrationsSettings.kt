@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,11 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.NewReleases
-import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,7 +50,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 SettingsToggleWithIcon(
                     title = "Enable Discord RPC",
                     subtitle = "Shows what you're listening to in Discord",
-                    icon = Icons.Outlined.Forum,
+                    icon = MetrolistIcons.Outlined.Forum,
                     checked = DiscordRpcState.discordRpcEnabled,
                     onCheckedChange = { DiscordRpcState.toggleDiscordRpc(it) },
                     colorScheme = colorScheme,
@@ -101,7 +97,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 SettingsNavigationWithIcon(
                     title = "Last.fm settings",
                     subtitle = if (Settings.shared.lastFmUsername.isNotBlank()) "Signed in as ${Settings.shared.lastFmUsername}" else "Not connected",
-                    icon = Icons.Outlined.MusicNote,
+                    icon = MetrolistIcons.Outlined.MusicNote,
                     colorScheme = colorScheme,
                     onClick = { UiState.showLastFmSettings = true },
                 )
@@ -115,7 +111,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                 SettingsToggleWithIcon(
                     title = "Check for updates",
                     subtitle = "Automatically checks for new app versions",
-                    icon = Icons.Outlined.Update,
+                    icon = MetrolistIcons.Outlined.Update,
                     checked = Settings.shared.checkForUpdates,
                     onCheckedChange = { Settings.shared.checkForUpdates = it },
                     colorScheme = colorScheme,
@@ -125,7 +121,7 @@ fun IntegrationsSettingsScreen(colorScheme: ColorScheme) {
                     SettingsNavigationWithIcon(
                         title = "Update available",
                         subtitle = "Version ${UiState.availableUpdate} is available",
-                        icon = Icons.Outlined.NewReleases,
+                        icon = MetrolistIcons.Outlined.NewReleases,
                         colorScheme = colorScheme,
                         onClick = { AppState.openUpdatePage() },
                     )

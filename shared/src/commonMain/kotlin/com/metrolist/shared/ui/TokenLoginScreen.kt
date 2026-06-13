@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,10 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -194,7 +191,7 @@ fun TokenLoginScreen(onNavigateBack: () -> Unit) {
                 navigationIcon = {
                     FilledTonalIconButton(onClick = onNavigateBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = Strings.back,
                         )
                     }
@@ -304,7 +301,7 @@ fun TokenLoginBody(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Warning,
+                        imageVector = MetrolistIcons.Outlined.Warning,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                     )
@@ -340,7 +337,7 @@ fun TokenLoginBody(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Info,
+                imageVector = MetrolistIcons.Outlined.Info,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

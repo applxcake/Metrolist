@@ -1,26 +1,21 @@
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Adb
-import androidx.compose.material.icons.outlined.AddLink
-import androidx.compose.material.icons.outlined.DirectionsCar
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.FormatSize
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.SettingsBackupRestore
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +44,7 @@ import android.net.Uri
 import android.provider.Settings
 import coil3.imageLoader
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
@@ -59,7 +55,7 @@ import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-    fun SettingsScreen(
+fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToAppearance: () -> Unit,
     onNavigateToAndroidAuto: () -> Unit,
@@ -96,31 +92,31 @@ import java.io.File
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
-            modifier = Modifier,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "Settings",
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                            navigationIconContentColor = Color.Unspecified,
-                            titleContentColor = Color.Unspecified,
-                            actionIconContentColor = Color.Unspecified,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            },
+        modifier = Modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        navigationIconContentColor = Color.Unspecified,
+                        titleContentColor = Color.Unspecified,
+                        actionIconContentColor = Color.Unspecified,
+                    ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
@@ -137,7 +133,7 @@ import java.io.File
                     items =
                         listOf(
                             Material3SettingsItem(
-                                Icons.Outlined.Palette,
+                                MetrolistIcons.Outlined.Palette,
                                 title = { Text("Appearance") },
                                 description = { Text("Change the style of Metrolist") },
                                 iconContainerColor = tone("orange").second,
@@ -146,11 +142,22 @@ import java.io.File
                             ),
                             // TODO: make this only appear if the user has `com.google.android.projection.gearhead` installed
                             Material3SettingsItem(
-                                Icons.Outlined.DirectionsCar,
+                                leadingContent = {
+                                    Box(
+                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                                            .background(tone("orange").second),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_android_auto),
+                                            contentDescription = null,
+                                            tint = tone("orange").first,
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                    }
+                                },
                                 title = { Text("Android Auto") },
                                 description = { Text("Change the Android Auto interface") },
-                                iconContainerColor = tone("orange").second,
-                                iconTint = tone("orange").first,
                                 onClick = onNavigateToAndroidAuto,
                             ),
                         ),
@@ -162,16 +169,16 @@ import java.io.File
                     title = "Playback",
                     items =
                         listOf(
-                        Material3SettingsItem(
-                            Icons.Outlined.PlayArrow,
-                            title = { Text("Player and audio") },
-                            description = { Text("Audio, crossfade, queue") },
-                            iconContainerColor = tone("rose").second,
-                            iconTint = tone("rose").first,
-                            onClick = onNavigateToPlayerAudio,
-                        ),
                             Material3SettingsItem(
-                                Icons.Outlined.Language,
+                                MetrolistIcons.Outlined.PlayArrow,
+                                title = { Text("Player and audio") },
+                                description = { Text("Audio, crossfade, queue") },
+                                iconContainerColor = tone("rose").second,
+                                iconTint = tone("rose").first,
+                                onClick = onNavigateToPlayerAudio,
+                            ),
+                            Material3SettingsItem(
+                                MetrolistIcons.Outlined.Language,
                                 title = { Text("Content") },
                                 description = { Text("Language, feed, discovery") },
                                 iconContainerColor = tone("rose").second,
@@ -179,7 +186,7 @@ import java.io.File
                                 onClick = onNavigateToContentFilters,
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.Lyrics,
+                                MetrolistIcons.Outlined.Lyrics,
                                 title = { Text("Lyrics") },
                                 description = { Text("Lyric fetching and translation") },
                                 iconContainerColor = tone("rose").second,
@@ -196,7 +203,7 @@ import java.io.File
                     items =
                         listOf(
                             Material3SettingsItem(
-                                Icons.Outlined.Shield,
+                                MetrolistIcons.Outlined.Shield,
                                 title = { Text("Privacy") },
                                 description = { Text("History, screenshot restrictions") },
                                 iconContainerColor = tone("cyan").second,
@@ -213,7 +220,7 @@ import java.io.File
                     items =
                         listOf(
                             Material3SettingsItem(
-                                Icons.Outlined.Storage,
+                                MetrolistIcons.Outlined.Storage,
                                 title = { Text("Storage") },
                                 description = { Text(formatFileSize(totalCacheSize) + " used") },
                                 iconContainerColor = tone("gold").second,
@@ -221,7 +228,7 @@ import java.io.File
                                 onClick = onNavigateToStorage,
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.SettingsBackupRestore,
+                                MetrolistIcons.Outlined.SettingsBackupRestore,
                                 title = { Text("Backup and restore") },
                                 description = { Text("Backup & restore, import playlists") },
                                 iconContainerColor = tone("gold").second,
@@ -238,7 +245,7 @@ import java.io.File
                     items =
                         listOf(
                             Material3SettingsItem(
-                                Icons.Outlined.AddLink,
+                                MetrolistIcons.Outlined.AddLink,
                                 title = { Text("Open supported links") },
                                 description = { Text("Allow the application to open supported links") },
                                 iconContainerColor = tone("blue").second,
@@ -251,7 +258,7 @@ import java.io.File
                                 },
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.Adb,
+                                MetrolistIcons.Outlined.Adb,
                                 title = { Text("Updates") },
                                 description = { Text("Your Metrolist is up to date") },
                                 iconContainerColor = tone("neutral").second,
@@ -259,7 +266,7 @@ import java.io.File
                                 onClick = onNavigateToUpdates,
                             ),
                             Material3SettingsItem(
-                                Icons.Outlined.Info,
+                                MetrolistIcons.Outlined.Info,
                                 title = { Text("About Metrolist") },
                                 iconContainerColor = tone("neutral").second,
                                 iconTint = tone("neutral").first,

@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -129,7 +127,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                Icons.Filled.DragIndicator,
+                                MetrolistIcons.Filled.DragIndicator,
                                 contentDescription = stringResource(R.string.lyrics_drag_to_reorder),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(24.dp).draggableHandle(),
@@ -154,7 +152,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
                                 thumbContent = {
                                     if (checked) {
                                         Icon(
-                                            imageVector = Icons.Filled.Check,
+                                            imageVector = MetrolistIcons.Filled.Check,
                                             contentDescription = null,
                                             modifier = Modifier.size(SwitchDefaults.IconSize),
                                         )

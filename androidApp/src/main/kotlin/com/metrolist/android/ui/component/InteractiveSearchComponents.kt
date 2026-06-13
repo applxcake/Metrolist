@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.component
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.FilterChip
 import com.metrolist.shared.utils.formatDuration
 import androidx.compose.material3.FilterChipDefaults
@@ -101,7 +93,7 @@ fun InteractiveSongItem(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (isPlaying) MetrolistIcons.Default.Pause else MetrolistIcons.Default.PlayArrow,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(24.dp),
@@ -173,7 +165,7 @@ fun InteractiveSongItem(
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = "More options",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -252,7 +244,7 @@ fun InteractiveAlbumItem(
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = "More options",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -323,7 +315,7 @@ fun InteractiveArtistItem(
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = "More options",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -402,7 +394,7 @@ fun InteractivePlaylistItem(
             modifier = Modifier.size(40.dp),
         ) {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = "More options",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -458,10 +450,10 @@ data class SearchFilterOption(
 
 val searchFilterOptions =
     listOf(
-        SearchFilterOption("ALL", "All", Icons.Outlined.GridView),
-        SearchFilterOption("SONGS", "Songs", Icons.Outlined.MusicNote),
-        SearchFilterOption("ALBUMS", "Albums", Icons.Outlined.Album),
-        SearchFilterOption("ARTISTS", "Artists", Icons.Outlined.Person),
-        SearchFilterOption("PLAYLISTS", "Playlists", Icons.Outlined.LibraryMusic),
+        SearchFilterOption("ALL", "All", MetrolistIcons.Outlined.GridView),
+        SearchFilterOption("SONGS", "Songs", MetrolistIcons.Outlined.MusicNote),
+        SearchFilterOption("ALBUMS", "Albums", MetrolistIcons.Outlined.Album),
+        SearchFilterOption("ARTISTS", "Artists", MetrolistIcons.Outlined.Person),
+        SearchFilterOption("PLAYLISTS", "Playlists", MetrolistIcons.Outlined.LibraryMusic),
     )
 

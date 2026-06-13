@@ -7,6 +7,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
@@ -44,24 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.QuestionMark
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -129,9 +112,9 @@ fun SidebarContent(
 
     val iconMap =
         mapOf(
-            LayoutConstants.NavIds.HOME to (Icons.Outlined.Home to Icons.Default.Home),
-            LayoutConstants.NavIds.LIBRARY to (Icons.Outlined.LibraryMusic to Icons.Default.LibraryMusic),
-            LayoutConstants.NavIds.HISTORY to (Icons.Outlined.History to Icons.Default.History),
+            LayoutConstants.NavIds.HOME to (MetrolistIcons.Outlined.Home to MetrolistIcons.Default.Home),
+            LayoutConstants.NavIds.LIBRARY to (MetrolistIcons.Outlined.LibraryMusic to MetrolistIcons.Default.LibraryMusic),
+            LayoutConstants.NavIds.HISTORY to (MetrolistIcons.Outlined.History to MetrolistIcons.Default.History),
             LayoutConstants.NavIds.STATS to (MyStatsIcon to MyStatsIcon),
             LayoutConstants.NavIds.TOGETHER to (MyTogetherIcon to MyTogetherIcon),
         )
@@ -206,7 +189,7 @@ private fun SidebarSearchField(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    MetrolistIcons.Outlined.Search,
                     contentDescription = "Search",
                     tint = colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -250,7 +233,7 @@ private fun SidebarSearchField(
                 }
                 if (searchText.isNotEmpty()) {
                     Icon(
-                        Icons.Default.Close,
+                        MetrolistIcons.Default.Close,
                         contentDescription = "Clear",
                         modifier =
                             Modifier
@@ -278,10 +261,13 @@ private fun SidebarSearchField(
                         SearchState.search(query)
                         focusManager.clearFocus()
                     },
-                    leadingIcon = { Icon(Icons.Default.History, null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(MetrolistIcons.Default.History, null, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
-                        IconButton(onClick = { SearchState.removeSearchQuery(query) }, modifier = Modifier.size(24.dp)) {
-                            Icon(Icons.Default.Close, null, modifier = Modifier.size(14.dp))
+                        IconButton(
+                            onClick = { SearchState.removeSearchQuery(query) },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(MetrolistIcons.Default.Close, null, modifier = Modifier.size(14.dp))
                         }
                     },
                 )
@@ -310,7 +296,8 @@ private fun ColumnScope.EditableSidebarNavigation(
     ) {
         items(LibraryState.sidebarNavItems, key = { it.id }) { navItem ->
             ReorderableItem(reorderableState, key = navItem.id) {
-                val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
+                val icons =
+                    iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
                 EditingSidebarNavItem(
                     navItem = navItem,
                     icon = icons.first,
@@ -351,11 +338,12 @@ private fun StandardSidebarNavigation(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         visibleItems.forEachIndexed { idx, navItem ->
-            val icons = iconMap[navItem.id] ?: (Icons.Default.QuestionMark to Icons.Default.QuestionMark)
+            val icons =
+                iconMap[navItem.id] ?: (MetrolistIcons.Default.QuestionMark to MetrolistIcons.Default.QuestionMark)
             val selected =
                 selectedNavIndex == idx && !UiState.showSignIn && !UiState.showSettings &&
-                    !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
-                    PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
+                        !UiState.showIntegrations && ArtistState.selectedArtistId == null &&
+                        PlaylistAlbumState.selectedPlaylistId == null && PlaylistAlbumState.selectedAlbumId == null
             val onClick = { onNavSelect(idx) }
 
             if (isSidebarExpanded) {
@@ -436,7 +424,12 @@ private fun ColumnScope.SidebarLibrarySection(
         HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>()
             ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
-            ?.filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) && !it.title.equals("Episodes for Later", ignoreCase = true) }
+            ?.filter {
+                !it.id.startsWith("LM:") && !it.title.equals(
+                    "Liked Music",
+                    ignoreCase = true
+                ) && !it.title.equals("Episodes for Later", ignoreCase = true)
+            }
             ?: emptyList()
 
     val sortedPlaylists =
@@ -470,7 +463,7 @@ private fun ColumnScope.SidebarLibrarySection(
                                 color = colorScheme.onSurfaceVariant,
                             )
                             Icon(
-                                Icons.Outlined.KeyboardArrowDown,
+                                MetrolistIcons.Outlined.KeyboardArrowDown,
                                 null,
                                 modifier = Modifier.size(14.dp),
                                 tint = colorScheme.onSurfaceVariant,
@@ -489,7 +482,13 @@ private fun ColumnScope.SidebarLibrarySection(
                                     },
                                     leadingIcon =
                                         if (librarySortMode == mode) {
-                                            { Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) }
+                                            {
+                                                Icon(
+                                                    MetrolistIcons.Default.Check,
+                                                    null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         } else {
                                             null
                                         },
@@ -503,7 +502,7 @@ private fun ColumnScope.SidebarLibrarySection(
                         modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
-                            if (libraryViewMode == "Grid") Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.GridView,
+                            if (libraryViewMode == "Grid") MetrolistIcons.AutoMirrored.Outlined.FormatListBulleted else MetrolistIcons.Outlined.GridView,
                             null,
                             modifier = Modifier.size(17.dp),
                             tint = colorScheme.onSurfaceVariant,
@@ -536,7 +535,12 @@ private fun ColumnScope.SidebarLibrarySection(
                 items(sortedPlaylists) { playlist ->
                     // Scale thumbnail size between 40dp (collapsed feel) and 56dp (expanded) based on expansionProgress
                     val thumbSize = androidx.compose.ui.unit.lerp(40.dp, 56.dp, expansionProgress)
-                    SidebarPlaylistEntry(playlist, colorScheme, onClick = { focusManager.clearFocus() }, thumbSize = thumbSize)
+                    SidebarPlaylistEntry(
+                        playlist,
+                        colorScheme,
+                        onClick = { focusManager.clearFocus() },
+                        thumbSize = thumbSize
+                    )
                 }
             }
         }
@@ -550,10 +554,10 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
     val focusManager = LocalFocusManager.current
     val rawPlaylists =
         LibraryState.getOrderedPlaylists(
-                HomeState.librarySections["Library"]
-            ?.filterIsInstance<PlaylistItem>()
-            ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
-            ?.filter { !it.title.equals("Episodes for Later", ignoreCase = true) }
+            HomeState.librarySections["Library"]
+                ?.filterIsInstance<PlaylistItem>()
+                ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
+                ?.filter { !it.title.equals("Episodes for Later", ignoreCase = true) }
                 ?: emptyList(),
         )
 
@@ -634,7 +638,7 @@ fun SidebarWithPlayerAndSearch(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    MetrolistIcons.Outlined.Search,
                     contentDescription = "Search",
                     tint = colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -660,8 +664,8 @@ fun SidebarWithPlayerAndSearch(
     }
 }
 
-private val MyStatsIcon = Icons.Outlined.BarChart
-private val MyTogetherIcon = Icons.Outlined.Group
+private val MyStatsIcon = MetrolistIcons.Outlined.Whatshot
+private val MyTogetherIcon = MetrolistIcons.Outlined.Group
 
 @Composable
 fun SidebarSectionHeader(
@@ -702,7 +706,7 @@ fun SidebarSectionHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                Icons.Outlined.KeyboardArrowDown,
+                MetrolistIcons.Outlined.KeyboardArrowDown,
                 contentDescription = if (isExpanded) "Collapse" else "Expand",
                 modifier = Modifier.size(20.dp).rotate(rotation),
                 tint = colorScheme.onSurfaceVariant,
@@ -717,4 +721,3 @@ fun SidebarSectionHeader(
         trailingContent()
     }
 }
-

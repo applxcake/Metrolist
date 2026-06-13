@@ -1,5 +1,6 @@
 package com.metrolist.shared.ui.components.lyrics
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -284,7 +283,8 @@ fun LyricsView(
                 retimedLyrics
                     .mapIndexedNotNull { idx, r ->
                         if (currentPosition >= r.entry.time - HIGHLIGHT_LOOK_AHEAD_MS &&
-                            currentPosition <= r.adjustedEndTimeMs - HIGHLIGHT_LOOK_AHEAD_MS) idx else null
+                            currentPosition <= r.adjustedEndTimeMs - HIGHLIGHT_LOOK_AHEAD_MS
+                        ) idx else null
                     }
                     .toSet()
             }
@@ -563,7 +563,8 @@ fun LyricsView(
                                                 isAutoScrollEnabled = false
                                                 dragDetected = true
                                             }
-                                            userManualOffset = (userManualOffset + (change.position.y - change.previousPosition.y))
+                                            userManualOffset =
+                                                (userManualOffset + (change.position.y - change.previousPosition.y))
                                                     .coerceIn(scrollLow, scrollHigh)
                                             vt.addPosition(change.uptimeMillis, change.position)
                                             change.consume()
@@ -607,7 +608,8 @@ fun LyricsView(
                         processedItems.forEachIndexed { listIndex, listItem ->
                             key(listItem) {
                                 val distance = abs(listIndex - activeListIndex)
-                                val targetOffset = anchorY + (positions[listIndex] ?: (listIndex - activeListIndex) * fallbackHeightPx)
+                                val targetOffset =
+                                    anchorY + (positions[listIndex] ?: (listIndex - activeListIndex) * fallbackHeightPx)
 
                                 // Frozen offset: when user scrolls manually, freeze the last auto-scroll position
                                 // so items don't jump back to their auto-scroll targets.
@@ -663,8 +665,8 @@ fun LyricsView(
                                         is LyricsListItem.Indicator -> {
                                             val visible =
                                                 isAutoScrollEnabled &&
-                                                    currentPosition >= listItem.gapStartMs &&
-                                                    currentPosition <= listItem.gapEndMs - 650L
+                                                        currentPosition >= listItem.gapStartMs &&
+                                                        currentPosition <= listItem.gapEndMs - 650L
 
                                             IntervalIndicator(
                                                 gapStartMs = listItem.gapStartMs,
@@ -765,7 +767,7 @@ fun LyricsView(
                             shape = RoundedCornerShape(24.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Sync,
+                                imageVector = MetrolistIcons.Default.Sync,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                             )

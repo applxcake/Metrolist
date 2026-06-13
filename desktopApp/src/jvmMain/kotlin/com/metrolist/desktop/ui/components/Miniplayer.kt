@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.ui.components
 
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 
 import androidx.compose.animation.AnimatedVisibility
@@ -33,14 +34,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -218,7 +211,7 @@ private fun StandardMiniplayer(
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.Fullscreen,
+                        MetrolistIcons.Outlined.Fullscreen,
                         null,
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
@@ -229,7 +222,7 @@ private fun StandardMiniplayer(
                     modifier = Modifier.size(24.dp),
                 ) {
                     Icon(
-                        Icons.Outlined.Close,
+                        MetrolistIcons.Outlined.Close,
                         null,
                         modifier = Modifier.size(16.dp),
                         tint = colorScheme.onSurfaceVariant,
@@ -308,7 +301,7 @@ private fun FocusModeMiniplayer(
                             modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
-                                Icons.Outlined.FullscreenExit,
+                                MetrolistIcons.Outlined.FullscreenExit,
                                 null,
                                 modifier = Modifier.size(18.dp),
                                 tint = Color.White,
@@ -318,7 +311,7 @@ private fun FocusModeMiniplayer(
                             onClick = { PlayerState.showMiniplayer = false },
                             modifier = Modifier.size(24.dp),
                         ) {
-                            Icon(Icons.Outlined.Close, null, modifier = Modifier.size(18.dp), tint = Color.White)
+                            Icon(MetrolistIcons.Outlined.Close, null, modifier = Modifier.size(18.dp), tint = Color.White)
                         }
                     }
 
@@ -353,7 +346,7 @@ private fun FocusModeMiniplayer(
                         ) {
                             IconButton(onClick = { PlayerState.skipPrevious() }, modifier = Modifier.size(40.dp)) {
                                 Icon(
-                                    Icons.Rounded.SkipPrevious,
+                                    MetrolistIcons.Rounded.SkipPrevious,
                                     null,
                                     modifier = Modifier.size(28.dp),
                                     tint = Color.White,
@@ -368,7 +361,7 @@ private fun FocusModeMiniplayer(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        if (PlayerState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        if (PlayerState.isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                                         null,
                                         modifier = Modifier.size(32.dp),
                                         tint = Color.White,
@@ -377,7 +370,7 @@ private fun FocusModeMiniplayer(
                             }
 
                             IconButton(onClick = { PlayerState.skipNext() }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
+                                Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(28.dp), tint = Color.White)
                             }
                         }
                     }
@@ -458,7 +451,7 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(backButtonWeight),
-        ) { Icon(Icons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipPrevious, null, modifier = Modifier.size(20.dp)) }
 
         Spacer(Modifier.width(8.dp))
 
@@ -486,6 +479,6 @@ private fun PlaybackControls(colorScheme: ColorScheme) {
                     contentColor = colorScheme.onSurface,
                 ),
             modifier = Modifier.fillMaxHeight().weight(nextButtonWeight),
-        ) { Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
+        ) { Icon(MetrolistIcons.Rounded.SkipNext, null, modifier = Modifier.size(20.dp)) }
     }
 }
