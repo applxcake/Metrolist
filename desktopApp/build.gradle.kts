@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.Properties
+import java.nio.file.Files
 
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
@@ -324,7 +325,7 @@ tasks.register("createAppImageLocal") {
 
     val toolsDir = rootProject.file("tools")
     val appImageTool = rootProject.file("tools/appimagetool.AppImage")
-    val appDir = file("${buildDir}/compose/binaries/main/app/Metrolist")
+    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main/app/Metrolist")
     val outFile = rootProject.file("dist/Metrolist.AppImage")
 
     doFirst {
@@ -368,7 +369,7 @@ Terminal=false
         // Create symlink so that $APPDIR/resources points to lib/app/resources (fixes mpv time-pos)
         val resourcesLink = file("${appDir.absolutePath}/resources")
         if (!resourcesLink.exists()) {
-            java.nio.file.Files.createSymbolicLink(
+            Files.createSymbolicLink(
                 resourcesLink.toPath(),
                 file("${appDir.absolutePath}/lib/app/resources").toPath()
             )
@@ -398,7 +399,7 @@ tasks.register("createWindowsPortable") {
     notCompatibleWithConfigurationCache("This task creates a zip file and is intentionally untracked for local packaging runs.")
     dependsOn("packageMsi", "packageExe")
 
-    val appDir = file("${buildDir}/compose/binaries/main/app/Metrolist")
+    val appDir = file("${layout.buildDirectory.get()}/compose/binaries/main/app/Metrolist")
     val outFile = rootProject.file("dist/Metrolist-Windows-Portable.zip")
 
     doFirst {
