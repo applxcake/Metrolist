@@ -83,6 +83,7 @@ kotlin {
                 implementation(libs.ktor.client.cio)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
+                implementation(libs.gstreamer)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
                 implementation("de.swiesend:secret-service:2.0.1-alpha")

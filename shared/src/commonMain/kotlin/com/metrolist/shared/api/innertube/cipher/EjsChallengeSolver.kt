@@ -111,46 +111,45 @@ internal class EjsChallengeSolver(
             val js =
                 """
                 (function() {
-                  var payload = JSON.parse($payloadLit);
-                  var r = jsc(payload);
-                  if (!r) return JSON.stringify({"type":"error","error":"jsc returned null"});
-                  if (r.type === "error")
-                    return JSON.stringify({"type":"error","error":String(r.error != null ? r.error : "")});
-                  if (r.type !== "result")
-                    return JSON.stringify({"type":"error","error":"unexpected jsc type: "+String(r.type)});
-                  var out = {"type":"result","responses":[]};
-                  if (typeof r.preprocessed_player === "string" && r.preprocessed_player.length > 0)
-                    out.preprocessed_player = r.preprocessed_player;
-                  var resps = r.responses;
-                  if (!resps) return JSON.stringify(out);
-                  for (var i = 0; i < resps.length; i++) {
-                    var resp = resps[i];
-                    if (!resp) {
-                      out.responses.push({"type":"error","error":"null response"});
-                      continue;
+                  try {
+                    var payload = JSON.parse($payloadLit);
+                    var r = jsc(payload);
+                    if (!r) return JSON.stringify({"type":"error","error":"jsc returned null"});
+                    if (r.type === "error")
+                      return JSON.stringify({"type":"error","error":String(r.error != null ? r.error : "")});
+                    
+                    // Create a completely clean output object to avoid any potential 
+                    // hidden circular references from the EJS engine's internal state.
+                    var out = {"type":"result", "responses": []};
+                    
+                    if (r.preprocessed_player) {
+                      out.preprocessed_player = String(r.preprocessed_player);
                     }
-                    if (resp.type === "error") {
-                      out.responses.push({
-                        "type":"error",
-                        "error":String(resp.error != null ? resp.error : "")
-                      });
-                    } else if (resp.type === "result") {
-                      var d = resp.data;
-                      var plain = {};
-                      if (d && typeof d === "object") {
-                        var keys = Object.keys(d);
-                        for (var j = 0; j < keys.length; j++) {
-                          var k = keys[j];
-                          var v = d[k];
-                          plain[k] = v == null ? "" : String(v);
+                    
+                    if (r.responses && Array.isArray(r.responses)) {
+                      for (var i = 0; i < r.responses.length; i++) {
+                        var resp = r.responses[i];
+                        if (!resp) continue;
+                        
+                        if (resp.type === "error") {
+                          out.responses.push({"type":"error", "error": String(resp.error || "unknown")});
+                        } else {
+                          var cleanData = {};
+                          if (resp.data) {
+                             for (var key in resp.data) {
+                               if (Object.prototype.hasOwnProperty.call(resp.data, key)) {
+                                 cleanData[key] = String(resp.data[key]);
+                               }
+                             }
+                          }
+                          out.responses.push({"type":"result", "data": cleanData});
                         }
                       }
-                      out.responses.push({"type":"result","data":plain});
-                    } else {
-                      out.responses.push({"type":"error","error":"unknown response type"});
                     }
+                    return JSON.stringify(out);
+                  } catch (e) {
+                    return JSON.stringify({"type":"error","error": String(e.message) + "\n" + String(e.stack)});
                   }
-                  return JSON.stringify(out);
                 })()
                 """.trimIndent()
             val raw = engine.evaluate(js).trim()

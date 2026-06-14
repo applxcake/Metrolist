@@ -1,0 +1,228 @@
+package com.metrolist.shared.playback
+
+import com.metrolist.shared.youtube.logging.YtLogger
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.freedesktop.gstreamer.Bus
+import org.freedesktop.gstreamer.Element
+import org.freedesktop.gstreamer.ElementFactory
+import org.freedesktop.gstreamer.Format
+import org.freedesktop.gstreamer.Gst
+import org.freedesktop.gstreamer.State
+import org.freedesktop.gstreamer.StateChangeReturn
+import org.freedesktop.gstreamer.Structure
+import org.freedesktop.gstreamer.elements.PlayBin
+import org.freedesktop.gstreamer.event.SeekFlags
+import java.util.EnumSet
+import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TAG = "GStreamerPlayer"
+
+class GStreamerPlayer {
+    private var playBin: PlayBin? = null
+    private val released = AtomicBoolean(false)
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying = _isPlaying.asStateFlow()
+
+    private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val onEOF = _onEOF.asSharedFlow()
+
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError = _loadError.asStateFlow()
+
+    private val _currentPosition = MutableStateFlow(0L)
+    val currentPosition = _currentPosition.asStateFlow()
+
+    private val _duration = MutableStateFlow(0L)
+    val duration = _duration.asStateFlow()
+
+    init {
+        try {
+            YtLogger.d(TAG, "Initializing GStreamer...")
+            Gst.init("Metrolist")
+            // Start a background thread for GStreamer's main loop to ensure signals/bus work
+            val loopThread = Thread({
+                try {
+                    Gst.main()
+                } catch (e: Exception) {
+                    YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
+                }
+            }, "GStreamer-MainLoop")
+            loopThread.isDaemon = true
+            loopThread.start()
+            YtLogger.d(TAG, "GStreamer initialized successfully")
+            
+            startPositionUpdates()
+        } catch (e: Throwable) {
+            YtLogger.e(TAG, "Failed to initialize GStreamer: ${e.message}")
+            _loadError.value = "GStreamer initialization failed: ${e.message}"
+        }
+    }
+
+    private fun startPositionUpdates() {
+        scope.launch {
+            var syncCounter = 0
+            var lastTime = System.currentTimeMillis()
+            while (isActive) {
+                val now = System.currentTimeMillis()
+                val delta = now - lastTime
+                lastTime = now
+
+                if (_isPlaying.value) {
+                    // Interpolate position between polls for smooth UI (lyrics)
+                    _currentPosition.value += delta
+                    
+                    syncCounter++
+                    if (syncCounter >= 30) { // Sync with native every ~500ms
+                        syncCounter = 0
+                        playBin?.let { bin ->
+                            try {
+                                val pos = bin.queryPosition(Format.TIME)
+                                val dur = bin.queryDuration(Format.TIME)
+                                if (pos >= 0) _currentPosition.value = pos / 1_000_000L
+                                if (dur >= 0) _duration.value = dur / 1_000_000L
+                            } catch (_: Exception) {}
+                        }
+                    }
+                }
+                delay(16) // ~60fps for smooth lyrics
+            }
+        }
+    }
+
+    fun play(resource: PlaybackResource) {
+        play(resource.url, resource.videoId, resource.headers)
+    }
+
+    fun play(url: String, videoId: String = "unknown", headers: Map<String, String> = emptyMap()) {
+        if (released.get()) return
+        
+        val isRemote = url.startsWith("http")
+        YtLogger.d(TAG, "Playing URL: $url (Remote: $isRemote)")
+        
+        stop()
+        _currentPosition.value = 0L
+
+        try {
+            val bin = PlayBin("playbin")
+            
+            // Set audio sink explicitly
+            val audioSink = findBestAudioSink()
+            if (audioSink != null) {
+                YtLogger.d(TAG, "Using audio sink: ${audioSink.name}")
+                bin.setAudioSink(audioSink)
+            }
+
+            // Set headers directly via source-setup signal
+            if (isRemote && headers.isNotEmpty()) {
+                bin.connect(object : PlayBin.SOURCE_SETUP {
+                    override fun sourceSetup(playBin: PlayBin?, source: Element?) {
+                        if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
+                            try {
+                                // Use fromString for reliable header setting
+                                val headerString = "extra-headers, " + headers.entries.joinToString(", ") { 
+                                    // Escape values if they contain spaces or special chars
+                                    val escapedValue = it.value.replace(" ", "\\ ")
+                                    "${it.key}=(string)$escapedValue" 
+                                }
+                                val extraHeaders = Structure.fromString(headerString)
+                                source.set("extra-headers", extraHeaders)
+                                YtLogger.d(TAG, "Applied ${headers.size} headers to GStreamer source")
+                            } catch (e: Exception) {
+                                YtLogger.e(TAG, "Failed to set headers on source: ${e.message}")
+                            }
+                        }
+                    }
+                })
+            }
+
+            val playUrl = if (!isRemote && url.startsWith("/")) "file://$url" else url
+            bin.setURI(java.net.URI.create(playUrl))
+            
+            bin.bus.connect(Bus.EOS { source ->
+                YtLogger.d(TAG, "GStreamer EOS from ${source.name}")
+                _isPlaying.value = false
+                _onEOF.tryEmit(Unit)
+            })
+
+            bin.bus.connect(Bus.ERROR { source, code, message ->
+                YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
+                _loadError.value = message
+                _isPlaying.value = false
+            })
+            
+            bin.bus.connect { source, old, new, pending ->
+                if (source == bin) {
+                    _isPlaying.value = (new == State.PLAYING)
+                    YtLogger.d(TAG, "State changed: $old -> $new (pending: $pending)")
+                }
+            }
+
+            playBin = bin
+            val result = bin.setState(State.PLAYING)
+            YtLogger.d(TAG, "Set state to PLAYING result: $result")
+            
+            if (result == StateChangeReturn.FAILURE) {
+                _loadError.value = "Failed to start playback"
+                _isPlaying.value = false
+            }
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "Error starting GStreamer: ${e.message}")
+            _loadError.value = e.message
+        }
+    }
+
+    private fun findBestAudioSink(): Element? {
+        val sinks = listOf("autoaudiosink", "pulsesink", "alsasink", "osssink", "jackaudiosink")
+        for (sinkName in sinks) {
+            try {
+                val element = ElementFactory.make(sinkName, sinkName)
+                if (element != null) return element
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    fun pause() {
+        playBin?.setState(State.PAUSED)
+    }
+
+    fun resume() {
+        playBin?.setState(State.PLAYING)
+    }
+
+    fun stop() {
+        playBin?.let {
+            it.setState(State.NULL)
+            it.dispose()
+        }
+        playBin = null
+        _isPlaying.value = false
+    }
+
+    fun seekTo(ms: Long) {
+        _currentPosition.value = ms
+        // seekSimple takes value in the given format (nanoseconds for TIME)
+        playBin?.seekSimple(Format.TIME, EnumSet.of(SeekFlags.FLUSH, SeekFlags.ACCURATE), ms * 1_000_000L)
+    }
+
+    fun setVolume(level: Int) {
+        // volume is 0.0 to 1.0
+        playBin?.set("volume", level / 100.0)
+    }
+
+    fun release() {
+        if (!released.compareAndSet(false, true)) return
+        stop()
+        scope.cancel()
+        try {
+            Gst.quit()
+        } catch (_: Exception) {}
+    }
+}

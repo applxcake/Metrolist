@@ -14,10 +14,10 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
 
     private fun defaultClients(): List<YouTubeClient> =
         listOf(
+            YouTubeClient.WEB_REMIX,
             YouTubeClient.ANDROID_VR_1_43_32,
             YouTubeClient.IOS,
             YouTubeClient.WEB_SAFARI,
-            YouTubeClient.WEB_REMIX,
             YouTubeClient.MOBILE,
             YouTubeClient.TVHTML5_DOWNGRADED,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,

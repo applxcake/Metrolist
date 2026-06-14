@@ -7,15 +7,34 @@ package com.metrolist.desktop.utils
 
 import com.metrolist.shared.utils.OsUtil
 import com.metrolist.shared.utils.XdgUtils
+import com.sun.jna.Library
+import com.sun.jna.Native
 import java.io.File
 
 object WaylandScale {
     private val LOG_FILE = File(XdgUtils.getXdgDataHome(), "metrolist/wayland_scale.log")
     private var applied = false
 
+    interface LibC : Library {
+        fun setenv(name: String, value: String, overwrite: Int): Int
+    }
+
     fun detectAndApply() {
         if (applied) return
         if (!isWayland()) return
+
+        // Fix for oversized mouse cursors on Linux/Wayland HiDPI
+        // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
+        // which prevents the cursor from being scaled twice (once by Java, once by the compositor)
+        System.setProperty("sun.java2d.uiScale", "1")
+        
+        // Ensure GDK doesn't multiply the cursor size
+        if (System.getenv("XCURSOR_SIZE") == null) {
+            System.setProperty("GDK_SCALE", "1")
+        }
+
+        // Try to fix cursor theme mismatch for XWayland
+        applyCursorTheme()
 
         val override = System.getProperty("metrolist.overrideScale")?.toFloatOrNull()
         val scale = override?.coerceIn(1.0f, 6.0f) ?: detectScale()
@@ -32,18 +51,55 @@ object WaylandScale {
         return sessionType == "wayland" || waylandDisplay != null
     }
 
-    fun main(args: Array<String>) {
-        // Fix for oversized mouse cursors on Linux/Wayland HiDPI environments
-        if (OsUtil.isLinux) {
-            // Force Java's underlying windowing toolkits to evaluate layout scales at 1:1
-            System.setProperty("sun.java2d.uiScale", "1")
-
-            // Ensure X11/GDK pointer scaling doesn't multiply the asset cursor size
-            if (System.getenv("XCURSOR_SIZE") == null) {
-                System.setProperty("GDK_SCALE", "1")
+    private fun applyCursorTheme() {
+        if (!OsUtil.isLinux) return
+        
+        try {
+            // 1. Detect system theme
+            var theme = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
+                ?.trim()?.removePrefix("'")?.removeSuffix("'")
+            
+            if (theme == null || theme.isBlank()) {
+                val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
+                if (kcminputrc.exists()) {
+                    val content = kcminputrc.readText()
+                    val regex = Regex("""cursorTheme\s*=\s*(.*)""")
+                    theme = regex.find(content)?.groupValues?.get(1)?.trim()
+                }
             }
+
+            // 2. Detect system size
+            var size = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-size")?.trim()?.toIntOrNull()
+            if (size == null) {
+                val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
+                if (kcminputrc.exists()) {
+                    val content = kcminputrc.readText()
+                    val regex = Regex("""cursorSize\s*=\s*(.*)""")
+                    size = regex.find(content)?.groupValues?.get(1)?.trim()?.toIntOrNull()
+                }
+            }
+
+            // 3. Apply via LibC setenv (so libXcursor picks it up)
+            val libc = Native.load("c", LibC::class.java) as LibC
+            
+            if (theme != null && theme.isNotBlank() && System.getenv("XCURSOR_THEME") == null) {
+                log("Setting XCURSOR_THEME to $theme")
+                libc.setenv("XCURSOR_THEME", theme, 1)
+                libc.setenv("GDK_CURSOR_THEME", theme, 1)
+                System.setProperty("XCURSOR_THEME", theme)
+            }
+            
+            if (size != null && size > 0 && System.getenv("XCURSOR_SIZE") == null) {
+                log("Setting XCURSOR_SIZE to $size")
+                libc.setenv("XCURSOR_SIZE", size.toString(), 1)
+                System.setProperty("XCURSOR_SIZE", size.toString())
+            }
+
+        } catch (e: Throwable) {
+            log("Failed to apply cursor theme: ${e.message}")
         }
     }
+
     private fun detectScale(): Float {
         log("Starting scale detection...")
 
@@ -303,11 +359,11 @@ object WaylandScale {
     private fun applyScale(scale: Float) {
         val scaleStr = scale.toString()
         System.setProperty("skiko.uiScale", scaleStr)
-        // Only set AWT scale when >1x to avoid interfering with cursor theme on XWayland
-        if (scale > 1.0f) {
-            System.setProperty("sun.java2d.uiScale", scaleStr)
-        }
-        log("Applied Wayland scale: $scale")
+        
+        // We no longer set sun.java2d.uiScale here because it causes big cursors on Wayland.
+        // Skiko handles the Compose UI scaling independently.
+        
+        log("Applied Wayland scale: $scale (Compose-only)")
     }
 
     private fun log(message: String) {
