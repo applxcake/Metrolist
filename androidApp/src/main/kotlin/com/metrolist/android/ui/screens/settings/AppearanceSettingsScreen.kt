@@ -51,11 +51,6 @@ fun AppearanceSettingsScreen(
                         onClick = onNavigateToStyle,
                     ),
                     SwitchSettingsItem(
-                        title = stringResource(R.string.appearance_enable_dynamic_icon),
-                        checked = Settings.shared.enableDynamicIcon,
-                        onCheckedChange = { Settings.shared.enableDynamicIcon = it },
-                    ),
-                    SwitchSettingsItem(
                         title = stringResource(R.string.enable_dynamic_theme),
                         checked = Settings.shared.dynamicTheme,
                         onCheckedChange = { Settings.shared.dynamicTheme = it },

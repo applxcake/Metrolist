@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import timber.log.Timber
@@ -59,8 +60,8 @@ fun ExpressiveSettingsGroup(
                     Modifier.padding(
                         bottom = 12.dp,
                         top = 8.dp,
-                        start = 24.dp,
-                        end = 24.dp,
+                        start = 16.dp,
+                        end = 32.dp,
                     ),
             )
         }
@@ -105,6 +106,7 @@ private fun ExpressiveSettingsItemRow(
             bottomEnd = if (isLast) cornerRadius else reducedRadius,
         )
 
+    val showIconContainer = LocalShowIconContainer.current
     val hapticManager = rememberHapticManager()
 
     Row(
@@ -132,51 +134,34 @@ private fun ExpressiveSettingsItemRow(
             item.leadingContent.invoke()
             Spacer(modifier = Modifier.width(16.dp))
         } else if (item.icon != null) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            item.iconContainerColor ?: MaterialTheme.colorScheme.primary.copy(
-                                alpha = if (item.isHighlighted) 0.15f else 0.1f,
+            if (showIconContainer) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(
+                                item.iconContainerColor ?: MaterialTheme.colorScheme.primary.copy(
+                                    alpha = if (item.isHighlighted) 0.15f else 0.1f,
+                                ),
                             ),
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (item.showBadge) {
-                    BadgedBox(
-                        badge = {
-                            Badge(
-                                containerColor = MaterialTheme.colorScheme.error,
-                            )
-                        },
-                    ) {
-                        Icon(
-                            item.icon,
-                            contentDescription = null,
-                            tint =
-                                item.iconTint ?: if (!item.enabled) {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                } else if (item.isHighlighted) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
-                                },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                } else {
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ExpressiveIconWithBadge(item)
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         item.icon,
                         contentDescription = null,
                         tint =
-                            item.iconTint ?: if (!item.enabled) {
+                            if (!item.enabled) {
                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            } else if (item.isHighlighted) {
-                                MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
                         modifier = Modifier.size(24.dp),
                     )
@@ -225,6 +210,47 @@ private fun ExpressiveSettingsItemRow(
             Spacer(modifier = Modifier.width(12.dp)) // More space for switch
             trailing()
         }
+    }
+}
+
+@Composable
+private fun ExpressiveIconWithBadge(item: ExpressiveSettingsItem) {
+    if (item.showBadge) {
+        BadgedBox(
+            badge = {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.error,
+                )
+            },
+        ) {
+            Icon(
+                item.icon!!,
+                contentDescription = null,
+                tint =
+                    item.iconTint ?: if (!item.enabled) {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    } else if (item.isHighlighted) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+                    },
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    } else {
+        Icon(
+            item.icon!!,
+            contentDescription = null,
+            tint =
+                item.iconTint ?: if (!item.enabled) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                } else if (item.isHighlighted) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
+                },
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

@@ -16,14 +16,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +44,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import coil3.imageLoader
-import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
@@ -69,7 +70,7 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val titleFontSize = 32.sp
 
     var totalCacheSize by remember { mutableLongStateOf(0L) }
@@ -89,78 +90,96 @@ fun SettingsScreen(
     val palette = MaterialTheme.colorScheme
     val iconTones = rememberSettingsIconTones()
 
+    val hasAndroidAuto = remember {
+        try {
+            context.packageManager.getPackageInfo("com.google.android.projection.gearhead", 0)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun tone(name: String) = iconTones[name] ?: iconTones.getValue("neutral")
 
     Scaffold(
-        modifier = Modifier,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = {
                     Text(
                         text = "Settings",
-                        style = MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(
+                        onClick = onNavigateBack,
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
-                        navigationIconContentColor = Color.Unspecified,
-                        titleContentColor = Color.Unspecified,
-                        actionIconContentColor = Color.Unspecified,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Material3SettingsGroup(
                     title = "Interface",
                     items =
-                        listOf(
-                            Material3SettingsItem(
-                                MetrolistIcons.Outlined.Palette,
-                                title = { Text("Appearance") },
-                                description = { Text("Change the style of Metrolist") },
-                                iconContainerColor = tone("orange").second,
-                                iconTint = tone("orange").first,
-                                onClick = onNavigateToAppearance,
-                            ),
-                            // TODO: make this only appear if the user has `com.google.android.projection.gearhead` installed
-                            Material3SettingsItem(
-                                leadingContent = {
-                                    Box(
-                                        modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
-                                            .background(tone("orange").second),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_android_auto),
-                                            contentDescription = null,
-                                            tint = tone("orange").first,
-                                            modifier = Modifier.size(28.dp),
-                                        )
-                                    }
-                                },
-                                title = { Text("Android Auto") },
-                                description = { Text("Change the Android Auto interface") },
-                                onClick = onNavigateToAndroidAuto,
-                            ),
-                        ),
+                        buildList {
+                            add(
+                                Material3SettingsItem(
+                                    MetrolistIcons.Outlined.Palette,
+                                    title = { Text("Appearance") },
+                                    description = { Text("Change the style of Metrolist") },
+                                    iconContainerColor = tone("orange").second,
+                                    iconTint = tone("orange").first,
+                                    onClick = onNavigateToAppearance,
+                                ),
+                            )
+                            if (hasAndroidAuto) {
+                                add(
+                                    Material3SettingsItem(
+                                        leadingContent = {
+                                            val showIconBg = LocalShowIconContainer.current
+                                            val indicatorColor = if (showIconBg) tone("orange").second else Color.Transparent
+                                            val iconColor = if (showIconBg) tone("orange").first else MaterialTheme.colorScheme.onSurfaceVariant
+                                            Box(
+                                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(12.dp))
+                                                    .background(indicatorColor),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_android_auto),
+                                                    contentDescription = null,
+                                                    tint = iconColor,
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                        },
+                                        title = { Text("Android Auto") },
+                                        description = { Text("Change the Android Auto interface") },
+                                        onClick = onNavigateToAndroidAuto,
+                                    ),
+                                )
+                            }
+                        },
                 )
             }
 
@@ -203,7 +222,7 @@ fun SettingsScreen(
                     items =
                         listOf(
                             Material3SettingsItem(
-                                MetrolistIcons.Outlined.Shield,
+                                MetrolistIcons.Outlined.Security,
                                 title = { Text("Privacy") },
                                 description = { Text("History, screenshot restrictions") },
                                 iconContainerColor = tone("cyan").second,
@@ -258,7 +277,7 @@ fun SettingsScreen(
                                 },
                             ),
                             Material3SettingsItem(
-                                MetrolistIcons.Outlined.Adb,
+                                MetrolistIcons.Outlined.Update,
                                 title = { Text("Updates") },
                                 description = { Text("Your Metrolist is up to date") },
                                 iconContainerColor = tone("neutral").second,

@@ -74,6 +74,7 @@ import com.metrolist.android.constants.NavigationBarAnimationSpec
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
+import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetMenu
@@ -203,6 +204,13 @@ fun MetrolistApp() {
             topAppBarScrollBehavior.state.resetHeightOffset()
         }
 
+        // Uncollapse the header when navigating back from a sub-screen
+        LaunchedEffect(currentRoute) {
+            if (currentRoute in topLevelScreens || currentRoute == Screen.Search) {
+                topAppBarScrollBehavior.state.resetHeightOffset()
+            }
+        }
+
         val navigationBarHeight by animateDpAsState(
             targetValue = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp,
             animationSpec = NavigationBarAnimationSpec,
@@ -240,6 +248,7 @@ fun MetrolistApp() {
             LocalPlayerConnection provides playerConnection,
             LocalListenTogetherManager provides listenTogetherManager,
             LocalMiniPlayerBottomInset provides miniPlayerContentInset,
+            LocalShowIconContainer provides !dynamicThemeEnabled,
         ) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val maxHeight = this.maxHeight

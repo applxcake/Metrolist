@@ -27,17 +27,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.LocalShowIconContainer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,41 +64,45 @@ fun SettingsSubScreen(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    // Use pinned scroll behavior to keep app bar fixed (non-collapsing)
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // Use exit-until-collapsed scroll behavior for a collapsing large top app bar
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeTopAppBar(
                 title = {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(
+                        onClick = onNavigateBack,
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            ),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { paddingValues ->
-        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Column(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
                     .verticalScroll(rememberScrollState())
-                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp + miniPlayerInset)),
+                    .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()
@@ -132,8 +137,8 @@ fun SettingsSubScreenGroup(
                     Modifier.padding(
                         bottom = if (description == null) 12.dp else 4.dp,
                         top = 24.dp,
-                        start = 24.dp,
-                        end = 24.dp,
+                        start = 16.dp,
+                        end = 32.dp,
                     ),
             )
         }
@@ -146,7 +151,7 @@ fun SettingsSubScreenGroup(
                 modifier =
                     Modifier.padding(
                         bottom = 12.dp,
-                        start = 24.dp,
+                        start = 16.dp,
                         end = 24.dp,
                     ),
             )
@@ -211,6 +216,7 @@ internal fun SettingsSubScreenItemRow(
             bottomEnd = if (isLast) cornerRadius else reducedRadius,
         )
 
+    val showIconContainer = LocalShowIconContainer.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val backgroundColor by animateColorAsState(
@@ -241,22 +247,36 @@ internal fun SettingsSubScreenItemRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         item.icon?.let { icon ->
-            Box(
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .background(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(12.dp),
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
+            if (showIconContainer) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(12.dp),
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier.size(32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(12.dp))
         }

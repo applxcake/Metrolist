@@ -50,3 +50,9 @@ val LocalBottomSheetPageState: ProvidableCompositionLocal<BottomSheetPageState?>
  * CompositionLocal for MenuState
  */
 val LocalMenuState: ProvidableCompositionLocal<MenuState?> = compositionLocalOf { null }
+
+/**
+ * Controls whether settings icons should show their colored container backgrounds.
+ * When false (default), icons are rendered without backgrounds (icon-only).
+ */
+val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
