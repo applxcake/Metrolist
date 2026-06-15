@@ -762,9 +762,8 @@
     <string name="palette_grey">Grey</string>
     <string name="palette_blue_grey">Blue Grey</string>
 
-    <!-- Theme Content Descriptions -->
-    <string name="cd_back">Back</string>
-    <string name="cd_pure_black_mode">Pure Black mode</string>
+     <!-- Theme Content Descriptions -->
+     <string name="cd_pure_black_mode">Pure Black mode</string>
     <string name="cd_light_mode">Light mode</string>
     <string name="cd_dark_mode">Dark mode</string>
     <string name="cd_system_mode">System mode</string>
@@ -854,27 +853,14 @@
     <string name="logout_dialog_title">Keep library data?</string>
     <string name="logout_dialog_message">Do you want to keep your playlists and library data? Downloaded songs will be kept regardless.</string>
     <string name="logout_keep">Keep</string>
-    <string name="logout_clear">Clear</string>
-    <!-- Credits / About Screen -->
-    <string name="credits_lead_developer">Lead Developer</string>
-    <string name="credits_collaborator">Collaborator</string>
-    <string name="credits_collaborators_section">Collaborators</string>
-    <string name="credits_license_name">GNU General Public License v3.0</string>
-    <string name="credits_license_desc">Free, open-source software. You may use, study, share and improve it.</string>
-    <string name="credits_discord">Discord Server</string>
-    <string name="credits_telegram">Telegram Channel</string>
-    <string name="credits_website">Website</string>
-    <string name="credits_instagram">Instagram</string>
-    <string name="credits_github">GitHub</string>
-    <string name="credits_view_repo">View Repository</string>
-    <string name="app_version_info">%1$s • %2$s</string>
-    <string name="like_what_i_do">Like what I do?</string>
-    <string name="buy_mo_a_coffee">Buy me a coffee</string>
-    <string name="community_and_info">Community &amp; Info</string>
-    <string name="metrolist">METROLIST</string>
-    <string name="wanna_play_favorite_song">Wanna play their favorite song?</string>
-    <string name="yeah">Yeah</string>
-    <string name="stands_with_palestine">This project stands with Palestine 🇵🇸</string>
+     <string name="logout_clear">Clear</string>
+     <!-- Credits / About Screen -->
+     <string name="credits_website">Website</string>
+     <string name="credits_instagram">Instagram</string>
+     <string name="credits_github">GitHub</string>
+     <string name="app_version_info">%1$s • %2$s</string>
+     <string name="like_what_i_do">Like what I do?</string>
+     <string name="stands_with_palestine">This project stands with Palestine 🇵🇸</string>
     <!-- Podcasts -->
     <string name="filter_podcasts">Podcasts</string>
     <string name="view_podcast">View podcast</string>

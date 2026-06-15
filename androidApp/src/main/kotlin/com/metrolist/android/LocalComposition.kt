@@ -1,5 +1,6 @@
 package com.metrolist.android
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
@@ -56,3 +57,10 @@ val LocalMenuState: ProvidableCompositionLocal<MenuState?> = compositionLocalOf 
  * When false (default), icons are rendered without backgrounds (icon-only).
  */
 val LocalShowIconContainer: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
+
+/**
+ * CompositionLocal for Changelog visibility state
+ */
+val LocalChangelogState: ProvidableCompositionLocal<MutableState<Boolean>> = 
+    compositionLocalOf { error("No LocalChangelogState provided") }
+

@@ -10,7 +10,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
-import com.metrolist.shared.ui.components.images.AsyncImage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -216,6 +215,9 @@ fun PlayerProgressSection() {
     val duration by PlayerState.player.duration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
 
+    var isDragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(0f) }
+
     var extrapolatedProgress by remember { mutableStateOf(progress) }
     LaunchedEffect(position, duration, PlayerState.isPlaying) {
         if (duration <= 0) { extrapolatedProgress = 0f; return@LaunchedEffect }
@@ -228,14 +230,22 @@ fun PlayerProgressSection() {
         }
     }
 
+    val displayProgress = if (isDragging) dragValue else extrapolatedProgress
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PlayerSlider(
-            value = extrapolatedProgress,
-            onValueChange = { PlayerState.seekTo(it) },
-            onValueChangeFinished = {},
+            value = displayProgress,
+            onValueChange = {
+                isDragging = true
+                dragValue = it
+            },
+            onValueChangeFinished = {
+                PlayerState.seekTo(dragValue)
+                isDragging = false
+            },
             style = Settings.shared.sliderStyle,
             isPlaying = PlayerState.isPlaying,
             color = MaterialTheme.colorScheme.primary,
@@ -247,7 +257,7 @@ fun PlayerProgressSection() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(formatDuration(position), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
+            Text(formatDuration(if (isDragging) (dragValue * duration).toLong() else position), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
             Text(formatDuration(duration), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f))
         }
     }

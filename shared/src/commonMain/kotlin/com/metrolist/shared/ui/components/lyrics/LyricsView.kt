@@ -398,7 +398,7 @@ fun LyricsView(
         val density = LocalDensity.current
         val viewportHeightPx = constraints.maxHeight.toFloat()
         val anchorY = viewportHeightPx * LYRICS_ANCHOR_RATIO
-        val fallbackHeightPx = with(density) { LYRICS_ITEM_FALLBACK_HEIGHT_DP.toPx() }
+        val fallbackHeightPx = with(density) { 80.dp.toPx() }
         val gapPx = with(density) { LYRICS_ITEM_GAP_DP.toPx() }
 
         // --- Item heights tracking ---
@@ -438,31 +438,28 @@ fun LyricsView(
         }
 
         // --- Scroll bounds ---
-        val constraintFallbackPx = with(density) { 120.dp.toPx() }
-
         val scrollClampMin = remember(itemHeights.toMap(), processedItems, activeListIndex, anchorY) {
             if (processedItems.isEmpty() || activeListIndex == -1) return@remember 0f
             val totalBelow = (activeListIndex until processedItems.size - 1).sumOf { i ->
-                val currentItem = processedItems[i]
+                val item = processedItems[i]
                 val nextItem = processedItems[i + 1]
-                val height = itemHeights[i]?.toFloat() ?: constraintFallbackPx
+                val height = itemHeights[i]?.toFloat() ?: fallbackHeightPx
                 val nextNoGap = nextItem is LyricsListItem.Indicator
                 (height + if (nextNoGap) 0f else gapPx).toDouble()
             }.toFloat()
-            val lastItem = processedItems.last()
-            val lastHeight = itemHeights[processedItems.size - 1]?.toFloat() ?: constraintFallbackPx
-            with(density) { 100.dp.toPx() } - anchorY - totalBelow - lastHeight
+            val lastHeight = itemHeights[processedItems.size - 1]?.toFloat() ?: fallbackHeightPx
+            with(density) { 50.dp.toPx() } - anchorY - totalBelow - lastHeight
         }
 
         val scrollClampMax = remember(itemHeights.toMap(), processedItems, activeListIndex, viewportHeightPx, anchorY) {
             if (processedItems.isEmpty() || activeListIndex == -1) return@remember 0f
             val totalAbove = (0 until activeListIndex).sumOf { i ->
                 val item = processedItems[i]
-                val height = itemHeights[i]?.toFloat() ?: constraintFallbackPx
+                val height = itemHeights[i]?.toFloat() ?: fallbackHeightPx
                 val noGap = item is LyricsListItem.Indicator
                 (height + if (noGap) 0f else gapPx).toDouble()
             }.toFloat()
-            viewportHeightPx - with(density) { 150.dp.toPx() } - anchorY + totalAbove
+            viewportHeightPx - with(density) { 50.dp.toPx() } - anchorY + totalAbove + 500f
         }
 
         val scrollLow = minOf(scrollClampMin, scrollClampMax)
@@ -563,11 +560,20 @@ fun LyricsView(
                                                 isAutoScrollEnabled = false
                                                 dragDetected = true
                                             }
+
+                                            val oldOffset = userManualOffset
                                             userManualOffset =
                                                 (userManualOffset + (change.position.y - change.previousPosition.y))
                                                     .coerceIn(scrollLow, scrollHigh)
+
                                             vt.addPosition(change.uptimeMillis, change.position)
-                                            change.consume()
+
+                                            // Only consume if we actually moved the lyrics.
+                                            // If we're at the top/bottom boundary, let the parent
+                                            // (like FullscreenPlayer's Column) handle the drag.
+                                            if (userManualOffset != oldOffset) {
+                                                change.consume()
+                                            }
                                         }
                                         // Only fling if there was actual drag movement
                                         if (dragDetected) {
@@ -641,20 +647,26 @@ fun LyricsView(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        // Report actual content height so itemHeights has correct values.
-                                        // Y positioning is handled by offset below.
                                         .layout { measurable, constraints ->
+                                            // Ensure children can be as tall as they need to be
+                                            // This prevents items from being measured with 0 height
+                                            // when they are far outside the initial viewport.
                                             val placeable = measurable.measure(
-                                                constraints.copy(maxHeight = Constraints.Infinity)
+                                                constraints.copy(
+                                                    minHeight = 0,
+                                                    maxHeight = Constraints.Infinity
+                                                )
                                             )
-                                            // Report the actual content height (not 0) so parent
-                                            // layout and onSizeChanged get correct measurements.
                                             layout(placeable.width, placeable.height) {
                                                 placeable.place(0, 0)
                                             }
                                         }
-                                        .offset { IntOffset(0, finalY) }
-                                        .onSizeChanged { itemHeights[listIndex] = it.height },
+                                        .onSizeChanged { size ->
+                                            if (size.height > 0) {
+                                                itemHeights[listIndex] = size.height
+                                            }
+                                        }
+                                        .offset { IntOffset(0, finalY) },
                                     contentAlignment = when (listItem) {
                                         is LyricsListItem.Line -> Alignment.Center
                                         is LyricsListItem.Indicator -> Alignment.Center

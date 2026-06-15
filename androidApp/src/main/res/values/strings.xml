@@ -352,6 +352,20 @@
 
     <string name="about">About</string>
     <string name="app_version">App version</string>
+    <string name="credits_lead_developer">Lead Developer</string>
+    <string name="credits_collaborator">Collaborator</string>
+    <string name="credits_discord">Discord</string>
+    <string name="credits_telegram">Telegram</string>
+    <string name="credits_view_repo">View Repository</string>
+    <string name="credits_license_name">License</string>
+    <string name="credits_license_desc">Metrolist is licensed under the GPL-3.0 license.</string>
+    <string name="wanna_play_favorite_song">Wanna play favorite song?</string>
+    <string name="yeah">Yeah!</string>
+    <string name="credits_collaborators_section">Collaborators</string>
+    <string name="community_and_info">Community &amp; Info</string>
+    <string name="buy_mo_a_coffee">Buy Mo a coffee</string>
+    <string name="metrolist">Metrolist</string>
+    <string name="cd_back">Back</string>
 
     <string name="new_version_available">New version available</string>
     <string name="translation_models">Translation Models</string>
@@ -574,5 +588,6 @@
     <string name="updates_checking">Checking for updates…</string>
     <string name="updates_no_updates">No updates available</string>
     <string name="updates_error">Error checking for updates</string>
+    <string name="changelog_title">Changelog</string>
     <string name="DEFAULT">Default</string>
 </resources>

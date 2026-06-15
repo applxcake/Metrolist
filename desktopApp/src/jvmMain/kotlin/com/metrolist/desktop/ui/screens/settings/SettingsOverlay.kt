@@ -106,6 +106,12 @@ private enum class SettingsSection(
         MetrolistIcons.Outlined.Storage,
         { cs -> StorageSettingsScreen(cs) },
     ),
+    CHANGELOG(
+        "Changelog",
+        "Release notes and version history",
+        MetrolistIcons.Outlined.NewReleases,
+        { cs -> ChangelogScreen(cs) },
+    ),
     ABOUT("About", "App information and updates", MetrolistIcons.Outlined.Info, { cs -> AboutScreen(cs) }),
 }
 
