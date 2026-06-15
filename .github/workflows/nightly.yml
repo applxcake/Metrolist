@@ -1,0 +1,170 @@
+ame: Nightly Build
+
+on:
+  push:
+    branches: [ main, feat/companion-connectivity ]
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Upload Android Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Metrolist-Android-debug
+          path: androidApp/build/outputs/apk/debug/*.apk
+
+  build-desktop:
+    name: Build Desktop on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [blacksmith-2vcpu-ubuntu-2404, blacksmith-2vcpu-windows-2025]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Prepare external libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmpv-dev
+          mkdir -p external
+          find /usr/lib/x86_64-linux-gnu -name "libmpv.so*" -exec cp {} external/libmpv.so \; || true
+
+      - name: Cache mpv-dev libraries
+        uses: actions/cache@v4
+        with:
+          path: external/
+          key: mpv-dev-${{ runner.os }}-${{ hashFiles('.github/workflows/nightly.yml') }}
+
+      - name: Prepare external libraries (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f "external/libmpv.dll" ]; then
+            echo "Using cached mpv-dev libraries"
+            exit 0
+          fi
+          mkdir -p external
+          URL=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" | grep "browser_download_url" | grep "mpv-dev-x86_64" | grep -v "v3" | head -n 1 | cut -d '"' -f 4)
+          if [ -z "$URL" ]; then
+            echo "Could not find mpv-dev asset"
+            exit 1
+          fi
+          echo "Downloading from $URL"
+          curl -sL "$URL" -o mpv-dev.7z
+          7z e mpv-dev.7z -oexternal *.dll -r -y
+
+      - name: Grant execute permission for gradlew
+        if: runner.os != 'Windows'
+        run: chmod +x ./gradlew
+
+      - name: Generate installer icons
+        shell: bash
+        run: |
+          python3 -m pip install --quiet Pillow --break-system-packages
+          python3 -m pip install --quiet cairosvg --break-system-packages 2>/dev/null || true
+          python3 scripts/gen_icons.py
+
+      - name: Build and package desktop app
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+        run: |
+          ./gradlew \
+            -PLASTFM_API_KEY="$LASTFM_API_KEY" \
+            -PLASTFM_SECRET="$LASTFM_SECRET" \
+            :desktopApp:packageDistributionForCurrentOS
+
+      - name: Create Linux portable zip
+        if: runner.os == 'Linux'
+        working-directory: desktopApp/build/compose/binaries/main
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/portable_out"
+          zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
+
+      - name: Upload Windows Artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Metrolist-Windows-EXE
+          path: desktopApp/build/compose/binaries/main/exe/*.exe
+
+      - name: Upload Linux Artifact
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Metrolist-Linux-portable
+          path: portable_out/*.zip
+
+  create-nightly-release:
+    name: Create Nightly Release
+    needs: [build-android, build-desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Delete existing Nightly release
+        uses: dev-drprasad/delete-tag-and-release@v1.1
+        with:
+          tag_name: nightly
+          delete_release: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create Nightly Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: nightly
+          name: Nightly Build
+          body: "Auto-generated nightly build from commit ${{ github.sha }}."
+          prerelease: true
+          files: |
+            artifacts/Metrolist-Android-debug/*.apk
+            artifacts/Metrolist-Windows-EXE/*.exe
+            artifacts/Metrolist-Linux-portable/*.zip
