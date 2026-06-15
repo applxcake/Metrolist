@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.settings.Settings
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
@@ -68,7 +67,6 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.PlaylistItem
 import kotlinx.coroutines.CoroutineScope
 import org.koin.androidx.compose.koinViewModel
-import java.util.Calendar
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -141,34 +139,6 @@ fun HomeScreen(
             ),
             modifier = Modifier.fillMaxSize()
         ) {
-            if (Settings.shared.showHomeGreeting) {
-                item {
-                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
-                        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                        val greetingText = when (hour) {
-                            in 5..11 -> "Good morning"
-                            in 12..17 -> "Good afternoon"
-                            else -> "Good evening"
-                        }
-                        Text(
-                            text = greetingText,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-
-                        val accountName = authManager.accountName
-                        if (accountName.isNotEmpty()) {
-                            Text(
-                                text = accountName,
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
             when {
                 uiState.isLoading -> {
                     item {

@@ -161,7 +161,7 @@ fun SettingsScreen(
                                             val indicatorColor = if (showIconBg) tone("orange").second else Color.Transparent
                                             val iconColor = if (showIconBg) tone("orange").first else MaterialTheme.colorScheme.onSurfaceVariant
                                             Box(
-                                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(12.dp))
+                                                modifier = Modifier.size(32.dp).clip(CircleShape)
                                                     .background(indicatorColor),
                                                 contentAlignment = Alignment.Center,
                                             ) {

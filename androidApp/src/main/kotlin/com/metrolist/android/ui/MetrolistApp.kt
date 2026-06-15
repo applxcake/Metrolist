@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -59,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import java.util.Calendar
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -290,15 +292,39 @@ fun MetrolistApp() {
 
                             TopAppBar(
                                 title = {
-                                    Text(
-                                        text = when (navigationState.topLevelRoute) {
-                                            Screen.Home -> "Home"
-                                            Screen.Library -> "Library"
-                                            else -> ""
-                                        },
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                    val showGreeting = Settings.shared.showHomeGreeting && navigationState.topLevelRoute == Screen.Home
+                                    if (showGreeting) {
+                                        Column {
+                                            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                                            val greetingText = when (hour) {
+                                                in 5..11 -> "Good morning"
+                                                in 12..17 -> "Good afternoon"
+                                                else -> "Good evening"
+                                            }
+                                            Text(
+                                                text = greetingText,
+                                                style = MaterialTheme.typography.titleLarge,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            if (accountName.isNotEmpty()) {
+                                                Text(
+                                                    text = accountName,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Text(
+                                            text = when (navigationState.topLevelRoute) {
+                                                Screen.Home -> "Home"
+                                                Screen.Library -> "Library"
+                                                else -> ""
+                                            },
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 },
                                 actions = {
                                     IconButton(onClick = { navigator.navigate(Screen.History) }) {
