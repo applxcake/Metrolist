@@ -301,7 +301,7 @@ class ExoMusicPlayer {
                             }
                         },
                     )
-                    
+
                     // Add AnalyticsListener for playback stats
                     playbackStatsListener = PlaybackStatsListener(false) { eventTime, playbackStats ->
                         onPlaybackStatsReady?.invoke(eventTime, playbackStats)
@@ -394,8 +394,10 @@ class ExoMusicPlayer {
         startIndex: Int = 0,
     ) {
         if (songs.isEmpty()) return
-        _songQueue.value = songs
-        _currentSong.value = songs.getOrNull(startIndex)
+        val seen = mutableSetOf<String>()
+        val deduped = songs.filter { seen.add(it.id) }
+        _songQueue.value = deduped
+        _currentSong.value = deduped.getOrNull(startIndex)
     }
 
     fun pause() {
@@ -449,12 +451,21 @@ class ExoMusicPlayer {
         startIndex: Int = 0,
         startPositionMs: Long = 0,
     ) {
-        _songQueue.value = songs
-        _currentSong.value = songs.getOrNull(startIndex)
+        // Dedup: keep only the first occurrence of each song ID
+        val seen = mutableSetOf<String>()
+        val dedupedPairs = items.zip(songs).filter { (_, song) ->
+            seen.add(song.id)
+        }
+        val dedupedItems = dedupedPairs.map { it.first }
+        val dedupedSongs = dedupedPairs.map { it.second }
+        val adjustedStart = startIndex.coerceAtMost(dedupedSongs.lastIndex)
+
+        _songQueue.value = dedupedSongs
+        _currentSong.value = dedupedSongs.getOrNull(adjustedStart)
 
         exoPlayer?.let { player ->
             ensureQueueListener(player)
-            player.setMediaItems(items, startIndex, startPositionMs)
+            player.setMediaItems(dedupedItems, adjustedStart, startPositionMs)
             player.prepare()
             player.play()
         }
@@ -465,7 +476,10 @@ class ExoMusicPlayer {
         song: SongItem,
         index: Int? = null,
     ) {
-        val mutableSongs = _songQueue.value.toMutableList()
+        val currentSongs = _songQueue.value
+        // Skip if song is already in queue
+        if (currentSongs.any { it.id == song.id }) return
+        val mutableSongs = currentSongs.toMutableList()
         if (index != null && index in 0..mutableSongs.size) {
             exoPlayer?.addMediaItem(index, item)
             mutableSongs.add(index, song)
@@ -482,13 +496,21 @@ class ExoMusicPlayer {
         index: Int? = null,
     ) {
         if (items.isEmpty() || songs.isEmpty()) return
-        val cappedSongs = songs.take(items.size)
-        val mutableSongs = _songQueue.value.toMutableList()
+        val currentSongs = _songQueue.value
+        val existingIds = currentSongs.map { it.id }.toSet()
+        // Filter out songs already in the queue
+        val pairs = items.zip(songs).filter { (_, song) ->
+            song.id !in existingIds
+        }
+        if (pairs.isEmpty()) return
+        val cappedSongs = pairs.map { it.second }
+        val cappedItems = pairs.map { it.first }
+        val mutableSongs = currentSongs.toMutableList()
         if (index != null && index in 0..mutableSongs.size) {
-            exoPlayer?.addMediaItems(index, items)
+            exoPlayer?.addMediaItems(index, cappedItems)
             mutableSongs.addAll(index, cappedSongs)
         } else {
-            exoPlayer?.addMediaItems(items)
+            exoPlayer?.addMediaItems(cappedItems)
             mutableSongs.addAll(cappedSongs)
         }
         _songQueue.value = mutableSongs

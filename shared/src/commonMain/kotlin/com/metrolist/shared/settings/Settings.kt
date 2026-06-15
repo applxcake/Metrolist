@@ -168,7 +168,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var shufflePlaylistFirst by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
-    var isQueueLocked by preference(false)
+    var isQueueLocked by preference(true)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)

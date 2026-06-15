@@ -7,6 +7,7 @@ package com.metrolist.android.viewmodels
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
@@ -18,7 +19,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.theme.MetrolistTheme
 import com.metrolist.shared.ui.theme.DefaultThemeColor
-import com.metrolist.android.ui.theme.extractGradientColors
+import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
@@ -146,8 +147,9 @@ class PlayerViewModel(
                         palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb
                             ?: palette.mutedSwatch?.rgb
                     val primaryColor = primaryColorInt?.let { Color(it) } ?: DefaultThemeColor
+                    val fallbackColor = primaryColor.toArgb()
 
-                    val gradientColors = bitmap.extractGradientColors(primaryColor)
+                    val gradientColors = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
                     _uiState.value =
                         _uiState.value.copy(
                             dominantColor = primaryColor,

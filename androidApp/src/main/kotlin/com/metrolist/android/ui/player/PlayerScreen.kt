@@ -98,17 +98,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.shared.ui.components.images.AsyncImage
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.toBitmap
-import androidx.palette.graphics.Palette
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.ui.graphics.toArgb
-import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.ui.component.BottomSheet
@@ -168,51 +159,8 @@ fun PlayerScreen(
         if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
-    // Gradient state (matching reference implementation)
-    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
-    val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
-    val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
-    val contextForGradient = LocalContext.current
-
-    LaunchedEffect(currentSong?.id, playerBackground) {
-        if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-            val song = currentSong
-            if (song != null && song.thumbnail != null) {
-                val cached = gradientColorsCache[song.id]
-                if (cached != null) {
-                    gradientColors = cached
-                    return@LaunchedEffect
-                }
-                withContext(Dispatchers.IO) {
-                    val request = ImageRequest.Builder(contextForGradient)
-                        .data(song.thumbnail)
-                        .size(100, 100)
-                        .memoryCacheKey("gradient_${song.id}")
-                        .build()
-                    val result = runCatching { contextForGradient.imageLoader.execute(request) }.getOrNull()
-                    if (result != null) {
-                        val bitmap = (result as? coil3.request.SuccessResult)?.image?.toBitmap()
-                        if (bitmap != null) {
-                            val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-                            if (swBitmap != null) {
-                                val palette = withContext(Dispatchers.Default) {
-                                    Palette.from(swBitmap)
-                                        .maximumColorCount(8)
-                                        .resizeBitmapArea(100 * 100)
-                                        .generate()
-                                }
-                                val extracted = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
-                                gradientColorsCache[song.id] = extracted
-                                withContext(Dispatchers.Main) { gradientColors = extracted }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            gradientColors = emptyList()
-        }
-    }
+    // Gradient colors are precomputed in the ViewModel and passed via uiState.gradientColors.
+    // Use them directly — no need for a second local extraction.
     val playButtonShape = if (useRoundedRectPlayButton) {
         RoundedCornerShape(4.dp)
     } else {
@@ -280,8 +228,8 @@ fun PlayerScreen(
     val palette = MaterialTheme.colorScheme
 
     val gradientColorStops =
-        remember(gradientColors, palette) {
-            val colors = gradientColors
+        remember(gradientUiColors, palette) {
+            val colors = gradientUiColors
             if (colors.size >= 3) {
                 arrayOf(
                     0.0f to colors[0],

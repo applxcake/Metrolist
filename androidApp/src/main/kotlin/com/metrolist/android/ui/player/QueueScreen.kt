@@ -27,10 +27,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -126,6 +128,8 @@ sealed class QueueEvent {
 
     data object ToggleQueueLock : QueueEvent()
 
+    data object CommitReorder : QueueEvent()
+
     data object CollapseToolbar : QueueEvent()
 
     data object Dismiss : QueueEvent()
@@ -141,6 +145,7 @@ data class QueueTrack(
     val isLiked: Boolean,
     val isActive: Boolean,
     val isPlaying: Boolean,
+    val uniqueKey: String = id,
 )
 
 data class NowPlaying(
@@ -221,7 +226,6 @@ fun QueueScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars),
         ) { padding ->
             Box(
                 modifier =
@@ -244,6 +248,14 @@ fun QueueScreen(
                     } else {
                         null
                     }
+
+                // Commit reorder to player when dragging stops
+                val isDragging = reorderableState?.isAnyItemDragging == true
+                LaunchedEffect(isDragging) {
+                    if (!isDragging) {
+                        onEvent(QueueEvent.CommitReorder)
+                    }
+                }
 
                 LazyColumn(
                     state = lazyListState,
@@ -272,14 +284,14 @@ fun QueueScreen(
 
                     itemsIndexed(
                         items = state.tracks,
-                        key = { index, item -> "${item.id}_$index" },
+                        key = { _, item -> item.uniqueKey },
                     ) { index, track ->
                         val isSelected = state.selectedIndices.contains(index)
 
                         if (isUnlocked && reorderableState != null) {
                             ReorderableItem(
                                 state = reorderableState,
-                                key = "${track.id}_$index",
+                                key = track.uniqueKey,
                             ) {
                                 val dragModifier = Modifier.draggableHandle()
                                 TrackItem(
@@ -389,13 +401,30 @@ private fun NowPlayingBar(
     onEvent: (QueueEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier =
             modifier
                 .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(top = 8.dp),
+    ) {
+        // Drag handle indicator
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(32.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier =
@@ -455,6 +484,7 @@ private fun NowPlayingBar(
             onPrevious = { onEvent(QueueEvent.Previous) },
             onNext = { onEvent(QueueEvent.Next) },
         )
+        }
     }
 }
 
@@ -644,17 +674,6 @@ private fun TrackItem(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isUnlocked) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.DragHandle,
-                    contentDescription = "Drag to reorder",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp).then(dragHandleModifier),
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-
             Box(
                 modifier =
                     Modifier
@@ -690,28 +709,36 @@ private fun TrackItem(
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = if (track.isActive) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (track.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = if (track.title.length > 20) Modifier.basicMarquee() else Modifier,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    MetadataIcons(track = track)
-                    Text(
-                        text = " \u2022 ${track.duration}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = "${track.artist} \u2022 ${track.duration}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if ((track.artist.length + track.duration.length) > 25) Modifier.basicMarquee() else Modifier,
+                )
             }
 
-            if (!isUnlocked) {
+            if (isUnlocked) {
+                Icon(
+                    imageVector = MetrolistIcons.Outlined.DragHandle,
+                    contentDescription = "Drag to reorder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp).then(dragHandleModifier),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+
+            if (isSelected && isUnlocked) {
+                Icon(
+                    imageVector = MetrolistIcons.Rounded.Favorite,
+                    contentDescription = "Selected",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
                 IconButton(
                     onClick = {
                         timber.log.Timber.tag("Haptics").d("Trigger QueueScreen track menu click index=%s", trackIndex)
@@ -726,13 +753,6 @@ private fun TrackItem(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else if (isSelected) {
-                Icon(
-                    imageVector = MetrolistIcons.Rounded.Favorite,
-                    contentDescription = "Selected",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
             }
         }
     }
@@ -835,10 +855,15 @@ fun QueueScreen(
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
     var trackMenuIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingReorder by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val tracks =
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying) {
+            val seenIds = mutableSetOf<String>()
             uiState.queueItems.mapIndexed { index, item ->
+                val baseId = item.id
+                val uniqueKey = if (baseId in seenIds) "${baseId}_dup$index" else baseId
+                seenIds.add(baseId)
                 QueueTrack(
                     id = item.id,
                     title = item.title,
@@ -849,6 +874,7 @@ fun QueueScreen(
                     isLiked = item.isLiked,
                     isActive = index == uiState.currentQueueIndex,
                     isPlaying = index == uiState.currentQueueIndex && uiState.isPlaying,
+                    uniqueKey = uniqueKey,
                 )
             }
         }
@@ -862,7 +888,7 @@ fun QueueScreen(
             uiState.queueItems
                 .drop((uiState.currentQueueIndex + 1).coerceAtLeast(0))
                 .take(8)
-                .map { item ->
+                .mapIndexed { index, item ->
                     QueueTrack(
                         id = item.id,
                         title = item.title,
@@ -873,7 +899,8 @@ fun QueueScreen(
                         isLiked = item.isLiked,
                         isActive = false,
                         isPlaying = false,
-                    )
+                        uniqueKey = "suggested_${item.id}_$index",
+                )
                 }
         }
 
@@ -953,7 +980,17 @@ fun QueueScreen(
                         val item = mutable.removeAt(from)
                         mutable.add(to, item)
                         reorderableTracks = mutable.toList()
-                        viewModel.moveQueueItem(from, to)
+                        // Track for commit when drag ends
+                        pendingReorder = (pendingReorder?.first ?: from) to to
+                    }
+                }
+
+                QueueEvent.CommitReorder -> {
+                    pendingReorder?.let { (from, to) ->
+                        if (from in 0 until tracks.size && to in 0 until tracks.size) {
+                            viewModel.moveQueueItem(from, to)
+                        }
+                        pendingReorder = null
                     }
                 }
 
@@ -1000,7 +1037,15 @@ fun QueueScreen(
 
                 QueueEvent.ToggleQueueLock -> {
                     isQueueLocked = !isQueueLocked
+                    Settings.shared.isQueueLocked = isQueueLocked
                     if (isQueueLocked) {
+                        // Commit any pending reorder before locking
+                        pendingReorder?.let { (from, to) ->
+                            if (from in 0 until tracks.size && to in 0 until tracks.size) {
+                                viewModel.moveQueueItem(from, to)
+                            }
+                            pendingReorder = null
+                        }
                         selectedIndices = emptySet()
                         reorderableTracks = tracks
                     }
