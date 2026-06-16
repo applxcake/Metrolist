@@ -119,7 +119,7 @@ fun LibraryScreen(
             viewType = viewType,
             onViewTypeChange = {
                 viewType = it
-                LibraryState.setLibraryViewType(it)
+                LibraryState.updateLibraryViewType(it)
             },
             sortType = sortType,
             onSortTypeChange = { sortType = it },

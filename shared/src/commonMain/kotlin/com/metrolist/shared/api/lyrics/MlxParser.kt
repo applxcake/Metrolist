@@ -48,10 +48,11 @@ object MlxParser {
             (text.contains("[meta]") && text.contains("[lyrics]"))
 
     fun parse(text: String): MlxDocument {
+        val cleanedText = text.replace("&#x27;", "'")
         val sections = mutableMapOf<String, MutableList<String>>()
         var current = ""
 
-        for (rawLine in text.lines()) {
+        for (rawLine in cleanedText.lines()) {
             val trimmed = rawLine.trim()
             val sectionMatch = SECTION_HEADER.matchEntire(trimmed)
             if (sectionMatch != null) {

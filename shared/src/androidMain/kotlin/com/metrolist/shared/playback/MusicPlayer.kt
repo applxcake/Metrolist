@@ -25,8 +25,8 @@ actual class MusicPlayer actual constructor() {
     private val _onEOF = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     actual val onEOF: SharedFlow<Unit> = _onEOF.asSharedFlow()
 
-    private val _mpvLoadError = MutableStateFlow<String?>(null)
-    actual val mpvLoadError: StateFlow<String?> = _mpvLoadError.asStateFlow()
+    private val _loadError = MutableStateFlow<String?>(null)
+    actual val loadError: StateFlow<String?> = _loadError.asStateFlow()
 
     actual fun play(
         song: SongItem,

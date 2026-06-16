@@ -165,13 +165,13 @@ fun WindowScope.App(
                     }
                 )
             }
-            if (PlayerState.showMpvError) {
+            if (PlayerState.showPlayerError) {
                 AlertDialog(
-                    onDismissRequest = { PlayerState.showMpvError = false },
-                    title = { Text("mpv Not Found") },
-                    text = { Text(PlayerState.mpvErrorMessage) },
+                    onDismissRequest = { PlayerState.showPlayerError = false },
+                    title = { Text("Playback Error") },
+                    text = { Text(PlayerState.playerErrorMessage) },
                     confirmButton = {
-                        TextButton(onClick = { PlayerState.showMpvError = false }) {
+                        TextButton(onClick = { PlayerState.showPlayerError = false }) {
                             Text("OK")
                         }
                     },

@@ -64,35 +64,8 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libmpv-dev
-          mkdir -p external
-          find /usr/lib/x86_64-linux-gnu -name "libmpv.so*" -exec cp {} external/libmpv.so \; || true
+          sudo apt-get install -y libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libgstreamer-plugins-good1.0-dev libgstreamer-plugins-bad1.0-dev
 
-      - name: Cache mpv-dev libraries
-        uses: actions/cache@v4
-        with:
-          path: external/
-          key: mpv-dev-${{ runner.os }}-${{ hashFiles('.github/workflows/nightly.yml') }}
-
-      - name: Prepare external libraries (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ -f "external/libmpv.dll" ]; then
-            echo "Using cached mpv-dev libraries"
-            exit 0
-          fi
-          mkdir -p external
-          URL=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" | grep "browser_download_url" | grep "mpv-dev-x86_64" | grep -v "v3" | head -n 1 | cut -d '"' -f 4)
-          if [ -z "$URL" ]; then
-            echo "Could not find mpv-dev asset"
-            exit 1
-          fi
-          echo "Downloading from $URL"
-          curl -sL "$URL" -o mpv-dev.7z
-          7z e mpv-dev.7z -oexternal *.dll -r -y
 
       - name: Grant execute permission for gradlew
         if: runner.os != 'Windows'

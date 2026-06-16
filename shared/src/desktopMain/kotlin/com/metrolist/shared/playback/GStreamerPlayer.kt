@@ -125,17 +125,17 @@ class GStreamerPlayer {
                     override fun sourceSetup(playBin: PlayBin?, source: Element?) {
                         if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
                             try {
-                                // Use fromString for reliable header setting
-                                val headerString = "extra-headers, " + headers.entries.joinToString(", ") { 
-                                    // Escape values if they contain spaces or special chars
-                                    val escapedValue = it.value.replace(" ", "\\ ")
-                                    "${it.key}=(string)$escapedValue" 
+                                // GStreamer Structure.fromString format: name, field=(type)value, ...
+                                // We use (string) for all headers and quote them for safety
+                                val headerItems = headers.entries.joinToString(", ") { (k, v) ->
+                                    val escapedValue = v.replace("\"", "\\\"")
+                                    "$k=(string)\"$escapedValue\""
                                 }
-                                val extraHeaders = Structure.fromString(headerString)
+                                val extraHeaders = Structure.fromString("extra-headers, $headerItems")
                                 source.set("extra-headers", extraHeaders)
                                 YtLogger.d(TAG, "Applied ${headers.size} headers to GStreamer source")
                             } catch (e: Exception) {
-                                YtLogger.e(TAG, "Failed to set headers on source: ${e.message}")
+                                YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
                             }
                         }
                     }

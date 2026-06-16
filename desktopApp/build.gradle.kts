@@ -77,6 +77,7 @@ kotlin {
                 implementation(libs.jna.platform)
                 implementation(libs.discord.rpc)
                 implementation(libs.gson)
+                implementation("org.slf4j:slf4j-simple:2.0.16")
 
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
@@ -225,6 +226,7 @@ tasks.withType<JavaExec>().configureEach {
 
     jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
     jvmArgs("--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED")
+    jvmArgs("--add-opens", "jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED")
 
     if (System.getProperty("os.name").contains("Mac")) {
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
@@ -273,6 +275,7 @@ compose.desktop {
                 "jdk.jsobject",
                 "jdk.unsupported",
                 "jdk.attach",
+                "jdk.security.auth",
             )
 
             jvmArgs +=
@@ -281,6 +284,7 @@ compose.desktop {
                     "--add-opens=java.desktop/sun.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/java.awt=ALL-UNNAMED",
                     "--add-opens=java.desktop/sun.swing=ALL-UNNAMED",
+                    "--add-opens=jdk.security.auth/com.sun.security.auth.module=ALL-UNNAMED",
                 )
 
             appResourcesRootDir.set(
@@ -366,7 +370,7 @@ Terminal=false
         }
         sourceIcon.copyTo(appIconFile, overwrite = true)
 
-        // Create symlink so that $APPDIR/resources points to lib/app/resources (fixes mpv time-pos)
+        // Create symlink so that $APPDIR/resources points to lib/app/resources (fixes playback timing)
         val resourcesLink = file("${appDir.absolutePath}/resources")
         if (!resourcesLink.exists()) {
             Files.createSymbolicLink(

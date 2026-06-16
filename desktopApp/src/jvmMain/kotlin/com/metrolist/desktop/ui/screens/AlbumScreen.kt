@@ -8,6 +8,7 @@ package com.metrolist.desktop.ui.screens
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -152,6 +153,7 @@ private fun AlbumDesktopLayout(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.basicMarquee()
                         )
 
                         Spacer(Modifier.height(8.dp))
@@ -167,6 +169,7 @@ private fun AlbumDesktopLayout(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.basicMarquee()
                         )
 
                         Spacer(Modifier.height(8.dp))
@@ -399,6 +402,7 @@ private fun AlbumCompactLayout(
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee()
                         )
                         Spacer(Modifier.height(4.dp))
 
@@ -411,6 +415,7 @@ private fun AlbumCompactLayout(
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee()
                         )
                         Spacer(Modifier.height(16.dp))
 
@@ -532,6 +537,7 @@ private fun AlbumTrackRow(
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee()
                 )
                 if (song.artists.isNotEmpty() || isCompact) {
                     Spacer(Modifier.height(2.dp))
@@ -544,6 +550,7 @@ private fun AlbumTrackRow(
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee()
                     )
                 }
             }

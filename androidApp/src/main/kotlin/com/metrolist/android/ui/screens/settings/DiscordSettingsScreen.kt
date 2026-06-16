@@ -130,11 +130,12 @@ fun DiscordSettingsScreen(
         title = stringResource(R.string.discord_screen_title),
         onNavigateBack = onNavigateBack,
     ) {
-        // Enable Discord Rich Presence toggle with rounded colored button
+        // Enable Discord Rich Presence toggle with rounded colored button (disabled for now)
         RoundedToggleButton(
             title = stringResource(R.string.discord_rpc_enable),
-            checked = Settings.shared.enableDiscordIntegration,
-            onCheckedChange = { Settings.shared.enableDiscordIntegration = it },
+            checked = false,
+            onCheckedChange = { },
+            enabled = false,
         )
 
         // Warning banner
@@ -254,19 +255,28 @@ private fun RoundedToggleButton(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val backgroundColor =
-        if (checked) {
-            MaterialTheme.colorScheme.primaryContainer
+        if (enabled) {
+            if (checked) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            }
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.5f)
         }
 
     val contentColor =
-        if (checked) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+        if (enabled) {
+            if (checked) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
         } else {
-            MaterialTheme.colorScheme.onSurface
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         }
 
     Surface(
@@ -277,7 +287,7 @@ private fun RoundedToggleButton(
                 .height(64.dp),
         shape = RoundedCornerShape(32.dp),
         color = backgroundColor,
-        onClick = { onCheckedChange(!checked) },
+        onClick = if (enabled) { { onCheckedChange(!checked) } } else { {} },
     ) {
         Row(
             modifier =
@@ -295,7 +305,8 @@ private fun RoundedToggleButton(
 
             ExpressiveSwitch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = if (enabled) onCheckedChange else { _ -> },
+                enabled = enabled,
             )
         }
     }

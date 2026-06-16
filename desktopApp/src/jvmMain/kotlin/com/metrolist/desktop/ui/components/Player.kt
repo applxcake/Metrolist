@@ -12,7 +12,7 @@ import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.sliders.WavySlider
-
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInBack
@@ -512,7 +512,7 @@ internal fun QueueListItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             color = colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                         )
                         if (song.isExplicit) {
                             Spacer(Modifier.width(4.dp))
@@ -536,7 +536,7 @@ internal fun QueueListItem(
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f, fill = false).basicMarquee(),
                         )
                         song.duration?.let { duration ->
                             Text(
@@ -966,16 +966,17 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                         extractColor = true,
                     )
                     Spacer(Modifier.width(12.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             PlayerState.currentTrack?.title ?: "Not Playing",
                             style = if (isNarrow) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             color = colorScheme.onSurface,
+                            modifier = Modifier.basicMarquee()
                         )
                         val artists = PlayerState.currentTrack?.artists ?: emptyList()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.basicMarquee()) {
                             artists.forEachIndexed { idx, artist ->
                                 Text(
                                     text = artist.name,

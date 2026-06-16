@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -87,11 +89,22 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                         webViewRef = this
                         webViewClient =
                             object : WebViewClient() {
+                                override fun onPageStarted(
+                                    view: WebView,
+                                    url: String?,
+                                    favicon: android.graphics.Bitmap?,
+                                ) {
+                                    super.onPageStarted(view, url, favicon)
+                                    isLoading = true
+                                    android.util.Log.d("LoginScreen", "Page started: $url")
+                                }
+
                                 override fun onPageFinished(
                                     view: WebView,
                                     url: String?,
                                 ) {
                                     isLoading = false
+                                    android.util.Log.d("LoginScreen", "Page finished: $url")
 
                                     if (url?.startsWith("https://music.youtube.com") == true && !hasCompletedLogin) {
                                         hasCompletedLogin = true
@@ -156,13 +169,30 @@ fun LoginScreen(onNavigateBack: () -> Unit) {
                                         }
                                     }
                                 }
+
+                                override fun onReceivedError(
+                                    view: WebView,
+                                    request: android.webkit.WebResourceRequest?,
+                                    error: android.webkit.WebResourceError,
+                                ) {
+                                    super.onReceivedError(view, request, error)
+                                    android.util.Log.e("LoginScreen", "WebView error: ${error.description} (${error.errorCode}) for ${request?.url}")
+                                    errorMessage = "Failed to load page: ${error.description}"
+                                    isLoading = false
+                                }
                             }
                         settings.apply {
                             javaScriptEnabled = true
+                            domStorageEnabled = true
+                            databaseEnabled = true
+                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             setSupportZoom(true)
                             builtInZoomControls = true
                             displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_DEFAULT
+                            userAgentString = WebSettings.getDefaultUserAgent(webViewContext)
                         }
+                        webChromeClient = WebChromeClient()
                         addJavascriptInterface(jsInterface, "Android")
                         isLoading = true
                         loadUrl("https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fmusic.youtube.com")

@@ -12,17 +12,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -159,8 +154,6 @@ fun PlayerScreen(
         if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
-    // Gradient colors are precomputed in the ViewModel and passed via uiState.gradientColors.
-    // Use them directly — no need for a second local extraction.
     val playButtonShape = if (useRoundedRectPlayButton) {
         RoundedCornerShape(4.dp)
     } else {
@@ -229,27 +222,24 @@ fun PlayerScreen(
 
     val gradientColorStops =
         remember(gradientUiColors, palette) {
-            val colors = gradientUiColors
-            if (colors.size >= 3) {
+            if (gradientUiColors.size >= 3) {
                 arrayOf(
-                    0.0f to colors[0],
-                    0.5f to colors[1],
-                    1.0f to colors[2],
+                    0.0f to gradientUiColors[0],
+                    0.5f to gradientUiColors[1],
+                    1.0f to gradientUiColors[2],
                 )
-            } else if (colors.isNotEmpty()) {
+            } else if (gradientUiColors.isNotEmpty()) {
                 arrayOf(
-                    0.0f to colors[0],
-                    0.6f to colors[0].copy(alpha = 0.7f),
+                    0.0f to gradientUiColors[0],
+                    0.6f to gradientUiColors[0].copy(alpha = 0.7f),
                     1.0f to Color.Black,
                 )
-            } else if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+            } else {
                 arrayOf(
                     0.0f to palette.primaryContainer,
                     0.5f to palette.tertiaryContainer,
                     1.0f to palette.surfaceContainer,
                 )
-            } else {
-                emptyArray()
             }
         }
 

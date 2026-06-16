@@ -22,6 +22,22 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
+    val storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+    val keyAliasName = System.getenv("KEY_ALIAS") ?: ""
+    val keyPasswordVal = System.getenv("KEY_PASSWORD") ?: ""
+
+    if (keystorePath.isNotBlank() && storePassword.isNotBlank() && keyAliasName.isNotBlank() && keyPasswordVal.isNotBlank()) {
+        signingConfigs {
+            create("release")
+        }
+        val releaseConfig = signingConfigs["release"]
+        releaseConfig.storeFile = File(keystorePath)
+        releaseConfig.storePassword = storePassword
+        releaseConfig.keyAlias = keyAliasName
+        releaseConfig.keyPassword = keyPasswordVal
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -31,6 +47,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfig = if (keystorePath.isNotBlank()) signingConfigs["release"] else null
         }
         debug {
             // required for debugging, DO NOT CHANGE

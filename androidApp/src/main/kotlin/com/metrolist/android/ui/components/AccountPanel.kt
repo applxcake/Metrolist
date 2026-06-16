@@ -82,7 +82,6 @@ fun AccountPanel(
             iconTones[name] ?: iconTones.getValue("neutral")
         } else tonicColors
 
-    var showLoginChoice by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
 
@@ -187,11 +186,11 @@ fun AccountPanel(
                                         }
                                     }
                                 },
-                                onClick = {
-                                    if (!isLoggedIn) {
-                                        showLoginChoice = true
-                                    }
+                            onClick = {
+                                if (!isLoggedIn) {
+                                    onNavigateToLogin()
                                 }
+                            }
                             )
                         )
                     )
@@ -327,36 +326,6 @@ fun AccountPanel(
                     dismissButton = {
                         TextButton(onClick = { showLogoutDialog = false }) {
                             Text(stringResource(R.string.cancel))
-                        }
-                    },
-                )
-            }
-
-            if (showLoginChoice) {
-                AlertDialog(
-                    onDismissRequest = { showLoginChoice = false },
-                    title = { Text(stringResource(R.string.action_login)) },
-                    text = { Text(stringResource(R.string.account_login_choice_message)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showLoginChoice = false
-                                onNavigateToLogin()
-                                onDismiss()
-                            },
-                        ) {
-                            Text(stringResource(R.string.account_login_choice_google))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                showLoginChoice = false
-                                onNavigateToTokenLogin()
-                                onDismiss()
-                            },
-                        ) {
-                            Text(stringResource(R.string.account_login_choice_token))
                         }
                     },
                 )

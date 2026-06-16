@@ -9,11 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.settings.LibraryViewType
+import com.metrolist.shared.settings.LibrarySortMode
 import com.metrolist.shared.settings.NavItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.state.NavigationState
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -42,11 +44,28 @@ object LibraryState {
         }
     }
 
-    val libraryViewType: LibraryViewType
-        get() = Settings.shared.libraryViewType
+    var libraryViewType by mutableStateOf(Settings.shared.libraryViewType)
+        private set
 
-    fun setLibraryViewType(type: LibraryViewType) {
+    fun updateLibraryViewType(type: LibraryViewType) {
+        libraryViewType = type
         Settings.shared.libraryViewType = type
+    }
+
+    var editPlaylistViewType by mutableStateOf(Settings.shared.editPlaylistViewType)
+        private set
+
+    fun updateEditPlaylistViewType(type: LibraryViewType) {
+        editPlaylistViewType = type
+        Settings.shared.editPlaylistViewType = type
+    }
+
+    var librarySortMode by mutableStateOf(Settings.shared.librarySortMode)
+        private set
+
+    fun updateLibrarySortMode(mode: LibrarySortMode) {
+        librarySortMode = mode
+        Settings.shared.librarySortMode = mode
     }
 
     // Sidebar Navigation items
@@ -115,5 +134,9 @@ object LibraryState {
         if (playlistOrder.isEmpty()) return playlists
         val orderMap = playlistOrder.withIndex().associate { (i, id) -> id to i }
         return playlists.sortedWith(compareBy { orderMap[it.id] ?: Int.MAX_VALUE })
+    }
+
+    fun navigateToAutoPlaylist(type: String) {
+        NavigationState.navigateTo(localPlaylist = type)
     }
 }

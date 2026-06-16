@@ -43,6 +43,8 @@ class PlayerViewModel(
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
+    private val gradientColorsCache = mutableMapOf<String, List<Color>>()
+
     init {
         // Collect current song
         playerConnection.currentSong
@@ -63,8 +65,8 @@ class PlayerViewModel(
                                 )
                             },
                     )
-                // Extract dominant color when song changes
-                song?.thumbnail?.let { extractDominantColor(it) }
+                // Extract colors when song changes
+                song?.let { extractColors(it.id, it.thumbnail) }
             }.launchIn(viewModelScope)
 
         // Collect playback state
@@ -122,7 +124,24 @@ class PlayerViewModel(
         // TODO: Collect like status from database
     }
 
-    private fun extractDominantColor(thumbnailUrl: String) {
+    private fun extractColors(songId: String, thumbnailUrl: String?) {
+        if (thumbnailUrl == null) {
+            _uiState.value = _uiState.value.copy(
+                dominantColor = DefaultThemeColor,
+                gradientColors = createDefaultGradient(DefaultThemeColor)
+            )
+            return
+        }
+
+        val cached = gradientColorsCache[songId]
+        if (cached != null) {
+            _uiState.value = _uiState.value.copy(
+                dominantColor = cached.firstOrNull() ?: DefaultThemeColor,
+                gradientColors = cached
+            )
+            return
+        }
+
         viewModelScope.launch {
             try {
                 val request =
@@ -130,36 +149,61 @@ class PlayerViewModel(
                         .Builder(context)
                         .data(thumbnailUrl)
                         .size(100, 100)
+                        .memoryCacheKey("gradient_$songId")
                         .build()
 
                 val result = imageLoader.execute(request)
                 if (result is SuccessResult) {
                     val bitmap = result.image.toBitmap()
-                    val palette =
-                        withContext(Dispatchers.Default) {
-                            Palette
-                                .from(bitmap)
-                                .maximumColorCount(8)
-                                .generate()
-                        }
+                    // Copy to ensure it's not a Hardware bitmap which Palette can't read
+                    val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    
+                    if (swBitmap != null) {
+                        val palette =
+                            withContext(Dispatchers.Default) {
+                                Palette
+                                    .from(swBitmap)
+                                    .maximumColorCount(8)
+                                    .resizeBitmapArea(100 * 100)
+                                    .generate()
+                            }
 
-                    val primaryColorInt =
-                        palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb
-                            ?: palette.mutedSwatch?.rgb
-                    val primaryColor = primaryColorInt?.let { Color(it) } ?: DefaultThemeColor
-                    val fallbackColor = primaryColor.toArgb()
+                        val primaryColorInt =
+                            palette.dominantSwatch?.rgb ?: palette.vibrantSwatch?.rgb
+                                ?: palette.mutedSwatch?.rgb
+                        val primaryColor = primaryColorInt?.let { Color(it) } ?: DefaultThemeColor
+                        val fallbackColor = primaryColor.toArgb()
 
-                    val gradientColors = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
-                    _uiState.value =
-                        _uiState.value.copy(
-                            dominantColor = primaryColor,
-                            gradientColors = gradientColors,
-                        )
+                        val gradientColors = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
+                        
+                        gradientColorsCache[songId] = gradientColors
+                        
+                        _uiState.value =
+                            _uiState.value.copy(
+                                dominantColor = primaryColor,
+                                gradientColors = gradientColors,
+                            )
+                    }
                 }
             } catch (e: Exception) {
-                _uiState.value = _uiState.value.copy(dominantColor = DefaultThemeColor)
+                _uiState.value = _uiState.value.copy(
+                    dominantColor = DefaultThemeColor,
+                    gradientColors = createDefaultGradient(DefaultThemeColor)
+                )
             }
         }
+    }
+
+    private fun createDefaultGradient(color: Color): List<Color> {
+        return listOf(
+            color,
+            color.copy(
+                red = (color.red * 0.6f).coerceAtLeast(0f),
+                green = (color.green * 0.6f).coerceAtLeast(0f),
+                blue = (color.blue * 0.6f).coerceAtLeast(0f),
+            ),
+            Color.Black
+        )
     }
 
     fun togglePlayPause() {
@@ -335,8 +379,16 @@ class PlayerViewModel(
         val currentLyricLine: Int = 0,
         val isLyricsVisible: Boolean = false,
         val isLyricsExpanded: Boolean = false,
-        val dominantColor: Color = Color(0xFF4ECDC4),
-        val gradientColors: List<Color> = emptyList(),
+        val dominantColor: Color = DefaultThemeColor,
+        val gradientColors: List<Color> = listOf(
+            DefaultThemeColor,
+            Color(
+                (DefaultThemeColor.red * 0.6f),
+                (DefaultThemeColor.green * 0.6f),
+                (DefaultThemeColor.blue * 0.6f)
+            ),
+            Color.Black
+        ),
         val isLiked: Boolean = false,
         val repeatMode: Int = 0,
         val isShuffleOn: Boolean = false,

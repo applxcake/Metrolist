@@ -43,8 +43,9 @@ object MprisManager {
                 connection?.exportObject("/org/mpris/MediaPlayer2", mediaPlayer)
                 observePlayerState()
                 println("[MPRIS] Initialization complete")
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 println("[MPRIS] Failed to initialize: ${e.message}")
+                e.printStackTrace()
             }
         }
     }

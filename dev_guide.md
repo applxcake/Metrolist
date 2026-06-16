@@ -252,7 +252,7 @@ These include:
 ### Music Playback
 
 - **Android**: Uses ExoPlayer for media playback
-- **Desktop**: Uses mpv for media playback
+- **Desktop**: Uses GStreamer for media playback
 
 ## Resource Management
 

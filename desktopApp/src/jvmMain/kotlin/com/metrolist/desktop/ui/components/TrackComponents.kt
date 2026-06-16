@@ -6,6 +6,7 @@
 package com.metrolist.desktop.ui.components
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -439,7 +440,7 @@ fun YTGridItem(
                     ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().basicMarquee(),
             )
 
             if (item is SongItem) {
@@ -619,6 +620,7 @@ fun YTListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
+                    modifier = Modifier
                 )
 
                 val subtitle =
@@ -725,6 +727,7 @@ fun YTListItem(
                     style = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee()
                 )
 
                 if (item is SongItem) {

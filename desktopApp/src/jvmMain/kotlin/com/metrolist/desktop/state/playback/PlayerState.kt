@@ -72,8 +72,8 @@ object PlayerState {
     var swapPlayerControls by Settings.shared::swapPlayerControls
     var animatedGradient by Settings.shared::animatedGradient
 
-    var showMpvError by mutableStateOf(false)
-    var mpvErrorMessage by mutableStateOf("")
+    var showPlayerError by mutableStateOf(false)
+    var playerErrorMessage by mutableStateOf("")
 
     // Liked songs
     var likedSongs by mutableStateOf(loadLikedSongs())
@@ -119,12 +119,12 @@ object PlayerState {
         // Apply initial volume to player
         player.setVolume((volume * 100).toInt())
 
-        // Observe mpv load error
+        // Observe player load error
         scope.launch {
-            player.mpvLoadError.collectLatest { error ->
+            player.loadError.collectLatest { error ->
                 if (error != null) {
-                    mpvErrorMessage = error
-                    showMpvError = true
+                    playerErrorMessage = error
+                    showPlayerError = true
                 }
             }
         }

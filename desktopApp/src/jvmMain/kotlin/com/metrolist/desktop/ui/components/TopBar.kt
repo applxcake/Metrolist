@@ -11,10 +11,10 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.ArtistState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
-import com.metrolist.desktop.state.AuthState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -29,36 +29,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.window.WindowDraggableArea
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -83,16 +71,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.shared.model.RepeatMode
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.ui.layouts.AccountMenu
-import com.metrolist.desktop.ui.layouts.TokenEditDialog
-import com.metrolist.shared.api.innertube.utils.parseCookieString
-import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.state.SearchState
@@ -125,256 +107,260 @@ fun WindowScope.CustomTitleBar(
     val searchWidth = 420.dp
 
     val useWaylandDrag = remember { OsUtil.isLinux && WaylandScale.isWayland() }
-    val titlebarContent: @Composable () -> Unit = {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(colorScheme.surfaceContainer)
-                    .let { mod ->
-                        if (!useWaylandDrag) mod.then(
-                            WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
-                        ) else mod
-                    },
+    val isMacOS = OsUtil.isMac
+
+    val navItems: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-            ) {
-                val isMacOS = getEffectiveOS() == OperatingSystem.MACOS
-
-                val navItems: @Composable () -> Unit = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                    Box {
-                        IconButton(
-                            onClick = { showAccountPanel = !showAccountPanel },
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                MetrolistIcons.Filled.MoreHoriz,
-                                contentDescription = "Menu",
-                                tint = colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-
-                        if (showAccountPanel) {
-                            AccountMenu(
-                                colorScheme = colorScheme,
-                                onDismiss = { showAccountPanel = false },
-                            )
-                        }
-                    }
-
-                    NavigationButtons(colorScheme)
-                }
-                }
-
-                val sidebarItems: @Composable () -> Unit = {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = onToggleSidebar,
-                            modifier = Modifier.size(32.dp),
-                        ) {
-                            Icon(
-                                if (isSidebarExpanded) MetrolistIcons.AutoMirrored.Filled.MenuOpen else MetrolistIcons.Filled.Menu,
-                                contentDescription = "Toggle Sidebar",
-                                tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-
-                        if (isSidebarExpanded) {
-                            IconButton(
-                                onClick = onToggleEdit,
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    if (isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
-                                    contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
-                                    tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    verticalAlignment = Alignment.CenterVertically,
+            Box {
+                IconButton(
+                    onClick = { showAccountPanel = !showAccountPanel },
+                    modifier = Modifier.size(32.dp),
                 ) {
-                    if (isMacOS) {
-                        WindowControls(
-                            onClose = onClose,
-                            onMinimize = onMinimize,
-                            onMaximize = onMaximize,
-                            colorScheme = colorScheme,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        sidebarItems()
-                    }
-                    if (!isMacOS) {
-                        navItems()
-                        sidebarItems()
-                    }
+                    Icon(
+                        MetrolistIcons.Filled.MoreHoriz,
+                        contentDescription = "Menu",
+                        tint = colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
-                if (!hideSearch) {
-                    Box(
-                        modifier = Modifier.align(Alignment.Center),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box {
-                            BasicTextField(
-                                value = searchText,
-                                onValueChange = onSearchChange,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
-                                modifier =
-                                    Modifier
-                                        .width(searchWidth)
-                                        .height(32.dp)
-                                        .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                        .onFocusChanged {
-                                            if (Settings.shared.floatingSearch && it.isFocused) {
-                                                UiState.showFloatingSearch = true
-                                                focusManager.clearFocus()
-                                            } else {
-                                                isSearchFocused = it.isFocused
-                                                onSearchFocusChange(it.isFocused)
-                                                UiState.isSearchFocused = it.isFocused
-                                            }
-                                        }.onKeyEvent {
-                                            if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
-                                                PlayerState.isExpanded = false
-                                                SearchState.addSearchQuery(searchText)
-                                                SearchState.search(searchText)
-                                                focusManager.clearFocus()
-                                                false
-                                            } else {
-                                                false
-                                            }
-                                        },
-                                singleLine = true,
-                                cursorBrush = SolidColor(colorScheme.primary),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions =
-                                    KeyboardActions(onSearch = {
+                if (showAccountPanel) {
+                    AccountMenu(
+                        colorScheme = colorScheme,
+                        onDismiss = { showAccountPanel = false },
+                    )
+                }
+            }
+
+            NavigationButtons(colorScheme)
+        }
+    }
+
+    val sidebarItems: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onToggleSidebar,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    if (isSidebarExpanded) MetrolistIcons.AutoMirrored.Filled.MenuOpen else MetrolistIcons.Filled.Menu,
+                    contentDescription = "Toggle Sidebar",
+                    tint = if (isSidebarExpanded) colorScheme.primary else colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            if (isSidebarExpanded) {
+                IconButton(
+                    onClick = onToggleEdit,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        if (isEditingSidebar) MetrolistIcons.Default.Check else MetrolistIcons.Default.Edit,
+                        contentDescription = if (isEditingSidebar) "Done editing" else "Edit sidebar",
+                        tint = if (isEditingSidebar) colorScheme.primary else colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    val titlebarContent: @Composable () -> Unit = {
+        Row(
+            modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(colorScheme.surfaceContainer)
+                .let { mod ->
+                    if (!useWaylandDrag) mod.then(
+                        WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
+                    ) else mod
+                }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Start Content
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start
+            ) {
+                if (isMacOS) {
+                    WindowControls(
+                        onClose = onClose,
+                        onMinimize = onMinimize,
+                        onMaximize = onMaximize,
+                        colorScheme = colorScheme,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    sidebarItems()
+                } else {
+                    navItems()
+                    sidebarItems()
+                }
+            }
+
+            // Search Area (Center)
+            if (!hideSearch) {
+                Box(
+                    modifier = Modifier.weight(2f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(modifier = Modifier.widthIn(max = searchWidth).fillMaxWidth()) {
+                        BasicTextField(
+                            value = searchText,
+                            onValueChange = onSearchChange,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
+                            modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .background(colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                .onFocusChanged {
+                                    if (Settings.shared.floatingSearch && it.isFocused) {
+                                        UiState.showFloatingSearch = true
+                                        focusManager.clearFocus()
+                                    } else {
+                                        isSearchFocused = it.isFocused
+                                        onSearchFocusChange(it.isFocused)
+                                        UiState.isSearchFocused = it.isFocused
+                                    }
+                                }.onKeyEvent {
+                                    if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
                                         PlayerState.isExpanded = false
                                         SearchState.addSearchQuery(searchText)
                                         SearchState.search(searchText)
                                         focusManager.clearFocus()
-                                    }),
-                                decorationBox = { innerTextField ->
+                                        false
+                                    } else {
+                                        false
+                                    }
+                                },
+                            singleLine = true,
+                            cursorBrush = SolidColor(colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions =
+                            KeyboardActions(onSearch = {
+                                PlayerState.isExpanded = false
+                                SearchState.addSearchQuery(searchText)
+                                SearchState.search(searchText)
+                                focusManager.clearFocus()
+                            }),
+                            decorationBox = { innerTextField ->
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        MetrolistIcons.Default.Search,
+                                        null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                        if (searchText.isEmpty()) {
+                                            Text(
+                                                "Search music...",
+                                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
+                                    if (searchText.isNotEmpty()) {
+                                        Icon(
+                                            MetrolistIcons.Default.Close,
+                                            null,
+                                            modifier = Modifier.size(16.dp).clickable {
+                                                onSearchChange("")
+                                                SearchState.searchSummaryPage = null
+                                                SearchState.searchResultPage = null
+                                                SearchState.selectedSearchFilter = null
+                                                SearchState.currentSearchQuery = ""
+                                            },
+                                            tint = colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+
+                        DropdownMenu(
+                            expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
+                            onDismissRequest = { isSearchFocused = false },
+                            properties =
+                            androidx.compose.ui.window
+                                .PopupProperties(focusable = false),
+                            modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
+                        ) {
+                            SearchState.searchHistory.forEach { query ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                PlayerState.isExpanded = false
+                                                onSearchChange(query)
+                                                SearchState.addSearchQuery(query)
+                                                SearchState.search(query)
+                                                isSearchFocused = false
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
                                     ) {
                                         Icon(
-                                            MetrolistIcons.Default.Search,
+                                            MetrolistIcons.Default.History,
                                             null,
                                             modifier = Modifier.size(18.dp),
                                             tint = colorScheme.onSurfaceVariant,
                                         )
-                                        Spacer(Modifier.width(8.dp))
-                                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                            if (searchText.isEmpty()) {
-                                                Text(
-                                                    "Search music...",
-                                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                )
-                                            }
-                                            innerTextField()
-                                        }
-                                        if (searchText.isNotEmpty()) {
-                                            Icon(
-                                                MetrolistIcons.Default.Close,
-                                                null,
-                                                modifier = Modifier.size(16.dp).clickable {
-                                                    onSearchChange("")
-                                                    SearchState.searchSummaryPage = null
-                                                    SearchState.searchResultPage = null
-                                                    SearchState.selectedSearchFilter = null
-                                                    SearchState.currentSearchQuery = ""
-                                                },
-                                                tint = colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     }
-                                },
-                            )
-
-                            DropdownMenu(
-                                expanded = isSearchFocused && SearchState.searchHistory.isNotEmpty(),
-                                onDismissRequest = { isSearchFocused = false },
-                                properties =
-                                    androidx.compose.ui.window
-                                        .PopupProperties(focusable = false),
-                                modifier = Modifier.width(searchWidth).background(colorScheme.surfaceContainerHigh),
-                            ) {
-                                SearchState.searchHistory.forEach { query ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    IconButton(
+                                        onClick = {
+                                            SearchState.removeSearchQuery(query)
+                                        },
+                                        modifier = Modifier.size(32.dp),
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clickable {
-                                                    PlayerState.isExpanded = false
-                                                    onSearchChange(query)
-                                                    SearchState.addSearchQuery(query)
-                                                    SearchState.search(query)
-                                                    isSearchFocused = false
-                                                }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        ) {
-                                            Icon(
-                                                MetrolistIcons.Default.History,
-                                                null,
-                                                modifier = Modifier.size(18.dp),
-                                                tint = colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(query, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                        }
-                                        IconButton(
-                                            onClick = { 
-                                                SearchState.removeSearchQuery(query)
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(MetrolistIcons.Default.Close, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
-                                        }
+                                        Icon(MetrolistIcons.Default.Close, null, modifier = Modifier.size(18.dp), tint = colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
                         }
                     }
                 }
+            } else {
+                Spacer(Modifier.weight(2f))
+            }
 
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (isMacOS) {
-                        navItems()
-                    } else if (!Settings.shared.enableSystemWindowFrame) {
-                        WindowControlButton(MetrolistIcons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(MetrolistIcons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
-                        WindowControlButton(MetrolistIcons.Default.Close, onClose, colorScheme.error, isClose = true)
-                    }
+            // End Content
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End
+            ) {
+                if (isMacOS) {
+                    navItems()
+                } else if (!Settings.shared.enableSystemWindowFrame) {
+                    WindowControlButton(MetrolistIcons.Default.HorizontalRule, onMinimize, colorScheme.onSurfaceVariant)
+                    WindowControlButton(MetrolistIcons.Default.CropSquare, onMaximize, colorScheme.onSurfaceVariant)
+                    WindowControlButton(MetrolistIcons.Default.Close, onClose, colorScheme.error, isClose = true)
                 }
             }
         }
@@ -447,7 +433,7 @@ fun WindowScope.TopBarWithPlayer(
     val duration by PlayerState.player.duration.collectAsState()
     val progress = if (duration > 0) position.toFloat() / duration.toFloat() else 0f
     val swapControls = PlayerState.swapPlayerControls
-    val isMacOS = getEffectiveOS() == OperatingSystem.MACOS
+    val isMacOS = OsUtil.isMac
     val navItems: @Composable () -> Unit = {
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -513,7 +499,7 @@ fun WindowScope.TopBarWithPlayer(
     val useWaylandDrag2 = remember { OsUtil.isLinux && WaylandScale.isWayland() }
     val titlebarContent2: @Composable () -> Unit = {
         val bgColor = colorScheme.surfaceContainer
-        Box(
+        Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -523,12 +509,10 @@ fun WindowScope.TopBarWithPlayer(
                         if (!useWaylandDrag2) mod.then(
                             WindowRestore.dragModifier(window, UiState.isMaximized, onMaximize)
                         ) else mod
-                    },
+                    }
+                    .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -590,6 +574,7 @@ fun WindowScope.TopBarWithPlayer(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.basicMarquee()
                                             )
                                             Text(
                                                 currentTrack.artists.joinToString { it.name },
@@ -597,6 +582,7 @@ fun WindowScope.TopBarWithPlayer(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                                modifier = Modifier.basicMarquee()
                                             )
                                         }
                                     }
@@ -832,6 +818,7 @@ fun WindowScope.TopBarWithPlayer(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.basicMarquee()
                                             )
                                             Text(
                                                 currentTrack.artists.joinToString { it.name },
@@ -839,6 +826,7 @@ fun WindowScope.TopBarWithPlayer(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 color = colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                                                modifier = Modifier.basicMarquee()
                                             )
                                         }
                                     }
@@ -927,7 +915,6 @@ fun WindowScope.TopBarWithPlayer(
                         WindowControlButton(MetrolistIcons.Default.Close, onClose, colorScheme.error, isClose = true)
                     }
                 }
-            }
         }
     }
 

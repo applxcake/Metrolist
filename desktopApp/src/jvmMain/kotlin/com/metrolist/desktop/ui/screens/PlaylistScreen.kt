@@ -6,6 +6,7 @@
 package com.metrolist.desktop.ui.screens
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -163,6 +164,7 @@ private fun PlaylistWideLayout(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
+                            modifier = Modifier.basicMarquee()
                         )
 
                         Spacer(Modifier.height(8.dp))
@@ -177,6 +179,7 @@ private fun PlaylistWideLayout(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
+                                modifier = Modifier.basicMarquee()
                             )
                         }
 
@@ -398,6 +401,7 @@ private fun PlaylistNarrowLayout(
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.basicMarquee()
                         )
                         Spacer(Modifier.height(4.dp))
 
@@ -409,6 +413,7 @@ private fun PlaylistNarrowLayout(
                                 color = colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee()
                             )
                         }
                         Text(
@@ -539,6 +544,7 @@ private fun PlaylistTrackRow(
                     color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.basicMarquee()
                 )
                 if (song.artists.isNotEmpty() || isCompact) {
                     Spacer(Modifier.height(2.dp))
@@ -551,6 +557,7 @@ private fun PlaylistTrackRow(
                         color = colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee()
                     )
                 }
             }
