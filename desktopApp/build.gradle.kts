@@ -270,9 +270,6 @@ val setupGStreamerPlugins by tasks.registering {
         val gioModules = listOf("libgiognutls.so", "libgiognomeproxy.so", "libgiolibproxy.so")
         val scannerName = "gst-plugin-scanner"
 
-        // ----------------------------------------------------------------
-        // (A) Try system GStreamer -> copy .so files in-place
-        // ----------------------------------------------------------------
         fun copyFromDir(srcDir: File, dstDir: File, names: List<String>, followSymlinks: Boolean = false) {
             for (name in names) {
                 val src = File(srcDir, name)
@@ -323,9 +320,6 @@ val setupGStreamerPlugins by tasks.registering {
             return@doLast
         }
 
-        // ----------------------------------------------------------------
-        // (B) No system GStreamer -> download from Fedora Koji
-        // ----------------------------------------------------------------
         logger.lifecycle("GStreamer: no system installation found, downloading from Fedora Koji…")
 
         val arch = providers.gradleProperty("fedoraArch").orElse("x86_64").get()
