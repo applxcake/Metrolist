@@ -6,14 +6,20 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+@Serializable
+private data class PotRequestBody(val video_id: String)
 
 class DesktopTokenProvider : TokenProvider {
     companion object {
@@ -41,12 +47,13 @@ class DesktopTokenProvider : TokenProvider {
             try {
                 val response: JsonObject =
                     client
-                        .get("http://127.0.0.1:4416/token") {
-                            parameter("video_id", videoId)
+                        .post("http://127.0.0.1:4416/get_pot") {
+                            contentType(ContentType.Application.Json)
+                            setBody(PotRequestBody(videoId))
                         }.body()
                 val token =
-                    response["po_token"]?.jsonPrimitive?.content
-                        ?: response["poToken"]?.jsonPrimitive?.content
+                    response["poToken"]?.jsonPrimitive?.content
+                        ?: response["po_token"]?.jsonPrimitive?.content
                         ?: response["token"]?.jsonPrimitive?.content
                 YtLogger.d(
                     TAG,
@@ -90,19 +97,44 @@ class DesktopTokenProvider : TokenProvider {
                     .absolutePath,
             )
         }
-        searchPaths.add(java.io.File(System.getProperty("user.dir"), binaryName).absolutePath)
+
+        val userDir = System.getProperty("user.dir")
+        if (userDir != null) {
+            searchPaths.add(java.io.File(userDir, binaryName).absolutePath)
+
+            val externalDirSuffix =
+                when {
+                    OsUtil.isWindows -> "external/windows"
+                    OsUtil.isMac -> "external/macos"
+                    else -> "external/linux"
+                }
+            searchPaths.add(java.io.File(userDir, externalDirSuffix).resolve(binaryName).absolutePath)
+            searchPaths.add(java.io.File(userDir, "external").resolve(binaryName).absolutePath)
+        }
+
         searchPaths.add(binaryName) // PATH lookup
 
         for (path in searchPaths) {
             try {
                 val pb =
-                    ProcessBuilder(path, "server", "--port", "4416")
+                    ProcessBuilder(
+                        path, "server", "--port", "4416",
+                    )
                         .redirectErrorStream(true)
                 val p = pb.start()
                 process = p
-                // Give the server a moment to start
-                Thread.sleep(800)
-                if (isServerRunning()) {
+                val deadlineMs = 5_000L
+                val pollIntervalMs = 100L
+                val startMs = System.currentTimeMillis()
+                var started = false
+                while (System.currentTimeMillis() - startMs < deadlineMs) {
+                    Thread.sleep(pollIntervalMs)
+                    if (isServerRunning()) {
+                        started = true
+                        break
+                    }
+                }
+                if (started) {
                     YtLogger.d(TAG, "PO token sidecar started from path=$path")
                     return
                 } else {

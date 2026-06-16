@@ -420,6 +420,9 @@ class InnerTubeExtractor(
             "WEB_SAFARI",
             "TVHTML5",
             "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            "IOS",
+            "ANDROID",
+            "ANDROID_VR",
             -> {
                 headers["Referer"] = "https://www.youtube.com/"
                 headers["Origin"] = "https://www.youtube.com"

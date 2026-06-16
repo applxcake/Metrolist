@@ -148,6 +148,8 @@ data class YouTubeClient(
                 clientId = "5",
                 userAgent = "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
                 osVersion = "18.2.22C152",
+                useSignatureTimestamp = true,
+                useWebPoTokens = true,
             )
 
         val MOBILE =

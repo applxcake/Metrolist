@@ -41,6 +41,8 @@ actual class MusicPlayer actual constructor() {
     var currentPlaybackResource: PlaybackResource? = null
         private set
 
+    val streamError: SharedFlow<String> = gstPlayer.streamError
+
     init {
         // Position and Duration Polling
         scope.launch {

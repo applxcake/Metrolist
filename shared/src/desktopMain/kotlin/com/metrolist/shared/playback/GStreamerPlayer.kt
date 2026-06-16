@@ -36,11 +36,16 @@ class GStreamerPlayer {
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError = _loadError.asStateFlow()
 
+    private val _streamError = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val streamError = _streamError.asSharedFlow()
+
     private val _currentPosition = MutableStateFlow(0L)
     val currentPosition = _currentPosition.asStateFlow()
 
     private val _duration = MutableStateFlow(0L)
     val duration = _duration.asStateFlow()
+
+    private var hasStreamError = false
 
     init {
         try {
@@ -97,7 +102,12 @@ class GStreamerPlayer {
     }
 
     fun play(resource: PlaybackResource) {
-        play(resource.url, resource.videoId, resource.headers)
+        val headers = if (resource.requireBoundedRange) {
+            resource.headers + ("Range" to "bytes=0-")
+        } else {
+            resource.headers
+        }
+        play(resource.url, resource.videoId, headers)
     }
 
     fun play(url: String, videoId: String = "unknown", headers: Map<String, String> = emptyMap()) {
@@ -107,6 +117,8 @@ class GStreamerPlayer {
         YtLogger.d(TAG, "Playing URL: $url (Remote: $isRemote)")
         
         stop()
+        hasStreamError = false
+        _loadError.value = null
         _currentPosition.value = 0L
 
         try {
@@ -153,8 +165,13 @@ class GStreamerPlayer {
 
             bin.bus.connect(Bus.ERROR { source, code, message ->
                 YtLogger.e(TAG, "GStreamer Error from ${source.name} ($code): $message")
-                _loadError.value = message
                 _isPlaying.value = false
+                if (isStreamUrlError(source.name, message)) {
+                    hasStreamError = true
+                    _streamError.tryEmit(message)
+                } else if (!hasStreamError) {
+                    _loadError.value = message
+                }
             })
             
             bin.bus.connect { source, old, new, pending ->
@@ -187,6 +204,19 @@ class GStreamerPlayer {
             } catch (_: Exception) {}
         }
         return null
+    }
+
+    private fun isStreamUrlError(sourceName: String, message: String): Boolean {
+        if (sourceName.contains("souphttpsrc", ignoreCase = true) ||
+            sourceName.contains("http", ignoreCase = true)
+        ) return true
+        if (message.contains("not enough data", ignoreCase = true) ||
+            message.contains("Forbidden", ignoreCase = true) ||
+            message.contains("HTTP", ignoreCase = true) ||
+            message.contains("403", ignoreCase = true) ||
+            message.contains("503", ignoreCase = true)
+        ) return true
+        return false
     }
 
     fun pause() {

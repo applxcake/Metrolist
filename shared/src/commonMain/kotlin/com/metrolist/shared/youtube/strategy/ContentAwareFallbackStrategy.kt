@@ -16,11 +16,11 @@ class ContentAwareFallbackStrategy : ClientFallbackStrategy {
         listOf(
             YouTubeClient.WEB_REMIX,
             YouTubeClient.ANDROID_VR_1_43_32,
-            YouTubeClient.IOS,
             YouTubeClient.WEB_SAFARI,
             YouTubeClient.MOBILE,
             YouTubeClient.TVHTML5_DOWNGRADED,
             YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+            YouTubeClient.IOS,
         )
 
     private fun explicitClients(): List<YouTubeClient> =

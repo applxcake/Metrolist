@@ -5,6 +5,7 @@
 
 package com.metrolist.desktop.state
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.youtube.logging.YtLogger
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -35,17 +36,29 @@ object HomeState {
 
     fun fetchHomeData(params: String? = null) {
         if (isHomeLoading) return
+        YtLogger.d("HomeState", "fetchHomeData called params=$params")
         isHomeLoading = true
         AppState.scope.launch {
             try {
                 if (GlobalInnerTube.instance.visitorData == null) {
+                    YtLogger.d("HomeState", "visitorData null, fetching fresh...")
                     val data = GlobalInnerTube.instance.fetchFreshVisitorData()
                     if (data != null) {
                         Settings.shared.visitorData = data
+                        YtLogger.d("HomeState", "visitorData fetched: $data")
+                    } else {
+                        YtLogger.w("HomeState", "fetchFreshVisitorData returned null")
                     }
                 }
 
                 val result = GlobalYouTubeRepository.instance.getHomePageData(params)
+                YtLogger.d("HomeState", "getHomePageData returned sections=${result.sections.size} chips=${result.chips.size} continuation=${result.continuation != null}")
+                result.sections.forEachIndexed { i, s ->
+                    YtLogger.d("HomeState", "  section[$i]: title='${s.title}' browseId=${s.browseId} items=${s.items.size} isList=${s.isListStyle}")
+                    s.items.take(3).forEach { item ->
+                        YtLogger.d("HomeState", "    item: ${item::class.simpleName} id=${(item as? com.metrolist.shared.model.SongItem)?.id ?: (item as? com.metrolist.shared.model.YTItem)?.title ?: "?"}")
+                    }
+                }
 
                 if (params == null) {
                     // Follow all continuation pages (like Android reference) to surface all sections
@@ -56,15 +69,18 @@ object HomeState {
                             GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
                                 continuation,
                             )
+                        YtLogger.d("HomeState", "continuation returned ${moreSections.size} sections")
                         allSections.addAll(moreSections)
                         continuation = nextToken
                     }
                     homePageData = result.copy(sections = allSections)
+                    YtLogger.d("HomeState", "homePageData updated with ${allSections.size} total sections")
                 } else {
                     homePageData = result.copy(chips = homePageData.chips)
+                    YtLogger.d("HomeState", "homePageData updated with chip filter")
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                YtLogger.e("HomeState", "fetchHomeData failed: ${e.message}", e)
             } finally {
                 isHomeLoading = false
             }

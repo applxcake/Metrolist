@@ -42,6 +42,8 @@ import kotlinx.serialization.json.Json
 object PlayerState {
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var lastBlockedAutoSkipSongId: String? = null
+    private val streamRetryCount = mutableMapOf<String, Int>()
+    private const val MAX_STREAM_RETRIES = 2
 
     fun release() {
         scope.cancel()
@@ -125,6 +127,41 @@ object PlayerState {
                 if (error != null) {
                     playerErrorMessage = error
                     showPlayerError = true
+                } else {
+                    showPlayerError = false
+                }
+            }
+        }
+
+        // Retry playback on stream URL expiry
+        scope.launch {
+            player.streamError.collect { error ->
+                val track = currentTrack ?: return@collect
+                val videoId = track.id
+                val retries = streamRetryCount.getOrDefault(videoId, 0)
+                if (retries < MAX_STREAM_RETRIES) {
+                    streamRetryCount[videoId] = retries + 1
+                    println("[PlayerState] Stream error for videoId=$videoId, retrying ($retries/$MAX_STREAM_RETRIES)")
+
+                    val currentResource = player.currentPlaybackResource
+                    if (currentResource != null) {
+                        GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
+                            videoId = videoId,
+                            clientName = currentResource.clientName,
+                            responseCode = null,
+                        )
+                    }
+
+                    val freshResource = fetchPlaybackResource(track)
+                    if (freshResource != null) {
+                        player.play(track, freshResource)
+                    } else {
+                        showPlayerError = true
+                        playerErrorMessage = "Failed to resolve stream after expiry"
+                    }
+                } else {
+                    showPlayerError = true
+                    playerErrorMessage = error
                 }
             }
         }
@@ -176,6 +213,7 @@ object PlayerState {
                 } else null
 
                 currentTrack = song
+                song?.let { streamRetryCount.remove(it.id) }
                 if (song?.id != lastBlockedAutoSkipSongId) {
                     lastBlockedAutoSkipSongId = null
                 }
