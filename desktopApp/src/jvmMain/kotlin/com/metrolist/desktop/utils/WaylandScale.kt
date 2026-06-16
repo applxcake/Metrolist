@@ -51,6 +51,37 @@ object WaylandScale {
         return sessionType == "wayland" || waylandDisplay != null
     }
 
+    fun ensureDisplay(): Boolean {
+        val display = System.getenv("DISPLAY")
+        if (display != null && display.isNotBlank()) return true
+
+        if (!isWayland()) return false
+
+        // Wayland without DISPLAY: find XWayland socket and set DISPLAY
+        val x11Dir = File("/tmp/.X11-unix")
+        if (x11Dir.isDirectory()) {
+            val sockets = x11Dir.listFiles()
+                ?.filter { it.name.startsWith("X") }
+                ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
+                ?.sorted()
+            if (!sockets.isNullOrEmpty()) {
+                val display = ":${sockets.first()}"
+                try {
+                    val libc = Native.load("c", LibC::class.java) as LibC
+                    libc.setenv("DISPLAY", display, 1)
+                    log("Auto-set DISPLAY=$display from XWayland socket")
+                    return true
+                } catch (e: Throwable) {
+                    log("Failed to set DISPLAY: ${e.message}")
+                    return false
+                }
+            }
+        }
+
+        log("No XWayland socket found at /tmp/.X11-unix")
+        return false
+    }
+
     private fun applyCursorTheme() {
         if (!OsUtil.isLinux) return
         

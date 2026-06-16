@@ -348,24 +348,54 @@ fun main() {
         Settings.shared.waylandDefaultFrameApplied = true
     }
 
-    application {
+    // Ensure a display is available before starting Compose (which requires AWT/X11)
+    if (!WaylandScale.ensureDisplay()) {
+        System.err.println(
+            """
+            |Error: No display server available.
+            |Metrolist requires a graphical display (X11 or Wayland with XWayland) to run.
+            |
+            |""".trimMargin()
+        )
+        if (isLinux) {
+            System.err.println(
+                """
+                |If you are on Wayland:
+                |  - Install XWayland (included by default on GNOME/KDE)
+                |  - On Sway: add 'xwayland' to your config and install xorg-xwayland
+                |  - On Hyprland: ensure XWayland is enabled
+                |Then set: export DISPLAY=:0
+                |
+                |""".trimMargin()
+            )
+        }
+        System.err.println("Exiting.")
+        return
+    }
 
-        val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-        val screens = ge.screenDevices
+    application {
 
         val savedX = Settings.shared.windowX
         val savedY = Settings.shared.windowY
         val savedWidth = Settings.shared.savedWidth
         val savedHeight = Settings.shared.savedHeight
 
-        var targetScreenBounds: Rectangle? = null
-        for (screen in screens) {
-            val bounds = screen.defaultConfiguration.bounds
-            if (bounds.contains(savedX, savedY)) {
-                targetScreenBounds = bounds
-                break
+        val targetScreenBounds: Rectangle? =
+            try {
+                val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
+                val screens = ge.screenDevices
+                var bounds: Rectangle? = null
+                for (screen in screens) {
+                    val b = screen.defaultConfiguration.bounds
+                    if (b.contains(savedX, savedY)) {
+                        bounds = b
+                        break
+                    }
+                }
+                bounds
+            } catch (_: Exception) {
+                null
             }
-        }
 
         val finalX = targetScreenBounds?.let { savedX } ?: 100
         val finalY = targetScreenBounds?.let { savedY } ?: 100
