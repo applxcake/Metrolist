@@ -21,9 +21,12 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
-import com.metrolist.android.discord.DiscordGatewayClient
-import com.metrolist.android.discord.DiscordPresenceMapper
-import com.metrolist.android.discord.DiscordTokenManager
+import com.metrolist.android.discord.DiscordActivity
+import com.metrolist.android.discord.DiscordActivityBuilder
+import com.metrolist.android.discord.DiscordDefaults
+import com.metrolist.android.discord.DiscordRpcManager
+import com.metrolist.android.discord.DiscordTemplateRenderer
+import com.metrolist.android.discord.PresenceStatus
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
@@ -89,16 +92,35 @@ class MusicService :
     private var mediaSession: MediaSession? = null
     private var mediaController: MediaController? = null
 
-    private var discordClient: DiscordGatewayClient? = null
-    private var discordTokenManager: DiscordTokenManager? = null
-    private var pauseToleranceJob: Job? = null
-    private var discordUpdateJob: Job? = null
+    private var discordRpcEnabled = false
+    private var lastDiscordReconnectAttemptAtMs: Long = 0L
+    private var discordIntentionalDisconnect = false
+    private var isScreenOff = false
+    private val screenOffHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val screenOffTimeout = Runnable {
+        Timber.tag("DiscordSvc").i("screenOffTimeout: isPlaying=%s, isReady=%s",
+            player.isPlaying.value, DiscordRpcManager.isReady())
+        if (!player.isPlaying.value && DiscordRpcManager.isReady()) {
+            Timber.tag("DiscordSvc").i("screenOffTimeout: disconnecting after long idle")
+            discordIntentionalDisconnect = true
+            DiscordRpcManager.disconnect()
+        }
+    }
+    private val pauseTimeout = Runnable {
+        Timber.tag("DiscordSvc").i("pauseTimeout: isPlaying=%s, isReady=%s",
+            player.isPlaying.value, DiscordRpcManager.isReady())
+        if (!player.isPlaying.value && DiscordRpcManager.isReady()) {
+            Timber.tag("DiscordSvc").i("pauseTimeout: disconnecting after 1m paused")
+            discordIntentionalDisconnect = true
+            DiscordRpcManager.disconnect()
+        }
+    }
+    private var lastPlaybackSpeed = 1.0f
     private var discordPreferenceJob: Job? = null
-    private var discordPresenceObserverJob: Job? = null
+    private var discordPeriodicPollJob: Job? = null
     private var queuePopulationJob: Job? = null
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
-    private val PAUSE_TOLERANCE_MS = 30_000L
 
     private val queuedSongIds = linkedSetOf<String>()
     private var recommendationPool: List<SongItem> = emptyList()
@@ -257,180 +279,261 @@ class MusicService :
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun startDiscordPresenceObserver() {
-        discordPresenceObserverJob?.cancel()
-        discordPresenceObserverJob =
-            discordScope.launch {
-                combine(
-                    player.currentSong.filterNotNull(),
-                    player.isPlaying,
-                    player.duration,
-                ) { song, isPlaying, duration ->
-                    Triple(song, isPlaying, duration)
-                }.distinctUntilChanged().collectLatest { (song, isPlaying, duration) ->
-                    if (!isPlaying) {
-                        pauseToleranceJob?.cancel()
-                        sendPresenceUpdate(song, duration, paused = true)
-                        pauseToleranceJob =
-                            discordScope.launch {
-                                delay(PAUSE_TOLERANCE_MS)
-                                discordClient?.clearPresence()
-                            }
-                    } else {
-                        pauseToleranceJob?.cancel()
-                        sendPresenceUpdate(song, duration, paused = false)
+    private val screenStateReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(
+                context: android.content.Context,
+                intent: Intent,
+            ) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        isScreenOff = true
+                        Timber.tag("DiscordSvc").i("SCREEN_OFF: cancelling pause timeout, delaying disconnect 10m")
+                        screenOffHandler.removeCallbacks(pauseTimeout)
+                        screenOffHandler.postDelayed(screenOffTimeout, 600_000)
+                    }
+
+                    Intent.ACTION_SCREEN_ON -> {
+                        isScreenOff = false
+                        Timber.tag("DiscordSvc").i("SCREEN_ON: removing disconnect delay")
+                        screenOffHandler.removeCallbacks(screenOffTimeout)
+                        screenOffHandler.removeCallbacks(pauseTimeout)
+                        discordIntentionalDisconnect = false
+                        syncDiscordState()
                     }
                 }
             }
-    }
+        }
 
-    private fun sendPresenceUpdate(
-        song: SongItem,
-        duration: Long,
-        paused: Boolean,
-    ) {
-        val client = discordClient ?: return
+    private fun syncDiscordState() {
+        if (!discordRpcEnabled) return
 
-        discordUpdateJob?.cancel()
-        discordUpdateJob =
-            discordScope.launch {
-                try {
-                    val currentPosition = player.currentPosition.value
-                    Timber
-                        .tag("DiscordRPC")
-                        .d(
-                            "Updating presence: ${song.title} by ${song.artists.joinToString(
-                                ", ",
-                            ) { it.name }} (paused=$paused, pos=${currentPosition}ms, dur=${duration}ms)",
-                        )
+        val songId = player.currentSong.value?.id
+        if (songId == null) {
+            Timber.tag("DiscordSvc").d("syncDiscordState: no song, clearing presence")
+            DiscordRpcManager.clear()
+            return
+        }
 
-                    val activity =
-                        DiscordPresenceMapper.mapToActivity(
-                            song = song,
-                            currentPositionMs = currentPosition,
-                            durationMs = duration,
-                            paused = paused,
-                        )
-                    client.updatePresence(activity)
-                } catch (e: Exception) {
-                    Timber.tag("DiscordRPC").e(e, "Failed to update presence")
-                }
-            }
-    }
-
-    private fun startDiscordPreferenceWatcher() {
-        discordPreferenceJob?.cancel()
-        discordPreferenceJob =
-            discordScope.launch {
-                when {
-                    Settings.shared.enableDiscordIntegration -> waitForTokenAndConnect()
-                    else -> disconnectDiscordClient()
-                }
-            }
-    }
-
-    private suspend fun waitForTokenAndConnect() {
-        val tokenManager = DiscordTokenManager(this@MusicService)
-        var waitedMs = 0L
-        val maxWaitMs = 5 * 60 * 1000L
-        while (discordClient == null && waitedMs < maxWaitMs) {
-            if (tokenManager.hasToken()) {
-                connectDiscordClient()
+        if (!DiscordRpcManager.isReady()) {
+            if (discordIntentionalDisconnect) {
+                Timber.tag("DiscordSvc").d("syncDiscordState: not ready, skipping (intentional disconnect)")
                 return
             }
-            delay(2000)
-            waitedMs += 2000
-        }
-    }
-
-    private fun connectDiscordClient() {
-        if (discordClient != null) return
-
-        try {
-            val tokenManager = DiscordTokenManager(this@MusicService)
-            if (!tokenManager.hasToken()) return
-
-            val client = DiscordGatewayClient(this@MusicService, tokenManager)
-            client.registerNetworkCallback()
-            client.connect()
-            Timber.tag("DiscordRPC").d("Discord client connected")
-
-            discordTokenManager = tokenManager
-            discordClient = client
-
-            startDiscordPresenceObserver()
-
-            player.currentSong.value?.let { song ->
-                if (player.isPlaying.value) {
-                    sendPresenceUpdate(song, player.duration.value, paused = false)
+            val token = DiscordRpcManager.getAccessToken()
+            val now = System.currentTimeMillis()
+            if (token != null && (now - lastDiscordReconnectAttemptAtMs) > 30_000L) {
+                lastDiscordReconnectAttemptAtMs = now
+                Timber.tag("DiscordSvc").i("syncDiscordState: not ready, attempting reconnect")
+                discordScope.launch {
+                    if (!DiscordRpcManager.isInitialized()) {
+                        DiscordRpcManager.init(this@MusicService)
+                    }
+                    DiscordRpcManager.reconnectWithToken(token)
                 }
             }
-        } catch (e: Exception) {
-            Timber.tag("DiscordRPC").e(e, "Failed to connect Discord client")
-            discordClient = null
-            discordTokenManager = null
-            scheduleReconnect()
+            return
         }
-    }
 
-    private fun scheduleReconnect() {
+        val isPlaying = player.isPlaying.value
+        if (DiscordRpcManager.isShowingSong(songId, isPlaying)) {
+            Timber.tag("DiscordSvc").d("syncDiscordState: dedup, already showing songId=%s isPlaying=%s", songId, isPlaying)
+            return
+        }
+
         discordScope.launch {
-            delay(10_000)
-            if (discordClient == null && Settings.shared.enableDiscordIntegration) {
-                connectDiscordClient()
-            }
+            val song = player.currentSong.value ?: return@launch
+            val freshIsPlaying = player.isPlaying.value
+            updateDiscordRPC(song, freshIsPlaying)
         }
     }
 
-    private fun disconnectDiscordClient() {
-        pauseToleranceJob?.cancel()
-        discordUpdateJob?.cancel()
-        discordPresenceObserverJob?.cancel()
-        val client = discordClient
-        if (client != null) {
-            client.clearPresence()
-            client.disconnect()
-            discordClient = null
+    private suspend fun updateDiscordRPC(song: SongItem, isPlaying: Boolean) {
+        if (!DiscordRpcManager.isReady()) {
+            Timber.tag("DiscordSvc").w("updateDiscordRPC: skipping — not ready")
+            return
         }
-        discordTokenManager = null
-        Timber.tag("DiscordRPC").d("Discord client disconnected")
+        if (!discordRpcEnabled) {
+            Timber.tag("DiscordSvc").w("updateDiscordRPC: skipping — RPC disabled")
+            return
+        }
+
+        Timber.tag("DiscordSvc").i("updateDiscordRPC: song=%s, isPlaying=%s", song.title, isPlaying)
+
+        val (currentPosition, speed) = withContext(Dispatchers.Main) {
+            player.currentPosition.value to (player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f)
+        }
+        val adjustedTime = (currentPosition / speed).toLong()
+        val now = System.currentTimeMillis()
+        val startTime = if (isPlaying) now - adjustedTime else 0L
+        val durationMs = song.duration?.times(1000L)
+        val remainingMs = durationMs?.minus(currentPosition)?.coerceAtLeast(0L)
+        val adjustedRemainingMs = remainingMs?.let { (it / speed).toLong() }
+        val endTime = if (isPlaying && adjustedRemainingMs != null) now + adjustedRemainingMs else null
+
+        val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+        val albumName = song.album?.name
+        val songTitle = if (speed != 1.0f) {
+            "${song.title} [${String.format("%.2fx", speed)}]"
+        } else {
+            song.title
+        }
+        val artistThumbnail = song.artists.firstOrNull()?.thumbnail
+
+        val settings = Settings.shared
+        val advancedMode = settings.discordAdvancedMode
+        val activityType = settings.discordActivityType.toIntOrNull() ?: DiscordActivity.TYPE_LISTENING
+        val activityName = settings.discordActivityName
+        val stateTemplate = settings.discordStateTemplate
+        val detailsTemplate = settings.discordDetailsTemplate
+        val btn1Enabled = settings.discordButton1Enabled
+        val btn1Label = settings.discordButton1Text
+        val btn1Url = settings.discordButton1Url
+        val btn2Enabled = settings.discordButton2Enabled
+        val btn2Label = settings.discordButton2Text
+        val btn2Url = settings.discordButton2Url
+
+        val activity = DiscordActivityBuilder.build(
+            song = song,
+            artistName = artistName,
+            albumName = albumName,
+            artistThumbnail = artistThumbnail,
+            songTitle = songTitle,
+            startTimestamp = startTime,
+            endTimestamp = endTime,
+            advancedMode = advancedMode,
+            activityType = activityType,
+            activityName = activityName,
+            stateTemplate = stateTemplate,
+            detailsTemplate = detailsTemplate,
+            btn1Enabled = btn1Enabled,
+            btn1Label = btn1Label,
+            btn1Url = btn1Url,
+            btn2Enabled = btn2Enabled,
+            btn2Label = btn2Label,
+            btn2Url = btn2Url,
+        )
+
+        val statusStr = settings.discordUserStatus
+        val presenceStatus = when (statusStr) {
+            DiscordDefaults.STATUS_IDLE -> if (advancedMode) PresenceStatus.Idle else PresenceStatus.Online
+            DiscordDefaults.STATUS_DND -> if (advancedMode) PresenceStatus.Dnd else PresenceStatus.Online
+            else -> PresenceStatus.Online
+        }
+
+        DiscordRpcManager.setActivity(
+            activity,
+            songId = song.id,
+            isPlaying = isPlaying,
+            status = presenceStatus,
+        )
     }
 
     private fun initializeDiscord() {
-        discordScope.launch {
-            try {
-                val enabled = Settings.shared.enableDiscordIntegration
-                if (enabled) {
-                    val tokenManager = DiscordTokenManager(this@MusicService)
-                    if (tokenManager.hasToken()) {
-                        discordTokenManager = tokenManager
-                        val client = DiscordGatewayClient(this@MusicService, tokenManager)
-                        client.registerNetworkCallback()
-                        client.connect()
-                        discordClient = client
-                        Timber.tag("DiscordRPC").d("Discord client initialized and connected")
-                        startDiscordPresenceObserver()
+        if (!DiscordRpcManager.isInitialized()) {
+            DiscordRpcManager.init(this@MusicService)
+        }
+
+        val intentFilter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        registerReceiver(screenStateReceiver, intentFilter)
+
+        discordPreferenceJob?.cancel()
+        discordPreferenceJob =
+            discordScope.launch {
+                var lastEnabled = Settings.shared.enableDiscordIntegration
+                while (isActive) {
+                    delay(1000)
+                    val enabled = Settings.shared.enableDiscordIntegration
+                    if (enabled != lastEnabled) {
+                        lastEnabled = enabled
+                        Timber.tag("DiscordSvc").i("RPC toggle: enabled=%s, isReady=%s, hasToken=%s",
+                            enabled, DiscordRpcManager.isReady(), DiscordRpcManager.getAccessToken() != null)
+                        discordRpcEnabled = enabled
+                        if (enabled) {
+                            discordIntentionalDisconnect = false
+                            if (DiscordRpcManager.isReady()) {
+                                syncDiscordState()
+                            } else if (DiscordRpcManager.getAccessToken() != null) {
+                                discordScope.launch {
+                                    if (!DiscordRpcManager.isInitialized()) {
+                                        DiscordRpcManager.init(this@MusicService)
+                                    }
+                                    DiscordRpcManager.reconnectWithToken(DiscordRpcManager.getAccessToken()!!)
+                                }
+                            }
+                        } else if (DiscordRpcManager.isReady()) {
+                            discordScope.launch {
+                                DiscordRpcManager.disconnect()
+                            }
+                        }
                     }
                 }
-            } catch (e: Exception) {
-                Timber.tag("DiscordRPC").e(e, "Failed to initialize Discord")
             }
-            startDiscordPreferenceWatcher()
+
+        discordScope.launch {
+            DiscordRpcManager.accessTokenFlow.collectLatest { token ->
+                Timber.tag("DiscordSvc").i("Token change: hasToken=%s, initialized=%s, authorized=%s, enabled=%s",
+                    token != null, DiscordRpcManager.isInitialized(), DiscordRpcManager.isAuthorized(), discordRpcEnabled)
+                if (token == null) {
+                    if (DiscordRpcManager.isReady()) {
+                        DiscordRpcManager.disconnect()
+                    }
+                    return@collectLatest
+                }
+                if (!discordRpcEnabled) return@collectLatest
+                if (!DiscordRpcManager.isInitialized()) {
+                    DiscordRpcManager.init(this@MusicService)
+                }
+                if (!DiscordRpcManager.isAuthorized()) {
+                    DiscordRpcManager.reconnectWithToken(token)
+                }
+            }
         }
+
+        discordScope.launch {
+            DiscordRpcManager.connectionStatus.collect { status ->
+                Timber.tag("DiscordSvc").i("Status change: %s (discordRpcEnabled=%s, playing=%s)",
+                    status, discordRpcEnabled, player.isPlaying.value)
+                if (status == DiscordRpcManager.Status.Connected && discordRpcEnabled) {
+                    syncDiscordState()
+                }
+            }
+        }
+
+        discordScope.launch {
+            DiscordRpcManager.settingsChanged.collect {
+                if (discordRpcEnabled && DiscordRpcManager.isReady()) {
+                    syncDiscordState()
+                }
+            }
+        }
+
+        discordPeriodicPollJob?.cancel()
+        discordPeriodicPollJob =
+            discordScope.launch {
+                while (isActive) {
+                    delay(5_000)
+                    syncDiscordState()
+                }
+            }
     }
 
     private fun cleanupDiscord() {
-        pauseToleranceJob?.cancel()
-        discordUpdateJob?.cancel()
+        screenOffHandler.removeCallbacks(screenOffTimeout)
+        screenOffHandler.removeCallbacks(pauseTimeout)
         discordPreferenceJob?.cancel()
-        discordPresenceObserverJob?.cancel()
+        discordPeriodicPollJob?.cancel()
         try {
-            discordClient?.disconnect()
+            unregisterReceiver(screenStateReceiver)
         } catch (_: Exception) {
         }
-        discordClient = null
-        discordTokenManager?.cleanup()
-        discordTokenManager = null
+        if (DiscordRpcManager.isReady()) {
+            DiscordRpcManager.disconnect()
+        }
+        DiscordRpcManager.destroy()
     }
 
     override fun onDestroy() {

@@ -20,6 +20,8 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+
+        buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
     }
 
     val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
@@ -169,7 +171,11 @@ dependencies {
 
     implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)
+    implementation(libs.ktor.server.cio)
+    implementation(libs.okhttp)
+    implementation(libs.browser)
     implementation(libs.splashscreen)
 
     coreLibraryDesugaring(libs.desugaring)

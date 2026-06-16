@@ -945,6 +945,6 @@
     <string name="discord_rpc_login">Login to Discord</string>
     <string name="discord_rpc_token_configured">Token configured</string>
     <string name="discord_rpc_remove_token">Remove Token</string>
-    <string name="discord_rpc_tos_warning">This feature uses your Discord account token and may violate Discord\'s Terms of Service. Use at your own risk. Your token is encrypted and stored locally.</string>
+    <string name="discord_rpc_tos_warning">This feature uses Discord OAuth2 for authentication. Your access token is stored locally and can be revoked at any time from Discord settings.</string>
     <string name="discord_logout">Logout</string>
 </resources>

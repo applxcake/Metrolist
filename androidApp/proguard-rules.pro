@@ -48,3 +48,8 @@
 -keep class com.metrolist.music.listentogether.proto.** { *; }
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.protobuf.**
+
+# Discord RPC
+-keep class com.metrolist.android.discord.DiscordRpcManager { *; }
+-keep class com.metrolist.android.discord.DiscordTokenStore { *; }
+-keep class com.metrolist.android.discord.DiscordTokenStore$AesKeystore { *; }

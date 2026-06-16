@@ -384,6 +384,8 @@
     <string name="discord_activity_name_placeholder">Metrolist</string>
     <string name="discord_profile">Discord profile</string>
     <string name="discord_presence_preview">Rich Presence Preview</string>
+    <string name="discord_state">State</string>
+    <string name="discord_details">Details</string>
     <string name="discord_token_dialog_title">Log in with token</string>
     <string name="discord_token_dialog_description">Enter your Discord token</string>
     <string name="discord_token_label">Discord token</string>
