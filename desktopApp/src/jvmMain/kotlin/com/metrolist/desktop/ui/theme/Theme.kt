@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
@@ -22,23 +23,41 @@ import java.io.InputStreamReader
 
 private var resolvedSystemFontPath: String? = null
 
-private fun resolveSystemSansSerifPath(): String? {
-    if (resolvedSystemFontPath != null) return resolvedSystemFontPath
+private fun isEmojiFont(path: String): Boolean {
+    val name = File(path).name.lowercase()
+    return name.contains("emoji") || name.contains("symbol") || name.contains("color")
+}
 
-    try {
-        val process =
-            ProcessBuilder("fc-match", "--format=%{file}", "sans-serif")
-                .redirectErrorStream(true)
-                .start()
+private fun runFcMatch(vararg args: String): String? {
+    return try {
+        val command = mutableListOf("fc-match", "--format=%{file}")
+        command.addAll(args)
+        val process = ProcessBuilder(command).redirectErrorStream(true).start()
         val reader = BufferedReader(InputStreamReader(process.inputStream))
         val output = reader.readText().trim()
         reader.close()
         val exitCode = process.waitFor()
-        if (exitCode == 0 && output.isNotBlank() && File(output).exists()) {
-            resolvedSystemFontPath = output
-            return output
+        if (exitCode == 0 && output.isNotBlank() && File(output).exists()) output else null
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun resolveSystemSansSerifPath(): String? {
+    if (resolvedSystemFontPath != null) return resolvedSystemFontPath
+
+    val candidates = listOf(
+        "sans-serif:charset=0041",
+        "sans-serif:lang=en",
+        "sans-serif",
+    )
+    for (query in candidates) {
+        val path = runFcMatch(query)
+        if (path != null && !isEmojiFont(path)) {
+            resolvedSystemFontPath = path
+            return path
         }
-    } catch (_: Exception) {}
+    }
 
     return null
 }
@@ -88,14 +107,14 @@ fun AppTypography(): Typography {
         headlineMedium = sharedTypography.headlineMedium.copy(fontFamily = family),
         headlineSmall = sharedTypography.headlineSmall.copy(fontFamily = family),
         titleLarge = sharedTypography.titleLarge.copy(fontFamily = family),
-        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family),
-        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family),
-        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family),
-        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family),
-        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family),
-        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family),
-        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family),
-        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family),
+        titleMedium = sharedTypography.titleMedium.copy(fontFamily = family, letterSpacing = 0.sp),
+        titleSmall = sharedTypography.titleSmall.copy(fontFamily = family, letterSpacing = 0.sp),
+        bodyLarge = sharedTypography.bodyLarge.copy(fontFamily = family, letterSpacing = 0.sp),
+        bodyMedium = sharedTypography.bodyMedium.copy(fontFamily = family, letterSpacing = 0.sp),
+        bodySmall = sharedTypography.bodySmall.copy(fontFamily = family, letterSpacing = 0.sp),
+        labelLarge = sharedTypography.labelLarge.copy(fontFamily = family, letterSpacing = 0.sp),
+        labelMedium = sharedTypography.labelMedium.copy(fontFamily = family, letterSpacing = 0.sp),
+        labelSmall = sharedTypography.labelSmall.copy(fontFamily = family, letterSpacing = 0.sp),
     )
 }
 
