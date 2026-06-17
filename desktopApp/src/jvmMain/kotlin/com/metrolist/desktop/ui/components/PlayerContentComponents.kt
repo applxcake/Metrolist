@@ -111,7 +111,7 @@ fun PlayerCoreContent(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().basicMarquee(),
+                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
             )
             Spacer(Modifier.height(6.dp))
             Text(
@@ -121,7 +121,7 @@ fun PlayerCoreContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().basicMarquee(),
+                modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
             )
 
             Spacer(Modifier.height(24.dp))

@@ -1287,7 +1287,7 @@ class YouTubeRepository(
             val shelf =
                 contents?.firstOrNull()?.jsonObject?.get("musicPlaylistShelfRenderer")?.jsonObject
                     ?: contents?.firstOrNull()?.jsonObject?.get("musicShelfRenderer")?.jsonObject
-            
+
             val shelfContents = shelf?.get("contents")?.jsonArray ?: emptyList()
             shelfContents.forEach {
                 val item = parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)

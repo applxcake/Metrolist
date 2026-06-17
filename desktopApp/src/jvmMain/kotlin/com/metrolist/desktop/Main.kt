@@ -80,6 +80,7 @@ import com.metrolist.desktop.ui.screens.settings.IntegrationsOverlay
 import com.metrolist.desktop.ui.theme.MetrolistTheme
 import com.metrolist.desktop.utils.MprisManager
 import com.metrolist.desktop.utils.ComposeTrayManager
+import com.metrolist.desktop.utils.ThemeUtils
 import com.metrolist.desktop.utils.WaylandScale
 import com.metrolist.desktop.utils.AppLogger
 import com.metrolist.desktop.utils.MemoryMonitor
@@ -347,6 +348,10 @@ fun main() {
         Settings.shared.enableSystemWindowFrame = true
         Settings.shared.waylandDefaultFrameApplied = true
     }
+
+    // Initialize system theme detection for auto dark/light mode
+    @Suppress("UNUSED_EXPRESSION")
+    ThemeUtils
 
     // Ensure a display is available before starting Compose (which requires AWT/X11)
     if (!WaylandScale.ensureDisplay()) {
@@ -679,7 +684,7 @@ fun main() {
 
             MiniplayerWindow()
         }
-        
+
         // ComposeNativeTray is a composable that handles its own state
         with(ComposeTrayManager) {
             TrayIcon()

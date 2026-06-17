@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -904,8 +905,6 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 .background(colorScheme.surfaceContainer),
     ) {
         val width = maxWidth
-        val isWide = width > 900.dp
-        val isNarrow = width < 650.dp
 
         Column(modifier = Modifier.fillMaxWidth()) {
             // Progress bar at top with time displays on either side
@@ -958,25 +957,54 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                 )
             }
 
-            val songInfo = @Composable {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // Build artists list
+            val artists = PlayerState.currentTrack?.artists ?: emptyList()
+            val isLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true
+
+            // Adaptive breakpoints
+            val showMiniplayerBtn = width > 950.dp
+            val showAllActions = width > 800.dp
+            val showCompactActions = width > 550.dp
+            val showLikeShare = width > 400.dp
+            val showTimeLabels = width > 700.dp
+            val controlsButtonHeight = if (width < 700.dp) 40.dp else 52.dp
+
+            // Main content row
+            Row(
+                modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // LEFT: Thumbnail + Song Info (balanced weight to center controls)
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     AsyncImage(
                         url = PlayerState.currentTrack?.thumbnail ?: "",
                         modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
                         extractColor = true,
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
+                    Spacer(Modifier.width(8.dp))
+
+                    // Title and artists - sizes naturally, bounded by Row constraint
+                    Column {
                         Text(
                             PlayerState.currentTrack?.title ?: "Not Playing",
-                            style = if (isNarrow) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             color = colorScheme.onSurface,
-                            modifier = Modifier.basicMarquee()
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, velocity = 30.dp),
                         )
-                        val artists = PlayerState.currentTrack?.artists ?: emptyList()
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.basicMarquee()) {
+
+                        Row(
+                            modifier = Modifier.basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 2000,
+                                velocity = 30.dp,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             artists.forEachIndexed { idx, artist ->
                                 Text(
                                     text = artist.name,
@@ -984,13 +1012,13 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                                     color = colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     modifier =
-                                        Modifier.clickable(
-                                            enabled = artist.id != null,
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                        ) {
-                                            artist.id?.let { ArtistState.fetchArtistData(it) }
-                                        },
+                                    Modifier.clickable(
+                                        enabled = artist.id != null,
+                                        indication = null,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                    ) {
+                                        artist.id?.let { ArtistState.fetchArtistData(it) }
+                                    },
                                 )
                                 if (idx < artists.lastIndex) {
                                     Text(
@@ -1002,56 +1030,45 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             }
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    PlayerLikeShareButtons(
-                        isLiked = PlayerState.currentTrack?.let { PlayerState.isLiked(it.id) } == true,
-                        onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
-                        onShareClick = {
-                            PlayerState.currentTrack?.let { track ->
-                                AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
-                            }
-                        },
-                    )
-                }
-            }
 
-            val playbackControls = @Composable {
-                Box(Modifier.width(280.dp)) {
-                    PlayerPrimaryControls(
-                        isPlaying = PlayerState.isPlaying,
-                        onSkipPrevious = { PlayerState.skipPrevious() },
-                        onTogglePlay = { PlayerState.togglePlay() },
-                        onSkipNext = { PlayerState.skipNext() },
-                        buttonHeight = 52.dp,
-                        showLabels = true,
-                    )
-                }
-            }
+                    // LikeShare - vertically centered alongside title AND artists
+                    if (showLikeShare) {
+                        Spacer(Modifier.width(4.dp))
+                        PlayerLikeShareButtons(
+                            isLiked = isLiked,
+                            onLikeClick = { PlayerState.currentTrack?.let { PlayerState.toggleLike(it) } },
+                            onShareClick = {
+                                PlayerState.currentTrack?.let { track ->
+                                    AppState.copyToClipboard("https://music.youtube.com/watch?v=${track.id}")
+                                }
+                            },
+                        )
+                    }
 
-            // Layout: [Song Info] [Controls] [Actions]
-            Row(
-                modifier = Modifier.fillMaxWidth().height(BottomPlayerHeight).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Section 1: Song Info (includes like/share buttons)
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-                    if (PlayerState.swapPlayerControls) playbackControls() else songInfo()
+                    // Fill remaining space in left section
+                    Spacer(Modifier.weight(1f))
                 }
 
-                // Section 2: Playback Controls
-                Box(
-                    Modifier.wrapContentWidth().fillMaxHeight().padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
+                // CENTER: Playback controls (always visible)
+                PlayerPrimaryControls(
+                    isPlaying = PlayerState.isPlaying,
+                    onSkipPrevious = { PlayerState.skipPrevious() },
+                    onTogglePlay = { PlayerState.togglePlay() },
+                    onSkipNext = { PlayerState.skipNext() },
+                    modifier = Modifier.widthIn(max = 280.dp),
+                    buttonHeight = controlsButtonHeight,
+                    showLabels = showTimeLabels,
+                )
+
+                Spacer(Modifier.width(4.dp))
+
+                // RIGHT: Actions (balanced weight to center controls)
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    if (PlayerState.swapPlayerControls) songInfo() else playbackControls()
-                }
-
-                // Section 3: Right - Actions
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    if (showAllActions) {
                         PlayerConnectedButtonGroup(
                             onQueueClick = {
                                 UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
@@ -1065,7 +1082,7 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             compact = true,
                             volume = PlayerState.volume,
                             onVolumeChange = { PlayerState.setVolumeLevel(it) },
-                            onMiniplayerClick = if (isWide) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
+                            onMiniplayerClick = if (showMiniplayerBtn) { { PlayerState.showMiniplayer = !PlayerState.showMiniplayer } } else null,
                             showMiniplayer = PlayerState.showMiniplayer,
                             onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
                             isFullscreen = PlayerState.isExpanded,
@@ -1076,26 +1093,43 @@ fun StandardBottomPlayer(colorScheme: ColorScheme) {
                             },
                             repeatMode = PlayerState.repeatMode,
                         )
+                    } else if (showCompactActions) {
+                        PlayerConnectedButtonGroup(
+                            onQueueClick = {
+                                UiState.showPersistentPlayerDrawer = !UiState.showPersistentPlayerDrawer
+                            },
+                            onVolumeClick = { },
+                            onLyricsClick = {
+                                UiState.showLyricsDrawer = !UiState.showLyricsDrawer
+                            },
+                            isLyricsActive = UiState.showLyricsDrawer,
+                            isQueueActive = UiState.showPersistentPlayerDrawer,
+                            compact = true,
+                            volume = PlayerState.volume,
+                            onVolumeChange = { PlayerState.setVolumeLevel(it) },
+                            onFullscreenClick = { PlayerState.isExpanded = !PlayerState.isExpanded },
+                            isFullscreen = PlayerState.isExpanded,
+                        )
+                    }
 
-                        Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(4.dp))
 
-                        // Three dot menu
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.size(28.dp),
+                    // Three dot menu (always visible)
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        IconButton(
+                            onClick = { showPlayerMenu = true },
+                            modifier = Modifier.fillMaxSize(),
                         ) {
-                            IconButton(
-                                onClick = { showPlayerMenu = true },
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                Icon(
-                                    MetrolistIcons.Outlined.MoreVert,
-                                    contentDescription = "More",
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
+                            Icon(
+                                MetrolistIcons.Outlined.MoreVert,
+                                contentDescription = "More",
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 }
