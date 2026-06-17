@@ -40,6 +40,10 @@
 -keep class io.ktor.client.engine.** { *; }
 -dontwarn io.ktor.client.plugins.websocket.**
 
+# Ktor debug detection references JVM-only classes unavailable on Android
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
+
 # Kotlin serialization payloads used by ListenTogether and API models
 -keepclassmembers class kotlinx.serialization.** { *; }
 -keep @kotlinx.serialization.Serializable class * { *; }
