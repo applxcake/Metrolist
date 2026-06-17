@@ -541,7 +541,7 @@ fun PlayerScreen(
                                     )
                                 }
                                 Text(
-                                    text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                                    text = currentSong?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = textBackgroundColor.copy(alpha = 0.7f),
                                     maxLines = 1,

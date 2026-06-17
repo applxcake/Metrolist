@@ -27,7 +27,9 @@ import com.metrolist.android.discord.DiscordTokenManager
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
+import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -1202,6 +1204,24 @@ class MusicService :
                         albumId = song.album?.id,
                     ),
                 )
+
+                song.artists.forEachIndexed { index, artist ->
+                    database.dao().upsert(
+                        ArtistEntity(
+                            id = artist.id ?: "unknown",
+                            name = artist.name,
+                            thumbnailUrl = artist.thumbnail,
+                        ),
+                    )
+                    database.dao().upsert(
+                        SongArtistMap(
+                            songId = song.id,
+                            artistId = artist.id ?: "unknown",
+                            position = index,
+                        ),
+                    )
+                }
+
                 database.dao().insert(
                     Event(
                         songId = song.id,

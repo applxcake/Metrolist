@@ -56,6 +56,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import com.metrolist.android.R
 import com.metrolist.android.ui.component.BottomSheetState
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -299,18 +301,16 @@ fun MiniPlayer(
                                 .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
                     )
 
-                    if (currentSong?.artists?.isNotEmpty() == true) {
-                        Text(
-                            text = currentSong?.artists?.joinToString { it.name } ?: "",
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                Modifier
-                                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
-                        )
-                    }
+                    Text(
+                        text = currentSong?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier =
+                            Modifier
+                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))

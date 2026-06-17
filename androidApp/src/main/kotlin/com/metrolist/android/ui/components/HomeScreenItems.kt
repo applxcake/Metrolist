@@ -492,6 +492,23 @@ fun SpeedDialGridItem(
                 modifier = Modifier.weight(1f),
             )
         }
+
+        if (item is SongItem && item.artists.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                    .fillMaxWidth(),
+            ) {
+                Text(
+                    text = item.artists.joinToString { it.name },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

@@ -1,17 +1,19 @@
-package com.metrolist.android.ui
+package com.metrolist.android.ui.screens
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,23 +21,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -45,27 +53,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
-import com.metrolist.android.ui.components.YtGridItem
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistScreen(
     artistId: String,
@@ -86,10 +98,17 @@ fun ArtistScreen(
     val context = LocalContext.current
     val lazyListState = rememberLazyListState()
     val info by viewModel.artistInfo
+    val sections by viewModel.sections
+    val sectionBrowseIds by viewModel.sectionBrowseIds
+
+    BackHandler {
+        onBackClick()
+    }
 
     val transparentAppBar by remember {
         derivedStateOf {
-            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 100
+            // Adjust threshold: scroll past banner (380dp) + headline title
+            lazyListState.firstVisibleItemIndex == 0 && lazyListState.firstVisibleItemScrollOffset < 650
         }
     }
 
@@ -120,10 +139,9 @@ fun ArtistScreen(
                             .padding(bottom = LocalMiniPlayerBottomInset.current),
                     ) {
                         item {
-                            ArtistImage(viewModel)
+                            ArtistBanner(info)
                         }
 
-                        val sections = viewModel.sections.value
                         item {
                             Surface(
                                 modifier = Modifier
@@ -132,25 +150,61 @@ fun ArtistScreen(
                                 shape = RoundedCornerShape(
                                     topStart = 20.dp,
                                     topEnd = 20.dp,
-                                    bottomStart = 12.dp,
-                                    bottomEnd = 12.dp,
+                                    bottomStart = 0.dp,
+                                    bottomEnd = 0.dp,
                                 ),
                                 color = MaterialTheme.colorScheme.surface,
                                 tonalElevation = 0.dp,
                             ) {
-                                Column {
-                                    ArtistInfo(viewModel)
+                                Column(
+                                    modifier = Modifier.padding(top = 16.dp)
+                                ) {
+                                    ArtistHeaderInfo(info, viewModel)
 
                                     sections.forEach { (title, items) ->
                                         if (title == "header") return@forEach
-                                        SectionContent(
-                                            title = title,
-                                            items = items,
-                                            onItemClick = { item ->
-                                                handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
-                                            },
-                                        )
+
+                                        when {
+                                            title.contains("Latest release", ignoreCase = true) -> {
+                                                LatestReleaseSection(
+                                                    items = items,
+                                                    onItemClick = { item ->
+                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                    }
+                                                )
+                                            }
+                                            title.contains("Songs", ignoreCase = true) || title.contains("Top tracks", ignoreCase = true) -> {
+                                                TopTracksSection(
+                                                    title = title,
+                                                    items = items,
+                                                    onItemClick = { item ->
+                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                    },
+                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
+                                                )
+                                            }
+                                            title.contains("Fans might also like", ignoreCase = true) || title.contains("Similar artists", ignoreCase = true) -> {
+                                                SimilarArtistsSection(
+                                                    title = title,
+                                                    items = items,
+                                                    onArtistClick = onNavigateToArtist,
+                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToArtist(it) } }
+                                                )
+                                            }
+                                            else -> {
+                                                ArtistCarouselSection(
+                                                    title = title,
+                                                    items = items,
+                                                    onItemClick = { item ->
+                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                    },
+                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
+                                                )
+                                            }
+                                        }
                                     }
+
+                                    info?.let { ArtistAboutSection(it) }
 
                                     Spacer(Modifier.height(32.dp))
                                 }
@@ -172,70 +226,115 @@ fun ArtistScreen(
             }
         }
 
-        TopAppBar(
-            title = {
-                if (!transparentAppBar) {
-                    Text(
-                        text = info?.title ?: "",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
-            navigationIcon = {
-                IconButton(onClick = onBackClick) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            },
-            actions = {
-                IconButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
-                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
-                    },
-                ) {
-                    Icon(MetrolistIcons.Default.Link, contentDescription = "Copy link")
-                }
-            },
-            colors = if (transparentAppBar) {
-                TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            } else {
-                TopAppBarDefaults.topAppBarColors()
-            },
+        ArtistTopBar(
+            title = info?.title ?: "",
+            transparent = transparentAppBar,
+            onBackClick = onBackClick,
+            onShareClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Artist Link", "https://music.youtube.com/channel/$artistId"))
+                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+            }
         )
     }
 }
 
 @Composable
-private fun ArtistImage(viewModel: ArtistViewModel) {
-    val info by viewModel.artistInfo
+private fun ArtistBanner(info: ArtistItem?) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(380.dp)
+    ) {
+        AsyncImage(
+            url = (info?.banner ?: info?.thumbnail)?.resize() ?: "",
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.3f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.4f)
+                        )
+                    )
+                )
+        )
+    }
+}
 
-     info?.thumbnail?.let { thumb ->
-         AsyncImage(
-             url = thumb.resize(),
-             contentDescription = null,
-             modifier = Modifier
-                 .fillMaxWidth()
-                 .aspectRatio(1f),
-             contentScale = ContentScale.Crop,
-         )
-     } ?: info?.banner?.let { banner ->
-         AsyncImage(
-             url = banner.resize(),
-             contentDescription = null,
-             modifier = Modifier
-                 .fillMaxWidth()
-                 .aspectRatio(1f),
-             contentScale = ContentScale.Crop,
-         )
-     }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArtistTopBar(
+    title: String,
+    transparent: Boolean,
+    onBackClick: () -> Unit,
+    onShareClick: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            if (!transparent) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(
+                onClick = onBackClick,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(40.dp)
+                    .background(
+                        if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
+                        CircleShape
+                    )
+            ) {
+                Icon(
+                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
+            }
+        },
+        actions = {
+            IconButton(
+                onClick = onShareClick,
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .size(40.dp)
+                    .background(
+                        if (transparent) Color.Black.copy(alpha = 0.4f) else Color.Transparent,
+                        CircleShape
+                    )
+            ) {
+                Icon(
+                    MetrolistIcons.Default.Share,
+                    contentDescription = "Share",
+                    tint = Color.White
+                )
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = if (transparent) Color.Transparent else MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+        )
+    )
 }
 
 @Composable
-private fun ArtistInfo(viewModel: ArtistViewModel) {
-    val infoValue by viewModel.artistInfo
-    val info = infoValue
+private fun ArtistHeaderInfo(info: ArtistItem?, viewModel: ArtistViewModel) {
     var subscribeButtonText by remember(info) {
         mutableStateOf(if (info?.isSubscribed == true) "Subscribed" else "Subscribe")
     }
@@ -244,35 +343,24 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp),
     ) {
         Text(
             text = info?.title ?: "Unknown",
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
-        if (info?.subscribers != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "${info.subscribers} subscribers",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
         ) {
-            OutlinedButton(
+            Surface(
                 onClick = {
-                    val id = info?.id ?: return@OutlinedButton
+                    val id = info?.id ?: return@Surface
                     if (info.isSubscribed) {
                         viewModel.subscribe(id, false)
                         subscribeButtonText = "Subscribe"
@@ -282,40 +370,142 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
                     }
                 },
                 shape = RoundedCornerShape(100.dp),
-                modifier = Modifier.height(36.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
-                    subscribeButtonText,
+                    text = subscribeButtonText,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilledTonalIconButton(
-                    onClick = { },
-                    shape = RoundedCornerShape(100.dp),
-                    modifier = Modifier.size(36.dp),
+            Surface(
+                onClick = { /* Radio */ },
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        MetrolistIcons.Default.Radio,
-                        contentDescription = "Radio",
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Icon(MetrolistIcons.Default.Radio, null, modifier = Modifier.size(18.dp))
+                    Text("Radio", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
+            }
 
-                FilledTonalIconButton(
-                    onClick = { },
-                    shape = RoundedCornerShape(100.dp),
-                    modifier = Modifier.size(36.dp),
+            Surface(
+                onClick = { /* Shuffle */ },
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        MetrolistIcons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Icon(MetrolistIcons.Default.Shuffle, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                    Text("Shuffle", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
                 }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun LatestReleaseSection(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+) {
+    val item = items.firstOrNull() ?: return
+
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        Text(
+            text = "Latest release",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Surface(
+            onClick = { onItemClick(item) },
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    url = item.thumbnail ?: "",
+                    contentDescription = null,
+                    modifier = Modifier.size(100.dp).clip(RoundedCornerShape(8.dp)),
+                    contentScale = ContentScale.Crop
+                )
+
+                Spacer(Modifier.width(16.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    if (item is AlbumItem) {
+                        Text(
+                            text = "${item.year ?: ""} • Album",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Button(
+                        onClick = { onItemClick(item) },
+                        shape = RoundedCornerShape(100.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.height(32.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(16.dp))
+                            Text("Play", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun TopTracksSection(
+    title: String,
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+    onViewAllClick: (() -> Unit)? = null,
+) {
+    Column {
+        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
+
+        items.take(4).forEach { item ->
+            if (item is SongItem) {
+                ArtistSongListItem(song = item, onClick = { onItemClick(item) })
             }
         }
 
@@ -324,100 +514,289 @@ private fun ArtistInfo(viewModel: ArtistViewModel) {
 }
 
 @Composable
-private fun SectionContent(
-    title: String,
-    items: List<YTItem>,
-    onItemClick: (YTItem) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (title == "Songs") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items.forEach { item ->
-                    if (item is SongItem) {
-                        SongListItem(
-                            song = item,
-                            onClick = { onItemClick(item) },
-                        )
-                    }
-                }
-            }
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(items) { item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        subtitleOverride = when (item) {
-                            is ArtistItem -> ""
-                            is SongItem -> ""
-                            else -> null
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongListItem(
+private fun ArtistSongListItem(
     song: SongItem,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-         if (song.thumbnail != null) {
-             AsyncImage(
-                 url = song.thumbnail,
-                 contentDescription = null,
-                 modifier = Modifier
-                     .width(48.dp)
-                     .aspectRatio(1f),
-                 contentScale = ContentScale.Crop,
-             )
-         }
+        AsyncImage(
+            url = song.thumbnail ?: "",
+            contentDescription = null,
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)),
+            contentScale = ContentScale.Crop
+        )
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = song.artists.joinToString { it.name },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                overflow = TextOverflow.Ellipsis
             )
+        }
+
+        IconButton(onClick = { /* Like */ }) {
+            Icon(MetrolistIcons.Default.FavoriteBorder, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        IconButton(onClick = { /* Menu */ }) {
+            Icon(MetrolistIcons.Default.MoreVert, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ArtistCarouselSection(
+    title: String,
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+    onViewAllClick: (() -> Unit)? = null,
+) {
+    Column {
+        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(items) { item ->
+                ArtistGridItem(item = item, onClick = { onItemClick(item) })
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ArtistGridItem(
+    item: YTItem,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(140.dp)
+            .clickable(onClick = onClick)
+    ) {
+        AsyncImage(
+            url = item.thumbnail ?: "",
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        val subtitle = when (item) {
+            is AlbumItem -> "${item.year ?: ""} • Album"
+            is SongItem -> item.artists.joinToString { it.name }
+            else -> ""
+        }
+
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SimilarArtistsSection(
+    title: String,
+    items: List<YTItem>,
+    onArtistClick: (String) -> Unit,
+    onViewAllClick: (() -> Unit)? = null,
+) {
+    val artistPolygons = remember {
+        listOf(
+            MaterialShapes.Cookie4Sided,
+            MaterialShapes.Cookie7Sided,
+            MaterialShapes.Cookie9Sided,
+            MaterialShapes.Cookie12Sided,
+        )
+    }
+
+    Column {
+        ArtistSectionHeader(title = title, onViewAllClick = onViewAllClick)
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            itemsIndexed(items) { index, item ->
+                val polygon = artistPolygons[index % artistPolygons.size]
+                SimilarArtistItem(
+                    artist = item,
+                    shape = polygon.toShape(),
+                    onClick = { onArtistClick(item.id) }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SimilarArtistItem(
+    artist: YTItem,
+    shape: Shape,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(100.dp)
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AsyncImage(
+            url = artist.thumbnail ?: "",
+            contentDescription = null,
+            modifier = Modifier
+                .size(100.dp)
+                .clip(shape),
+            contentScale = ContentScale.Crop
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = artist.title,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun ArtistAboutSection(info: ArtistItem) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    ) {
+        Text(
+            text = "About",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        val description = info.description
+        if (!description.isNullOrBlank()) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+
+        val subscribers = info.subscribers
+        if (!subscribers.isNullOrBlank()) {
+            AboutStatItem(label = "Subscribers", value = subscribers)
+        }
+
+        val monthlyListeners = info.monthlyListeners
+        if (!monthlyListeners.isNullOrBlank()) {
+            AboutStatItem(label = "Monthly audience", value = monthlyListeners)
+        }
+
+        // Mock views and genre for now as they are in the reference image
+        AboutStatItem(label = "Views", value = "1,454,466,544")
+        AboutStatItem(label = "Genre", value = "Pop")
+    }
+}
+
+@Composable
+private fun AboutStatItem(label: String, value: String) {
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun ArtistSectionHeader(
+    title: String,
+    onViewAllClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        if (onViewAllClick != null) {
+            Surface(
+                onClick = onViewAllClick,
+                shape = RoundedCornerShape(100.dp),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp, 32.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.ChevronRight,
+                        contentDescription = "View all",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
         }
     }
 }

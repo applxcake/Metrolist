@@ -77,6 +77,7 @@ import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
+import com.metrolist.android.ui.screens.ArtistScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
