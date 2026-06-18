@@ -15,13 +15,16 @@ jobs:
         run: |
           AUTH="Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)"
           FILES=$(curl -s -H "$AUTH" "https://pixeldrain.com/api/user/files")
-          FILE_IDS=$(echo "$FILES" | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
           COUNT=0
-          for id in $FILE_IDS; do
-            curl -s -X DELETE -H "$AUTH" "https://pixeldrain.com/api/file/$id" > /dev/null
-            COUNT=$((COUNT + 1))
+          for id in $(echo "$FILES" | grep -o '"id":"[^"]*"' | cut -d'"' -f4); do
+            NAME=$(echo "$FILES" | grep -o "\"id\":\"$id\"[^}]*\"name\":\"[^\"]*\"" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
+            if echo "$NAME" | grep -q "^nightly-"; then
+              curl -s -X DELETE -H "$AUTH" "https://pixeldrain.com/api/file/$id" > /dev/null
+              COUNT=$((COUNT + 1))
+              echo "Deleted: $NAME ($id)"
+            fi
           done
-          echo "Deleted $COUNT files from Pixeldrain"
+          echo "Deleted $COUNT nightly files from Pixeldrain"
 
   build-android:
     needs: [cleanup-pixeldrain]
@@ -66,7 +69,7 @@ jobs:
           echo "Uploading $APK_FILE to Pixeldrain..."
           RESPONSE=$(curl -s -X POST \
             -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
-            -F "file=@$APK_FILE" \
+            -F "file=@$APK_FILE;filename=nightly-Metrolist-Android-debug.apk" \
             "https://pixeldrain.com/api/file")
           FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
           if [ -z "$FILE_ID" ]; then
@@ -129,7 +132,7 @@ jobs:
           echo "Uploading $EXE_FILE to Pixeldrain..."
           RESPONSE=$(curl -s -X POST \
             -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
-            -F "file=@$EXE_FILE" \
+            -F "file=@$EXE_FILE;filename=nightly-Metrolist-Windows.exe" \
             "https://pixeldrain.com/api/file")
           FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
           if [ -z "$FILE_ID" ]; then
@@ -205,7 +208,7 @@ jobs:
           echo "Uploading $ZIP_FILE to Pixeldrain..."
           RESPONSE=$(curl -s -X POST \
             -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)" \
-            -F "file=@$ZIP_FILE" \
+            -F "file=@$ZIP_FILE;filename=nightly-Metrolist-Linux-portable.zip" \
             "https://pixeldrain.com/api/file")
           FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
           if [ -z "$FILE_ID" ]; then
@@ -227,9 +230,9 @@ jobs:
 
       - name: Download files from Pixeldrain
         run: |
-          curl -L -o Metrolist-Android-debug.apk "${{ needs.build-android.outputs.pixeldrain_url }}/download"
-          curl -L -o Metrolist-Windows.exe "${{ needs.build-desktop-windows.outputs.pixeldrain_url }}/download"
-          curl -L -o Metrolist-Linux-portable.zip "${{ needs.build-desktop-linux.outputs.pixeldrain_url }}/download"
+          curl -L -o nightly-Metrolist-Android-debug.apk "${{ needs.build-android.outputs.pixeldrain_url }}/download"
+          curl -L -o nightly-Metrolist-Windows.exe "${{ needs.build-desktop-windows.outputs.pixeldrain_url }}/download"
+          curl -L -o nightly-Metrolist-Linux-portable.zip "${{ needs.build-desktop-linux.outputs.pixeldrain_url }}/download"
 
       - name: Delete existing Nightly release
         uses: dev-drprasad/delete-tag-and-release@v1.1
@@ -246,6 +249,6 @@ jobs:
           body: "Auto-generated nightly build from commit ${{ github.sha }}."
           prerelease: true
           files: |
-            Metrolist-Android-debug.apk
-            Metrolist-Windows.exe
-            Metrolist-Linux-portable.zip
+            nightly-Metrolist-Android-debug.apk
+            nightly-Metrolist-Windows.exe
+            nightly-Metrolist-Linux-portable.zip
