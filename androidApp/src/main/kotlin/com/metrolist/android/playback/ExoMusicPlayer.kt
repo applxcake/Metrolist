@@ -88,7 +88,8 @@ class ExoMusicPlayer {
     fun initialize(context: Context) {
         if (exoPlayer != null) return
 
-        Timber.tag(TAG).d("initialize player")
+        val initStart = android.os.SystemClock.elapsedRealtime()
+        Timber.tag(TAG).d("initialize player start")
 
         val defaultHttpDataSourceFactory =
             DefaultHttpDataSource
@@ -189,6 +190,8 @@ class ExoMusicPlayer {
                 }
             }
 
+        Timber.tag(TAG).d("initialize building ExoPlayer")
+        val exoPlayerBuildStart = android.os.SystemClock.elapsedRealtime()
         exoPlayer =
             ExoPlayer
                 .Builder(context)
@@ -309,6 +312,8 @@ class ExoMusicPlayer {
                     playbackStatsListener?.let { addAnalyticsListener(it) }
                 }
 
+        Timber.tag(TAG).d("initialize ExoPlayer built elapsed=%dms", android.os.SystemClock.elapsedRealtime() - exoPlayerBuildStart)
+
         // Start position polling
         scope.launch {
             while (isActive) {
@@ -321,6 +326,8 @@ class ExoMusicPlayer {
                 delay(100)
             }
         }
+
+        Timber.tag(TAG).d("initialize player complete totalElapsed=%dms", android.os.SystemClock.elapsedRealtime() - initStart)
     }
 
     fun play(

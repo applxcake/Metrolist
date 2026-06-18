@@ -8,6 +8,7 @@ package com.metrolist.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.os.SystemClock
 import com.metrolist.android.di.appModule
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.shared.state.coreModule
@@ -19,12 +20,14 @@ import timber.log.Timber
 
 class App : Application() {
     companion object {
+        private const val TAG = "App"
         lateinit var instance: App
             private set
     }
 
     override fun onCreate() {
         super.onCreate()
+        val appStart = SystemClock.elapsedRealtime()
         instance = this
 
         // Install crash handler and timber first
@@ -33,10 +36,12 @@ class App : Application() {
 
         AndroidContextProvider.applicationContext = applicationContext
 
+        val koinStart = SystemClock.elapsedRealtime()
         startKoin {
             androidContext(this@App)
             modules(coreModule, sharedModule, appModule)
         }
+        Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
 
         val channel =
             NotificationChannel(
@@ -47,5 +52,7 @@ class App : Application() {
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)
+
+        Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }
 }

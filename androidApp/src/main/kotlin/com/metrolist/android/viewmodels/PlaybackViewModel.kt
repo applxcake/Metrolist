@@ -1,6 +1,7 @@
 package com.metrolist.android.viewmodels
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,13 +29,23 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 @UnstableApi
 class PlaybackViewModel(
     context: Context,
     private val imageLoader: ImageLoader,
 ) : ViewModel() {
+    companion object {
+        private const val TAG = "PlaybackViewModel"
+    }
+
+    private val initStartTime: Long = SystemClock.elapsedRealtime()
     val playerConnection = PlayerConnection(context, viewModelScope)
+
+    init {
+        Timber.tag(TAG).d("PlayerConnection created elapsed=%dms", SystemClock.elapsedRealtime() - initStartTime)
+    }
 
     val isPlaying: StateFlow<Boolean> = playerConnection.isPlaying
     val currentSong: StateFlow<SongItem?> = playerConnection.currentSong

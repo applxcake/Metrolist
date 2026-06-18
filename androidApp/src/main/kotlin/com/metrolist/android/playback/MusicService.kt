@@ -167,14 +167,22 @@ class MusicService :
 
     override fun onCreate() {
         super.onCreate()
+        val onCreateStart = SystemClock.elapsedRealtime()
         Timber.tag(TAG).d("onCreate service init start")
+
+        val playerInitStart = SystemClock.elapsedRealtime()
         player = ExoMusicPlayer()
         player.initialize(this)
+        Timber.tag(TAG).d("onCreate player init complete elapsed=%dms", SystemClock.elapsedRealtime() - playerInitStart)
 
+        val lastFmStart = SystemClock.elapsedRealtime()
         LastFM.initialize(BuildConfig.LASTFM_API_KEY, BuildConfig.LASTFM_SECRET)
         LastFM.sessionKey = Settings.shared.lastFmSession.ifBlank { null }
+        Timber.tag(TAG).d("onCreate LastFM init complete elapsed=%dms", SystemClock.elapsedRealtime() - lastFmStart)
 
+        val scrobbleStart = SystemClock.elapsedRealtime()
         scrobbleManager = ScrobbleManager(serviceScope)
+        Timber.tag(TAG).d("onCreate ScrobbleManager init complete elapsed=%dms", SystemClock.elapsedRealtime() - scrobbleStart)
 
         player.onPlaybackStatsReady = { eventTime, playbackStats ->
             handlePlaybackStatsReady(eventTime, playbackStats)
@@ -218,20 +226,31 @@ class MusicService :
                 }
             }
         }
-        attachPlaybackListener()
-        setupMediaSession()
 
+        val listenerStart = SystemClock.elapsedRealtime()
+        attachPlaybackListener()
+        Timber.tag(TAG).d("onCreate playback listener attached elapsed=%dms", SystemClock.elapsedRealtime() - listenerStart)
+
+        val mediaSessionStart = SystemClock.elapsedRealtime()
+        setupMediaSession()
+        Timber.tag(TAG).d("onCreate MediaSession setup complete elapsed=%dms", SystemClock.elapsedRealtime() - mediaSessionStart)
+
+        val controllerStart = SystemClock.elapsedRealtime()
         val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
         val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
         controllerFuture.addListener(
             {
                 mediaController = controllerFuture.get()
+                Timber.tag(TAG).d("onCreate MediaController built elapsed=%dms", SystemClock.elapsedRealtime() - controllerStart)
             },
             MoreExecutors.directExecutor(),
         )
 
+        val discordStart = SystemClock.elapsedRealtime()
         initializeDiscord()
-        Timber.tag(TAG).d("onCreate service init complete")
+        Timber.tag(TAG).d("onCreate Discord init complete elapsed=%dms", SystemClock.elapsedRealtime() - discordStart)
+
+        Timber.tag(TAG).d("onCreate service init complete totalElapsed=%dms", SystemClock.elapsedRealtime() - onCreateStart)
     }
 
     override fun onStartCommand(

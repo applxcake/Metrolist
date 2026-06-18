@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -21,16 +22,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 @UnstableApi
 class PlayerConnection(
     private val context: Context,
     private val scope: CoroutineScope,
 ) : ServiceConnection {
+    companion object {
+        private const val TAG = "PlayerConnection"
+    }
+
     private var service: MusicService? = null
     private var binder: MusicService.MusicBinder? = null
     private var isBound = false
     private var stateCollectionJobs: List<Job> = emptyList()
+    private var bindStartTime: Long = 0L
 
     val isConnected = MutableStateFlow(false)
 
@@ -78,6 +85,8 @@ class PlayerConnection(
     }
 
     private fun bindService() {
+        bindStartTime = SystemClock.elapsedRealtime()
+        Timber.tag(TAG).d("bindService: starting service bind")
         val intent =
             Intent(context, MusicService::class.java).apply {
                 putExtra("internal_bind", true)
@@ -90,6 +99,8 @@ class PlayerConnection(
         name: ComponentName?,
         service: IBinder?,
     ) {
+        val elapsed = SystemClock.elapsedRealtime() - bindStartTime
+        Timber.tag(TAG).d("onServiceConnected: elapsed=%dms", elapsed)
         binder = service as MusicService.MusicBinder
         this.service = binder?.getService()
         isConnected.value = true

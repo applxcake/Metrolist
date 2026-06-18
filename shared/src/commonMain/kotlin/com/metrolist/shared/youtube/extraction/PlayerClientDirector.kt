@@ -129,7 +129,8 @@ class PlayerClientDirector(
             val initialResponse =
                 requestPlayer(client, videoId, playerConfig.signatureTimestamp, poToken = null)
                     ?: return null
-            if (isPlayable(initialResponse)) {
+            val initialPlayable = isPlayable(initialResponse)
+            if (initialPlayable) {
                 if (!client.useWebPoTokens || allowUntokenizedWebPoClient) {
                     if (client.useWebPoTokens) {
                         YtLogger.d(
@@ -146,10 +147,13 @@ class PlayerClientDirector(
             }
 
             if (!client.useWebPoTokens) return null
-            if (initialResponse.playabilityStatus.status == "LOGIN_REQUIRED") {
+            // Only attempt PO token extraction if the response was playable but needed
+            // a PO token for GVS stability. For non-playable responses (UNPLAYABLE,
+            // LOGIN_REQUIRED, etc.), a PO token won't help.
+            if (!initialPlayable) {
                 YtLogger.d(
                     TAG,
-                    "client=${client.clientName} skipping poToken fetch because status=LOGIN_REQUIRED",
+                    "client=${client.clientName} skipping poToken fetch because response not playable status=${initialResponse.playabilityStatus.status}",
                 )
                 return null
             }
