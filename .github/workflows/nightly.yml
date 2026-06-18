@@ -77,7 +77,7 @@ jobs:
             exit 1
           fi
           echo "Upload successful! File ID: $FILE_ID"
-          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+          echo "pixeldrain_url=https://pixeldrain.com/api/file/$FILE_ID" >> $GITHUB_OUTPUT
 
   build-desktop-windows:
     name: Build Desktop (Windows)
@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
           echo "Upload successful! File ID: $FILE_ID"
-          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+          echo "pixeldrain_url=https://pixeldrain.com/api/file/$FILE_ID" >> $GITHUB_OUTPUT
 
   build-desktop-linux:
     name: Build Desktop (Linux)
@@ -216,7 +216,7 @@ jobs:
             exit 1
           fi
           echo "Upload successful! File ID: $FILE_ID"
-          echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> $GITHUB_OUTPUT
+          echo "pixeldrain_url=https://pixeldrain.com/api/file/$FILE_ID" >> $GITHUB_OUTPUT
 
   create-nightly-release:
     name: Create Nightly Release
@@ -230,9 +230,9 @@ jobs:
 
       - name: Download files from Pixeldrain
         run: |
-          curl -L -o nightly-Metrolist-Android-debug.apk "${{ needs.build-android.outputs.pixeldrain_url }}/download"
-          curl -L -o nightly-Metrolist-Windows.exe "${{ needs.build-desktop-windows.outputs.pixeldrain_url }}/download"
-          curl -L -o nightly-Metrolist-Linux-portable.zip "${{ needs.build-desktop-linux.outputs.pixeldrain_url }}/download"
+          curl -L -o nightly-Metrolist-Android-debug.apk "${{ needs.build-android.outputs.pixeldrain_url }}"
+          curl -L -o nightly-Metrolist-Windows.exe "${{ needs.build-desktop-windows.outputs.pixeldrain_url }}"
+          curl -L -o nightly-Metrolist-Linux-portable.zip "${{ needs.build-desktop-linux.outputs.pixeldrain_url }}"
 
       - name: Delete existing Nightly release
         uses: dev-drprasad/delete-tag-and-release@v1.1
