@@ -5,7 +5,26 @@ on:
     branches: [ main, feat/companion-connectivity ]
 
 jobs:
+  cleanup-pixeldrain:
+    name: Cleanup old Pixeldrain files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old files from Pixeldrain
+        env:
+          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
+        run: |
+          AUTH="Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)"
+          FILES=$(curl -s -H "$AUTH" "https://pixeldrain.com/api/user/files")
+          FILE_IDS=$(echo "$FILES" | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
+          COUNT=0
+          for id in $FILE_IDS; do
+            curl -s -X DELETE -H "$AUTH" "https://pixeldrain.com/api/file/$id" > /dev/null
+            COUNT=$((COUNT + 1))
+          done
+          echo "Deleted $COUNT files from Pixeldrain"
+
   build-android:
+    needs: [cleanup-pixeldrain]
     name: Build Android APK
     runs-on: blacksmith-2vcpu-ubuntu-2404
     outputs:
@@ -60,6 +79,7 @@ jobs:
   build-desktop-windows:
     name: Build Desktop (Windows)
     runs-on: blacksmith-2vcpu-windows-2025
+    needs: [cleanup-pixeldrain]
     outputs:
       pixeldrain_url: ${{ steps.upload-windows.outputs.pixeldrain_url }}
     steps:
@@ -122,6 +142,7 @@ jobs:
   build-desktop-linux:
     name: Build Desktop (Linux)
     runs-on: blacksmith-2vcpu-ubuntu-2404
+    needs: [cleanup-pixeldrain]
     outputs:
       pixeldrain_url: ${{ steps.upload-linux.outputs.pixeldrain_url }}
     steps:
