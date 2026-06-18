@@ -62,9 +62,11 @@ import com.metrolist.android.ui.components.SpeedDialGrid
 import com.metrolist.android.ui.components.SquareImageCarousel
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
 import org.koin.androidx.compose.koinViewModel
 
@@ -88,6 +90,7 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val quickPicksGridState = rememberLazyGridState()
     val forgottenFavoritesGridState = rememberLazyGridState()
+    var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
     val authManager = remember { AuthManager() }
     val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
@@ -184,10 +187,42 @@ fun HomeScreen(
                         playerConnection = playerConnection,
                         scope = scope,
                         isLoggedIn = isLoggedIn,
+                        onShowMenu = { selectedMenuSong = it },
                     )
                 }
             }
         }
+    }
+
+    // Song context menu
+    val contextForShare = androidx.compose.ui.platform.LocalContext.current
+    selectedMenuSong?.let { song ->
+        SongMenu(
+            song = song,
+            isLiked = false,
+            onDismiss = { selectedMenuSong = null },
+            onPlayNext = {
+                playQueue(listOf(song), 0, playerConnection, queueTitle = "")
+                selectedMenuSong = null
+            },
+            onAddToQueue = {
+                playerConnection?.let { conn ->
+                    val queueSize = conn.queueSongs.value.size
+                    playQueue(listOf(song), queueSize, conn, queueTitle = "")
+                }
+                selectedMenuSong = null
+            },
+            onShare = {
+                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                    contextForShare.startActivity(android.content.Intent.createChooser(this, "Share Song"))
+                }
+                selectedMenuSong = null
+            },
+            onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
+            onGoToArtist = { song.artists.firstOrNull()?.id?.let { onNavigateToArtist(it) }; selectedMenuSong = null },
+        )
     }
 }
 
@@ -203,6 +238,7 @@ private fun LazyListScope.renderHomeContent(
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
     isLoggedIn: Boolean,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     fun playAll(
         items: List<com.metrolist.shared.model.YTItem>,
@@ -226,6 +262,7 @@ private fun LazyListScope.renderHomeContent(
                 onNavigateToArtist = onNavigateToArtist,
                 onNavigateToPlaylist = onNavigateToPlaylist,
                 onNavigateToPodcast = onNavigateToPodcast,
+                onShowMenu = onShowMenu,
             )
         }
     }
@@ -277,6 +314,7 @@ private fun LazyListScope.renderHomeContent(
                             scope,
                         )
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
@@ -439,6 +477,7 @@ private fun LazyListScope.renderHomeContent(
                         scope,
                     )
                 },
+                onShowMenu = onShowMenu,
             )
         }
     }
@@ -464,18 +503,16 @@ private fun LazyListScope.renderHomeContent(
                             scope,
                         )
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
     }
 
     if (uiState.communityPlaylist.isNotEmpty()) {
-        item(key = "community_playlists") {
+        item(key = "community") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                SectionTitle(
-                    title = "From the community",
-                    onClick = { playAll(uiState.communityPlaylist, "From the community") },
-                )
+                SectionTitle(title = "Community playlists")
 
                 TrackItemCarousel(
                     items = uiState.communityPlaylist,
@@ -490,36 +527,37 @@ private fun LazyListScope.renderHomeContent(
                             scope,
                         )
                     },
+                    onShowMenu = onShowMenu,
                 )
             }
         }
     }
 
     uiState.sections.forEachIndexed { index, section ->
-        item(key = "section_${index}_title") {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        val sectionSongs = section.items.filterIsInstance<SongItem>()
+        if (sectionSongs.isNotEmpty()) {
+            item(key = "section_${index}_title") {
                 SectionTitle(
                     title = section.title,
-                    label = section.subtitle,
-                    onClick = { playAll(section.items, section.title) },
                 )
             }
-        }
-        item(key = "section_${index}_items") {
-            TrackItemCarousel(
-                items = section.items,
-                onItemClick = { item ->
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                    )
-                },
-            )
+            item(key = "section_${index}_items") {
+                TrackItemCarousel(
+                    items = section.items,
+                    onItemClick = { item ->
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                    onShowMenu = onShowMenu,
+                )
+            }
         }
     }
 

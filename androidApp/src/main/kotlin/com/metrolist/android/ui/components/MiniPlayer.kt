@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.HapticType
@@ -315,37 +317,73 @@ fun MiniPlayer(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                IconButton(
-                    onClick = {
+                // Outline style buttons matching legacy app
+                val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+
+                // Subscribe/Unsubscribe (for podcasts/episodes)
+                val btnModifier = Modifier.size(40.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, outlineColor, CircleShape)
+
+                val isEpisode = currentSong?.musicVideoType == "MUSIC_VIDEO_TYPE_EPISODE"
+                val channelIds = currentSong?.artists?.filter { it.id?.startsWith("UC") == true } ?: emptyList()
+                val channelId = channelIds.firstOrNull()?.id
+
+                Box(
+                    modifier = btnModifier.clickable {
                         Timber.tag("Haptics").d("Trigger MiniPlayer subscribe click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        /* TODO: Subscribe functionality */
+                        channelId?.let { cid ->
+                            kotlinx.coroutines.MainScope().launch {
+                                GlobalYouTubeRepository.instance.subscribeChannel(cid, true)
+                            }
+                        }
                     },
-                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Default.Add,
                         contentDescription = "Subscribe",
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = iconTint,
                     )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                IconButton(
-                    onClick = {
+                // Like/Favorite
+                val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }
+                val isLiked = currentSong?.let { it.id in likedIds } == true
+                Box(
+                    modifier = btnModifier.clickable {
                         Timber.tag("Haptics").d("Trigger MiniPlayer favorite click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        /* TODO: Favorite functionality */
+                        currentSong?.let { song ->
+                            val ids = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toMutableSet()
+                            val wasLiked = song.id in ids
+                            if (wasLiked) ids.remove(song.id) else ids.add(song.id)
+                            Settings.shared.likedSongIds = ids.joinToString(",")
+                        }
+                        // Sync with YouTube Music via coroutine scope
+                        coroutineScope.launch {
+                            currentSong?.let { song ->
+                                val isNowLiked = Settings.shared.likedSongIds.split(",").any { it == song.id }
+                                if (isNowLiked) {
+                                    GlobalYouTubeRepository.instance.likeVideo(song.id)
+                                } else {
+                                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
+                                }
+                            }
+                        }
                     },
-                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Default.FavoriteBorder,
-                        contentDescription = "Add to favorites",
+                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                        contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
                         modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
                     )
                 }
             }

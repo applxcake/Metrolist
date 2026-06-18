@@ -275,6 +275,10 @@ class PlayerConnection(
         service?.blockSong(songId)
     }
 
+    fun unblockSong(songId: String) {
+        service?.unblockSong(songId)
+    }
+
     fun release() {
         if (isBound) {
             context.unbindService(this)

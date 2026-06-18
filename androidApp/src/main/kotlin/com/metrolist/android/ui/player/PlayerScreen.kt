@@ -12,12 +12,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -93,8 +98,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.metrolist.shared.ui.components.images.AsyncImage
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.toBitmap
+import androidx.palette.graphics.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.toArgb
+import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.ui.component.BottomSheet
@@ -104,6 +118,7 @@ import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
+import com.metrolist.android.ui.component.SleepTimerDialog
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -154,6 +169,51 @@ fun PlayerScreen(
         if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
+    // Gradient state (matching reference implementation)
+    var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
+    val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
+    val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
+    val contextForGradient = LocalContext.current
+
+    LaunchedEffect(currentSong?.id, playerBackground) {
+        if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+            val song = currentSong
+            if (song != null && song.thumbnail != null) {
+                val cached = gradientColorsCache[song.id]
+                if (cached != null) {
+                    gradientColors = cached
+                    return@LaunchedEffect
+                }
+                withContext(Dispatchers.IO) {
+                    val request = ImageRequest.Builder(contextForGradient)
+                        .data(song.thumbnail)
+                        .size(100, 100)
+                        .memoryCacheKey("gradient_${song.id}")
+                        .build()
+                    val result = runCatching { contextForGradient.imageLoader.execute(request) }.getOrNull()
+                    if (result != null) {
+                        val bitmap = (result as? coil3.request.SuccessResult)?.image?.toBitmap()
+                        if (bitmap != null) {
+                            val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                            if (swBitmap != null) {
+                                val palette = withContext(Dispatchers.Default) {
+                                    Palette.from(swBitmap)
+                                        .maximumColorCount(8)
+                                        .resizeBitmapArea(100 * 100)
+                                        .generate()
+                                }
+                                val extracted = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
+                                gradientColorsCache[song.id] = extracted
+                                withContext(Dispatchers.Main) { gradientColors = extracted }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            gradientColors = emptyList()
+        }
+    }
     val playButtonShape = if (useRoundedRectPlayButton) {
         RoundedCornerShape(4.dp)
     } else {
@@ -221,25 +281,28 @@ fun PlayerScreen(
     val palette = MaterialTheme.colorScheme
 
     val gradientColorStops =
-        remember(gradientUiColors, palette) {
-            if (gradientUiColors.size >= 3) {
+        remember(gradientColors, palette) {
+            val colors = gradientColors
+            if (colors.size >= 3) {
                 arrayOf(
-                    0.0f to gradientUiColors[0],
-                    0.5f to gradientUiColors[1],
-                    1.0f to gradientUiColors[2],
+                    0.0f to colors[0],
+                    0.5f to colors[1],
+                    1.0f to colors[2],
                 )
-            } else if (gradientUiColors.isNotEmpty()) {
+            } else if (colors.isNotEmpty()) {
                 arrayOf(
-                    0.0f to gradientUiColors[0],
-                    0.6f to gradientUiColors[0].copy(alpha = 0.7f),
+                    0.0f to colors[0],
+                    0.6f to colors[0].copy(alpha = 0.7f),
                     1.0f to Color.Black,
                 )
-            } else {
+            } else if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
                 arrayOf(
                     0.0f to palette.primaryContainer,
                     0.5f to palette.tertiaryContainer,
                     1.0f to palette.surfaceContainer,
                 )
+            } else {
+                emptyArray()
             }
         }
 
@@ -413,6 +476,7 @@ fun PlayerScreen(
                                 currentPosition = (progress * duration).toLong(),
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
+                                textColor = textBackgroundColor,
                             )
                         } else {
                             Column(
@@ -541,7 +605,7 @@ fun PlayerScreen(
                                     )
                                 }
                                 Text(
-                                    text = currentSong?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                                    text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = textBackgroundColor.copy(alpha = 0.7f),
                                     maxLines = 1,
@@ -612,7 +676,7 @@ fun PlayerScreen(
                                     )
                                 }
                             } else {
-                                // Original Share/Like buttons
+                                // Fast action buttons: Share, Add to Playlist, Like
                                 FilledIconButton(
                                     onClick = {
                                         Timber.tag("Haptics").d("Trigger PlayerScreen share click")
@@ -888,6 +952,13 @@ fun PlayerScreen(
                     onVolumeChange = { pc?.setVolume(it) },
                     onDismiss = { showPlayerMenu = false },
                     onNavigateToArtist = onNavigateToArtist,
+                )
+            }
+
+            if (showSleepTimerDialog) {
+                SleepTimerDialog(
+                    onDismiss = { showSleepTimerDialog = false },
+                    onPausePlayback = { viewModel.togglePlayPause() },
                 )
             }
 

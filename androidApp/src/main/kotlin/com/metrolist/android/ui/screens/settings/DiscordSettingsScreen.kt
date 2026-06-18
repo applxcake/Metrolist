@@ -42,8 +42,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import com.metrolist.android.ui.component.ExpressiveSwitch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -479,7 +478,7 @@ fun DiscordSettingsScreen(
                     Material3SettingsItem(
                         title = { Text(stringResource(R.string.discord_rpc_enable)) },
                         trailingContent = {
-                            Switch(
+                            ExpressiveSwitch(
                                 checked = discordRPC,
                                 onCheckedChange = {
                                     discordRPC = it
@@ -496,7 +495,7 @@ fun DiscordSettingsScreen(
                         title = { Text(stringResource(R.string.discord_advanced_mode)) },
                         description = { Text(stringResource(R.string.discord_advanced_mode_description)) },
                         trailingContent = {
-                            Switch(
+                            ExpressiveSwitch(
                                 checked = advancedMode,
                                 onCheckedChange = {
                                     advancedMode = it
@@ -553,7 +552,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_1)) },
                                     trailingContent = {
-                                        Switch(
+                                        ExpressiveSwitch(
                                             checked = btn1Enabled,
                                             onCheckedChange = {
                                                 btn1Enabled = it
@@ -585,7 +584,7 @@ fun DiscordSettingsScreen(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_2)) },
                                     trailingContent = {
-                                        Switch(
+                                        ExpressiveSwitch(
                                             checked = btn2Enabled,
                                             onCheckedChange = {
                                                 btn2Enabled = it

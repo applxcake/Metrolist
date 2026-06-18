@@ -107,6 +107,7 @@ fun LibraryScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
@@ -189,6 +190,7 @@ fun LibraryScreen(
                         scope
                     )
                 },
+                onAutoPlaylistClick = onNavigateToAutoPlaylist,
             )
         } else {
             val items = when (filterLabel) {
@@ -375,6 +377,7 @@ private fun LibraryMixView(
     onSortMenuDismiss: () -> Unit,
     onSortTypeChange: (SortType) -> Unit,
     onItemClick: (YTItem) -> Unit,
+    onAutoPlaylistClick: ((String) -> Unit)? = null,
 ) {
     val filtered = libraryItems.filterNot { item ->
         item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals(
@@ -419,7 +422,10 @@ private fun LibraryMixView(
             }
 
             items(autoPlaylists) { playlist ->
-                AutoPlaylistGridCard(playlist = playlist)
+                AutoPlaylistGridCard(
+                    playlist = playlist,
+                    onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
+                )
             }
 
             if (filtered.isEmpty() && !isLoading) {
@@ -465,7 +471,10 @@ private fun LibraryMixView(
             }
 
             items(autoPlaylists) { playlist ->
-                AutoPlaylistListItem(playlist = playlist)
+                AutoPlaylistListItem(
+                    playlist = playlist,
+                    onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
+                )
             }
 
             if (filtered.isEmpty() && !isLoading) {
@@ -611,11 +620,11 @@ private fun LibraryFilteredView(
 }
 
 @Composable
-private fun AutoPlaylistGridCard(playlist: AutoPlaylist) {
+private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { },
+            .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
@@ -655,19 +664,19 @@ private fun AutoPlaylistGridCard(playlist: AutoPlaylist) {
 }
 
 @Composable
-private fun AutoPlaylistListItem(playlist: AutoPlaylist) {
+private fun AutoPlaylistListItem(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+               .clickable(onClick = onClick)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

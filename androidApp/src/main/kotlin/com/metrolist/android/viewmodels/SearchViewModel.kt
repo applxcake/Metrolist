@@ -12,6 +12,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 
@@ -55,6 +56,9 @@ class SearchViewModel : ViewModel() {
     private val _hasSearched = MutableStateFlow(false)
     val hasSearched: StateFlow<Boolean> = _hasSearched
 
+    private val _searchSuggestions = MutableStateFlow<SearchSuggestions?>(null)
+    val searchSuggestions: StateFlow<SearchSuggestions?> = _searchSuggestions
+
     init {
         viewModelScope.launch {
             sharedViewModel.uiState.collectLatest { state ->
@@ -67,6 +71,7 @@ class SearchViewModel : ViewModel() {
                 _selectedFilter.value = state.selectedFilter
                 _searchHistory.value = state.searchHistory
                 _hasSearched.value = state.hasSearched
+                _searchSuggestions.value = state.searchSuggestions
             }
         }
     }
@@ -97,6 +102,10 @@ class SearchViewModel : ViewModel() {
 
     fun searchFromHistory(query: String) {
         sharedViewModel.searchFromHistory(query)
+    }
+
+    fun removeSearchHistoryItem(query: String) {
+        sharedViewModel.removeSearchHistoryItem(query)
     }
 
     fun clearSearchHistory() {

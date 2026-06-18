@@ -22,13 +22,14 @@ import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
-import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.HomeSection
+import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
@@ -1557,6 +1558,48 @@ class YouTubeRepository(
             }
         }
     }
+
+    suspend fun getSearchSuggestions(query: String): SearchSuggestions =
+        try {
+            val response = innerTube.getSearchSuggestions(YouTubeClient.WEB_REMIX, query)
+                .body<JsonObject>()
+            val contents = response["contents"]?.jsonArray
+
+            // Extract query suggestions from first section
+            val queries = contents
+                ?.getOrNull(0)
+                ?.jsonObject
+                ?.get("searchSuggestionsSectionRenderer")
+                ?.jsonObject
+                ?.get("contents")
+                ?.jsonArray
+                ?.mapNotNull { content ->
+                    content.jsonObject
+                        .get("searchSuggestionRenderer")
+                        ?.jsonObject
+                        ?.get("suggestion")
+                        ?.jsonObject
+                        ?.get("runs")
+                        ?.jsonArray
+                        ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
+                }.orEmpty()
+
+            // Extract recommended items from second section
+            val items = contents
+                ?.getOrNull(1)
+                ?.jsonObject
+                ?.get("searchSuggestionsSectionRenderer")
+                ?.jsonObject
+                ?.get("contents")
+                ?.jsonArray
+                ?.mapNotNull { content ->
+                    parseItem(content.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                }.orEmpty()
+
+            SearchSuggestions(queries = queries, recommendedItems = items)
+        } catch (_: Exception) {
+            SearchSuggestions(queries = emptyList(), recommendedItems = emptyList())
+        }
 
     suspend fun searchFiltered(
         query: String,

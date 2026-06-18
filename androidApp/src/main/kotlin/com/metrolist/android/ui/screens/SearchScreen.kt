@@ -79,6 +79,8 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.SearchSummaryPage
@@ -100,6 +102,7 @@ fun SearchScreen(
     val selectedFilterState by searchViewModel.selectedFilter.collectAsState()
     val searchHistory by searchViewModel.searchHistory.collectAsState()
     val hasSearched by searchViewModel.hasSearched.collectAsState()
+    val searchSuggestions by searchViewModel.searchSuggestions.collectAsState()
 
     val playerUiState by playerViewModel.uiState.collectAsState()
     val currentSong = playerUiState.currentSong
@@ -160,12 +163,25 @@ fun SearchScreen(
             }
 
             !isQuerySubmitted -> {
-                SearchEmptyState(
-                    searchHistory = searchHistory,
-                    onHistoryItemClick = searchViewModel::searchFromHistory,
-                    onClearHistory = searchViewModel::clearSearchHistory,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (query.length >= 2 && searchSuggestions != null) {
+                    SearchSuggestionsList(
+                        suggestions = searchSuggestions!!,
+                        query = query,
+                        onSuggestionClick = { searchViewModel.searchQuery(it) },
+                        onHistoryItemClick = searchViewModel::searchFromHistory,
+                        onClearHistory = searchViewModel::clearSearchHistory,
+                        onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    SearchEmptyState(
+                        searchHistory = searchHistory,
+                        onHistoryItemClick = searchViewModel::searchFromHistory,
+                        onClearHistory = searchViewModel::clearSearchHistory,
+                        onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             else -> {
@@ -387,37 +403,38 @@ private fun SearchEmptyState(
     searchHistory: List<String>,
     onHistoryItemClick: (String) -> Unit,
     onClearHistory: () -> Unit,
+    onRemoveHistoryItem: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    if (searchHistory.isEmpty()) {
-        Box(
-            modifier = modifier,
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.MusicNote,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                )
-                Text(
-                    text = "Find songs, albums, artists",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "Start typing to search your music",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
+            if (searchHistory.isEmpty()) {
+                Box(
+                    modifier = modifier,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.Default.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    )
+                    Text(
+                        text = "Find songs, albums, artists",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Start typing to search your music",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
             }
+            return
         }
-        return
-    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -445,11 +462,14 @@ private fun SearchEmptyState(
         items(searchHistory.take(8)) { historyItem ->
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                modifier = Modifier.fillMaxWidth().clickable { onHistoryItemClick(historyItem) },
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onHistoryItemClick(historyItem) }
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -465,15 +485,97 @@ private fun SearchEmptyState(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Icon(
-                        MetrolistIcons.Default.Search,
-                        contentDescription = "Search",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(20.dp),
-                    )
+                    IconButton(
+                        onClick = { onRemoveHistoryItem(historyItem) },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Close,
+                            contentDescription = "Remove",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchSuggestionsList(
+    suggestions: SearchSuggestions,
+    query: String,
+    onSuggestionClick: (String) -> Unit,
+    onHistoryItemClick: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    onRemoveHistoryItem: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        // Query suggestions
+        if (suggestions.queries.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Suggestions",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                )
+            }
+            items(suggestions.queries.take(5)) { suggestion ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSuggestionClick(suggestion) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            MetrolistIcons.Outlined.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = suggestion,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Recommended items
+        if (suggestions.recommendedItems.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Recommended",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                )
+            }
+            items(suggestions.recommendedItems.take(6)) { item ->
+                com.metrolist.android.ui.components.YtGridItem(
+                    item = item,
+                    onClick = { onSuggestionClick(item.title) },
+                    imageSize = 56.dp,
+                )
             }
         }
     }

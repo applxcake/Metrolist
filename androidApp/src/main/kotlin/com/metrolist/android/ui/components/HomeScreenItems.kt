@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.components
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.android.ui.menu.SongMenu
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -14,6 +15,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -313,6 +315,7 @@ fun SpeedDialGrid(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
 
@@ -374,6 +377,7 @@ fun SpeedDialGrid(
                                         onNavigateToArtist = onNavigateToArtist,
                                         onNavigateToPlaylist = onNavigateToPlaylist,
                                         onNavigateToPodcast = onNavigateToPodcast,
+                                        onShowMenu = onShowMenu,
                                     )
                                 }
                             }
@@ -427,6 +431,7 @@ fun SpeedDialGridItem(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val shape =
         when (item) {
@@ -437,17 +442,22 @@ fun SpeedDialGridItem(
         modifier =
             modifier
                 .clip(shape)
-                .clickable {
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                    )
-                },
+                .combinedClickable(
+                    onClick = {
+                        handleItemClick(
+                            item,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
+                    },
+                    onLongClick = {
+                        if (item is SongItem && onShowMenu != null) onShowMenu(item)
+                    },
+                ),
     ) {
         if (item.thumbnail != null) {
             AsyncImage(
@@ -492,7 +502,6 @@ fun SpeedDialGridItem(
                 modifier = Modifier.weight(1f),
             )
         }
-
 
     }
 }
@@ -832,6 +841,7 @@ fun YtGridItem(
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
     useInternalClip: Boolean = true,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val shape =
         when (item) {
@@ -842,16 +852,36 @@ fun YtGridItem(
     Column(
         modifier = modifier.clickable(onClick = onClick),
     ) {
-        if (item.thumbnail != null) {
-            val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
-            val imageModifier = if (useInternalClip) base.clip(shape) else base
+        Box {
+            if (item.thumbnail != null) {
+                val base = if (fillWidth) Modifier.fillMaxWidth().aspectRatio(1f) else Modifier.size(imageSize)
+                val imageModifier = if (useInternalClip) base.clip(shape) else base
 
-            AsyncImage(
-                url = item.thumbnail,
-                contentDescription = null,
-                modifier = imageModifier.shadow(8.dp, shape),
-                contentScale = ContentScale.Crop,
-            )
+                AsyncImage(
+                    url = item.thumbnail,
+                    contentDescription = null,
+                    modifier = imageModifier.shadow(8.dp, shape),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            // Three-dot menu button overlay for SongItems
+            if (item is SongItem && onShowMenu != null) {
+                IconButton(
+                    onClick = { onShowMenu(item) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(28.dp),
+                ) {
+                    Icon(
+                        MetrolistIcons.Default.MoreVert,
+                        contentDescription = "More options",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -902,6 +932,7 @@ fun YtGridItem(
 fun KeepListeningGrid(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val columns = 3
     val rows = (items.size + columns - 1) / columns
@@ -924,6 +955,7 @@ fun KeepListeningGrid(
                             item = item,
                             modifier = Modifier.weight(1f),
                             onClick = { onItemClick(item) },
+                            onShowMenu = onShowMenu,
                         )
                     }
                 }
@@ -937,20 +969,29 @@ private fun KeepListeningGridItem(
     item: YTItem,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = {
+                if (item is SongItem && onShowMenu != null) onShowMenu(item)
+            },
+        ),
     ) {
         val shape = RoundedCornerShape(LargeItemCornerRadius)
-        AsyncImage(
-            url = item.thumbnail,
-            contentDescription = item.title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(shape),
-            contentScale = ContentScale.Crop,
-        )
+        Box {
+            AsyncImage(
+                url = item.thumbnail,
+                contentDescription = item.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(shape),
+                contentScale = ContentScale.Crop,
+            )
+
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -1086,6 +1127,7 @@ fun SquareImageCarousel(
 fun TrackItemCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     M3UncontainedCarousel(
         itemCount = items.size,
@@ -1095,9 +1137,7 @@ fun TrackItemCarousel(
         modifier = Modifier.fillMaxWidth().height(180.dp),
     ) { index ->
         val item = items[index]
-        Column(
-            modifier = Modifier.clickable { onItemClick(item) },
-        ) {
+        Column {
             Box(modifier = Modifier.size(115.dp)) {
                 if (item.thumbnail != null) {
                     AsyncImage(
@@ -1117,10 +1157,20 @@ fun TrackItemCarousel(
                     )
                 }
             }
-        Column(modifier = Modifier.graphicsLayer {
+        Column(
+            modifier = Modifier
+                .combinedClickable(
+                    onClick = { onItemClick(item) },
+                    onLongClick = {
+                        if (item is SongItem && onShowMenu != null) {
+                            onShowMenu(item)
+                        }
+                    },
+                )
+                .graphicsLayer {
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
-            ) {
+        ) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp),

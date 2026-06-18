@@ -712,6 +712,11 @@ class MusicService :
         }
     }
 
+    fun unblockSong(songId: String) {
+        if (songId.isBlank()) return
+        Settings.shared.setSongBlocked(songId, false)
+    }
+
     private suspend fun fetchPlaybackResource(song: SongItem): PlaybackFetchResult = fetchPlaybackResource(song.id, song.toContentHints())
 
     private suspend fun resolveQueueSeed(

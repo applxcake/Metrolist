@@ -2,7 +2,9 @@ package com.metrolist.shared.viewmodels
 
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
+import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,8 +26,34 @@ class SearchViewModel(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
+    private var suggestionsJob: kotlinx.coroutines.Job? = null
+
+    init {
+        // Load persisted search history from Settings
+        val saved = Settings.shared.searchHistory
+        if (saved.isNotBlank()) {
+            val history = saved.split(",").filter { it.isNotBlank() }
+            _uiState.update { it.copy(searchHistory = history) }
+        }
+    }
+
+    private fun persistSearchHistory(history: List<String>) {
+        Settings.shared.searchHistory = history.joinToString(",")
+    }
+
     fun onQueryChange(newQuery: String) {
         _uiState.update { it.copy(query = newQuery) }
+        if (newQuery.length >= 2 && !_uiState.value.isQuerySubmitted) {
+            suggestionsJob?.cancel()
+            suggestionsJob = scope.launch {
+                kotlinx.coroutines.delay(300L)
+                val result = GlobalYouTubeRepository.instance.getSearchSuggestions(newQuery)
+                _uiState.update { it.copy(searchSuggestions = result) }
+            }
+        } else if (newQuery.isEmpty()) {
+            suggestionsJob?.cancel()
+            _uiState.update { it.copy(searchSuggestions = null) }
+        }
     }
 
     fun searchQuery(newQuery: String) {
@@ -114,17 +142,27 @@ class SearchViewModel(
             if (currentHistory.size > 10) {
                 currentHistory.removeAt(currentHistory.size - 1)
             }
+            persistSearchHistory(currentHistory)
             state.copy(searchHistory = currentHistory)
         }
     }
 
     fun searchFromHistory(query: String) {
-        _uiState.update { it.copy(query = query) }
+        _uiState.update { it.copy(query = query, isQuerySubmitted = true) }
         search()
+    }
+
+    fun removeSearchHistoryItem(query: String) {
+        _uiState.update { state ->
+            val updated = state.searchHistory.filter { it != query }
+            persistSearchHistory(updated)
+            state.copy(searchHistory = updated)
+        }
     }
 
     fun clearSearchHistory() {
         _uiState.update { it.copy(searchHistory = emptyList()) }
+        persistSearchHistory(emptyList())
     }
 
     fun resetSearch() {
@@ -135,7 +173,8 @@ class SearchViewModel(
                 hasSearched = false,
                 searchSummary = null,
                 filteredResults = null,
-                selectedFilter = null
+                selectedFilter = null,
+                searchSuggestions = null
             )
         }
     }
@@ -159,6 +198,7 @@ class SearchViewModel(
         val filteredResults: SearchResultPage? = null,
         val selectedFilter: SearchFilter? = null,
         val searchHistory: List<String> = emptyList(),
-        val hasSearched: Boolean = false
+        val hasSearched: Boolean = false,
+        val searchSuggestions: SearchSuggestions? = null
     )
 }

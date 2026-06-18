@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
@@ -720,12 +721,9 @@ private fun ArtistAboutSection(info: ArtistItem) {
 
         val description = info.description
         if (!description.isNullOrBlank()) {
-            Text(
+            ExpandableText(
                 text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
+                collapsedMaxLines = 3,
             )
             Spacer(Modifier.height(16.dp))
         }

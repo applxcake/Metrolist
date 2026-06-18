@@ -629,7 +629,7 @@ fun LyricsView(
                                 // Animated Y offset with stagger delay
                                 val animatedOffset by animateFloatAsState(
                                     targetValue = if (isAutoScrollEnabled) targetOffset else frozenOffset.floatValue,
-                                    animationSpec = if (isInitialLayout || !isAutoScrollEnabled) {
+                                    animationSpec = if (isInitialLayout) {
                                         snap()
                                     } else {
                                         tween(

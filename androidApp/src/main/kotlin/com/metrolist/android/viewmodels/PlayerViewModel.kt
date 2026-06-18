@@ -25,6 +25,7 @@ import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +50,7 @@ class PlayerViewModel(
         // Collect current song
         playerConnection.currentSong
             .onEach { song ->
+                val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
                 _uiState.value =
                     _uiState.value.copy(
                         currentSong =
@@ -61,7 +63,7 @@ class PlayerViewModel(
                                     duration = it.duration.toDurationMillis(),
                                     album = it.album?.name,
                                     isExplicit = it.isExplicit,
-                                    isLiked = it.libraryRemoveToken != null,
+                                    isLiked = it.id in likedIds,
                                 )
                             },
                     )
@@ -157,7 +159,7 @@ class PlayerViewModel(
                     val bitmap = result.image.toBitmap()
                     // Copy to ensure it's not a Hardware bitmap which Palette can't read
                     val swBitmap = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-                    
+
                     if (swBitmap != null) {
                         val palette =
                             withContext(Dispatchers.Default) {
@@ -175,9 +177,9 @@ class PlayerViewModel(
                         val fallbackColor = primaryColor.toArgb()
 
                         val gradientColors = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
-                        
+
                         gradientColorsCache[songId] = gradientColors
-                        
+
                         _uiState.value =
                             _uiState.value.copy(
                                 dominantColor = primaryColor,
@@ -246,9 +248,32 @@ class PlayerViewModel(
     }
 
     fun toggleLike() {
-        // TODO: Implement like/unlike functionality with database
-        val currentIsLiked = _uiState.value.isLiked
-        _uiState.value = _uiState.value.copy(isLiked = !currentIsLiked)
+        val currentSong = _uiState.value.currentSong ?: return
+        val currentIsLiked = currentSong.isLiked
+        val newIsLiked = !currentIsLiked
+
+        // Update local likedSongIds
+        val ids = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toMutableSet()
+        if (newIsLiked) ids.add(currentSong.id) else ids.remove(currentSong.id)
+        Settings.shared.likedSongIds = ids.joinToString(",")
+
+        // Update UI immediately
+        _uiState.value = _uiState.value.copy(
+            isLiked = newIsLiked,
+            currentSong = currentSong.copy(isLiked = newIsLiked),
+            queueItems = _uiState.value.queueItems.map { item ->
+                if (item.id == currentSong.id) item.copy(isLiked = newIsLiked) else item
+            }
+        )
+
+        // Sync with YouTube Music
+        viewModelScope.launch {
+            if (newIsLiked) {
+                GlobalYouTubeRepository.instance.likeVideo(currentSong.id)
+            } else {
+                GlobalYouTubeRepository.instance.unlikeVideo(currentSong.id)
+            }
+        }
     }
 
     fun setLyricsExpanded(expanded: Boolean) {
@@ -424,16 +449,18 @@ class PlayerViewModel(
         val isLiked: Boolean = false,
     )
 
-    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel =
-        QueueItemUiModel(
+    private fun SongItem.toQueueItemUiModel(): QueueItemUiModel {
+        val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
+        return QueueItemUiModel(
             id = id,
             title = title,
             artists = artists.joinToString(", ") { it.name }.ifBlank { context.getString(R.string.unknown) },
             thumbnail = thumbnail,
             duration = duration.toDurationMillis(),
             isExplicit = isExplicit,
-            isLiked = libraryRemoveToken != null,
+            isLiked = id in likedIds,
         )
+    }
 
     private fun Long?.toDurationMillis(): Long = (this ?: 0L).coerceAtLeast(0L) * 1000L
 
