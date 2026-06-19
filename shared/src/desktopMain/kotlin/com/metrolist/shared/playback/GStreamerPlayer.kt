@@ -17,6 +17,7 @@ import org.freedesktop.gstreamer.StateChangeReturn
 import org.freedesktop.gstreamer.Structure
 import org.freedesktop.gstreamer.elements.PlayBin
 import org.freedesktop.gstreamer.event.SeekFlags
+import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -50,6 +51,22 @@ class GStreamerPlayer {
     init {
         try {
             YtLogger.d(TAG, "Initializing GStreamer...")
+            
+            if (System.getProperty("os.name").lowercase().contains("mac")) {
+                val jnaPath = System.getProperty("jna.library.path") ?: ""
+                val macPaths = listOf("/opt/homebrew/lib", "/usr/local/lib")
+                val existingMacPaths = macPaths.filter { File(it).exists() }
+                if (existingMacPaths.isNotEmpty()) {
+                    val newPath = if (jnaPath.isEmpty()) {
+                        existingMacPaths.joinToString(":")
+                    } else {
+                        jnaPath + ":" + existingMacPaths.joinToString(":")
+                    }
+                    System.setProperty("jna.library.path", newPath)
+                    YtLogger.d(TAG, "Set jna.library.path to $newPath for macOS")
+                }
+            }
+            
             Gst.init("Metrolist")
             // Start a background thread for GStreamer's main loop to ensure signals/bus work
             val loopThread = Thread({
@@ -57,6 +74,7 @@ class GStreamerPlayer {
                     Gst.main()
                 } catch (e: Exception) {
                     YtLogger.e(TAG, "GStreamer main loop error: ${e.message}")
+                    if (System.getProperty("os.name").lowercase().contains("mac")) YtLogger.e(TAG, "Mac detected, have you run brew install gstreamer?")
                 }
             }, "GStreamer-MainLoop")
             loopThread.isDaemon = true

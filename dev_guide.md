@@ -63,6 +63,7 @@ Metrolist-KMP/
 - **JDK**: Version 21
 - **Android SDK**: For Android development (if building Android)
 - **protoc**: For protobuf compilation (used by ListenTogether feature)
+- **GStreamer**: For desktop audio playback (on macOS, install via `brew install gstreamer`)
 
 ### IDE Configuration
 

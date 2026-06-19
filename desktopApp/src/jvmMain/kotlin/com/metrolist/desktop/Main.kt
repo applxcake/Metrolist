@@ -354,7 +354,7 @@ fun main() {
     ThemeUtils
 
     // Ensure a display is available before starting Compose (which requires AWT/X11)
-    if (!WaylandScale.ensureDisplay()) {
+    if (isLinux && !WaylandScale.ensureDisplay()) {
         System.err.println(
             """
             |Error: No display server available.
@@ -362,18 +362,16 @@ fun main() {
             |
             |""".trimMargin()
         )
-        if (isLinux) {
-            System.err.println(
-                """
-                |If you are on Wayland:
-                |  - Install XWayland (included by default on GNOME/KDE)
-                |  - On Sway: add 'xwayland' to your config and install xorg-xwayland
-                |  - On Hyprland: ensure XWayland is enabled
-                |Then set: export DISPLAY=:0
-                |
-                |""".trimMargin()
-            )
-        }
+        System.err.println(
+            """
+            |If you are on Wayland:
+            |  - Install XWayland (included by default on GNOME/KDE)
+            |  - On Sway: add 'xwayland' to your config and install xorg-xwayland
+            |  - On Hyprland: ensure XWayland is enabled
+            |Then set: export DISPLAY=:0
+            |
+            |""".trimMargin()
+        )
         System.err.println("Exiting.")
         return
     }
