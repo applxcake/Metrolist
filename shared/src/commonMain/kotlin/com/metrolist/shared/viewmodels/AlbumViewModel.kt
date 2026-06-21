@@ -3,6 +3,7 @@ package com.metrolist.shared.viewmodels
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +15,9 @@ class AlbumViewModel(
     val albumId: String? = null,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
+    private val _albumPage = mutableStateOf<AlbumPage?>(null)
+    val albumPage: State<AlbumPage?> = _albumPage
+
     private val _albumInfo = mutableStateOf<AlbumItem?>(null)
     val albumInfo: State<AlbumItem?> = _albumInfo
 
@@ -37,6 +41,7 @@ class AlbumViewModel(
             _errorMessage.value = null
             try {
                 val albumPage = GlobalYouTubeRepository.instance.getAlbum(albumId)
+                _albumPage.value = albumPage
                 _albumInfo.value = albumPage?.album
                 _songs.value = albumPage?.songs ?: emptyList()
             } catch (t: Throwable) {

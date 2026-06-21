@@ -72,6 +72,7 @@ import androidx.media3.common.util.UnstableApi
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.HapticType
@@ -353,23 +354,17 @@ fun MiniPlayer(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 // Like/Favorite
-                val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }
-                val isLiked = currentSong?.let { it.id in likedIds } == true
+                val isLiked = currentSong?.let { SongLikeState.isLiked(it.id) } == true
                 Box(
                     modifier = btnModifier.clickable {
                         Timber.tag("Haptics").d("Trigger MiniPlayer favorite click")
                         hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                         currentSong?.let { song ->
-                            val ids = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toMutableSet()
-                            val wasLiked = song.id in ids
-                            if (wasLiked) ids.remove(song.id) else ids.add(song.id)
-                            Settings.shared.likedSongIds = ids.joinToString(",")
-                        }
-                        // Sync with YouTube Music via coroutine scope
-                        coroutineScope.launch {
-                            currentSong?.let { song ->
-                                val isNowLiked = Settings.shared.likedSongIds.split(",").any { it == song.id }
-                                if (isNowLiked) {
+                            SongLikeState.toggleLike(song)
+                            
+                            // Sync with YouTube Music via coroutine scope
+                            coroutineScope.launch {
+                                if (SongLikeState.isLiked(song.id)) {
                                     GlobalYouTubeRepository.instance.likeVideo(song.id)
                                 } else {
                                     GlobalYouTubeRepository.instance.unlikeVideo(song.id)

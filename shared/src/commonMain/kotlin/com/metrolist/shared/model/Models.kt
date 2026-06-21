@@ -106,6 +106,8 @@ data class AlbumPage(
     val album: AlbumItem,
     val songs: List<SongItem>,
     val otherVersions: List<AlbumItem> = emptyList(),
+    val artistAlbums: List<AlbumItem> = emptyList(),
+    val description: String? = null,
 )
 
 /** Result of loading an artist page, including per-section "view all" browse IDs. */

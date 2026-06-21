@@ -6,6 +6,7 @@
 package com.metrolist.android.viewmodels
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
@@ -26,6 +27,7 @@ import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -248,19 +250,16 @@ class PlayerViewModel(
     }
 
     fun toggleLike() {
-        val currentSong = _uiState.value.currentSong ?: return
-        val currentIsLiked = currentSong.isLiked
+        val currentSong = playerConnection.currentSong.value ?: return
+        val currentIsLiked = SongLikeState.isLiked(currentSong.id)
         val newIsLiked = !currentIsLiked
 
-        // Update local likedSongIds
-        val ids = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toMutableSet()
-        if (newIsLiked) ids.add(currentSong.id) else ids.remove(currentSong.id)
-        Settings.shared.likedSongIds = ids.joinToString(",")
+        SongLikeState.toggleLike(currentSong)
 
         // Update UI immediately
         _uiState.value = _uiState.value.copy(
             isLiked = newIsLiked,
-            currentSong = currentSong.copy(isLiked = newIsLiked),
+            currentSong = _uiState.value.currentSong?.copy(isLiked = newIsLiked),
             queueItems = _uiState.value.queueItems.map { item ->
                 if (item.id == currentSong.id) item.copy(isLiked = newIsLiked) else item
             }
@@ -285,9 +284,15 @@ class PlayerViewModel(
     }
 
     fun shareSong() {
-        // TODO: Implement share functionality
-        _uiState.value.currentSong ?: return
-        // Create share intent with song URL
+        val song = _uiState.value.currentSong ?: return
+        val intent = Intent().apply {
+            action = Intent.ACTION_SEND
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+        }
+        val chooser = Intent.createChooser(intent, null)
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
     }
 
     fun toggleShuffle() {

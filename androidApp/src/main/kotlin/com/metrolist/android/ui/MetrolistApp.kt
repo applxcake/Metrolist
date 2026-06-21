@@ -48,6 +48,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.screens.AlbumScreen
+import com.metrolist.android.ui.screens.PlaylistScreen
 import androidx.compose.ui.window.DialogProperties
 import java.util.Calendar
 import androidx.navigation3.runtime.NavEntry
@@ -81,6 +83,7 @@ import com.metrolist.android.ui.screens.ArtistScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
+import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.SearchScreen
 import com.metrolist.android.ui.screens.SettingsScreen
 import com.metrolist.android.ui.screens.settings.AboutScreen
@@ -582,7 +585,10 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
-                }
+                },
+                onNavigateToAutoPlaylist = { type ->
+                    navigator.navigate(Screen.AutoPlaylist(type))
+                },
             )
         }
 
@@ -606,6 +612,12 @@ fun getEntryProvider(
             AlbumScreen(
                 albumId = album.id,
                 onBackClick = { navigator.goBack() },
+                onArtistClick = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
+                onAlbumClick = { newAlbumId ->
+                    navigator.navigate(Screen.Album(newAlbumId))
+                }
             )
         }
 
@@ -639,7 +651,17 @@ fun getEntryProvider(
         }
 
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
-            PlaylistScreen(playlist.id)
+            PlaylistScreen(
+                playlistId = playlist.id,
+                onBackClick = { navigator.goBack() }
+            )
+        }
+
+        entry<Screen.AutoPlaylist>(metadata = navTabMetadata) { autoPlaylist ->
+            AutoPlaylistScreen(
+                type = autoPlaylist.type,
+                onBackClick = { navigator.goBack() },
+            )
         }
 
         entry<Screen.About>(metadata = navTabMetadata) {

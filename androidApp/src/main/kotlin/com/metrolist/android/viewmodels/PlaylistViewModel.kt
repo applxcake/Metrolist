@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(
@@ -33,8 +34,21 @@ class PlaylistViewModel(
             _isLoading.value = true
             _errorMessage.value = null
             try {
-                println("PlaylistViewModel: Loading playlist $playlistId")
                 val id = playlistId ?: return@launch
+                
+                if (id == "liked") {
+                    _playlistInfo.value = PlaylistItem(
+                        id = "liked",
+                        title = "Liked Songs",
+                        author = "You",
+                        thumbnail = SongLikeState.likedSongs.firstOrNull()?.thumbnail
+                    )
+                    _songs.value = SongLikeState.likedSongs
+                    _isLoading.value = false
+                    return@launch
+                }
+
+                println("PlaylistViewModel: Loading playlist $id")
                 val data = GlobalYouTubeRepository.instance.getPlaylist(id)
                 println("PlaylistViewModel: Data received, keys: ${data.keys}")
 

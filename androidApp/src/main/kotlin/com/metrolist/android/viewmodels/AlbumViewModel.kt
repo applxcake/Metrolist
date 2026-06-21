@@ -8,6 +8,7 @@ class AlbumViewModel(
 ) : ViewModel() {
     private val sharedViewModel = com.metrolist.shared.viewmodels.AlbumViewModel(albumId, viewModelScope)
     
+    val albumPage = sharedViewModel.albumPage
     val albumInfo = sharedViewModel.albumInfo
     val songs = sharedViewModel.songs
     val isLoading = sharedViewModel.isLoading

@@ -1224,6 +1224,13 @@ class YouTubeRepository(
                     ?.contentOrNull
                     ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
 
+            val description =
+                header?.get("description")?.jsonObject
+                    ?.get("musicDescriptionShelfRenderer")?.jsonObject
+                    ?.get("description")?.jsonObject
+                    ?.get("runs")?.jsonArray
+                    ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: "" }
+
             val albumItem =
                 AlbumItem(
                     id = albumId,
@@ -1236,7 +1243,7 @@ class YouTubeRepository(
 
             val songs = getAlbumSongs(playlistId, albumItem)
 
-            val otherVersions =
+            val secondaryContents =
                 response.contents
                     ?.twoColumnBrowseResultsRenderer
                     ?.get("secondaryContents")
@@ -1244,18 +1251,40 @@ class YouTubeRepository(
                     ?.get("sectionListRenderer")
                     ?.jsonObject
                     ?.get("contents")
-                    ?.jsonArray
-                    ?.getOrNull(1)
-                    ?.jsonObject
-                    ?.get("musicCarouselShelfRenderer")
-                    ?.jsonObject
-                    ?.get("contents")
-                    ?.jsonArray
-                    ?.mapNotNull {
+                    ?.jsonArray ?: kotlinx.serialization.json.JsonArray(emptyList())
+
+            var otherVersions = emptyList<AlbumItem>()
+            var artistAlbums = emptyList<AlbumItem>()
+
+            secondaryContents.forEach { section ->
+                val shelf = section.jsonObject["musicCarouselShelfRenderer"]?.jsonObject
+                val shelfTitle =
+                    shelf?.get("header")?.jsonObject
+                        ?.get("musicCarouselShelfBasicHeaderRenderer")?.jsonObject
+                        ?.get("title")?.jsonObject
+                        ?.get("runs")?.jsonArray
+                        ?.getOrNull(0)?.jsonObject
+                        ?.get("text")?.jsonPrimitive?.contentOrNull
+
+                val items =
+                    shelf?.get("contents")?.jsonArray?.mapNotNull {
                         parseItem(it.jsonObject["musicTwoRowItemRenderer"]?.jsonObject) as? AlbumItem
                     } ?: emptyList()
 
-            AlbumPage(albumItem, songs, otherVersions)
+                if (shelfTitle?.contains("Other versions", ignoreCase = true) == true) {
+                    otherVersions = items
+                } else if (shelfTitle?.contains("More from", ignoreCase = true) == true) {
+                    artistAlbums = items
+                }
+            }
+
+            AlbumPage(
+                album = albumItem,
+                songs = songs,
+                otherVersions = otherVersions,
+                artistAlbums = artistAlbums,
+                description = description,
+            )
         } catch (_: Exception) {
             null
         }

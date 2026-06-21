@@ -135,6 +135,11 @@ sealed class Screen(
 
     @Serializable
     data object PlayerStyle : Screen()
+
+    @Serializable
+    data class AutoPlaylist(
+        val type: String,
+    ) : Screen()
 }
 
 /** True when the bottom mini player strip should be hidden so it does not cover the screen. */

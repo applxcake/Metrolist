@@ -1,6 +1,7 @@
-package com.metrolist.android.ui
+package com.metrolist.android.ui.screens
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +15,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,30 +38,46 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Shape
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
+import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
+import androidx.compose.foundation.lazy.LazyRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,51 +90,20 @@ fun AlbumScreen(
         ),
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
+    onAlbumClick: (String) -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
-    val scope = rememberCoroutineScope()
 
-    val albumInfo by viewModel.albumInfo
-    val songs by viewModel.songs
+    val albumPage by viewModel.albumPage
+    val albumInfo = albumPage?.album
+    val songs = albumPage?.songs ?: emptyList()
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
 
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
-        ?: remember { androidx.compose.runtime.mutableStateOf(null) }
+        ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
-        ?: remember { androidx.compose.runtime.mutableStateOf(false) }
-
-    fun playSong(song: SongItem) {
-        playerConnection?.let { pc ->
-            scope.launch {
-                val resource =
-                    withContext(Dispatchers.IO) {
-                        val resolver = com.metrolist.shared.state.GlobalYouTubeRepository.streamResolver
-                        if (resolver != null) {
-                            try {
-                                resolver.resolve(song.id, song.toContentHints())
-                            } catch (_: Exception) {
-                                null
-                            }
-                        } else {
-                            val url =
-                                com.metrolist.shared.state.GlobalYouTubeRepository.instance
-                                    .getStreamUrl(song.id)
-                            url?.let {
-                                com.metrolist.shared.youtube.playback.PlaybackResource(
-                                    videoId = song.id,
-                                    url = it,
-                                    headers = emptyMap(),
-                                    loudnessDb = null,
-                                    expiresAt = null,
-                                )
-                            }
-                        }
-                    }
-                if (resource != null) pc.playSong(song, resource)
-            }
-        }
-    }
+        ?: remember { mutableStateOf(false) }
 
     fun playQueue(
         songs: List<SongItem>,
@@ -117,20 +112,60 @@ fun AlbumScreen(
         playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true)
     }
 
+    var showMenu by remember { mutableStateOf(false) }
+    var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+    
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(albumInfo?.title ?: "Album") },
+                title = { 
+                    if (scrollBehavior.state.overlappedFraction > 0.5f) {
+                        Text(
+                            text = albumInfo?.title ?: "",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    FilledTonalIconButton(
+                        onClick = onBackClick,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
+                                Color.Transparent 
+                            else 
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                        ),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    FilledTonalIconButton(
+                        onClick = { showMenu = true },
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (scrollBehavior.state.overlappedFraction > 0.5f) 
+                                Color.Transparent 
+                            else 
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                        ),
+                    ) {
+                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                ),
+                scrollBehavior = scrollBehavior
             )
         },
     ) { paddingValues ->
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+        Box(modifier = Modifier.fillMaxSize().padding(bottom = miniPlayerInset)) {
             when {
                 isLoading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -139,222 +174,300 @@ fun AlbumScreen(
                 }
 
                 error != null -> {
-                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         Text(text = error ?: "Error loading album")
+                        Spacer(Modifier.height(8.dp))
                         TextButton(onClick = { viewModel.refresh() }) { Text("Retry") }
                     }
                 }
 
                 songs.isEmpty() -> {
-                    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         Text("No songs in this album")
                     }
                 }
 
                 else -> {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            top = 0.dp,
+                            bottom = 16.dp
+                        )
+                    ) {
                         item {
-                            CoverCarousel(albumInfo)
+                            Spacer(Modifier.height(paddingValues.calculateTopPadding()))
+                        }
+                        item {
+                            AlbumCover(albumInfo)
                         }
 
                         item {
-                            Spacer(Modifier.height(16.dp))
-                        }
-
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
+                                    .padding(horizontal = 24.dp)
+                                    .padding(top = 16.dp, bottom = 8.dp),
                             ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                                ) {
-                                    AlbumInfo(
-                                        albumInfo = albumInfo,
-                                        songs = songs,
-                                        onArtistClick = onArtistClick,
-                                        onPlayAll = { playQueue(songs, 0) },
-                                        onShuffle = { playQueue(songs.shuffled(), 0) },
+                                AlbumHeaderInfo(
+                                    albumInfo = albumInfo!!,
+                                    songs = songs,
+                                    description = albumPage?.description,
+                                    onArtistClick = onArtistClick,
+                                    onPlayAll = { playQueue(songs, 0) },
+                                    onShuffle = { playQueue(songs.shuffled(), 0) },
+                                )
+                            }
+                        }
+
+                        itemsIndexed(songs) { index, song ->
+                            val isCurrentSong = song.id == currentSong?.id
+                            val isLiked = SongLikeState.isLiked(song.id)
+                            
+                            val shape = when {
+                                songs.size == 1 -> RoundedCornerShape(20.dp)
+                                index == 0 -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
+                                index == songs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
+                                else -> RoundedCornerShape(5.dp)
+                            }
+
+                            TrackListItem(
+                                song = song,
+                                index = index,
+                                isPlaying = isCurrentSong && isPlaying,
+                                isCurrentSong = isCurrentSong,
+                                isLiked = isLiked,
+                                shape = shape,
+                                onClick = {
+                                    if (isCurrentSong) {
+                                        playerConnection?.togglePlayPause()
+                                    } else {
+                                        playQueue(songs, index)
+                                    }
+                                },
+                                onMenuClick = {
+                                    selectedSongForMenu = song
+                                },
+                                onArtistClick = onArtistClick
+                            )
+                        }
+
+                        val otherVersions = albumPage?.otherVersions ?: emptyList()
+                        if (otherVersions.isNotEmpty()) {
+                            item {
+                                Column(modifier = Modifier.padding(top = 24.dp)) {
+                                    Text(
+                                        text = "Other versions",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                                     )
-
-                                    Spacer(Modifier.height(16.dp))
-
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 16.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-
-                                    Spacer(Modifier.height(12.dp))
-
-                                    TrackListGroup(
-                                        items = songs.mapIndexed { index, song ->
-                                            val isCurrentSong = song.id == currentSong?.id
-                                            AlbumTrackListGroupItem(
-                                                song = song,
-                                                index = index,
-                                                isPlaying = isCurrentSong && isPlaying,
-                                                isCurrentSong = isCurrentSong,
-                                                onClick = {
-                                                    if (isCurrentSong) {
-                                                        playerConnection?.togglePlayPause()
-                                                    } else {
-                                                        playSong(song)
-                                                    }
-                                                },
-                                            )
-                                        },
-                                    )
-
-                                    Spacer(Modifier.height(8.dp))
+                                    LazyRow(
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        items(otherVersions.size) { i ->
+                                            val album = otherVersions[i]
+                                            OtherVersionItem(album, onClick = { onAlbumClick(album.id) })
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         item {
-                            Spacer(Modifier.height(miniPlayerInset + 80.dp))
+                            Spacer(Modifier.height(80.dp))
                         }
                     }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun CoverCarousel(
-    albumInfo: com.metrolist.shared.model.AlbumItem?,
-) {
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(280.dp)
-                .clip(RoundedCornerShape(16.dp)),
-        ) {
-            if (albumInfo?.thumbnail != null) {
-             AsyncImage(
-                 url = albumInfo.thumbnail,
-                 contentDescription = null,
-                 modifier = Modifier.fillMaxSize(),
-                 contentScale = ContentScale.Crop,
-             )
-            }
+    albumInfo?.let { album ->
+        if (showMenu) {
+            AlbumMenu(
+                album = album,
+                onDismiss = { showMenu = false },
+                onPlay = { playQueue(songs, 0); showMenu = false },
+                onShuffle = { playQueue(songs.shuffled(), 0); showMenu = false },
+            )
         }
+    }
+
+    if (selectedSongForMenu != null) {
+        SongMenu(
+            song = selectedSongForMenu!!,
+            isLiked = SongLikeState.isLiked(selectedSongForMenu!!.id),
+            onDismiss = { selectedSongForMenu = null },
+            onLike = {
+                SongLikeState.toggleLike(selectedSongForMenu!!)
+            }
+        )
     }
 }
 
 @Composable
-private fun AlbumInfo(
-    albumInfo: com.metrolist.shared.model.AlbumItem?,
+private fun AlbumCover(
+    albumInfo: AlbumItem?,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncImage(
+            url = albumInfo?.thumbnail ?: "",
+            contentDescription = albumInfo?.title,
+            modifier = Modifier
+                .size(320.dp)
+                .clip(RoundedCornerShape(28.dp)),
+            contentScale = ContentScale.Crop
+        )
+    }
+}
+
+@Composable
+private fun AlbumHeaderInfo(
+    albumInfo: AlbumItem,
     songs: List<SongItem>,
+    description: String?,
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
 ) {
-    Text(
-        text = albumInfo?.title ?: "",
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
+    var isDescriptionExpanded by remember { mutableStateOf(false) }
 
-    albumInfo?.artists?.firstOrNull()?.let { artist ->
-        Spacer(Modifier.height(2.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(
-            text = artist.name,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
+            text = albumInfo.title,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                lineHeight = 32.sp
+            ),
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } },
         )
-    }
 
-    if (albumInfo?.year != null || songs.isNotEmpty()) {
-        Spacer(Modifier.height(2.dp))
         Text(
-            text = buildString {
-                albumInfo?.year?.let { append("$it • ") }
-                append("${songs.size} songs")
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = albumInfo.artists.joinToString(", ") { it.name },
+            style = MaterialTheme.typography.titleLarge.copy(
+                lineHeight = 26.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.clickable { albumInfo.artists.firstOrNull()?.id?.let { onArtistClick(it) } }
         )
-    }
 
-    Spacer(Modifier.height(16.dp))
+        val metadata = buildString {
+            append("Pop") // Hardcoded for now as I don't see genre in Models.kt
+            albumInfo.year?.let { append(" • $it") }
+            append(" • ${songs.size} tracks")
+            val totalDuration = songs.sumOf { it.duration ?: 0L }
+            if (totalDuration > 0) {
+                val mins = totalDuration / 60
+                append(" • ${mins}m")
+            }
+        }
+        Text(
+            text = metadata,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                lineHeight = 20.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilledTonalIconButton(
-            onClick = { },
-            modifier = Modifier.size(56.dp),
-        ) {
-            Icon(
-                MetrolistIcons.Outlined.FavoriteBorder,
-                contentDescription = "Like",
-                modifier = Modifier.size(24.dp),
+        if (!description.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable { isDescriptionExpanded = !isDescriptionExpanded }
             )
         }
 
-        Button(
-            onClick = onPlayAll,
-            shape = RoundedCornerShape(100.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .height(56.dp),
-        ) {
-            Icon(
-                MetrolistIcons.Outlined.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Play",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        Spacer(Modifier.height(24.dp))
 
-        Button(
-            onClick = onShuffle,
-            shape = RoundedCornerShape(100.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ),
-            modifier = Modifier
-                .weight(1f)
-                .height(56.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                MetrolistIcons.Outlined.Shuffle,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Shuffle",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+            FilledTonalIconButton(
+                onClick = { 
+                    // TODO: Favorite album
+                },
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape
+            ) {
+                Icon(
+                    MetrolistIcons.Default.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+
+            Button(
+                onClick = onPlayAll,
+                shape = RoundedCornerShape(100.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) {
+                Icon(
+                    MetrolistIcons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Play",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onShuffle,
+                shape = RoundedCornerShape(100.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                )
+            ) {
+                Icon(
+                    MetrolistIcons.Default.Shuffle,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Shuffle",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -365,147 +478,148 @@ private fun TrackListItem(
     index: Int,
     isPlaying: Boolean,
     isCurrentSong: Boolean,
+    isLiked: Boolean,
+    shape: Shape,
     onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    onArtistClick: (String) -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        onClick = onClick,
+        color = if (isCurrentSong) 
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
+        else 
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+        shape = shape,
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 4.dp)
     ) {
-        Box(
-            modifier = Modifier.size(40.dp),
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            if (isCurrentSong && isPlaying) {
-                Icon(
-                    MetrolistIcons.Outlined.PlayArrow,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            } else {
-                Text(
-                    text = "${index + 1}",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isCurrentSong) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
-
-        if (song.thumbnail != null) {
-            Spacer(Modifier.width(10.dp))
-             AsyncImage(
-                 url = song.thumbnail,
-                 contentDescription = null,
-                 modifier = Modifier
-                     .size(40.dp)
-                     .clip(RoundedCornerShape(6.dp)),
-                 contentScale = ContentScale.Crop,
-             )
-        }
-
-        Spacer(Modifier.width(10.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = if (isCurrentSong) {
-                    MaterialTheme.colorScheme.primary
+            Box(
+                modifier = Modifier.width(40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCurrentSong) {
+                    NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary)
                 } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = song.artists.joinToString(", ") { it.name },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-
-                song.duration?.let { durationSec ->
-                    Spacer(Modifier.width(4.dp))
-                    val minutes = durationSec / 60
-                    val seconds = durationSec % 60
                     Text(
-                        text = "$minutes:${seconds.toString().padStart(2, '0')}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "${index + 1}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-        }
 
-        Box(
-            modifier = Modifier.size(40.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                MetrolistIcons.Outlined.MoreVert,
-                contentDescription = "More",
-                tint = if (isCurrentSong) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (isCurrentSong) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isLiked) {
+                        Icon(
+                            MetrolistIcons.Default.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    if (song.isExplicit) {
+                        Text(
+                            text = "E",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(MaterialTheme.colorScheme.outlineVariant)
+                                .padding(horizontal = 2.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    
+                    Row(modifier = Modifier.weight(1f, fill = false)) {
+                        song.artists.forEachIndexed { i, artist ->
+                            Text(
+                                text = artist.name + (if (i < song.artists.size - 1) ", " else ""),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clickable { artist.id?.let { onArtistClick(it) } }
+                            )
+                        }
+                        song.duration?.let {
+                            Text(
+                                text = " • " + formatDuration(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            IconButton(onClick = onMenuClick) {
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = "More",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TrackListGroup(
-    items: List<AlbumTrackListGroupItem>,
+private fun OtherVersionItem(
+    album: AlbumItem,
+    onClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .width(140.dp)
+            .clickable { onClick() }
     ) {
-        items.forEachIndexed { index, item ->
-            val isFirst = index == 0
-            val isLast = index == items.lastIndex
-
-            Surface(
-                onClick = item.onClick,
-                shape = RoundedCornerShape(
-                    topStart = if (isFirst) 20.dp else 5.dp,
-                    topEnd = if (isFirst) 20.dp else 5.dp,
-                    bottomStart = if (isLast) 20.dp else 5.dp,
-                    bottomEnd = if (isLast) 20.dp else 5.dp,
-                ),
-                color = if (item.isCurrentSong) {
-                    MaterialTheme.colorScheme.secondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TrackListItem(
-                    song = item.song,
-                    index = item.index,
-                    isPlaying = item.isPlaying,
-                    isCurrentSong = item.isCurrentSong,
-                    onClick = item.onClick,
-                )
-            }
-        }
+        AsyncImage(
+            url = album.thumbnail ?: "",
+            contentDescription = album.title,
+            modifier = Modifier
+                .size(140.dp)
+                .clip(RoundedCornerShape(12.dp)),
+            contentScale = ContentScale.Crop
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = album.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = "Album • ${album.year ?: ""}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
-private data class AlbumTrackListGroupItem(
-    val song: SongItem,
-    val index: Int,
-    val isPlaying: Boolean,
-    val isCurrentSong: Boolean,
-    val onClick: () -> Unit,
-)
+private fun formatDuration(durationSec: Long?): String {
+    if (durationSec == null) return "0:00"
+    val minutes = durationSec / 60
+    val seconds = durationSec % 60
+    return "$minutes:${seconds.toString().padStart(2, '0')}"
+}

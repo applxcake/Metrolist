@@ -40,6 +40,7 @@ import android.provider.Settings
 import coil3.imageLoader
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
+import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
@@ -126,12 +127,13 @@ fun SettingsScreen(
             )
         },
     ) { paddingValues ->
+        val miniPlayerInset = LocalMiniPlayerBottomInset.current
         LazyColumn(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .padding(paddingValues),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp + miniPlayerInset),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {

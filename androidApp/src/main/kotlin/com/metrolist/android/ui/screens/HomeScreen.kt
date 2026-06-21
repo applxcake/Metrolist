@@ -51,6 +51,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.ErrorBox
+import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.android.ui.components.KeepListeningGrid
 import com.metrolist.android.ui.components.MoodAndGenresCarousel
@@ -145,13 +146,7 @@ fun HomeScreen(
             when {
                 uiState.isLoading -> {
                     item {
-                        Column(
-                            modifier = Modifier.fillParentMaxSize(),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            ContainedLoadingIndicator()
-                        }
+                        HomeScreenShimmer()
                     }
                 }
 
@@ -213,11 +208,13 @@ fun HomeScreen(
                 selectedMenuSong = null
             },
             onShare = {
-                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
-                    contextForShare.startActivity(android.content.Intent.createChooser(this, "Share Song"))
                 }
+                val chooser = android.content.Intent.createChooser(shareIntent, "Share Song")
+                chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                contextForShare.startActivity(chooser)
                 selectedMenuSong = null
             },
             onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it) }; selectedMenuSong = null },
