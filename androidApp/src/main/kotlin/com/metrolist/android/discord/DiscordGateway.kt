@@ -404,18 +404,29 @@ class DiscordGateway(
     private fun startHeartbeat(intervalMs: Long) {
         heartbeatJob?.cancel()
         val jittered = applyJitter(intervalMs, JITTER_RATIO)
-        Timber.tag(TAG).i("startHeartbeat: interval=%dms, jittered=%dms", intervalMs, jittered)
+        val graceMs = jittered + HEARTBEAT_GRACE_MS
+        Timber.tag(TAG).i("startHeartbeat: interval=%dms, jittered=%dms, grace=%dms", intervalMs, jittered, graceMs)
         lastAckAtMs.set(System.currentTimeMillis())
         heartbeatJob = externalScope.launch {
             var lastSentAt = System.currentTimeMillis()
+            var missStartMs: Long? = null
             while (isActive && isOpen) {
                 delay(jittered)
                 if (!isActive || !isOpen) break
                 val lastAck = lastAckAtMs.get()
                 if (lastAck < lastSentAt) {
-                    Timber.tag(TAG).w("heartbeat: no ACK in %d ms, closing with 4000", jittered)
-                    webSocket?.close(4000, "heartbeat timeout")
-                    break
+                    val now = System.currentTimeMillis()
+                    val missStart = missStartMs ?: now.also { missStartMs = it }
+                    val missedDuration = now - missStart
+                    if (missedDuration > graceMs) {
+                        Timber.tag(TAG).w("heartbeat: no ACK in %d ms (grace=%d ms), closing with 4000", missedDuration, graceMs)
+                        webSocket?.close(4000, "heartbeat timeout")
+                        break
+                    } else {
+                        Timber.tag(TAG).d("heartbeat: no ACK yet but within grace period (%d ms / %d ms)", missedDuration, graceMs)
+                    }
+                } else {
+                    missStartMs = null
                 }
                 lastSentAt = System.currentTimeMillis()
                 runCatching { heartbeat(_currentSeq) }
@@ -496,6 +507,7 @@ class DiscordGateway(
         private const val MAX_RECONNECT_ATTEMPTS = 7
         private const val RECONNECT_BASE_DELAY_MS = 1000L
         private const val RECONNECT_MAX_DELAY_MS = 64_000L
+        private const val HEARTBEAT_GRACE_MS = 15_000L
 
         private const val DISPATCH = 0
         private const val HEARTBEAT = 1

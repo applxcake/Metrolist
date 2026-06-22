@@ -25,11 +25,13 @@ data class ActivityPayload(
     val type: Int,
     val details: String? = null,
     val state: String? = null,
-    val url: String? = null,
     val largeImage: String? = null,
     val largeText: String? = null,
+    val largeUrl: String? = null,
     val smallImage: String? = null,
     val smallText: String? = null,
+    val smallUrl: String? = null,
+    val inviteCoverImage: String? = null,
     val startMs: Long? = null,
     val endMs: Long? = null,
     val buttons: List<Pair<String, String>> = emptyList(),
@@ -42,11 +44,13 @@ object DiscordPresence {
         type: ActivityType,
         details: String? = null,
         state: String? = null,
-        url: String? = null,
         largeImage: String? = null,
         largeText: String? = null,
+        largeUrl: String? = null,
         smallImage: String? = null,
         smallText: String? = null,
+        smallUrl: String? = null,
+        inviteCoverImage: String? = null,
         startMs: Long? = null,
         endMs: Long? = null,
         buttons: List<Pair<String, String>> = emptyList(),
@@ -55,11 +59,13 @@ object DiscordPresence {
         type = type.code,
         details = details,
         state = state,
-        url = url,
         largeImage = largeImage,
         largeText = largeText,
+        largeUrl = largeUrl,
         smallImage = smallImage,
         smallText = smallText,
+        smallUrl = smallUrl,
+        inviteCoverImage = inviteCoverImage,
         startMs = startMs,
         endMs = endMs,
         buttons = buttons,
@@ -95,9 +101,9 @@ object DiscordPresence {
         val obj = JSONObject()
         obj.put("name", activity.name)
         obj.put("type", activity.type)
+        obj.put("created_at", System.currentTimeMillis())
         activity.details?.let { obj.put("details", it) }
         activity.state?.let { obj.put("state", it) }
-        activity.url?.let { obj.put("url", it) }
 
         if (activity.startMs != null || activity.endMs != null) {
             val timestamps = JSONObject()
@@ -110,24 +116,25 @@ object DiscordPresence {
             val assets = JSONObject()
             activity.largeImage?.let { assets.put("large_image", it) }
             activity.largeText?.let { assets.put("large_text", it) }
+            activity.largeUrl?.let { assets.put("large_url", it) }
             activity.smallImage?.let { assets.put("small_image", it) }
             activity.smallText?.let { assets.put("small_text", it) }
+            activity.smallUrl?.let { assets.put("small_url", it) }
+            activity.inviteCoverImage?.let { assets.put("invite_cover_image", it) }
             obj.put("assets", assets)
         }
 
         if (activity.buttons.isNotEmpty()) {
-            val arr = JSONArray()
-            val urlArr = JSONArray()
+            val labels = JSONArray()
+            val urls = JSONArray()
             activity.buttons.forEach { (label, url) ->
-                arr.put(label)
-                if (url.isNotEmpty()) urlArr.put(url)
+                labels.put(label)
+                urls.put(url)
             }
-            obj.put("buttons", arr)
-            if (urlArr.length() > 0) {
-                val metadata = JSONObject()
-                metadata.put("button_urls", urlArr)
-                obj.put("metadata", metadata)
-            }
+            obj.put("buttons", labels)
+            val metadata = JSONObject()
+            metadata.put("button_urls", urls)
+            obj.put("metadata", metadata)
         }
 
         return obj

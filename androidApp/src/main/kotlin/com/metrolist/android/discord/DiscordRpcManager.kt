@@ -56,6 +56,8 @@ object DiscordRpcManager {
     private val currentActivityId = AtomicLong(0L)
     @Volatile private var imageResolutionJob: Job? = null
     @Volatile private var currentActivityHadImages: Boolean = false
+    @Volatile private var imageResolutionFailed: Boolean = false
+    @Volatile private var needsPresenceResend: Boolean = false
     private val reconnectMutex = Mutex()
 
     private val _accessTokenFlow = MutableStateFlow<String?>(null)
@@ -97,7 +99,7 @@ object DiscordRpcManager {
         if (lastActivity == null) {
             return false
         }
-        if (currentActivityHadImages &&
+        if (currentActivityHadImages && !imageResolutionFailed &&
             lastActivity?.largeImage == null && lastActivity?.smallImage == null &&
             (imageResolutionJob == null || imageResolutionJob?.isCompleted == true)
         ) {
@@ -309,8 +311,14 @@ object DiscordRpcManager {
             (activity.largeImage != null && activity.largeImage != lastActivity?.largeImage) ||
             (activity.smallImage != null && activity.smallImage != lastActivity?.smallImage)
 
+        val forceSend = needsPresenceResend
+        if (forceSend) {
+            needsPresenceResend = false
+            Timber.tag(TAG).d("setActivity: force sending (presence resend after reconnect)")
+        }
+
         val now = System.currentTimeMillis()
-        if (!stateChanged &&
+        if (!stateChanged && !forceSend &&
             lastActivitySentAtMs > 0L && (now - lastActivitySentAtMs) < 2_000L
         ) {
             Timber.tag(TAG).v("setActivity: debounced (<2s since last, stateChanged=%s)", stateChanged)
@@ -322,6 +330,7 @@ object DiscordRpcManager {
         currentIsPlaying = isPlaying
         currentActivityId.incrementAndGet()
         currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
+        imageResolutionFailed = false
 
         val buttons = buildList {
             if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
@@ -331,6 +340,49 @@ object DiscordRpcManager {
                 add(activity.button2Label to activity.button2Url)
             }
         }
+
+        imageResolutionJob?.cancel()
+
+        val largeImageUrl = activity.largeImage
+        val smallImageUrl = activity.smallImage
+        val anyImages = !largeImageUrl.isNullOrEmpty() || !smallImageUrl.isNullOrEmpty()
+        val largeCached = if (anyImages && accessToken != null) largeImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
+        val smallCached = if (anyImages && accessToken != null) smallImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
+        val allCached = (largeImageUrl == null || largeCached != null) && (smallImageUrl == null || smallCached != null)
+
+        if (allCached && anyImages) {
+            val payloadWithImages = DiscordPresence.buildActivity(
+                name = activity.name.orEmpty(),
+                type = activityTypeToEnum(activity.activityType),
+                details = activity.details,
+                state = activity.state,
+                largeImage = largeCached,
+                largeText = activity.largeText,
+                smallImage = smallCached,
+                smallText = activity.smallText,
+                startMs = activity.startTimestamp.takeIf { it > 0L },
+                endMs = activity.endTimestamp?.takeIf { it > 0L },
+                buttons = buttons,
+            )
+            try {
+                val presenceJson = DiscordPresence.buildPresenceUpdate(
+                    status = status,
+                    activities = listOf(payloadWithImages),
+                )
+                Timber.tag(TAG).i("setActivity: sending with cached images (type=%d, name=%s, songId=%s, isPlaying=%s)",
+                    activity.activityType, activity.name, songId, isPlaying)
+                gateway.presenceUpdate(presenceJson)
+                lastActivity = payloadWithImages
+            } catch (e: IllegalStateException) {
+                Timber.tag(TAG).w(e, "setActivity: gateway not open")
+                needsPresenceResend = true
+            } catch (e: Throwable) {
+                Timber.tag(TAG).e(e, "setActivity: send failed")
+                needsPresenceResend = true
+            }
+            return
+        }
+
         val payloadNoImages = DiscordPresence.buildActivity(
             name = activity.name.orEmpty(),
             type = activityTypeToEnum(activity.activityType),
@@ -341,27 +393,24 @@ object DiscordRpcManager {
             buttons = buttons,
         )
 
-        lastActivity = payloadNoImages
-
         try {
             val presenceJson = DiscordPresence.buildPresenceUpdate(
                 status = status,
                 activities = listOf(payloadNoImages),
             )
-            Timber.tag(TAG).i("setActivity: sending (type=%d, name=%s, details=%s, state=%s, songId=%s, isPlaying=%s, buttons=%d)",
-                activity.activityType, activity.name, activity.details, activity.state, songId, isPlaying, buttons.size)
+            Timber.tag(TAG).i("setActivity: sending text-only (type=%d, name=%s, songId=%s, isPlaying=%s, buttons=%d)",
+                activity.activityType, activity.name, songId, isPlaying, buttons.size)
             gateway.presenceUpdate(presenceJson)
+            lastActivity = payloadNoImages
         } catch (e: IllegalStateException) {
             Timber.tag(TAG).w(e, "setActivity: gateway not open")
+            needsPresenceResend = true
         } catch (e: Throwable) {
             Timber.tag(TAG).e(e, "setActivity: send failed")
+            needsPresenceResend = true
         }
 
-        imageResolutionJob?.cancel()
-
         val currentToken = accessToken ?: return
-        val largeImageUrl = activity.largeImage
-        val smallImageUrl = activity.smallImage
         if (largeImageUrl.isNullOrEmpty() && smallImageUrl.isNullOrEmpty()) return
 
         Timber.tag(TAG).d(
@@ -375,15 +424,28 @@ object DiscordRpcManager {
 
         imageResolutionJob = scope.launch {
             val tokenHeader = "Bearer $currentToken"
-            val largeResolved = if (!largeImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(largeImageUrl, appId, tokenHeader)
-            } else null
-            val smallResolved = if (!smallImageUrl.isNullOrEmpty()) {
-                DiscordExternalAssets.resolve(smallImageUrl, appId, tokenHeader)
-            } else null
+            val maxRetries = 3
+            var largeResolved: String? = null
+            var smallResolved: String? = null
+
+            for (attempt in 1..maxRetries) {
+                largeResolved = if (!largeImageUrl.isNullOrEmpty() && largeResolved == null) {
+                    DiscordExternalAssets.resolve(largeImageUrl, appId, tokenHeader)
+                } else largeResolved
+                smallResolved = if (!smallImageUrl.isNullOrEmpty() && smallResolved == null) {
+                    DiscordExternalAssets.resolve(smallImageUrl, appId, tokenHeader)
+                } else smallResolved
+
+                if (largeResolved != null || smallResolved != null) break
+                if (attempt < maxRetries) {
+                    Timber.tag(TAG).d("setActivity: image resolution attempt %d failed, retrying", attempt)
+                    kotlinx.coroutines.delay(1000L * attempt)
+                }
+            }
 
             if (largeResolved == null && smallResolved == null) {
                 Timber.tag(TAG).i("setActivity: image resolution returned null, keeping text-only presence")
+                imageResolutionFailed = true
                 return@launch
             }
 
@@ -409,7 +471,10 @@ object DiscordRpcManager {
                 buttons = buttons,
             )
 
-            lastActivity = payloadWithImages
+            val timeSinceLastSend = System.currentTimeMillis() - lastActivitySentAtMs
+            if (timeSinceLastSend < 5_000L) {
+                kotlinx.coroutines.delay(5_000L - timeSinceLastSend)
+            }
 
             try {
                 val presenceJson = DiscordPresence.buildPresenceUpdate(
@@ -418,10 +483,13 @@ object DiscordRpcManager {
                 )
                 Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s", songIdAtLaunch)
                 gateway.presenceUpdate(presenceJson)
+                lastActivity = payloadWithImages
             } catch (e: IllegalStateException) {
                 Timber.tag(TAG).w(e, "setActivity: image re-send gateway not open")
+                needsPresenceResend = true
             } catch (e: Throwable) {
                 Timber.tag(TAG).e(e, "setActivity: image re-send failed")
+                needsPresenceResend = true
             }
         }
     }
@@ -439,6 +507,7 @@ object DiscordRpcManager {
         currentSongId = null
         currentIsPlaying = false
         currentActivityHadImages = false
+        imageResolutionFailed = false
         currentActivityId.incrementAndGet()
         imageResolutionJob?.cancel()
         try {
@@ -610,6 +679,7 @@ object DiscordRpcManager {
                 _authorized = true
                 _connectionStatus.value = Status.Connected
                 _lastError.value = null
+                needsPresenceResend = true
                 val token = accessToken ?: return
                 scope.launch {
                     val user = fetchCurrentUser(token)
@@ -625,6 +695,7 @@ object DiscordRpcManager {
                 _authorized = true
                 _connectionStatus.value = Status.Connected
                 _lastError.value = null
+                needsPresenceResend = true
             }
             is GatewayEvent.Disconnected -> {
                 Timber.tag(TAG).i("gateway: Disconnected (code=%d, remote=%s, reason=%s)",
@@ -632,6 +703,7 @@ object DiscordRpcManager {
                 _ready = false
                 _authorized = false
                 _connectionStatus.value = Status.Disconnected
+                needsPresenceResend = true
                 currentSongId = null
                 currentIsPlaying = false
                 imageResolutionJob?.cancel()

@@ -92,29 +92,8 @@ class MusicService :
     private var mediaSession: MediaSession? = null
     private var mediaController: MediaController? = null
 
-    private var discordRpcEnabled = false
+    private var discordRpcEnabled = Settings.shared.enableDiscordIntegration
     private var lastDiscordReconnectAttemptAtMs: Long = 0L
-    private var discordIntentionalDisconnect = false
-    private var isScreenOff = false
-    private val screenOffHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val screenOffTimeout = Runnable {
-        Timber.tag("DiscordSvc").i("screenOffTimeout: isPlaying=%s, isReady=%s",
-            player.isPlaying.value, DiscordRpcManager.isReady())
-        if (!player.isPlaying.value && DiscordRpcManager.isReady()) {
-            Timber.tag("DiscordSvc").i("screenOffTimeout: disconnecting after long idle")
-            discordIntentionalDisconnect = true
-            DiscordRpcManager.disconnect()
-        }
-    }
-    private val pauseTimeout = Runnable {
-        Timber.tag("DiscordSvc").i("pauseTimeout: isPlaying=%s, isReady=%s",
-            player.isPlaying.value, DiscordRpcManager.isReady())
-        if (!player.isPlaying.value && DiscordRpcManager.isReady()) {
-            Timber.tag("DiscordSvc").i("pauseTimeout: disconnecting after 1m paused")
-            discordIntentionalDisconnect = true
-            DiscordRpcManager.disconnect()
-        }
-    }
     private var lastPlaybackSpeed = 1.0f
     private var discordPreferenceJob: Job? = null
     private var discordPeriodicPollJob: Job? = null
@@ -306,18 +285,11 @@ class MusicService :
             ) {
                 when (intent.action) {
                     Intent.ACTION_SCREEN_OFF -> {
-                        isScreenOff = true
-                        Timber.tag("DiscordSvc").i("SCREEN_OFF: cancelling pause timeout, delaying disconnect 10m")
-                        screenOffHandler.removeCallbacks(pauseTimeout)
-                        screenOffHandler.postDelayed(screenOffTimeout, 600_000)
+                        Timber.tag("DiscordSvc").i("SCREEN_OFF")
                     }
 
                     Intent.ACTION_SCREEN_ON -> {
-                        isScreenOff = false
-                        Timber.tag("DiscordSvc").i("SCREEN_ON: removing disconnect delay")
-                        screenOffHandler.removeCallbacks(screenOffTimeout)
-                        screenOffHandler.removeCallbacks(pauseTimeout)
-                        discordIntentionalDisconnect = false
+                        Timber.tag("DiscordSvc").i("SCREEN_ON")
                         syncDiscordState()
                     }
                 }
@@ -335,10 +307,6 @@ class MusicService :
         }
 
         if (!DiscordRpcManager.isReady()) {
-            if (discordIntentionalDisconnect) {
-                Timber.tag("DiscordSvc").d("syncDiscordState: not ready, skipping (intentional disconnect)")
-                return
-            }
             val token = DiscordRpcManager.getAccessToken()
             val now = System.currentTimeMillis()
             if (token != null && (now - lastDiscordReconnectAttemptAtMs) > 30_000L) {
@@ -472,7 +440,6 @@ class MusicService :
                             enabled, DiscordRpcManager.isReady(), DiscordRpcManager.getAccessToken() != null)
                         discordRpcEnabled = enabled
                         if (enabled) {
-                            discordIntentionalDisconnect = false
                             if (DiscordRpcManager.isReady()) {
                                 syncDiscordState()
                             } else if (DiscordRpcManager.getAccessToken() != null) {
@@ -541,8 +508,6 @@ class MusicService :
     }
 
     private fun cleanupDiscord() {
-        screenOffHandler.removeCallbacks(screenOffTimeout)
-        screenOffHandler.removeCallbacks(pauseTimeout)
         discordPreferenceJob?.cancel()
         discordPeriodicPollJob?.cancel()
         try {
@@ -838,6 +803,9 @@ class MusicService :
         serviceScope.launch {
             player.isPlaying.collect { isPlaying ->
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
+                if (discordRpcEnabled && DiscordRpcManager.isReady()) {
+                    syncDiscordState()
+                }
             }
         }
 

@@ -33,6 +33,11 @@ object DiscordExternalAssets {
         }
     }
 
+    fun peekCache(imageUrl: String): String? {
+        if (imageUrl.isBlank() || imageUrl.startsWith("mp:")) return imageUrl
+        return cache[imageUrl]
+    }
+
     suspend fun resolve(
         imageUrl: String,
         appId: String,
