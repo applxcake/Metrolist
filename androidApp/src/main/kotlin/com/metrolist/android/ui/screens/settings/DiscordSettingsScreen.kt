@@ -76,6 +76,7 @@ import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.shared.model.SongItem
@@ -124,6 +125,10 @@ fun DiscordSettingsScreen(
     var showBtn2LabelDialog by remember { mutableStateOf(false) }
     var showBtn2UrlDialog by remember { mutableStateOf(false) }
     var showUserStatusDialog by remember { mutableStateOf(false) }
+
+    val playerConnection = LocalPlayerConnection.current
+    val currentSongState = playerConnection?.currentSong?.collectAsState(initial = null)
+    val currentSong = currentSongState?.value
 
     val fetchedUser by DiscordRpcManager.currentUser.collectAsState()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
@@ -638,9 +643,10 @@ fun DiscordSettingsScreen(
         }
 
         RichPresencePreview(
-            songTitle = "Song Title",
-            artistName = "Artist",
-            albumName = null,
+            songTitle = currentSong?.title ?: "Song Title",
+            artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
+            albumName = currentSong?.album?.name,
+            thumbnailUrl = currentSong?.thumbnail,
             advancedMode = advancedMode,
             activityType = activityType,
             stateTemplate = stateTemplate,
@@ -948,6 +954,7 @@ fun RichPresencePreview(
     songTitle: String = "Song Title",
     artistName: String = "Artist",
     albumName: String? = null,
+    thumbnailUrl: String? = null,
     advancedMode: Boolean = false,
     activityType: String = DiscordDefaults.ACTIVITY_TYPE,
     stateTemplate: String = DiscordDefaults.STATE_TEMPLATE,
@@ -1011,14 +1018,25 @@ fun RichPresencePreview(
 
             Row(verticalAlignment = Alignment.Top) {
                 Box(Modifier.size(108.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(3.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .align(Alignment.TopStart),
-                    ) {}
+                    if (thumbnailUrl != null) {
+                        com.metrolist.shared.ui.components.images.AsyncImage(
+                            url = thumbnailUrl,
+                            contentDescription = albumName,
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .align(Alignment.TopStart),
+                        )
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(3.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .align(Alignment.TopStart),
+                        ) {}
+                    }
 
                     Box(
                         modifier =
