@@ -343,6 +343,8 @@ object DiscordRpcManager {
 
         imageResolutionJob?.cancel()
 
+        val activityUrl = songId?.let { "${DiscordDefaults.YOUTUBE_WATCH_URL}$it" }
+
         val largeImageUrl = activity.largeImage
         val smallImageUrl = activity.smallImage
         val anyImages = !largeImageUrl.isNullOrEmpty() || !smallImageUrl.isNullOrEmpty()
@@ -351,9 +353,14 @@ object DiscordRpcManager {
         val allCached = (largeImageUrl == null || largeCached != null) && (smallImageUrl == null || smallCached != null)
 
         if (allCached && anyImages) {
+            Timber.tag(TAG).d("setActivity: allCached — largeCached=%s, smallCached=%s, largeUrl=%s, smallUrl=%s",
+                largeCached?.take(40), smallCached?.take(40),
+                largeImageUrl?.take(60), smallImageUrl?.take(60))
+
             val payloadWithImages = DiscordPresence.buildActivity(
                 name = activity.name.orEmpty(),
                 type = activityTypeToEnum(activity.activityType),
+                url = activityUrl,
                 details = activity.details,
                 state = activity.state,
                 largeImage = largeCached,
@@ -383,9 +390,11 @@ object DiscordRpcManager {
             return
         }
 
+
         val payloadNoImages = DiscordPresence.buildActivity(
             name = activity.name.orEmpty(),
             type = activityTypeToEnum(activity.activityType),
+            url = activityUrl,
             details = activity.details,
             state = activity.state,
             startMs = activity.startTimestamp.takeIf { it > 0L },
@@ -460,6 +469,7 @@ object DiscordRpcManager {
             val payloadWithImages = DiscordPresence.buildActivity(
                 name = activity.name.orEmpty(),
                 type = activityTypeToEnum(activity.activityType),
+                url = activityUrl,
                 details = activity.details,
                 state = activity.state,
                 largeImage = largeResolved,
@@ -481,7 +491,8 @@ object DiscordRpcManager {
                     status = status,
                     activities = listOf(payloadWithImages),
                 )
-                Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s", songIdAtLaunch)
+                Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s — large=%s, small=%s",
+                    songIdAtLaunch, largeResolved?.take(40), smallResolved?.take(40))
                 gateway.presenceUpdate(presenceJson)
                 lastActivity = payloadWithImages
             } catch (e: IllegalStateException) {

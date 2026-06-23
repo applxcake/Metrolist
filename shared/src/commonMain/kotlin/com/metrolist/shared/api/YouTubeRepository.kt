@@ -635,8 +635,38 @@ class YouTubeRepository(
 
             var artistThumbnail =
                 header
+                    ?.musicImmersiveHeaderRenderer
+                    ?.get("thumbnail")
+                    ?.jsonObject
+                    ?.get("musicThumbnailRenderer")
+                    ?.jsonObject
+                    ?.get("thumbnail")
+                    ?.jsonObject
+                    ?.get("thumbnails")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("url")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                ?: header
                     ?.musicVisualHeaderRenderer
                     ?.get("foregroundThumbnail")
+                    ?.jsonObject
+                    ?.get("musicThumbnailRenderer")
+                    ?.jsonObject
+                    ?.get("thumbnail")
+                    ?.jsonObject
+                    ?.get("thumbnails")
+                    ?.jsonArray
+                    ?.getOrNull(0)
+                    ?.jsonObject
+                    ?.get("url")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                ?: header
+                    ?.musicDetailHeaderRenderer
+                    ?.get("thumbnail")
                     ?.jsonObject
                     ?.get("musicThumbnailRenderer")
                     ?.jsonObject
@@ -2146,7 +2176,31 @@ class YouTubeRepository(
                     ?.get("url")
                     ?.jsonPrimitive
                     ?.contentOrNull
-            val artists =
+            val longBylineRuns =
+                renderer["longBylineText"]
+                    ?.jsonObject
+                    ?.get("runs")
+                    ?.jsonArray
+            val artists = mutableListOf<ArtistTiny>()
+            var album: AlbumTiny? = null
+            if (longBylineRuns != null) {
+                for (run in longBylineRuns) {
+                    val text = run.jsonObject["text"]?.jsonPrimitive?.contentOrNull ?: continue
+                    val browseId = run.jsonObject["navigationEndpoint"]
+                        ?.jsonObject
+                        ?.get("browseEndpoint")
+                        ?.jsonObject
+                        ?.get("browseId")
+                        ?.jsonPrimitive
+                        ?.contentOrNull ?: continue
+                    if (browseId.startsWith("UC")) {
+                        artists.add(ArtistTiny(browseId, text))
+                    } else if (browseId.startsWith("MPREb") || browseId.contains("release_detail")) {
+                        album = AlbumTiny(browseId, text)
+                    }
+                }
+            }
+            if (artists.isEmpty()) {
                 renderer["shortBylineText"]
                     ?.jsonObject
                     ?.get("runs")
@@ -2162,7 +2216,8 @@ class YouTubeRepository(
                                 ?.jsonPrimitive
                                 ?.contentOrNull
                         ArtistTiny(artistId, text)
-                    } ?: emptyList()
+                    }?.let { artists.addAll(it) }
+            }
             val durationText =
                 renderer["lengthText"]
                     ?.jsonObject
@@ -2187,7 +2242,7 @@ class YouTubeRepository(
                     title = title,
                     thumbnail = thumbnail,
                     artists = artists,
-                    album = null,
+                    album = album,
                     duration = durationSec,
                 ),
             )

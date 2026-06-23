@@ -77,11 +77,16 @@ import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.PlayerConnection.PlaybackState
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.android.utils.makeTimeString
+import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import org.koin.compose.koinInject
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -129,6 +134,56 @@ fun DiscordSettingsScreen(
     val playerConnection = LocalPlayerConnection.current
     val currentSongState = playerConnection?.currentSong?.collectAsState(initial = null)
     val currentSong = currentSongState?.value
+    val playbackState by playerConnection?.playbackState?.collectAsState(initial = PlaybackState.IDLE) ?: remember { mutableStateOf(PlaybackState.IDLE) }
+
+    var position by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(currentSong) {
+        position = 0L
+    }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            if (playbackState == PlaybackState.READY) {
+                position = playerConnection?.currentPosition?.value ?: 0L
+            }
+            kotlinx.coroutines.delay(100L)
+        }
+    }
+
+    val database: MusicDatabase = koinInject()
+    var resolvedArtistThumbnail by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentSong) {
+        val artistTiny = currentSong?.artists?.firstOrNull()
+        Timber.tag("DiscordSvc").d("preview: artistTiny=%s, id=%s, thumbnail=%s",
+            artistTiny?.name, artistTiny?.id, artistTiny?.thumbnail)
+
+        val inline = artistTiny?.thumbnail
+        if (inline != null) {
+            Timber.tag("DiscordSvc").d("preview: using inline thumbnail")
+            resolvedArtistThumbnail = inline
+        } else {
+            val artistId = artistTiny?.id
+            if (artistId != null) {
+                val dbEntry = withContext(Dispatchers.IO) {
+                    database.dao().getArtistById(artistId)
+                }
+                Timber.tag("DiscordSvc").d("preview: db lookup by id=%s -> found=%s, thumbnailUrl=%s",
+                    artistId, dbEntry != null, dbEntry?.thumbnailUrl)
+                resolvedArtistThumbnail = dbEntry?.thumbnailUrl
+                if (dbEntry == null) {
+                    Timber.tag("DiscordSvc").d("preview: trying name lookup for %s", artistTiny.name)
+                    val byName = withContext(Dispatchers.IO) {
+                        database.dao().artistByName(artistTiny.name)
+                    }
+                    Timber.tag("DiscordSvc").d("preview: name lookup -> found=%s, thumbnailUrl=%s, id=%s",
+                        byName != null, byName?.thumbnailUrl, byName?.id)
+                    resolvedArtistThumbnail = byName?.thumbnailUrl
+                }
+            } else {
+                Timber.tag("DiscordSvc").d("preview: no artist id available")
+                resolvedArtistThumbnail = null
+            }
+        }
+    }
 
     val fetchedUser by DiscordRpcManager.currentUser.collectAsState()
     val accessToken by DiscordRpcManager.accessTokenFlow.collectAsState()
@@ -647,6 +702,10 @@ fun DiscordSettingsScreen(
             artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
             albumName = currentSong?.album?.name,
             thumbnailUrl = currentSong?.thumbnail,
+            artistThumbnailUrl = resolvedArtistThumbnail ?: currentSong?.thumbnail,
+            songId = currentSong?.id ?: "",
+            durationMs = currentSong?.duration?.times(1000L) ?: 0L,
+            currentPlaybackTimeMillis = position,
             advancedMode = advancedMode,
             activityType = activityType,
             stateTemplate = stateTemplate,
@@ -955,6 +1014,10 @@ fun RichPresencePreview(
     artistName: String = "Artist",
     albumName: String? = null,
     thumbnailUrl: String? = null,
+    artistThumbnailUrl: String? = null,
+    songId: String = "",
+    durationMs: Long = 0L,
+    currentPlaybackTimeMillis: Long = 0L,
     advancedMode: Boolean = false,
     activityType: String = DiscordDefaults.ACTIVITY_TYPE,
     stateTemplate: String = DiscordDefaults.STATE_TEMPLATE,
@@ -967,22 +1030,22 @@ fun RichPresencePreview(
     btn2Enabled: Boolean = true,
 ) {
     val renderedState = if (advancedMode) {
-        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, songTitle, artistName, albumName, "")
+        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, songTitle, artistName, albumName, songId)
     } else {
         artistName
     }
     val renderedDetails = if (advancedMode) {
-        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, songTitle, artistName, albumName, "")
+        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, songTitle, artistName, albumName, songId)
     } else {
         songTitle
     }
     val renderedBtn1Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, songTitle, artistName, albumName, "")
+        DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, songTitle, artistName, albumName, songId)
     } else {
         DiscordDefaults.BUTTON1_LABEL
     }
     val renderedBtn2Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, songTitle, artistName, albumName, "")
+        DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, songTitle, artistName, albumName, songId)
     } else {
         DiscordDefaults.BUTTON2_LABEL
     }
@@ -1048,11 +1111,21 @@ fun RichPresencePreview(
                                 ).padding(2.dp)
                                 .align(Alignment.BottomEnd),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.size(32.dp),
-                        ) {}
+                        if (artistThumbnailUrl != null) {
+                            com.metrolist.shared.ui.components.images.AsyncImage(
+                                url = artistThumbnailUrl,
+                                contentDescription = artistName,
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape),
+                            )
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier.size(32.dp),
+                            ) {}
+                        }
                     }
                 }
 
@@ -1078,14 +1151,66 @@ fun RichPresencePreview(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+
+                    if (albumName != null) {
+                        Text(
+                            text = albumName,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
+            if (durationMs > 0L) {
+                LinearProgressIndicator(
+                    progress = {
+                        if (durationMs > 0) (currentPlaybackTimeMillis.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = makeTimeString(currentPlaybackTimeMillis),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                    Text(
+                        text = makeTimeString(durationMs),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val ctx = LocalContext.current
             if (btn1Enabled) {
                 OutlinedButton(
-                    onClick = {},
+                    onClick = {
+                        val url = DiscordTemplateRenderer.render(
+                            btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
+                            songTitle, artistName, albumName, songId,
+                        )
+                        try {
+                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                        } catch (_: Exception) {}
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(renderedBtn1Label)
@@ -1094,7 +1219,15 @@ fun RichPresencePreview(
 
             if (btn2Enabled) {
                 OutlinedButton(
-                    onClick = {},
+                    onClick = {
+                        val url = DiscordTemplateRenderer.render(
+                            btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
+                            songTitle, artistName, albumName, songId,
+                        )
+                        try {
+                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                        } catch (_: Exception) {}
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(renderedBtn2Label)

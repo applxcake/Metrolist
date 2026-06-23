@@ -84,6 +84,11 @@ object DiscordActivityBuilder {
             activityName?.takeIf { it.isNotEmpty() } ?: artistName
         }
 
+        Timber.tag(TAG).d(
+            "build: inputs — artistThumbnail=%s, song.thumbnail=%s, artist=%s",
+            artistThumbnail?.take(80), song.thumbnail?.take(80), artistName,
+        )
+
         val result = DiscordActivity(
             activityType = activityType,
             name = renderedName,
@@ -102,8 +107,10 @@ object DiscordActivityBuilder {
         )
 
         Timber.tag(TAG).d(
-            "build: result — name=%s, type=%d, state=%s, details=%s, btn1=%s, btn2=%s",
+            "build: result — name=%s, type=%d, state=%s, details=%s" +
+                ", largeImage=%s, smallImage=%s, btn1=%s, btn2=%s",
             result.name, result.activityType, result.state, result.details,
+            result.largeImage?.take(60), result.smallImage?.take(60),
             result.button1Label?.take(30), result.button2Label?.take(30),
         )
 

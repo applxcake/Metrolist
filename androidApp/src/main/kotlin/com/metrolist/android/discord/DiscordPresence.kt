@@ -25,6 +25,7 @@ data class ActivityPayload(
     val type: Int,
     val details: String? = null,
     val state: String? = null,
+    val url: String? = null,
     val largeImage: String? = null,
     val largeText: String? = null,
     val largeUrl: String? = null,
@@ -44,6 +45,7 @@ object DiscordPresence {
         type: ActivityType,
         details: String? = null,
         state: String? = null,
+        url: String? = null,
         largeImage: String? = null,
         largeText: String? = null,
         largeUrl: String? = null,
@@ -59,6 +61,7 @@ object DiscordPresence {
         type = type.code,
         details = details,
         state = state,
+        url = url,
         largeImage = largeImage,
         largeText = largeText,
         largeUrl = largeUrl,
@@ -104,6 +107,7 @@ object DiscordPresence {
         obj.put("created_at", System.currentTimeMillis())
         activity.details?.let { obj.put("details", it) }
         activity.state?.let { obj.put("state", it) }
+        activity.url?.let { obj.put("url", it) }
 
         if (activity.startMs != null || activity.endMs != null) {
             val timestamps = JSONObject()

@@ -27,6 +27,7 @@ import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
 import com.metrolist.android.discord.PresenceStatus
+import com.metrolist.android.ui.utils.resize
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
@@ -34,6 +35,8 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -367,6 +370,12 @@ class MusicService :
         }
         val artistThumbnail = song.artists.firstOrNull()?.thumbnail
 
+        Timber.tag("DiscordSvc").d(
+            "updateDiscordRPC: artistThumbnail=%s (null=%s), hasArtists=%d, firstArtist=%s",
+            artistThumbnail?.take(80), artistThumbnail == null,
+            song.artists.size, song.artists.firstOrNull()?.name,
+        )
+
         val settings = Settings.shared
         val advancedMode = settings.discordAdvancedMode
         val activityType = settings.discordActivityType.toIntOrNull() ?: DiscordActivity.TYPE_LISTENING
@@ -414,6 +423,107 @@ class MusicService :
             isPlaying = isPlaying,
             status = presenceStatus,
         )
+
+        val thumbnailResult = fetchArtistThumbnail(song)
+        if (thumbnailResult != null && DiscordRpcManager.isReady() && discordRpcEnabled) {
+            Timber.tag("DiscordSvc").i("updateDiscordRPC: updating with fetched thumbnail")
+
+            val (freshPosition, freshSpeed, freshIsPlaying) = withContext(Dispatchers.Main.immediate) {
+                Triple(
+                    player.currentPosition.value,
+                    player.exoPlayerInstance?.playbackParameters?.speed ?: 1.0f,
+                    player.isPlaying.value,
+                )
+            }
+            val freshAdjustedTime = (freshPosition / freshSpeed).toLong()
+            val freshNow = System.currentTimeMillis()
+            val freshStartTime = if (freshIsPlaying) freshNow - freshAdjustedTime else 0L
+            val freshDurationMs = song.duration?.times(1000L)
+            val freshRemainingMs = freshDurationMs?.minus(freshPosition)?.coerceAtLeast(0L)
+            val freshAdjustedRemainingMs = freshRemainingMs?.let { (it / freshSpeed).toLong() }
+            val freshEndTime = if (freshIsPlaying && freshAdjustedRemainingMs != null) freshNow + freshAdjustedRemainingMs else null
+
+            val fetchedActivity = DiscordActivityBuilder.build(
+                song = song,
+                artistName = thumbnailResult.artistName,
+                albumName = albumName,
+                artistThumbnail = thumbnailResult.thumbnailUrl,
+                songTitle = songTitle,
+                startTimestamp = freshStartTime,
+                endTimestamp = freshEndTime,
+                advancedMode = advancedMode,
+                activityType = activityType,
+                activityName = activityName,
+                stateTemplate = stateTemplate,
+                detailsTemplate = detailsTemplate,
+                btn1Enabled = btn1Enabled,
+                btn1Label = btn1Label,
+                btn1Url = btn1Url,
+                btn2Enabled = btn2Enabled,
+                btn2Label = btn2Label,
+                btn2Url = btn2Url,
+            )
+
+            DiscordRpcManager.setActivity(
+                fetchedActivity,
+                songId = song.id,
+                isPlaying = freshIsPlaying,
+                status = presenceStatus,
+            )
+        }
+    }
+
+    private data class ThumbnailResult(
+        val thumbnailUrl: String,
+        val artistName: String,
+    )
+
+    private suspend fun fetchArtistThumbnail(song: SongItem): ThumbnailResult? {
+        val artist = song.artists.firstOrNull()
+        if (artist == null) {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no artists on song %s", song.title)
+            return null
+        }
+        if (artist.thumbnail != null) {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s already has thumbnail, skipping", artist.name)
+            return null
+        }
+
+        val artistId = artist.id
+        if (artistId == null) {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has no id", artist.name)
+            return null
+        }
+        val browseId = when {
+            !artistId.startsWith("LA") && !artistId.startsWith("FEmusic_library_privately_owned") -> artistId
+            else -> {
+                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: artist=%s has LA/private id %s, skipping", artist.name, artistId)
+                null
+            }
+        } ?: return null
+
+        Timber.tag("DiscordSvc").d("fetchArtistThumbnail: fetching for artist=%s, browseId=%s", artist.name, browseId)
+
+        return try {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: calling getArtist for browseId=%s", browseId)
+            val artistPage = withContext(Dispatchers.IO) {
+                GlobalYouTubeRepository.instance.getArtist(browseId)
+            }
+            val header = artistPage.sections["header"]?.firstOrNull()
+            val artistItem = header as? ArtistItem
+            val thumbnail = artistItem?.thumbnail?.resize()
+            if (thumbnail != null) {
+                Timber.tag("DiscordSvc").i("fetchArtistThumbnail: got thumbnail for %s: %s", artist.name, thumbnail.take(80))
+                ThumbnailResult(thumbnail, artist.name)
+            } else {
+                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no thumbnail in artist page header for %s (header=%s, item=%s)",
+                    artist.name, header?.javaClass?.simpleName, artistItem?.javaClass?.simpleName)
+                null
+            }
+        } catch (e: Exception) {
+            Timber.tag("DiscordSvc").w(e, "fetchArtistThumbnail: failed for artist=%s", artist.name)
+            null
+        }
     }
 
     private fun initializeDiscord() {
