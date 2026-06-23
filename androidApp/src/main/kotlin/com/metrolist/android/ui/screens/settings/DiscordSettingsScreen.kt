@@ -80,10 +80,13 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection.PlaybackState
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
+import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.utils.makeTimeString
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.koin.compose.koinInject
 
@@ -177,6 +180,29 @@ fun DiscordSettingsScreen(
                     Timber.tag("DiscordSvc").d("preview: name lookup -> found=%s, thumbnailUrl=%s, id=%s",
                         byName != null, byName?.thumbnailUrl, byName?.id)
                     resolvedArtistThumbnail = byName?.thumbnailUrl
+                }
+                if (resolvedArtistThumbnail == null) {
+                    val browseId = when {
+                        !artistId.startsWith("LA") && !artistId.startsWith("FEmusic_library_privately_owned") -> artistId
+                        else -> null
+                    }
+                    if (browseId != null) {
+                        Timber.tag("DiscordSvc").d("preview: fetching artist thumbnail from API for browseId=%s", browseId)
+                        try {
+                            val artistPage = withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.getArtist(browseId)
+                            }
+                            val headerItem = artistPage.sections["header"]?.firstOrNull()
+                            val artistItem = headerItem as? ArtistItem
+                            val thumbnail = artistItem?.thumbnail?.resize()
+                            if (thumbnail != null) {
+                                Timber.tag("DiscordSvc").d("preview: got thumbnail from API: %s", thumbnail.take(80))
+                                resolvedArtistThumbnail = thumbnail
+                            }
+                        } catch (e: Exception) {
+                            Timber.tag("DiscordSvc").w(e, "preview: failed to fetch artist page for %s", browseId)
+                        }
+                    }
                 }
             } else {
                 Timber.tag("DiscordSvc").d("preview: no artist id available")
@@ -702,7 +728,7 @@ fun DiscordSettingsScreen(
             artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
             albumName = currentSong?.album?.name,
             thumbnailUrl = currentSong?.thumbnail,
-            artistThumbnailUrl = resolvedArtistThumbnail ?: currentSong?.thumbnail,
+            artistThumbnailUrl = resolvedArtistThumbnail,
             songId = currentSong?.id ?: "",
             durationMs = currentSong?.duration?.times(1000L) ?: 0L,
             currentPlaybackTimeMillis = position,
@@ -1101,17 +1127,17 @@ fun RichPresencePreview(
                         ) {}
                     }
 
-                    Box(
-                        modifier =
-                            Modifier
-                                .border(
-                                    2.dp,
-                                    MaterialTheme.colorScheme.surfaceContainer,
-                                    CircleShape,
-                                ).padding(2.dp)
-                                .align(Alignment.BottomEnd),
-                    ) {
-                        if (artistThumbnailUrl != null) {
+                    if (artistThumbnailUrl != null) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .border(
+                                        2.dp,
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        CircleShape,
+                                    ).padding(2.dp)
+                                    .align(Alignment.BottomEnd),
+                        ) {
                             com.metrolist.shared.ui.components.images.AsyncImage(
                                 url = artistThumbnailUrl,
                                 contentDescription = artistName,
@@ -1119,12 +1145,6 @@ fun RichPresencePreview(
                                     .size(32.dp)
                                     .clip(CircleShape),
                             )
-                        } else {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.size(32.dp),
-                            ) {}
                         }
                     }
                 }
