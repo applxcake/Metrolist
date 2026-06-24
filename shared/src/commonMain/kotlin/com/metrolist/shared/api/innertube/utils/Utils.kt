@@ -14,3 +14,20 @@ fun parseCookieString(cookie: String): Map<String, String> =
 
 // Expect declaration for platform-specific SHA-1 implementation
 expect fun sha1(input: String): String
+
+fun ByteArray.toHex(): String = joinToString(separator = "") { eachByte -> "%02x".format(eachByte) }
+
+fun String.parseTime(): Int? {
+    return try {
+        val parts = split(Regex("[:.,]")).map { it.toInt() }
+        when (parts.size) {
+            2 -> parts[0] * 60 + parts[1]
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+fun isPrivateId(browseId: String): Boolean = browseId.contains("privately")

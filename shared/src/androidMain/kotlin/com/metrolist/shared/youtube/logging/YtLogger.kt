@@ -7,7 +7,7 @@ actual object YtLogger {
         tag: String,
         message: String,
     ) {
-        Timber.tag(tag).d(message)
+        // Keep playback tracing silent by default; warnings/errors still surface.
     }
 
     actual fun w(

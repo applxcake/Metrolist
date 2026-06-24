@@ -83,6 +83,16 @@ class QuickJsEngine {
             }
         }
 
+    /** Execute JavaScript for side effects without asking QuickJS to marshal the final value. */
+    suspend fun execute(code: String) {
+        withContext(Dispatchers.Default) {
+            mutex.withLock {
+                val runtime = quickJs ?: throw IllegalStateException("QuickJS not initialized")
+                runtime.evaluate<Any?>("$code\n;undefined;")
+            }
+        }
+    }
+
     /**
      * Execute a JavaScript function with parameters.
      *
@@ -152,7 +162,7 @@ class QuickJsEngine {
                 }
                 """.trimIndent()
 
-            evaluate(setupCode)
+            execute(setupCode)
         }
 
     /**
@@ -166,7 +176,7 @@ class QuickJsEngine {
             setupYoutubeGlobals()
 
             // Then load the player code
-            evaluate(playerCode)
+            execute(playerCode)
         }
 
     /**

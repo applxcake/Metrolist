@@ -60,7 +60,6 @@ class HapticFeedbackManager constructor(
 
     fun performHapticFeedback(type: HapticType) {
         if (!isEnabled) {
-            Timber.tag(HAPTICS_TAG).d("Skipped haptic type=%s because app setting is disabled", type)
             return
         }
 
@@ -109,13 +108,6 @@ class HapticFeedbackManager constructor(
         effect: VibrationEffect,
         type: HapticType,
     ) {
-        Timber.tag(HAPTICS_TAG).d(
-            "Dispatching haptic type=%s hasVibrator=%s sdk=%d",
-            type,
-            vibrator.hasVibrator(),
-            Build.VERSION.SDK_INT,
-        )
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             vibrator.vibrate(effect, hapticAudioAttributes)
         } else {
@@ -130,13 +122,6 @@ fun rememberHapticManager(): HapticFeedbackManager {
     val context = LocalContext.current
     return remember(context) {
         val vibrator = context.findVibrator()
-        Timber.tag(HAPTICS_TAG).d(
-            "Creating haptic manager enabled=%s vibratorPresent=%s hasVibrator=%s sdk=%d",
-            Settings.shared.enableHapticFeedback,
-            vibrator != null,
-            vibrator?.hasVibrator() == true,
-            Build.VERSION.SDK_INT,
-        )
         HapticFeedbackManager(vibrator)
     }
 }
@@ -149,13 +134,6 @@ private fun Context.findVibrator(): Vibrator? {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-
-    Timber.tag(HAPTICS_TAG).d(
-        "findVibrator result present=%s hasVibrator=%s sdk=%d",
-        vibrator != null,
-        vibrator?.hasVibrator() == true,
-        Build.VERSION.SDK_INT,
-    )
 
     return vibrator
 }

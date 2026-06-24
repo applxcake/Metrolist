@@ -114,6 +114,7 @@ class MusicService :
     private var queueLoadingCount = 0
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
+    private var isRecommendationPrefetchRunning = false
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
@@ -663,12 +664,6 @@ class MusicService :
         }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
-        Timber.tag(TAG).d(
-            "playSong direct resource songId=%s title=%s hasHeaders=%s",
-            song.id,
-            song.title,
-            resource.headers.isNotEmpty(),
-        )
         player.play(song, resource)
         bootstrapRecommendationsForSession(
             sessionId = sessionId,
@@ -687,7 +682,6 @@ class MusicService :
         }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
-            Timber.tag(TAG).d("playSong blank URL, resolving resource songId=%s", song.id)
             serviceScope.launch {
                 val result = withQueueLoading { fetchPlaybackResource(song) }
                 if (result.resource != null) {
@@ -706,7 +700,6 @@ class MusicService :
             }
         } else {
             // Legacy path: wrap plain URL into a minimal PlaybackResource
-            Timber.tag(TAG).d("playSong legacy URL path songId=%s", song.id)
             player.play(
                 song,
                 PlaybackResource(
@@ -1026,6 +1019,7 @@ class MusicService :
         recommendationPool = emptyList()
         recommendationCursor = 0
         isPopulatingInitialQueue = false
+        isRecommendationPrefetchRunning = false
         isFiniteQueue = finite
         queuedSongIds.clear()
         queueLoadingCount = 0
@@ -1083,13 +1077,6 @@ class MusicService :
                         .toList()
                 recommendationCursor = 0
 
-                Timber.tag(TAG).d(
-                    "recommendation bootstrap complete seedSongId=%s size=%d reason=%s",
-                    seedSongId,
-                    recommendationPool.size,
-                    reason,
-                )
-
                 maybeRequestQueuePrefetch(
                     sessionId = sessionId,
                     reason = "bootstrap:$reason",
@@ -1106,6 +1093,7 @@ class MusicService :
         val exoPlayer = player.exoPlayerInstance ?: return
         if (!shouldAutoLoadMore(exoPlayer)) return
         if (isPopulatingInitialQueue) return
+        if (isRecommendationPrefetchRunning) return
         if (isFiniteQueue) return
         if (exoPlayer.mediaItemCount <= 0) return
 
@@ -1113,19 +1101,24 @@ class MusicService :
         val remainingItems = (exoPlayer.mediaItemCount - currentIndex - 1).coerceAtLeast(0)
         if (remainingItems > 1) return
 
-        var candidates = takeRecommendationCandidates(limit = 4)
-        if (candidates.isEmpty()) {
-            val reloaded = reloadRecommendations(sessionId)
-            if (!reloaded) return
-            candidates = takeRecommendationCandidates(limit = 4)
-        }
-        if (candidates.isEmpty()) return
+        isRecommendationPrefetchRunning = true
+        try {
+            var candidates = takeRecommendationCandidates(limit = 1)
+            if (candidates.isEmpty()) {
+                val reloaded = reloadRecommendations(sessionId)
+                if (!reloaded) return
+                candidates = takeRecommendationCandidates(limit = 1)
+            }
+            if (candidates.isEmpty()) return
 
-        appendRecommendedSongs(
-            sessionId = sessionId,
-            candidates = candidates,
-            reason = reason,
-        )
+            appendRecommendedSongs(
+                sessionId = sessionId,
+                candidates = candidates,
+                reason = reason,
+            )
+        } finally {
+            isRecommendationPrefetchRunning = false
+        }
     }
 
     private fun takeRecommendationCandidates(limit: Int): List<SongItem> {
@@ -1168,12 +1161,6 @@ class MusicService :
                 .toList()
         recommendationCursor = 0
 
-        Timber.tag(TAG).d(
-            "recommendation reload seedSongId=%s size=%d",
-            seedSongId,
-            recommendationPool.size,
-        )
-
         return recommendationPool.isNotEmpty()
     }
 
@@ -1184,7 +1171,6 @@ class MusicService :
     ) {
         if (sessionId != queueSessionId || candidates.isEmpty()) return
 
-        var appendedCount = 0
         withQueueLoading {
             for (song in candidates) {
                 if (sessionId != queueSessionId) return@withQueueLoading
@@ -1206,17 +1192,7 @@ class MusicService :
                     song = song,
                 )
                 registerQueuedSong(song.id)
-                appendedCount += 1
             }
-        }
-
-        if (appendedCount > 0) {
-            Timber.tag(TAG).d(
-                "recommendation append complete appended=%d reason=%s queueSize=%d",
-                appendedCount,
-                reason,
-                player.mediaItemCount,
-            )
         }
     }
 
@@ -1309,22 +1285,11 @@ class MusicService :
                 val resolver = GlobalYouTubeRepository.streamResolver
                 if (resolver != null) {
                     val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
-                    Timber.tag(TAG).d(
-                        "fetchPlaybackResource resolved via resolver videoId=%s elapsed=%dms clientHeaders=%d",
-                        videoId,
-                        SystemClock.elapsedRealtime() - startTime,
-                        resource.headers.size,
-                    )
                     PlaybackFetchResult(resource = resource)
                 } else {
                     val url = GlobalYouTubeRepository.instance.getStreamUrl(videoId)
                     val resource =
                         url?.let {
-                            Timber.tag(TAG).d(
-                                "fetchPlaybackResource resolved via legacy repository videoId=%s elapsed=%dms",
-                                videoId,
-                                SystemClock.elapsedRealtime() - startTime,
-                            )
                             PlaybackResource(
                                 videoId = videoId,
                                 url = it,

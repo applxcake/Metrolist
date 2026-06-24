@@ -71,7 +71,8 @@ kotlin {
                 api(libs.room.runtime)
                 implementation(libs.appcompat)
                 implementation(libs.activity)
-                implementation(libs.ktor.client.android)
+                implementation(libs.ktor.client.okhttp)
+                implementation(libs.ktor.client.encoding)
                 implementation(libs.koin.android)
                 implementation(libs.timber)
             }
@@ -80,7 +81,8 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.room.runtime)
-                implementation(libs.ktor.client.cio)
+                implementation(libs.ktor.client.okhttp)
+                implementation(libs.ktor.client.encoding)
                 implementation(libs.jna)
                 implementation(libs.jna.platform)
                 implementation(libs.gstreamer)

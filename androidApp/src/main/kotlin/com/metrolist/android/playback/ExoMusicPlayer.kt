@@ -80,16 +80,12 @@ class ExoMusicPlayer {
     private val _songQueue = MutableStateFlow<List<SongItem>>(emptyList())
     val songQueue: StateFlow<List<SongItem>> = _songQueue.asStateFlow()
 
-    private var firstByteLoggedKey: String? = null
     var onStreamExpired: ((failure: StreamFailure) -> Unit)? = null
     var onPlaybackStatsReady: ((eventTime: AnalyticsListener.EventTime, playbackStats: PlaybackStats) -> Unit)? = null
     private var playbackStatsListener: PlaybackStatsListener? = null
 
     fun initialize(context: Context) {
         if (exoPlayer != null) return
-
-        val initStart = android.os.SystemClock.elapsedRealtime()
-        Timber.tag(TAG).d("initialize player start")
 
         val defaultHttpDataSourceFactory =
             DefaultHttpDataSource
@@ -102,27 +98,7 @@ class ExoMusicPlayer {
                 val httpDataSource = defaultHttpDataSourceFactory.createDataSource()
                 object : DataSource by httpDataSource {
                     override fun open(dataSpec: DataSpec): Long {
-                        val openedLength = httpDataSource.open(dataSpec)
-                        val res = currentResource
-                        if (res != null) {
-                            val key = "${res.videoId}:${res.profileId}"
-                            if (firstByteLoggedKey != key) {
-                                firstByteLoggedKey = key
-                                Timber.tag(TAG).d(
-                                    "first-byte response videoId=%s client=%s profile=%s host=%s code=%d requestRange=%s",
-                                    res.videoId,
-                                    res.clientName,
-                                    res.profileId,
-                                    kotlin
-                                        .runCatching {
-                                            (httpDataSource.uri ?: dataSpec.uri).host
-                                        }.getOrNull() ?: "unknown",
-                                    (httpDataSource as? HttpDataSource)?.responseCode ?: -1,
-                                    dataSpec.httpRequestHeaders["Range"] ?: "none",
-                                )
-                            }
-                        }
-                        return openedLength
+                        return httpDataSource.open(dataSpec)
                     }
                 }
             }
@@ -166,20 +142,6 @@ class ExoMusicPlayer {
                         }
                     }
 
-                    Timber.tag(TAG).d(
-                        "resolveDataSpec videoId=%s client=%s profile=%s urlHost=%s headers=%d range=%s position=%d length=%d contentLength=%s chunkSize=%d bounded=%s",
-                        res.videoId,
-                        res.clientName,
-                        res.profileId,
-                        kotlin.runCatching { res.url.toUri().host }.getOrNull() ?: "unknown",
-                        requestHeaders.size,
-                        requestHeaders["Range"] ?: "none",
-                        dataSpec.position,
-                        dataSpec.length,
-                        res.contentLengthBytes?.toString() ?: "unknown",
-                        chunkSize,
-                        shouldUseBoundedRange,
-                    )
                     dataSpec
                         .buildUpon()
                         .setUri(res.url)
@@ -190,8 +152,6 @@ class ExoMusicPlayer {
                 }
             }
 
-        Timber.tag(TAG).d("initialize building ExoPlayer")
-        val exoPlayerBuildStart = android.os.SystemClock.elapsedRealtime()
         exoPlayer =
             ExoPlayer
                 .Builder(context)
@@ -214,25 +174,11 @@ class ExoMusicPlayer {
                             override fun onPlaybackStateChanged(playbackState: Int) {
                                 when (playbackState) {
                                     Player.STATE_ENDED -> {
-                                        Timber.tag(TAG).d("state=ENDED")
                                         _onEOF.tryEmit(Unit)
                                     }
 
                                     Player.STATE_READY -> {
-                                        Timber.tag(TAG).d(
-                                            "state=READY mediaId=%s durationMs=%d",
-                                            currentMediaItem?.mediaId ?: "none",
-                                            duration.coerceAtLeast(0L),
-                                        )
                                         _duration.value = duration.coerceAtLeast(0L)
-                                    }
-
-                                    Player.STATE_BUFFERING -> {
-                                        Timber.tag(TAG).d(
-                                            "state=BUFFERING mediaId=%s bufferedMs=%d",
-                                            currentMediaItem?.mediaId ?: "none",
-                                            bufferedPosition.coerceAtLeast(0L),
-                                        )
                                     }
 
                                     else -> {}
@@ -312,8 +258,6 @@ class ExoMusicPlayer {
                     playbackStatsListener?.let { addAnalyticsListener(it) }
                 }
 
-        Timber.tag(TAG).d("initialize ExoPlayer built elapsed=%dms", android.os.SystemClock.elapsedRealtime() - exoPlayerBuildStart)
-
         // Start position polling
         scope.launch {
             while (isActive) {
@@ -326,8 +270,6 @@ class ExoMusicPlayer {
                 delay(100)
             }
         }
-
-        Timber.tag(TAG).d("initialize player complete totalElapsed=%dms", android.os.SystemClock.elapsedRealtime() - initStart)
     }
 
     fun play(
@@ -335,9 +277,7 @@ class ExoMusicPlayer {
         resource: PlaybackResource,
         startPositionMs: Long = 0,
     ) {
-        val startTime = android.os.SystemClock.elapsedRealtime()
         currentResource = resource
-        firstByteLoggedKey = null
         lastResolvedRangeHeader = null
         if (resource.requireBoundedRange) {
             lastRangeRecoveryKey = null
@@ -345,19 +285,6 @@ class ExoMusicPlayer {
         _currentSong.value = song
         _songQueue.value = listOf(song)
         exoPlayer?.let(::ensureQueueListener)
-
-        Timber.tag(TAG).d(
-            "play start songId=%s title=%s startPositionMs=%d client=%s profile=%s clientHeaders=%d rangeChunk=%d bounded=%s expiresAt=%s",
-            song.id,
-            song.title,
-            startPositionMs,
-            resource.clientName,
-            resource.profileId,
-            resource.headers.size,
-            resource.rangeChunkSizeBytes,
-            resource.requireBoundedRange,
-            resource.expiresAt?.toString() ?: "none",
-        )
 
         exoPlayer?.let { player ->
             val mediaItem =
@@ -378,12 +305,6 @@ class ExoMusicPlayer {
             player.setMediaItem(mediaItem, startPositionMs)
             player.prepare()
             player.play()
-
-            Timber.tag(TAG).d(
-                "play prepared songId=%s prepDispatchMs=%d",
-                song.id,
-                android.os.SystemClock.elapsedRealtime() - startTime,
-            )
 
             // Loudness normalization
             resource.loudnessDb?.let { db ->

@@ -3,6 +3,7 @@ package com.metrolist.shared.youtube.playback
 import com.metrolist.shared.youtube.extraction.InnerTubeExtractor
 import com.metrolist.shared.youtube.extraction.models.ContentHints
 import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 
 class DefaultStreamResolver(
@@ -128,6 +129,8 @@ class DefaultStreamResolver(
                 "resolve success videoId=$videoId client=${stream.clientName} profile=${stream.profileId} itag=${stream.itag} hasHeaders=${stream.headers.isNotEmpty()} excluded=${excludedClients.joinToString()} elapsed=${elapsed}ms",
             )
             return playbackResource
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: StreamResolveException) {
             throw e
         } catch (e: Exception) {

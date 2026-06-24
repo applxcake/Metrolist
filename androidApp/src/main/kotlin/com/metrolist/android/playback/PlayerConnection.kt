@@ -86,7 +86,6 @@ class PlayerConnection(
 
     private fun bindService() {
         bindStartTime = SystemClock.elapsedRealtime()
-        Timber.tag(TAG).d("bindService: starting service bind")
         val intent =
             Intent(context, MusicService::class.java).apply {
                 putExtra("internal_bind", true)
@@ -99,8 +98,6 @@ class PlayerConnection(
         name: ComponentName?,
         service: IBinder?,
     ) {
-        val elapsed = SystemClock.elapsedRealtime() - bindStartTime
-        Timber.tag(TAG).d("onServiceConnected: elapsed=%dms", elapsed)
         binder = service as MusicService.MusicBinder
         this.service = binder?.getService()
         isConnected.value = true

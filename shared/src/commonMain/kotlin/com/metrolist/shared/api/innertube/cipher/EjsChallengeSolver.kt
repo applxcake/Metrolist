@@ -1,6 +1,7 @@
 package com.metrolist.shared.api.innertube.cipher
 
 import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -53,9 +54,9 @@ internal class EjsChallengeSolver(
             engine.setupYoutubeGlobals()
             val lib = readYtEjsSolverScript("yt.solver.lib.min.js")
             val core = readYtEjsSolverScript("yt.solver.core.min.js")
-            engine.evaluate(lib)
-            engine.evaluate("Object.assign(globalThis, lib);")
-            engine.evaluate(core)
+            engine.execute(lib)
+            engine.execute("Object.assign(globalThis, lib);")
+            engine.execute(core)
             bootstrapped = true
         }
     }
@@ -155,6 +156,8 @@ internal class EjsChallengeSolver(
                 """.trimIndent()
             val raw = engine.evaluate(js).trim()
             parseOutput(playerUrl, raw, requestOrder)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             YtLogger.w(TAG, "EJS solve failed playerUrl=$playerUrl: ${e.message}")
             SolveResult(emptyMap(), emptyMap(), null)

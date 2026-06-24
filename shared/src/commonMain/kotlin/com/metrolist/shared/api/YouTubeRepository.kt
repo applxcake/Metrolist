@@ -2244,6 +2244,7 @@ class YouTubeRepository(
                     artists = artists,
                     album = album,
                     duration = durationSec,
+                    isExplicit = renderer.hasExplicitBadge(),
                 ),
             )
         }
@@ -2887,7 +2888,7 @@ class YouTubeRepository(
                 }
 
                 if (videoId != null) {
-                    return SongItem(videoId, title, thumbnail, artists, null, duration)
+                    return SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = item.hasExplicitBadge())
                 }
             }
 
@@ -3026,7 +3027,7 @@ class YouTubeRepository(
                                     ?.contentOrNull
                             if (durationText != null) duration = parseDuration(durationText)
                         }
-                        SongItem(videoId, title, thumbnail, artists, album, duration)
+                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
                     }
 
                     browseId != null -> {
@@ -3107,7 +3108,7 @@ class YouTubeRepository(
 
                 return when {
                     videoId != null -> {
-                        SongItem(videoId, title, thumbnail, artists, album, duration)
+                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
                     }
 
                     browseId != null -> {

@@ -35,6 +35,7 @@ class PlayerClientDirector(
         playerConfig: PlayerConfig,
         hints: ContentHints,
         excludedClients: Set<String> = emptySet(),
+        acceptCipherOnlyResponse: Boolean = false,
     ): List<ClientResult> {
         val startTime = Clock.System.now().toEpochMilliseconds()
         ensureVisitorData(playerConfig)
@@ -69,10 +70,11 @@ class PlayerClientDirector(
                     )
                 playableResults += result
 
-                if (hasDirectAudioUrl(attempt.response)) {
+                if (hasDirectAudioUrl(attempt.response) || acceptCipherOnlyResponse) {
+                    val selectionReason = if (hasDirectAudioUrl(attempt.response)) "direct audio URL" else "cipher-capable pass"
                     YtLogger.d(
                         TAG,
-                        "client=${client.clientName} yielded playable response with direct audio URL poTokenUsed=${attempt.usedPoToken}",
+                        "client=${client.clientName} yielded playable response with $selectionReason poTokenUsed=${attempt.usedPoToken}",
                     )
                     val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                     YtLogger.d(
@@ -87,7 +89,7 @@ class PlayerClientDirector(
                     "client=${client.clientName} playable but no direct audio URL, trying next fallback",
                 )
             } else {
-                YtLogger.w(TAG, "client=${client.clientName} returned no playable response")
+                YtLogger.d(TAG, "client=${client.clientName} returned no playable response")
             }
         }
 
@@ -176,7 +178,7 @@ class PlayerClientDirector(
             if (isPlayable(tokenizedResponse)) {
                 ClientAttempt(tokenizedResponse, usedPoToken = true)
             } else {
-                YtLogger.w(
+                YtLogger.d(
                     TAG,
                     "client=${client.clientName} tokenized response not playable status=${tokenizedResponse.playabilityStatus.status}",
                 )
@@ -221,7 +223,7 @@ class PlayerClientDirector(
                     ?.jsonPrimitive
                     ?.contentOrNull
             val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-            YtLogger.w(
+            YtLogger.d(
                 TAG,
                 "client=${client.clientName} missing playabilityStatus http=${httpResponse.status.value} poTokenUsed=${!poToken
                     .isNullOrBlank()} error=${errorMessage ?: "unknown"} elapsed=${elapsed}ms",

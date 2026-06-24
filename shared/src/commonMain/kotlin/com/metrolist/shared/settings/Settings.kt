@@ -185,6 +185,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var preventDuplicateTracksInQueue by preference(false)
     var innerTubeCookie by preference("")
     var isQueueLocked by preference(true)
+    var playerConfigRemoteJson by preference("")
+    var playerConfigRemoteFetchedAt by preference(0L)
 
     // --- Library ---
     var libraryViewType by preference(LibraryViewType.LIST)

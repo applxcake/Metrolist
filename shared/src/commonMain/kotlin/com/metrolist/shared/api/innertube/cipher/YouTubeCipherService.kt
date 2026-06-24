@@ -4,6 +4,7 @@ import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -285,6 +286,8 @@ class YouTubeCipherService(
                 } else {
                     null
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -322,6 +325,8 @@ class YouTubeCipherService(
                 } else {
                     null
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -367,7 +372,7 @@ class YouTubeCipherService(
         ejs.ensureLoaded()
         engine.setupYoutubeGlobals()
         if (solverScript.isNotBlank()) {
-            engine.evaluate(solverScript)
+            engine.execute(solverScript)
         }
 
         val nSolver: suspend (String) -> String? = { input ->
@@ -375,6 +380,8 @@ class YouTubeCipherService(
                 try {
                     val result = engine.callFunction("_solveN", input)
                     result?.toString()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     null
                 }
@@ -388,6 +395,8 @@ class YouTubeCipherService(
                 try {
                     val result = engine.callFunction("_solveSig", input)
                     result?.toString()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     null
                 }

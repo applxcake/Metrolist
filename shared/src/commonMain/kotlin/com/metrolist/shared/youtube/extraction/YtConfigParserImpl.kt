@@ -1,6 +1,7 @@
 package com.metrolist.shared.youtube.extraction
 
 import com.metrolist.shared.api.innertube.InnerTube
+import com.metrolist.shared.api.innertube.cipher.RemotePlayerConfigStore
 import com.metrolist.shared.api.innertube.models.YouTubeClient
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
@@ -14,6 +15,7 @@ import kotlin.time.Clock
 class YtConfigParserImpl(
     private val httpClient: HttpClient,
     private val innerTube: InnerTube,
+    private val remotePlayerConfigStore: RemotePlayerConfigStore,
 ) : YtConfigParser {
     companion object {
         private const val TAG = "YtConfigParser"
@@ -47,19 +49,29 @@ class YtConfigParserImpl(
         val playerUrl = extractPlayerUrl(html)
         val sts = extractSignatureTimestamp(html)
         val visitorData = extractVisitorData(html)
+        val resolvedSts = sts ?: remoteSignatureTimestamp(playerUrl)
 
         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
         YtLogger.d(
             TAG,
-            "fetchConfig parsed videoId=$videoId htmlSize=${html.length} hasSts=${sts != null} hasVisitorData=${!visitorData.isNullOrBlank()} elapsed=${elapsed}ms",
+            "fetchConfig parsed videoId=$videoId htmlSize=${html.length} hasSts=${resolvedSts != null} hasVisitorData=${!visitorData.isNullOrBlank()} elapsed=${elapsed}ms",
         )
 
         return PlayerConfig(
             playerUrl = playerUrl,
-            signatureTimestamp = sts,
+            signatureTimestamp = resolvedSts,
             visitorData = visitorData,
             clientVersion = null,
         )
+    }
+
+    private suspend fun remoteSignatureTimestamp(playerUrl: String): Int? {
+        remotePlayerConfigStore.refreshIfStale()
+        val remote = remotePlayerConfigStore.getSignatureTimestamp(playerUrl)
+        if (remote != null) {
+            YtLogger.d(TAG, "fetchConfig resolved signatureTimestamp from remote player config: $remote")
+        }
+        return remote
     }
 
     private fun extractPlayerUrl(html: String): String {

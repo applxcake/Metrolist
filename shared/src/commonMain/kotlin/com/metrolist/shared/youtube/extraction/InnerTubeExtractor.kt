@@ -102,32 +102,36 @@ class InnerTubeExtractor(
             )
         }
 
-        val optimisticStartMs = Clock.System.now().toEpochMilliseconds()
-        YtLogger.d(
-            TAG,
-            "watch page skip attempt videoId=$videoId useLoginCookies=$useLoginCookies",
-        )
-        val optimisticStream =
-            extractWithConfig(
-                videoId = videoId,
-                hints = hints,
-                excludedClients = excludedClients,
-                playerConfig = buildOptimisticPlayerConfig(),
-                totalStartMs = totalStartMs,
-                allowCipherProcessing = false,
-                audioQuality = audioQuality,
-            )
-        if (optimisticStream != null) {
+        if (hints.isExplicit != true) {
+            val optimisticStartMs = Clock.System.now().toEpochMilliseconds()
             YtLogger.d(
                 TAG,
-                "watch page skipped videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
+                "watch page skip attempt videoId=$videoId useLoginCookies=$useLoginCookies",
             )
-            return optimisticStream
+            val optimisticStream =
+                extractWithConfig(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excludedClients,
+                    playerConfig = buildOptimisticPlayerConfig(),
+                    totalStartMs = totalStartMs,
+                    allowCipherProcessing = false,
+                    audioQuality = audioQuality,
+                )
+            if (optimisticStream != null) {
+                YtLogger.d(
+                    TAG,
+                    "watch page skipped videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
+                )
+                return optimisticStream
+            }
+            YtLogger.d(
+                TAG,
+                "watch page skip fallback videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
+            )
+        } else {
+            YtLogger.d(TAG, "watch page skip bypassed for explicit videoId=$videoId useLoginCookies=$useLoginCookies")
         }
-        YtLogger.d(
-            TAG,
-            "watch page skip fallback videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - optimisticStartMs}ms",
-        )
 
         val configStart = Clock.System.now().toEpochMilliseconds()
         val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
@@ -216,6 +220,7 @@ class InnerTubeExtractor(
                 playerConfig = playerConfig,
                 hints = hints,
                 excludedClients = excludedClients,
+                acceptCipherOnlyResponse = allowCipherProcessing,
             )
         YtLogger.d(
             TAG,
@@ -310,17 +315,18 @@ class InnerTubeExtractor(
             }
 
             val cipherStart = Clock.System.now().toEpochMilliseconds()
+            val rawAudioFormats = allFormats.filter { it.width == null }
             val processedFormats =
                 cipherService.processFormats(
                     playerUrl = playerConfig.playerUrl,
-                    formats = allFormats,
+                    formats = rawAudioFormats,
                 )
             YtLogger.d(
                 TAG,
                 "cipher processed videoId=$videoId client=${result.clientName} processed=${processedFormats.size} elapsed=${Clock.System.now().toEpochMilliseconds() - cipherStart}ms",
             )
 
-            val audioFormats = processedFormats.filter { it.width == null }
+            val audioFormats = processedFormats
             val usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
             val directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
             val selectionPool =
@@ -338,7 +344,7 @@ class InnerTubeExtractor(
                         "itag=${f.itag} mime=${f.mimeType} hasRawUrl=${!f.url.isNullOrBlank()} " +
                             "scLen=${f.signatureCipher?.length ?: 0} cLen=${f.cipher?.length ?: 0}"
                     }
-                YtLogger.w(
+                YtLogger.d(
                     TAG,
                     "extract candidate failed no usable audio urls videoId=$videoId client=${result.clientName} totalAudio=$totalAudio audioWithUrl=$audioWithUrl directAudioWithUrl=$directAudioWithUrl sample=[$sample]",
                 )
@@ -347,7 +353,7 @@ class InnerTubeExtractor(
 
             val url = audioFormat.url
             if (url.isNullOrBlank()) {
-                YtLogger.w(
+                YtLogger.d(
                     TAG,
                     "extract candidate failed selected audio format has null URL videoId=$videoId client=${result.clientName} itag=${audioFormat.itag}",
                 )
@@ -386,7 +392,7 @@ class InnerTubeExtractor(
             )
         }
 
-        YtLogger.w(TAG, "extract failed all playable client candidates produced no usable audio videoId=$videoId")
+        YtLogger.d(TAG, "extract failed all playable client candidates produced no usable audio videoId=$videoId")
         return null
     }
 

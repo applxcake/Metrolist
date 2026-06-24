@@ -5,7 +5,7 @@ actual object YtLogger {
         tag: String,
         message: String,
     ) {
-        println("D/$tag: $message")
+        // Keep playback tracing silent by default; warnings/errors still surface.
     }
 
     actual fun w(
