@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -87,9 +88,11 @@ import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 
-val ListItemHeight = 64.dp
+val ListItemHeight = 48.dp
 val ThumbnailCornerRadius = 4.dp
 val LargeItemCornerRadius = 12.dp
+private val TwoRowItemSize = 135.dp
+private val OneRowItemSize = 115.dp
 
 fun handleItemClick(
     item: YTItem,
@@ -133,12 +136,13 @@ fun ChipsRow(
     currentValue: Chip?,
     onValueUpdate: (Chip?) -> Unit,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    modifier: Modifier = Modifier,
 ) {
     LazyRow(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .height(44.dp)
                 .background(MaterialTheme.colorScheme.surface),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -182,12 +186,12 @@ private fun AnimatedChip(
         onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(36.dp),
+        modifier = Modifier.height(28.dp),
     ) {
         Box(
             modifier =
                 Modifier.padding(
-                    horizontal = 16.dp,
+                    horizontal = 14.dp,
                     vertical = 0.dp,
                 ),
             // Adjust vertical padding for fixed height
@@ -195,7 +199,7 @@ private fun AnimatedChip(
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
             )
         }
@@ -217,7 +221,7 @@ fun SectionTitle(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(48.dp)
                 .clickable(enabled = onClick != null, onClick = onClick ?: {}),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -227,7 +231,7 @@ fun SectionTitle(
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(32.dp)
+                        .size(28.dp)
                         .clip(
                             if (isArtistEndpoint) {
                                 CircleShape
@@ -246,15 +250,15 @@ fun SectionTitle(
             if (label != null) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmallEmphasized,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLargeEmphasized,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.primary,
@@ -264,7 +268,7 @@ fun SectionTitle(
         if (onClick != null) {
             Surface(
                 onClick = onClick,
-                modifier = Modifier.size(40.dp, 32.dp),
+                modifier = Modifier.size(34.dp, 26.dp),
                 shape = RoundedCornerShape(100.dp),
                 color = MaterialTheme.colorScheme.primary,
             ) {
@@ -276,14 +280,14 @@ fun SectionTitle(
                         imageVector = MetrolistIcons.Outlined.ChevronRight,
                         contentDescription = "See all",
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
         } else if (onShuffleClick != null) {
             Surface(
                 onClick = onShuffleClick,
-                modifier = Modifier.size(40.dp, 32.dp),
+                modifier = Modifier.size(34.dp, 26.dp),
                 shape = RoundedCornerShape(100.dp),
                 color = MaterialTheme.colorScheme.primary,
             ) {
@@ -294,7 +298,7 @@ fun SectionTitle(
                     Icon(
                         imageVector = MetrolistIcons.Default.Shuffle,
                         contentDescription = "Shuffle",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
@@ -329,10 +333,9 @@ fun SpeedDialGrid(
         pageSpacing = 16.dp,
     ) { page ->
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val itemWidth = ((maxWidth.value - 12f) / 3f).dp
-            val useSquare = maxWidth < 600.dp
-            val itemHeight = if (useSquare) itemWidth else itemWidth * 2f / 3f
-            val gridHeight = itemHeight * 3 + 12.dp
+            val itemGap = 6.dp
+            val itemSize = (maxWidth - itemGap * 2) / 3
+            val gridHeight = itemSize * 3 + itemGap * 2
 
             val pageStartIndex = page * 9
             val pageItems = items.drop(pageStartIndex).take(9)
@@ -342,7 +345,7 @@ fun SpeedDialGrid(
                     Modifier
                         .fillMaxWidth()
                         .height(gridHeight),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(itemGap),
             ) {
                 for (row in 0..2) {
                     Row(
@@ -350,7 +353,7 @@ fun SpeedDialGrid(
                             Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(itemGap, Alignment.CenterHorizontally),
                     ) {
                         for (col in 0..2) {
                             val index = col * 3 + row
@@ -360,8 +363,7 @@ fun SpeedDialGrid(
                                         items,
                                         modifier =
                                             Modifier
-                                                .width(itemWidth)
-                                                .height(itemHeight),
+                                                .size(itemSize),
                                         playerConnection = playerConnection,
                                         scope = scope,
                                         onNavigateToAlbum = onNavigateToAlbum,
@@ -374,8 +376,7 @@ fun SpeedDialGrid(
                                         item = pageItems[index],
                                         modifier =
                                             Modifier
-                                                .width(itemWidth)
-                                                .height(itemHeight),
+                                                .size(itemSize),
                                         playerConnection = playerConnection,
                                         scope = scope,
                                         onNavigateToAlbum = onNavigateToAlbum,
@@ -397,7 +398,7 @@ fun SpeedDialGrid(
         Row(
             modifier =
                 Modifier
-                    .height(24.dp)
+                    .height(22.dp)
                     .fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -413,12 +414,12 @@ fun SpeedDialGrid(
                 Box(
                     modifier =
                         Modifier
-                            .padding(horizontal = 4.dp)
+                            .padding(horizontal = 3.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(color)
                             .size(
-                                width = if (isActive) 24.dp else 8.dp,
-                                height = 8.dp,
+                                width = if (isActive) 18.dp else 6.dp,
+                                height = 6.dp,
                             ),
                 )
             }
@@ -493,13 +494,13 @@ fun SpeedDialGridItem(
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
-                    .padding(10.dp)
+                    .padding(7.dp)
                     .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 1,
@@ -688,17 +689,18 @@ fun QuickPicksHorizontalGrid(
     onPlaySong: (SongItem) -> Unit,
     rows: Int = 4,
 ) {
+    val rowSpacing = 8.dp
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(ListItemHeight * rows),
+                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0)),
     ) {
         LazyHorizontalGrid(
             state = gridState,
             rows = GridCells.Fixed(rows),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             val distinctSongs = songs.distinctBy { it.id }
             items(
@@ -722,11 +724,11 @@ fun QuickPickSongItem(
     Row(
         modifier =
             Modifier
-                .width(345.dp)
+                .width(305.dp)
                 .height(ListItemHeight)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(ThumbnailCornerRadius))
                 .clickable { onPlaySong(song) }
-                .padding(8.dp),
+                .padding(0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (song.thumbnail != null) {
@@ -746,7 +748,7 @@ fun QuickPickSongItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -763,14 +765,14 @@ fun QuickPickSongItem(
                             append("$minutes:${secs.toString().padStart(2, '0')}")
                         }
                     },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
 
-        IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }) {
+        IconButton(onClick = { /* TODO: figure out how to pop up details screen for this */ }, modifier = Modifier.size(32.dp)) {
             Icon(MetrolistIcons.Default.MoreVert, contentDescription = "More options")
         }
     }
@@ -783,18 +785,19 @@ fun ForgottenFavoritesHorizontalGrid(
     onPlaySong: (SongItem) -> Unit,
 ) {
     val rows = minOf(4, songs.size)
+    val rowSpacing = 8.dp
     val snapBehavior = rememberSnapFlingBehavior(lazyGridState = gridState)
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(ListItemHeight * rows),
+                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0)),
     ) {
         LazyHorizontalGrid(
             state = gridState,
             rows = GridCells.Fixed(rows),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing),
             flingBehavior = snapBehavior,
         ) {
             val distinctSongs = songs.distinctBy { it.id }
@@ -939,32 +942,22 @@ fun KeepListeningGrid(
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
-    val columns = 3
-    val rows = (items.size + columns - 1) / columns
-    val itemSpacing = 8.dp
-    val columnSpacing = 8.dp
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(itemSpacing),
+    LazyHorizontalGrid(
+        rows = GridCells.Fixed(2),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(346.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (row in 0 until rows) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(columnSpacing),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                for (col in 0 until columns) {
-                    val index = row * columns + col
-                    if (index < items.size) {
-                        val item = items[index]
-                        KeepListeningGridItem(
-                            item = item,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onItemClick(item) },
-                            onShowMenu = onShowMenu,
-                        )
-                    }
-                }
-            }
+        items(items.size) { index ->
+            val item = items[index]
+            KeepListeningGridItem(
+                item = item,
+                modifier = Modifier.width(TwoRowItemSize),
+                onClick = { onItemClick(item) },
+                onShowMenu = onShowMenu,
+            )
         }
     }
 }
@@ -991,18 +984,18 @@ private fun KeepListeningGridItem(
                 contentDescription = item.title,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .height(TwoRowItemSize)
                     .clip(shape),
                 contentScale = ContentScale.Crop,
             )
 
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         Text(
             text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1025,12 +1018,12 @@ private fun KeepListeningGridItem(
                 if (isExplicit) {
                     Text(
                         text = "✱ ",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1042,7 +1035,7 @@ private fun KeepListeningGridItem(
                         val secs = duration % 60
                         Text(
                             text = " · $minutes:${secs.toString().padStart(2, '0')}",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1060,10 +1053,10 @@ fun SquareImageCarousel(
 ) {
     M3MultiBrowseCarousel(
         itemCount = items.size,
-        preferredItemWidth = 130.dp,
-        itemSpacing = 8.dp,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = Modifier.fillMaxWidth().height(200.dp),
+        preferredItemWidth = TwoRowItemSize,
+        itemSpacing = 5.dp,
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        modifier = Modifier.fillMaxWidth().height(190.dp),
     ) { index ->
         val item = items[index]
         Column(
@@ -1083,7 +1076,7 @@ fun SquareImageCarousel(
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
             ) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1098,7 +1091,7 @@ fun SquareImageCarousel(
                     }
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1136,14 +1129,14 @@ fun TrackItemCarousel(
 ) {
     M3UncontainedCarousel(
         itemCount = items.size,
-        itemWidth = 115.dp,
-        itemSpacing = 8.dp,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        modifier = Modifier.fillMaxWidth().height(180.dp),
+        itemWidth = OneRowItemSize,
+        itemSpacing = 5.dp,
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        modifier = Modifier.fillMaxWidth().height(170.dp),
     ) { index ->
         val item = items[index]
         Column {
-            Box(modifier = Modifier.size(115.dp)) {
+            Box(modifier = Modifier.size(OneRowItemSize)) {
                 if (item.thumbnail != null) {
                     AsyncImage(
                         url = item.thumbnail,
@@ -1176,7 +1169,7 @@ fun TrackItemCarousel(
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
         ) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1185,13 +1178,13 @@ fun TrackItemCarousel(
                     if (isExplicit) {
                         Text(
                             text = "✱ ",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                         )
                     }
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1209,7 +1202,7 @@ fun TrackItemCarousel(
                     Text(
                         text = subtitle,
                         modifier = Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1252,7 +1245,7 @@ fun QuickPickVerticalItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1269,7 +1262,7 @@ fun QuickPickVerticalItem(
                             append("$minutes:${secs.toString().padStart(2, '0')}")
                         }
                     },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1449,16 +1442,16 @@ fun SimilarToSection(
                 contentDescription = artist.title,
                 modifier =
                     Modifier
-                        .size(40.dp)
-                        .clip(CircleShape),
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius)),
                 contentScale = ContentScale.Crop,
             )
         } else {
             Box(
                 modifier =
                     Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
                         .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1466,7 +1459,7 @@ fun SimilarToSection(
                     imageVector = MetrolistIcons.Outlined.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
