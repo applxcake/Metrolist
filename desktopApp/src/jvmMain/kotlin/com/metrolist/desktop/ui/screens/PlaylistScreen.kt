@@ -58,7 +58,7 @@ import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.desktop.ui.components.AutoPlaylistThumbnail
-import com.metrolist.desktop.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.PlaylistItem
@@ -591,4 +591,3 @@ private fun PlaylistTrackRow(
         SongContextMenu(song = song, expanded = showContextMenu) { showContextMenu = false }
     }
 }
-

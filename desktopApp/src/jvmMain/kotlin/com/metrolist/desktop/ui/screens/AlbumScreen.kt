@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.utils.formatDurationSeconds
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.desktop.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.shared.model.AlbumItem
@@ -584,4 +584,3 @@ private fun AlbumTrackRow(
         SongContextMenu(song = song, expanded = showContextMenu) { showContextMenu = false }
     }
 }
-

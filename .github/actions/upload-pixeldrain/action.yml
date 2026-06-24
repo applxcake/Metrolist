@@ -1,0 +1,67 @@
+name: Upload to Pixeldrain
+description: Upload a file to Pixeldrain with retries
+
+inputs:
+  file-path:
+    description: Path to the file to upload
+    required: true
+  upload-filename:
+    description: Optional filename override for the upload
+    required: false
+    default: ''
+
+outputs:
+  pixeldrain_url:
+    description: Public Pixeldrain download URL
+    value: ${{ steps.upload.outputs.pixeldrain_url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Upload to Pixeldrain
+      id: upload
+      shell: bash
+      env:
+        PIXELDRAIN_API_KEY: ${{ env.PIXELDRAIN_API_KEY }}
+        FILE_PATH: ${{ inputs.file-path }}
+        UPLOAD_FILENAME: ${{ inputs.upload-filename }}
+      run: |
+        if [ ! -f "$FILE_PATH" ]; then
+          echo "File not found: $FILE_PATH"
+          exit 1
+        fi
+
+        if [ -n "$UPLOAD_FILENAME" ]; then
+          FILE_FIELD="file=@$FILE_PATH;filename=$UPLOAD_FILENAME"
+        else
+          FILE_FIELD="file=@$FILE_PATH"
+        fi
+
+        CURL_ARGS=(-s -X POST
+          -H "Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)"
+          -F "$FILE_FIELD")
+
+        CURL_ARGS+=("https://pixeldrain.com/api/file")
+
+        MAX_RETRIES=5
+        RETRY_COUNT=0
+        SUCCESS=0
+        FILE_ID=""
+
+        while [ $SUCCESS -eq 0 ] && [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+          RESPONSE=$(curl "${CURL_ARGS[@]}")
+          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          if [ -n "$FILE_ID" ]; then
+            SUCCESS=1
+          else
+            RETRY_COUNT=$((RETRY_COUNT + 1))
+            echo "Upload failed, attempt $RETRY_COUNT of $MAX_RETRIES. Response: $RESPONSE"
+            if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+              exit 1
+            fi
+            sleep 15
+          fi
+        done
+
+        echo "Download URL: https://pixeldrain.com/u/$FILE_ID"
+        echo "pixeldrain_url=https://pixeldrain.com/u/$FILE_ID" >> "$GITHUB_OUTPUT"

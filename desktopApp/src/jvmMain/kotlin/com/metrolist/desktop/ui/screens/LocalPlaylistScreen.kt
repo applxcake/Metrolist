@@ -35,7 +35,7 @@ import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.LibraryState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.desktop.ui.components.NowPlayingBars
+import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.desktop.ui.components.PlayerMenuPanel
 import com.metrolist.desktop.ui.components.SongContextMenu
 import com.metrolist.desktop.utils.CachedSongEntry

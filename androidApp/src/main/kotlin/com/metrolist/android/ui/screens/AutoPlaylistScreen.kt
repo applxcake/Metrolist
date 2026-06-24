@@ -3,6 +3,11 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package com.metrolist.android.ui.screens
 
 import com.metrolist.shared.ui.icons.MetrolistIcons

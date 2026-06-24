@@ -1,0 +1,24 @@
+name: Generate installer icons
+description: Install Python deps (cached) and run scripts/gen_icons.py
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Python packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/pip
+        key: pip-icons-${{ runner.os }}-${{ hashFiles('scripts/gen_icons.py') }}
+        restore-keys: |
+          pip-icons-${{ runner.os }}-
+
+    - name: Generate installer icons
+      shell: bash
+      run: |
+        PIP_FLAGS=()
+        if [ "${{ runner.os }}" = "Linux" ]; then
+          PIP_FLAGS+=(--break-system-packages)
+        fi
+        python3 -m pip install --quiet Pillow "${PIP_FLAGS[@]}"
+        python3 -m pip install --quiet cairosvg "${PIP_FLAGS[@]}" 2>/dev/null || true
+        python3 scripts/gen_icons.py
