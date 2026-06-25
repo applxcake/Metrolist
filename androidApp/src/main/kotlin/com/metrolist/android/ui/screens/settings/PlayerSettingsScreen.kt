@@ -13,8 +13,16 @@ import com.metrolist.shared.settings.Settings
 enum class AudioQuality {
     AUTO,
     HIGH,
-    LOW,
-    VERY_HIGH,
+    LOW;
+
+    companion object {
+        fun fromPreference(value: String): AudioQuality =
+            when (value) {
+                LOW.name -> LOW
+                HIGH.name, "VERY_HIGH" -> HIGH
+                else -> AUTO
+            }
+    }
 }
 
 /**
@@ -39,13 +47,12 @@ fun PlayerSettingsScreen(
                     ListChooserSettingsItem(
                         title = stringResource(R.string.audio_quality),
                         options = AudioQuality.entries,
-                        selectedOption = AudioQuality.valueOf(Settings.shared.audioQuality),
+                        selectedOption = AudioQuality.fromPreference(Settings.shared.audioQuality),
                         optionToString = {
                             when (it) {
                                 AudioQuality.AUTO -> stringResource(R.string.audio_quality_auto)
                                 AudioQuality.HIGH -> stringResource(R.string.audio_quality_high)
                                 AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
-                                AudioQuality.VERY_HIGH -> stringResource(R.string.audio_quality_very_high)
                             }
                         },
                         onOptionSelected = { Settings.shared.audioQuality = it.name },

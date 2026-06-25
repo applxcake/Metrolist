@@ -124,6 +124,7 @@ fun SettingsSubScreenGroup(
     title: String? = null,
     description: String? = null,
     isBeta: Boolean = false,
+    titleColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -133,7 +134,7 @@ fun SettingsSubScreenGroup(
             Text(
                 text = if (isBeta) "$it [BETA]" else it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.primary,
+                color = titleColor,
                 modifier =
                     Modifier.padding(
                         bottom = if (description == null) 12.dp else 4.dp,

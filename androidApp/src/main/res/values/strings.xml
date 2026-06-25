@@ -230,6 +230,7 @@
     <!-- Queue Title -->
     <string name="up_next">Up next</string>
     <string name="queue_loading">Loading queue…</string>
+    <string name="calculating">Calculating…</string>
     <string name="queue_empty">Queue is empty</string>
     <string name="queue_track_count_duration">%1$d tracks · %2$s</string>
     <string name="suggested_tracks">Suggested tracks</string>

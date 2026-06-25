@@ -21,10 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,10 +61,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalCoilApi::class, DelicateCoilApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalCoilApi::class,
+    DelicateCoilApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current
@@ -83,6 +94,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
     var songCacheSize by remember { mutableLongStateOf(0L) }
     var imageCacheSize by remember { mutableLongStateOf(0L) }
+    var isCalculatingSizes by remember { mutableStateOf(true) }
     // Fake download size for now (downloads not implemented)
     val downloadSize by remember { mutableLongStateOf(0L) }
 
@@ -99,10 +111,33 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
         } else {
             formatFileSize(totalLimitBytes)
         }
-    val totalSizeText = formatFileSize(totalCacheSize)
+    val totalSizeText =
+        if (isCalculatingSizes) {
+            stringResource(R.string.calculating)
+        } else {
+            formatFileSize(totalCacheSize)
+        }
     val totalSizeParts = totalSizeText.split(" ")
     val totalSizeValue = totalSizeParts.firstOrNull() ?: totalSizeText
     val totalSizeUnit = totalSizeParts.getOrNull(1) ?: ""
+    val songCacheSizeText =
+        if (isCalculatingSizes) {
+            stringResource(R.string.calculating)
+        } else {
+            formatFileSize(songCacheSize)
+        }
+    val imageCacheSizeText =
+        if (isCalculatingSizes) {
+            stringResource(R.string.calculating)
+        } else {
+            formatFileSize(imageCacheSize)
+        }
+    val downloadSizeText =
+        if (isCalculatingSizes) {
+            stringResource(R.string.calculating)
+        } else {
+            formatFileSize(downloadSize)
+        }
 
     val overallProgress by animateFloatAsState(
         targetValue =
@@ -143,10 +178,12 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
     // Poll cache sizes every 500ms
     LaunchedEffect(Unit) {
+        isCalculatingSizes = true
         while (isActive) {
+            songCacheSize = withContext(Dispatchers.IO) { exoplayerDir.calculateDirectorySize() }
+            imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
+            isCalculatingSizes = false
             delay(500)
-            songCacheSize = exoplayerDir.calculateDirectorySize()
-            imageCacheSize = imageDiskCache?.size ?: coilDir.calculateDirectorySize()
         }
     }
 
@@ -271,7 +308,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            text = totalSizeValue,
+                        text = totalSizeValue,
                             style =
                                 MaterialTheme.typography.displayLarge.copy(
                                     fontSize = 57.sp,
@@ -280,18 +317,20 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                                     letterSpacing = (-0.25).sp,
                                 ),
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.size_used, totalSizeUnit),
-                            style =
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                    letterSpacing = 0.25.sp,
-                                ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
+                        if (!isCalculatingSizes) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.size_used, totalSizeUnit),
+                                style =
+                                    MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
+                                        letterSpacing = 0.25.sp,
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
                     }
 
                     Text(
@@ -363,20 +402,20 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Download,
                     label = stringResource(R.string.downloads),
-                    size = downloadSize,
+                    sizeText = downloadSizeText,
                     progress = downloadProgress,
                     isFirst = true,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.MusicNote,
                     label = stringResource(R.string.song_cache),
-                    size = songCacheSize,
+                    sizeText = songCacheSizeText,
                     progress = songCacheProgress,
                 )
                 CacheInfoCard(
                     icon = MetrolistIcons.Outlined.Image,
                     label = stringResource(R.string.image_cache),
-                    size = imageCacheSize,
+                    sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
                     isLast = true,
                 )
@@ -425,9 +464,9 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.max_song_cache_size),
                         subtitle =
                             when (Settings.shared.maxSongCacheSize) {
-                                0 -> "${formatFileSize(songCacheSize)}/${stringResource(R.string.disable)}"
-                                -1 -> "${formatFileSize(songCacheSize)}/${stringResource(R.string.unlimited)}"
-                                else -> "${formatFileSize(songCacheSize)}/${formatFileSize(Settings.shared.maxSongCacheSize * 1024 * 1024L)}"
+                                0 -> "${songCacheSizeText}/${stringResource(R.string.disable)}"
+                                -1 -> "${songCacheSizeText}/${stringResource(R.string.unlimited)}"
+                                else -> "${songCacheSizeText}/${formatFileSize(Settings.shared.maxSongCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             songCacheValues
@@ -483,8 +522,8 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         title = stringResource(R.string.max_image_cache_size),
                         subtitle =
                             when (Settings.shared.maxImageCacheSize) {
-                                0 -> "${formatFileSize(imageCacheSize)}/${stringResource(R.string.disable)}"
-                                else -> "${formatFileSize(imageCacheSize)}/${formatFileSize(Settings.shared.maxImageCacheSize * 1024 * 1024L)}"
+                                0 -> "${imageCacheSizeText}/${stringResource(R.string.disable)}"
+                                else -> "${imageCacheSizeText}/${formatFileSize(Settings.shared.maxImageCacheSize * 1024 * 1024L)}"
                             },
                         value =
                             imageCacheValues
@@ -529,7 +568,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 private fun CacheInfoCard(
     icon: ImageVector,
     label: String,
-    size: Long,
+    sizeText: String,
     progress: Float,
     isFirst: Boolean = false,
     isLast: Boolean = false,
@@ -551,7 +590,7 @@ private fun CacheInfoCard(
             modifier
                 .fillMaxWidth()
                 .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = shape,
                 ).padding(16.dp),
     ) {
@@ -578,7 +617,7 @@ private fun CacheInfoCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = formatFileSize(size),
+                    text = sizeText,
                     style =
                         MaterialTheme.typography.bodySmall.copy(
                             fontWeight = FontWeight.W400,
@@ -593,21 +632,17 @@ private fun CacheInfoCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        LinearProgressIndicator(
-            progress = { progress },
+        StorageProgressBar(
+            progress = progress,
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.secondaryContainer,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
+                    .height(12.dp),
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DiscreteSlider(
     value: Float,
@@ -615,77 +650,46 @@ private fun DiscreteSlider(
     steps: Int,
     modifier: Modifier = Modifier,
 ) {
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        valueRange = 0f..steps.toFloat(),
-        steps = steps - 1,
-        thumb = {
-            Box(
-                modifier =
-                    Modifier
-                        .width(4.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-            )
-        },
-        track = { sliderState ->
-            val fraction = sliderState.coercedValueAsFraction
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(44.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Inactive track
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(16.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
-                )
-                // Active track
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .height(16.dp)
-                            .align(Alignment.CenterStart)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.primary),
-                )
+    val sliderState =
+        rememberSliderState(
+            value = value,
+            valueRange = 0f..steps.toFloat(),
+            steps = steps - 1,
+        )
+    val interactionSource = remember { MutableInteractionSource() }
+    val colors =
+        SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            inactiveTrackColor = MaterialTheme.colorScheme.secondaryContainer,
+            activeTickColor = MaterialTheme.colorScheme.onPrimary,
+            inactiveTickColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f),
+        )
 
-                // Dots
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    for (i in 0..steps) {
-                        val isActive = i.toFloat() / steps <= fraction
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(
-                                        if (isActive) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.6f)
-                                        },
-                                    ),
-                        )
-                    }
-                }
-            }
+    LaunchedEffect(value) {
+        if (sliderState.value != value) {
+            sliderState.value = value
+        }
+    }
+
+    LaunchedEffect(sliderState.value) {
+        onValueChange(sliderState.value)
+    }
+
+    Slider(
+        state = sliderState,
+        modifier = modifier.fillMaxWidth(),
+        colors = colors,
+        interactionSource = interactionSource,
+        thumb = { SliderDefaults.Thumb(interactionSource = interactionSource, colors = colors) },
+        track = {
+            SliderDefaults.Track(
+                sliderState = sliderState,
+                colors = colors,
+                trackCornerSize = 16.dp,
+                thumbTrackGapSize = 6.dp,
+                drawStopIndicator = null,
+            )
         },
     )
 }
@@ -717,9 +721,9 @@ private fun CacheSliderCard(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .background(
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = shape,
-                ).padding(16.dp),
+                ).padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         Text(
             text = title,
@@ -749,6 +753,48 @@ private fun CacheSliderCard(
             onValueChange = onValueChange,
             steps = steps,
         )
+    }
+}
+
+@Composable
+private fun StorageProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .weight(clamped.coerceAtLeast(0.01f))
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .weight((1f - clamped).coerceAtLeast(0.01f))
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .padding(end = 8.dp)
+                        .size(7.dp)
+                        .clip(RoundedCornerShape(3.5.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+            )
+        }
     }
 }
 

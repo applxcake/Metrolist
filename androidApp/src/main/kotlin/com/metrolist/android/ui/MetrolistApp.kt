@@ -710,7 +710,7 @@ fun getEntryProvider(
                  onNavigateToContentFilters = { navigator.navigate(Screen.ContentFilters) },
                  onNavigateToLyrics = { navigator.navigate(Screen.Lyrics) },
                  onNavigateToPrivacy = { navigator.navigate(Screen.Privacy) },
-                 onNavigateToStorage = { navigator.navigate(Screen.Settings) },
+                  onNavigateToStorage = { navigator.navigate(Screen.Storage) },
                  onNavigateToBackupRestore = { navigator.navigate(Screen.BackupRestore) },
                  onNavigateToUpdates = { navigator.navigate(Screen.Updates) },
                  onNavigateToAbout = { navigator.navigate(Screen.About) },

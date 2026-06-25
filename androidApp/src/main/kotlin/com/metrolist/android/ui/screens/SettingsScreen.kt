@@ -26,12 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
@@ -45,8 +47,10 @@ import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
 import com.metrolist.android.ui.utils.formatFileSize
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,16 +73,19 @@ fun SettingsScreen(
     val titleFontSize = 32.sp
 
     var totalCacheSize by remember { mutableLongStateOf(0L) }
+    var isCalculatingCacheSize by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
+        isCalculatingCacheSize = true
         while (isActive) {
-            delay(1000)
             val exoplayerDir = context.filesDir.resolve("exoplayer")
             val coilDir = context.cacheDir.resolve("coil")
             val imageDiskCache = context.imageLoader.diskCache
-            val songCacheSize = exoplayerDir.calculateDirectorySize()
-            val imageCacheSize = imageDiskCache?.size ?: coilDir.calculateDirectorySize()
+            val songCacheSize = withContext(Dispatchers.IO) { exoplayerDir.calculateDirectorySize() }
+            val imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
             totalCacheSize = songCacheSize + imageCacheSize
+            isCalculatingCacheSize = false
+            delay(1000)
         }
     }
 
@@ -239,7 +246,15 @@ fun SettingsScreen(
                             Material3SettingsItem(
                                 MetrolistIcons.Outlined.Storage,
                                 title = { Text("Storage") },
-                                description = { Text(formatFileSize(totalCacheSize) + " used") },
+                                description = {
+                                    Text(
+                                        if (isCalculatingCacheSize) {
+                                            stringResource(R.string.calculating)
+                                        } else {
+                                            formatFileSize(totalCacheSize) + " used"
+                                        },
+                                    )
+                                },
                                 iconContainerColor = tone("gold").second,
                                 iconTint = tone("gold").first,
                                 onClick = onNavigateToStorage,
