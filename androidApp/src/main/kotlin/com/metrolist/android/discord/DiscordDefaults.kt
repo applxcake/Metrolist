@@ -15,10 +15,6 @@ object DiscordDefaults {
     const val ACTIVITY_TYPE = "2"
     const val ACTIVITY_NAME = ""
 
-    const val USER_STATUS = "online"
-    const val STATUS_IDLE = "idle"
-    const val STATUS_DND = "dnd"
-
     const val ACTIVITY_TYPE_LISTENING = "2"
     const val ACTIVITY_TYPE_PLAYING = "0"
     const val ACTIVITY_TYPE_WATCHING = "3"

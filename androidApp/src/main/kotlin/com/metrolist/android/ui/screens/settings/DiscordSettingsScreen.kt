@@ -2,9 +2,15 @@ package com.metrolist.android.ui.screens.settings
 
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,19 +36,19 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import com.metrolist.android.ui.component.ExpressiveSwitch
+import com.metrolist.android.ui.component.PillToggleCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -54,12 +60,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -72,7 +79,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.metrolist.android.R
-import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
@@ -84,14 +90,12 @@ import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.utils.makeTimeString
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.koin.compose.koinInject
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,7 +112,6 @@ fun DiscordSettingsScreen(
     var discordUsername by remember { mutableStateOf(Settings.shared.discordUsername) }
     var discordName by remember { mutableStateOf(Settings.shared.discordName) }
     var discordAvatar by remember { mutableStateOf(Settings.shared.discordAvatar) }
-    var infoDismissed by remember { mutableStateOf(Settings.shared.discordInfoDismissed) }
 
     var discordRPC by remember { mutableStateOf(Settings.shared.enableDiscordIntegration) }
     var advancedMode by remember { mutableStateOf(Settings.shared.discordAdvancedMode) }
@@ -122,8 +125,6 @@ fun DiscordSettingsScreen(
     var btn2Enabled by remember { mutableStateOf(Settings.shared.discordButton2Enabled) }
     var btn2Label by remember { mutableStateOf(Settings.shared.discordButton2Text) }
     var btn2Url by remember { mutableStateOf(Settings.shared.discordButton2Url) }
-    var userStatus by remember { mutableStateOf(Settings.shared.discordUserStatus) }
-
     var showActivityTypeDialog by remember { mutableStateOf(false) }
     var showActivityNameDialog by remember { mutableStateOf(false) }
     var showStateDialog by remember { mutableStateOf(false) }
@@ -132,7 +133,6 @@ fun DiscordSettingsScreen(
     var showBtn1UrlDialog by remember { mutableStateOf(false) }
     var showBtn2LabelDialog by remember { mutableStateOf(false) }
     var showBtn2UrlDialog by remember { mutableStateOf(false) }
-    var showUserStatusDialog by remember { mutableStateOf(false) }
 
     val playerConnection = LocalPlayerConnection.current
     val currentSongState = playerConnection?.currentSong?.collectAsState(initial = null)
@@ -222,22 +222,29 @@ fun DiscordSettingsScreen(
 
     val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
 
+    // Clear busy state when connection attempt completes (Connected or Disconnected)
+    LaunchedEffect(connectionStatus) {
+        if (isBusy && connectionStatus != DiscordRpcManager.Status.Authorizing) {
+            isBusy = false
+        }
+    }
+
     val statusText = when {
-        connectionStatus == DiscordRpcManager.Status.Connected -> "Connected"
-        connectionStatus == DiscordRpcManager.Status.Authorizing -> "Authorizing..."
-        !DiscordRpcManager.isInitialized() -> "Not initialized"
-        DiscordRpcManager.isAuthorized() -> "Authorized"
+        connectionStatus == DiscordRpcManager.Status.Connected -> stringResource(R.string.discord_status_connected)
+        connectionStatus == DiscordRpcManager.Status.Authorizing -> stringResource(R.string.discord_status_authorizing)
+        !DiscordRpcManager.isInitialized() -> stringResource(R.string.discord_status_not_initialized)
+        DiscordRpcManager.isAuthorized() -> stringResource(R.string.discord_status_authorized)
         else -> ""
     }
 
     val lastErrorKey by DiscordRpcManager.lastError.collectAsState()
     val lastErrorText = lastErrorKey?.let { key ->
         when (key) {
-            "discord_error_loopback_timeout" -> "Connection timed out. Please try again."
-            "discord_error_no_browser" -> "No browser available for authorization."
-            "discord_error_token_refresh_failed" -> "Token refresh failed. Please log in again."
-            "discord_error_invalid_scope" -> "Invalid scope. Please log in again."
-            else -> "An error occurred."
+            "discord_error_loopback_timeout" -> stringResource(R.string.discord_error_loopback_timeout)
+            "discord_error_no_browser" -> stringResource(R.string.discord_error_no_browser)
+            "discord_error_token_refresh_failed" -> stringResource(R.string.discord_error_token_refresh_failed)
+            "discord_error_invalid_scope" -> stringResource(R.string.discord_error_invalid_scope)
+            else -> stringResource(R.string.discord_error)
         }
     }
 
@@ -263,12 +270,6 @@ fun DiscordSettingsScreen(
         "3" -> stringResource(R.string.discord_activity_watching)
         "5" -> stringResource(R.string.discord_activity_competing)
         else -> stringResource(R.string.discord_activity_listening)
-    }
-
-    val userStatusLabel = when (userStatus) {
-        "idle" -> stringResource(R.string.discord_status_idle)
-        "dnd" -> stringResource(R.string.discord_status_dnd)
-        else -> stringResource(R.string.discord_status_online)
     }
 
     fun onPrefChanged() {
@@ -313,323 +314,304 @@ fun DiscordSettingsScreen(
                     .padding(PaddingValues(top = 16.dp, bottom = 16.dp)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-        if (!infoDismissed) {
-            Card(
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+            // ── Error Card ──
+            AnimatedVisibility(
+                visible = !lastErrorText.isNullOrBlank(),
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
             ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.warning),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.discord_rpc_tos_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            infoDismissed = true
-                            Settings.shared.discordInfoDismissed = true
-                        },
-                    ) {
-                        Text(stringResource(R.string.dismiss))
-                    }
-                }
-            }
-        }
-
-        if (statusText.isNotEmpty()) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (!lastErrorText.isNullOrBlank()) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.warning),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Error",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = lastErrorText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(
-                            onClick = { DiscordRpcManager.clearLastError() },
-                            modifier = Modifier.align(Alignment.End),
-                        ) {
-                            Text(stringResource(R.string.dismiss))
-                        }
-                    }
-                }
-            }
-        }
-
-        Card(
-            shape = RoundedCornerShape(28.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .padding(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = 20.dp,
-                            bottom = if (isLoggedIn) 20.dp else 8.dp,
-                        ).fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(modifier = Modifier.size(56.dp)) {
-                    if (isLoggedIn && displayAvatar.isNotEmpty()) {
-                        com.metrolist.shared.ui.components.images.AsyncImage(
-                            url = displayAvatar,
-                            contentDescription = null,
-                            modifier =
-                                Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape),
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.discord),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier =
-                                Modifier
-                                    .size(36.dp)
-                                    .align(Alignment.Center)
-                                    .alpha(0.5f),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(16.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text =
-                            if (isLoggedIn) {
-                                displayName
-                            } else {
-                                stringResource(R.string.not_logged_in)
-                            },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.alpha(if (isLoggedIn) 1f else 0.5f),
-                    )
-                    if (displayUsername.isNotEmpty()) {
-                        Text(
-                            text = "@$displayUsername",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!isLoggedIn) {
-                        Text(
-                            text = stringResource(R.string.discord_rpc_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                if (isLoggedIn) {
-                    OutlinedButton(onClick = {
-                        discordName = ""
-                        discordUsername = ""
-                        discordAvatar = ""
-                        Settings.shared.discordUsername = ""
-                        Settings.shared.discordName = ""
-                        Settings.shared.discordAvatar = ""
-                        coroutineScope.launch(Dispatchers.IO) {
-                            try {
-                                DiscordRpcManager.logout()
-                            } catch (e: Exception) {
-                                Timber.e(e, "Discord logout failed")
-                            }
-                        }
-                    }) {
-                        Text(stringResource(R.string.discord_logout))
-                    }
-                }
-            }
-
-            if (!isLoggedIn) {
-                Row(
+                Card(
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                        ),
+                    shape = RoundedCornerShape(28.dp),
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = 16.dp),
                 ) {
-                    if (!isBusy) {
-                        OutlinedButton(
-                            onClick = {
-                                isBusy = true
-                                val activity = context.findActivity()
-                                if (activity == null) {
-                                    isBusy = false
-                                    Timber.w("DiscordSettingsScreen: cannot start authorize without Activity context")
-                                } else {
-                                    DiscordRpcManager.authorize(activity) { success ->
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.warning),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.discord_error),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = lastErrorText.orEmpty(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(
+                                onClick = { DiscordRpcManager.clearLastError() },
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(stringResource(R.string.dismiss))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Pill Toggle: Enable Discord Rich Presence ──
+            PillToggleCard(
+                label = stringResource(R.string.discord_enable_rich_presence),
+                checked = discordRPC,
+                onCheckedChange = {
+                    discordRPC = it
+                    Settings.shared.enableDiscordIntegration = it
+                    onPrefChanged()
+                },
+                enabled = isLoggedIn,
+            )
+
+            // ── Account Category ──
+            Material3SettingsGroup(
+                title = stringResource(R.string.discord_account),
+                items =
+                    if (isLoggedIn) {
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(displayName) },
+                                description = {
+                                    Column {
+                                        Text("@$displayUsername")
+                                        if (statusText.isNotEmpty()) {
+                                            Text(
+                                                text = statusText,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                },
+                                leadingContent = {
+                                    if (displayAvatar.isNotEmpty()) {
+                                        com.metrolist.shared.ui.components.images.AsyncImage(
+                                            url = displayAvatar,
+                                            contentDescription = null,
+                                            modifier =
+                                                Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape),
+                                        )
+                                    } else {
+                                        Icon(
+                                            painter = painterResource(R.drawable.discord),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(40.dp),
+                                        )
+                                    }
+                                },
+                            ),
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_logout)) },
+                                onClick = {
+                                    discordName = ""
+                                    discordUsername = ""
+                                    discordAvatar = ""
+                                    Settings.shared.discordUsername = ""
+                                    Settings.shared.discordName = ""
+                                    Settings.shared.discordAvatar = ""
+                                    coroutineScope.launch(Dispatchers.IO) {
+                                        try {
+                                            DiscordRpcManager.logout()
+                                        } catch (e: Exception) {
+                                            Timber.e(e, "Discord logout failed")
+                                        }
+                                    }
+                                },
+                            ),
+                        )
+                    } else {
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_login)) },
+                                description = { Text(stringResource(R.string.discord_login_description)) },
+                                trailingContent = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.discord),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                },
+                                onClick = {
+                                    isBusy = true
+                                    val activity = context.findActivity()
+                                    if (activity == null) {
                                         isBusy = false
-                                        if (success) {
-                                            coroutineScope.launch(Dispatchers.IO) {
-                                                val token = DiscordRpcManager.getAccessToken()
-                                                if (token != null) {
-                                                    val user = DiscordRpcManager.fetchCurrentUser(token)
-                                                    if (user != null) {
-                                                        withContext(Dispatchers.Main) {
-                                                            discordUsername = user.username
-                                                            discordName = user.name
-                                                            discordAvatar = user.avatar ?: ""
+                                        Timber.w("DiscordSettingsScreen: cannot start authorize without Activity context")
+                                    } else {
+                                        DiscordRpcManager.authorize(activity) { success ->
+                                            isBusy = false
+                                            if (success) {
+                                                coroutineScope.launch(Dispatchers.IO) {
+                                                    val token = DiscordRpcManager.getAccessToken()
+                                                    if (token != null) {
+                                                        val user = DiscordRpcManager.fetchCurrentUser(token)
+                                                        if (user != null) {
+                                                            withContext(Dispatchers.Main) {
+                                                                discordUsername = user.username
+                                                                discordName = user.name
+                                                                discordAvatar = user.avatar ?: ""
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                            },
-                        ) {
-                            Text(stringResource(R.string.discord_rpc_login))
-                        }
-                    }
-                }
-            }
+                                },
+                            ),
+                        )
+                    },
+            )
 
-            if (isBusy) {
+            AnimatedVisibility(
+                visible = isBusy,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
                 LinearProgressIndicator(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = 32.dp),
                 )
             }
-        }
 
-        Material3SettingsGroup(
-            title = stringResource(R.string.options),
-            items =
-                listOf(
-                    Material3SettingsItem(
-                        title = { Text(stringResource(R.string.discord_rpc_enable)) },
-                        trailingContent = {
-                            ExpressiveSwitch(
-                                checked = discordRPC,
-                                onCheckedChange = {
-                                    discordRPC = it
-                                    Settings.shared.enableDiscordIntegration = it
-                                    onPrefChanged()
-                                },
-                                enabled = isLoggedIn,
-                            )
-                        },
-                        enabled = isLoggedIn,
-                        onClick = { if (isLoggedIn) { discordRPC = !discordRPC; Settings.shared.enableDiscordIntegration = discordRPC; onPrefChanged() } },
-                    ),
-                    Material3SettingsItem(
-                        title = { Text(stringResource(R.string.discord_advanced_mode)) },
-                        description = { Text(stringResource(R.string.discord_advanced_mode_description)) },
-                        trailingContent = {
-                            ExpressiveSwitch(
-                                checked = advancedMode,
-                                onCheckedChange = {
-                                    advancedMode = it
-                                    Settings.shared.discordAdvancedMode = it
-                                    onPrefChanged()
-                                },
-                                enabled = isLoggedIn,
-                            )
-                        },
-                        enabled = isLoggedIn,
-                        onClick = { if (isLoggedIn) { advancedMode = !advancedMode; Settings.shared.discordAdvancedMode = advancedMode; onPrefChanged() } },
-                    ),
-                ),
-        )
+            // ── Listen to Metrolist Preview ──
+            AnimatedVisibility(
+                visible = isLoggedIn,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.discord_listen_to_metrolist),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
 
-        AnimatedVisibility(
-            visible = advancedMode && isLoggedIn,
-            enter = expandVertically(),
-            exit = shrinkVertically(),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    RichPresencePreview(
+                        songTitle = currentSong?.title ?: "Song Title",
+                        artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
+                        albumName = currentSong?.album?.name,
+                        thumbnailUrl = currentSong?.thumbnail,
+                        artistThumbnailUrl = resolvedArtistThumbnail,
+                        songId = currentSong?.id ?: "",
+                        durationMs = currentSong?.duration?.times(1000L) ?: 0L,
+                        currentPlaybackTimeMillis = position,
+                        advancedMode = advancedMode,
+                        activityType = activityType,
+                        stateTemplate = stateTemplate,
+                        detailsTemplate = detailsTemplate,
+                        btn1Label = btn1Label,
+                        btn1Url = btn1Url,
+                        btn1Enabled = btn1Enabled,
+                        btn2Label = btn2Label,
+                        btn2Url = btn2Url,
+                        btn2Enabled = btn2Enabled,
+                        displayName = displayName,
+                        displayAvatar = displayAvatar,
+                        connectionStatus = connectionStatus,
+                    )
+                }
+            }
+
+            // ── Advanced Mode Toggle ──
+            AnimatedVisibility(
+                visible = isLoggedIn && discordRPC,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
                 Material3SettingsGroup(
-                    title = stringResource(R.string.discord_presence),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_activity_type)) },
-                                description = { Text(activityTypeLabel) },
-                                onClick = { showActivityTypeDialog = true },
-                            ),
-                            Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_activity_name)) },
-                                description = { Text(activityName.ifEmpty { "(default)" }) },
-                                onClick = { showActivityNameDialog = true },
-                            ),
-                            Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_state)) },
-                                description = { Text(stateTemplate) },
-                                onClick = { showStateDialog = true },
-                            ),
-                            Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_details)) },
-                                description = { Text(detailsTemplate) },
-                                onClick = { showDetailsDialog = true },
-                            ),
+                    items = listOf(
+                        Material3SettingsItem(
+                            title = { Text(stringResource(R.string.discord_advanced_mode)) },
+                            trailingContent = {
+                                ExpressiveSwitch(
+                                    checked = advancedMode,
+                                    onCheckedChange = {
+                                        advancedMode = it
+                                        Settings.shared.discordAdvancedMode = it
+                                        onPrefChanged()
+                                    },
+                                )
+                            },
+                            onClick = {
+                                advancedMode = !advancedMode
+                                Settings.shared.discordAdvancedMode = advancedMode
+                                onPrefChanged()
+                            },
                         ),
+                    ),
                 )
+            }
 
+            // ── Rich Presence Category ──
+            AnimatedVisibility(
+                visible = isLoggedIn && advancedMode,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
+                Material3SettingsGroup(
+                    title = stringResource(R.string.discord_rich_presence),
+                    items =
+                        buildList {
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text(stringResource(R.string.discord_activity_type)) },
+                                    description = { Text(activityTypeLabel) },
+                                    onClick = { showActivityTypeDialog = true },
+                                ),
+                            )
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text(stringResource(R.string.discord_activity_name_label)) },
+                                    description = { Text(activityName.ifEmpty { stringResource(R.string.discord_activity_name_placeholder) }) },
+                                    onClick = { showActivityNameDialog = true },
+                                ),
+                            )
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text(stringResource(R.string.discord_state)) },
+                                    description = { Text(stateTemplate) },
+                                    onClick = { showStateDialog = true },
+                                ),
+                            )
+                            add(
+                                Material3SettingsItem(
+                                    title = { Text(stringResource(R.string.discord_details)) },
+                                    description = { Text(detailsTemplate) },
+                                    onClick = { showDetailsDialog = true },
+                                ),
+                            )
+                        },
+                )
+            }
+
+            // ── Buttons Category ──
+            AnimatedVisibility(
+                visible = isLoggedIn && advancedMode,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
                 Material3SettingsGroup(
                     title = stringResource(R.string.discord_buttons),
                     items =
@@ -637,6 +619,7 @@ fun DiscordSettingsScreen(
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_1)) },
+                                    description = { Text(btn1Label) },
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn1Enabled,
@@ -653,14 +636,14 @@ fun DiscordSettingsScreen(
                             if (btn1Enabled) {
                                 add(
                                     Material3SettingsItem(
-                                        title = { Text("Button 1 — Label") },
+                                        title = { Text(stringResource(R.string.discord_button1_label)) },
                                         description = { Text(btn1Label) },
                                         onClick = { showBtn1LabelDialog = true },
                                     ),
                                 )
                                 add(
                                     Material3SettingsItem(
-                                        title = { Text("Button 1 — URL") },
+                                        title = { Text(stringResource(R.string.discord_button1_url)) },
                                         description = { Text(btn1Url) },
                                         onClick = { showBtn1UrlDialog = true },
                                     ),
@@ -669,6 +652,7 @@ fun DiscordSettingsScreen(
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_2)) },
+                                    description = { Text(btn2Label) },
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn2Enabled,
@@ -685,14 +669,14 @@ fun DiscordSettingsScreen(
                             if (btn2Enabled) {
                                 add(
                                     Material3SettingsItem(
-                                        title = { Text("Button 2 — Label") },
+                                        title = { Text(stringResource(R.string.discord_button2_label)) },
                                         description = { Text(btn2Label) },
                                         onClick = { showBtn2LabelDialog = true },
                                     ),
                                 )
                                 add(
                                     Material3SettingsItem(
-                                        title = { Text("Button 2 — URL") },
+                                        title = { Text(stringResource(R.string.discord_button2_url)) },
                                         description = { Text(btn2Url) },
                                         onClick = { showBtn2UrlDialog = true },
                                     ),
@@ -700,51 +684,9 @@ fun DiscordSettingsScreen(
                             }
                         },
                 )
-
-                Material3SettingsGroup(
-                    title = stringResource(R.string.discord_status),
-                    items =
-                        listOf(
-                            Material3SettingsItem(
-                                title = { Text(stringResource(R.string.discord_status)) },
-                                description = { Text(userStatusLabel) },
-                                onClick = { showUserStatusDialog = true },
-                            ),
-                        ),
-                )
             }
-        }
 
-        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                text = stringResource(R.string.discord_rpc_preview),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-
-        RichPresencePreview(
-            songTitle = currentSong?.title ?: "Song Title",
-            artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Artist",
-            albumName = currentSong?.album?.name,
-            thumbnailUrl = currentSong?.thumbnail,
-            artistThumbnailUrl = resolvedArtistThumbnail,
-            songId = currentSong?.id ?: "",
-            durationMs = currentSong?.duration?.times(1000L) ?: 0L,
-            currentPlaybackTimeMillis = position,
-            advancedMode = advancedMode,
-            activityType = activityType,
-            stateTemplate = stateTemplate,
-            detailsTemplate = detailsTemplate,
-            btn1Label = btn1Label,
-            btn1Url = btn1Url,
-            btn1Enabled = btn1Enabled,
-            btn2Label = btn2Label,
-            btn2Url = btn2Url,
-            btn2Enabled = btn2Enabled,
-        )
-
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 
@@ -761,12 +703,14 @@ fun DiscordSettingsScreen(
             current = activityType,
             values = listOf(DiscordDefaults.ACTIVITY_TYPE_LISTENING, DiscordDefaults.ACTIVITY_TYPE_PLAYING, DiscordDefaults.ACTIVITY_TYPE_WATCHING, DiscordDefaults.ACTIVITY_TYPE_COMPETING),
             valueText = { value ->
-                when (value) {
-                    "0" -> stringResource(R.string.discord_activity_playing)
-                    "3" -> stringResource(R.string.discord_activity_watching)
-                    "5" -> stringResource(R.string.discord_activity_competing)
-                    else -> stringResource(R.string.discord_activity_listening)
-                }
+                Text(
+                    when (value) {
+                        "0" -> stringResource(R.string.discord_activity_playing)
+                        "3" -> stringResource(R.string.discord_activity_watching)
+                        "5" -> stringResource(R.string.discord_activity_competing)
+                        else -> stringResource(R.string.discord_activity_listening)
+                    },
+                )
             },
         )
     }
@@ -812,7 +756,7 @@ fun DiscordSettingsScreen(
 
     if (showBtn1LabelDialog) {
         TemplateFieldDialog(
-            title = "Button 1 — Label",
+            title = stringResource(R.string.discord_button1_label),
             value = btn1Label,
             onDone = {
                 btn1Label = it
@@ -825,7 +769,7 @@ fun DiscordSettingsScreen(
 
     if (showBtn1UrlDialog) {
         TemplateFieldDialog(
-            title = "Button 1 — URL",
+            title = stringResource(R.string.discord_button1_url),
             value = btn1Url,
             onDone = {
                 btn1Url = it
@@ -838,7 +782,7 @@ fun DiscordSettingsScreen(
 
     if (showBtn2LabelDialog) {
         TemplateFieldDialog(
-            title = "Button 2 — Label",
+            title = stringResource(R.string.discord_button2_label),
             value = btn2Label,
             onDone = {
                 btn2Label = it
@@ -851,7 +795,7 @@ fun DiscordSettingsScreen(
 
     if (showBtn2UrlDialog) {
         TemplateFieldDialog(
-            title = "Button 2 — URL",
+            title = stringResource(R.string.discord_button2_url),
             value = btn2Url,
             onDone = {
                 btn2Url = it
@@ -862,27 +806,6 @@ fun DiscordSettingsScreen(
         )
     }
 
-    if (showUserStatusDialog) {
-        EnumDialog(
-            onDismiss = { showUserStatusDialog = false },
-            onSelect = { value ->
-                userStatus = value
-                Settings.shared.discordUserStatus = value
-                showUserStatusDialog = false
-                onPrefChanged()
-            },
-            title = stringResource(R.string.discord_status),
-            current = userStatus,
-            values = listOf(DiscordDefaults.USER_STATUS, DiscordDefaults.STATUS_IDLE, DiscordDefaults.STATUS_DND),
-            valueText = { value ->
-                when (value) {
-                    "idle" -> stringResource(R.string.discord_status_idle)
-                    "dnd" -> stringResource(R.string.discord_status_dnd)
-                    else -> stringResource(R.string.discord_status_online)
-                }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -975,6 +898,7 @@ private fun EnumDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelect(value) }
                             .then(
                                 if (value == current) {
                                     Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
@@ -1054,6 +978,9 @@ fun RichPresencePreview(
     btn2Label: String = DiscordDefaults.BUTTON2_LABEL,
     btn2Url: String = DiscordDefaults.BUTTON2_URL,
     btn2Enabled: Boolean = true,
+    displayName: String = "",
+    displayAvatar: String = "",
+    connectionStatus: DiscordRpcManager.Status = DiscordRpcManager.Status.Disconnected,
 ) {
     val renderedState = if (advancedMode) {
         DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, songTitle, artistName, albumName, songId)
@@ -1083,176 +1010,319 @@ fun RichPresencePreview(
         else -> stringResource(R.string.discord_activity_listening)
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = MaterialTheme.shapes.medium,
-        shadowElevation = 6.dp,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // ── Card 1: Discord sidebar-style user status ──
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.medium,
+            shadowElevation = 6.dp,
         ) {
-            Text(
-                text = "$activityPrefix $renderedState",
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Start,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            Row(verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(108.dp)) {
-                    if (thumbnailUrl != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Avatar with connected dot
+                Box(modifier = Modifier.size(47.dp)) {
+                    if (displayAvatar.isNotEmpty()) {
                         com.metrolist.shared.ui.components.images.AsyncImage(
-                            url = thumbnailUrl,
-                            contentDescription = albumName,
+                            url = displayAvatar,
+                            contentDescription = null,
                             modifier = Modifier
-                                .size(96.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .align(Alignment.TopStart),
+                                .size(47.dp)
+                                .clip(CircleShape),
                         )
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(3.dp),
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .size(96.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .align(Alignment.TopStart),
-                        ) {}
-                    }
-
-                    if (artistThumbnailUrl != null) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .border(
-                                        2.dp,
-                                        MaterialTheme.colorScheme.surfaceContainer,
-                                        CircleShape,
-                                    ).padding(2.dp)
-                                    .align(Alignment.BottomEnd),
+                            modifier = Modifier.size(47.dp),
                         ) {
-                            com.metrolist.shared.ui.components.images.AsyncImage(
-                                url = artistThumbnailUrl,
-                                contentDescription = artistName,
+                            Icon(
+                                painter = painterResource(R.drawable.discord),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape),
+                                    .size(28.dp)
+                                    .align(Alignment.Center),
                             )
                         }
                     }
+                    // Connected dot
+                    if (connectionStatus == DiscordRpcManager.Status.Connected) {
+                        Box(
+                            modifier = Modifier
+                                .size(14.dp)
+                                .align(Alignment.BottomEnd)
+                                .border(
+                                    width = 2.dp,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = CircleShape,
+                                )
+                                .padding(1.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF23A559)),
+                        )
+                    }
                 }
 
-                Column(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp),
-                ) {
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = renderedDetails,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = displayName.ifEmpty { stringResource(R.string.discord_guest) },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-
-                    Text(
-                        text = renderedState,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    if (albumName != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = when (activityType) {
+                                "0", "5" -> MetrolistIcons.Filled.SportsEsports
+                                "3" -> MetrolistIcons.Filled.Tv
+                                else -> MetrolistIcons.Filled.MusicNote
+                            },
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
                         Text(
-                            text = albumName,
+                            text = songTitle,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (durationMs > 0L) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (durationMs > 0) (currentPlaybackTimeMillis.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        // ── Card 2: Activity preview (album art, details, progress, buttons) ──
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.medium,
+            shadowElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "$activityPrefix $renderedState",
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Start,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = makeTimeString(currentPlaybackTimeMillis),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    )
-                    Text(
-                        text = makeTimeString(durationMs),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(Modifier.size(108.dp)) {
+                        if (thumbnailUrl != null) {
+                            com.metrolist.shared.ui.components.images.AsyncImage(
+                                url = thumbnailUrl,
+                                contentDescription = albumName,
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .align(Alignment.TopStart),
+                            )
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(3.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .align(Alignment.TopStart),
+                            ) {}
+                        }
 
-            Spacer(modifier = Modifier.height(8.dp))
+                        if (artistThumbnailUrl != null) {
+                            Box(
+                                modifier = Modifier
+                                    .border(
+                                        2.dp,
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        CircleShape,
+                                    ).padding(2.dp)
+                                    .align(Alignment.BottomEnd),
+                            ) {
+                                com.metrolist.shared.ui.components.images.AsyncImage(
+                                    url = artistThumbnailUrl,
+                                    contentDescription = artistName,
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                        }
+                    }
 
-            val ctx = LocalContext.current
-            if (btn1Enabled) {
-                OutlinedButton(
-                    onClick = {
-                        val url = DiscordTemplateRenderer.render(
-                            btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
-                            songTitle, artistName, albumName, songId,
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 6.dp),
+                    ) {
+                        Text(
+                            text = renderedDetails,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        try {
-                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
-                        } catch (_: Exception) {}
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(renderedBtn1Label)
-                }
-            }
 
-            if (btn2Enabled) {
-                OutlinedButton(
-                    onClick = {
-                        val url = DiscordTemplateRenderer.render(
-                            btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
-                            songTitle, artistName, albumName, songId,
+                        Text(
+                            text = renderedState,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        try {
-                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
-                        } catch (_: Exception) {}
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(renderedBtn2Label)
+
+                        if (albumName != null) {
+                            Text(
+                                text = albumName,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        if (activityType == "0" && durationMs > 0L) {
+                            val remainingMs = (durationMs - currentPlaybackTimeMillis).coerceAtLeast(0L)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = MetrolistIcons.Filled.HourglassBottom,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = makeTimeString(remainingMs),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                when (activityType) {
+                    // Listening / Watching: progress bar + elapsed / total
+                    "2", "3" -> {
+                        if (durationMs > 0L) {
+                            LinearProgressIndicator(
+                                progress = {
+                                    if (durationMs > 0) (currentPlaybackTimeMillis.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = makeTimeString(currentPlaybackTimeMillis),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                )
+                                Text(
+                                    text = makeTimeString(durationMs),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                    }
+                    // Competing: no progress indicator
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val ctx = LocalContext.current
+                val isDark = isSystemInDarkTheme()
+
+                if (btn1Enabled) {
+                    PreviewButton(
+                        label = renderedBtn1Label,
+                        isDark = isDark,
+                        onClick = {
+                            val url = DiscordTemplateRenderer.render(
+                                btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
+                                songTitle, artistName, albumName, songId,
+                            )
+                            try {
+                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                            } catch (_: Exception) {}
+                        },
+                    )
+                }
+
+                if (btn2Enabled) {
+                    Spacer(Modifier.height(6.dp))
+                    PreviewButton(
+                        label = renderedBtn2Label,
+                        isDark = isDark,
+                        onClick = {
+                            val url = DiscordTemplateRenderer.render(
+                                btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
+                                songTitle, artistName, albumName, songId,
+                            )
+                            try {
+                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url.toUri()))
+                            } catch (_: Exception) {}
+                        },
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PreviewButton(
+    label: String,
+    isDark: Boolean,
+    onClick: () -> Unit,
+) {
+    if (isDark) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+        ) {
+            Text(label)
+        }
+    } else {
+        androidx.compose.material3.Button(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(8.dp),
+        ) {
+            Text(label)
         }
     }
 }

@@ -153,8 +153,6 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var discordButton2Enabled by preference(true)
     var discordButton2Text by preference("Visit Metrolist")
     var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
-    var discordUserStatus by preference("online")
-    var discordInfoDismissed by preference(false)
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")

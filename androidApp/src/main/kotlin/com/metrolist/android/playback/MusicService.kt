@@ -411,12 +411,7 @@ class MusicService :
             btn2Url = btn2Url,
         )
 
-        val statusStr = settings.discordUserStatus
-        val presenceStatus = when (statusStr) {
-            DiscordDefaults.STATUS_IDLE -> if (advancedMode) PresenceStatus.Idle else PresenceStatus.Online
-            DiscordDefaults.STATUS_DND -> if (advancedMode) PresenceStatus.Dnd else PresenceStatus.Online
-            else -> PresenceStatus.Online
-        }
+        val presenceStatus = PresenceStatus.Online
 
         DiscordRpcManager.setActivity(
             activity,

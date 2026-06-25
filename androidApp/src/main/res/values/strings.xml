@@ -372,6 +372,8 @@
     <string name="clear_translation_models">Clear translation models</string>
 
     <!-- Discord Settings -->
+    <string name="discord_enable_rich_presence">Enable Discord Rich Presence</string>
+    <string name="discord_listen_to_metrolist">Listen to Metrolist</string>
     <string name="discord_account">Account</string>
     <string name="discord_login">Log in</string>
     <string name="discord_login_description">Connect your Discord account</string>
@@ -398,6 +400,19 @@
     <string name="discord_token_verification_failed">Verification failed (code: %1$d)</string>
     <string name="discord_button1_text_default">Listen on YouTube Music</string>
     <string name="discord_button2_text_default">Visit Metrolist</string>
+    <string name="discord_status_connected">Connected</string>
+    <string name="discord_status_authorizing">Authorizing…</string>
+    <string name="discord_status_not_initialized">Not initialized</string>
+    <string name="discord_status_authorized">Authorized</string>
+    <string name="discord_error">Error</string>
+    <string name="discord_error_loopback_timeout">Connection timed out. Please try again.</string>
+    <string name="discord_error_no_browser">No browser available for authorization.</string>
+    <string name="discord_error_token_refresh_failed">Token refresh failed. Please log in again.</string>
+    <string name="discord_error_invalid_scope">Invalid scope. Please log in again.</string>
+    <string name="discord_button1_label">Button 1 — Label</string>
+    <string name="discord_button1_url">Button 1 — URL</string>
+    <string name="discord_button2_label">Button 2 — Label</string>
+    <string name="discord_button2_url">Button 2 — URL</string>
 
     <!-- Integrations Screen -->
     <string name="integrations">Integrations</string>

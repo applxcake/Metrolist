@@ -538,6 +538,7 @@ object DiscordRpcManager {
     fun reconnectWithToken(token: String) {
         if (!initialized) {
             Timber.tag(TAG).w("reconnectWithToken: not initialized, ignoring")
+            _connectionStatus.value = Status.Disconnected
             return
         }
 
