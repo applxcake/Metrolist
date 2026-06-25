@@ -745,6 +745,94 @@ object DiscordRpcManager {
         }
     }
 
+    enum class RefreshResult { Success, RateLimited, NotReady, Error }
+
+    @Volatile
+    private var lastRefreshAtMs: Long = 0L
+
+    fun refreshPresence(
+        activity: DiscordActivity,
+        songId: String? = null,
+        isPlaying: Boolean = true,
+    ): RefreshResult {
+        if (!_ready) {
+            Timber.tag(TAG).w("refreshPresence: not ready")
+            return RefreshResult.NotReady
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastRefreshAtMs < 2_000L) {
+            Timber.tag(TAG).w("refreshPresence: rate limited (%dms since last)", now - lastRefreshAtMs)
+            return RefreshResult.RateLimited
+        }
+        lastRefreshAtMs = now
+
+        // Build and send directly, bypassing setActivity's debounce and silent error handling
+        val buttons = buildList {
+            if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
+                add(activity.button1Label to activity.button1Url)
+            }
+            if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
+                add(activity.button2Label to activity.button2Url)
+            }
+        }
+        val activityUrl = songId?.let { "${DiscordDefaults.YOUTUBE_WATCH_URL}$it" }
+
+        return try {
+            val largeImageUrl = activity.largeImage
+            val smallImageUrl = activity.smallImage
+            val anyImages = !largeImageUrl.isNullOrEmpty() || !smallImageUrl.isNullOrEmpty()
+            val largeCached = if (anyImages) largeImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
+            val smallCached = if (anyImages) smallImageUrl?.let { DiscordExternalAssets.peekCache(it) } else null
+
+            val payload = if (largeCached != null || smallCached != null || !anyImages) {
+                // Use cached images or no images
+                DiscordPresence.buildActivity(
+                    name = activity.name.orEmpty(),
+                    type = activityTypeToEnum(activity.activityType),
+                    url = activityUrl,
+                    details = activity.details,
+                    state = activity.state,
+                    largeImage = largeCached ?: largeImageUrl,
+                    largeText = activity.largeText,
+                    smallImage = smallCached ?: smallImageUrl,
+                    smallText = activity.smallText,
+                    startMs = activity.startTimestamp.takeIf { it > 0L },
+                    endMs = activity.endTimestamp?.takeIf { it > 0L },
+                    buttons = buttons,
+                )
+            } else {
+                // No cache — send text-only, images will resolve via normal setActivity flow
+                DiscordPresence.buildActivity(
+                    name = activity.name.orEmpty(),
+                    type = activityTypeToEnum(activity.activityType),
+                    url = activityUrl,
+                    details = activity.details,
+                    state = activity.state,
+                    startMs = activity.startTimestamp.takeIf { it > 0L },
+                    endMs = activity.endTimestamp?.takeIf { it > 0L },
+                    buttons = buttons,
+                )
+            }
+
+            val presenceJson = DiscordPresence.buildPresenceUpdate(
+                status = PresenceStatus.Online,
+                activities = listOf(payload),
+            )
+            gateway.presenceUpdate(presenceJson)
+            lastActivity = payload
+            currentSongId = songId
+            currentIsPlaying = isPlaying
+            Timber.tag(TAG).i("refreshPresence: sent (large=%s, small=%s)", largeCached?.take(40), smallCached?.take(40))
+            RefreshResult.Success
+        } catch (e: IllegalStateException) {
+            Timber.tag(TAG).w(e, "refreshPresence: gateway not open")
+            RefreshResult.Error
+        } catch (e: Throwable) {
+            Timber.tag(TAG).e(e, "refreshPresence: failed")
+            RefreshResult.Error
+        }
+    }
+
     private fun activityTypeToEnum(code: Int): ActivityType = when (code) {
         0 -> ActivityType.Playing
         1 -> ActivityType.Streaming

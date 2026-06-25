@@ -41,6 +41,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -79,6 +82,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.metrolist.android.R
+import com.metrolist.android.discord.DiscordActivity
+import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
@@ -108,6 +113,7 @@ fun DiscordSettingsScreen(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var discordUsername by remember { mutableStateOf(Settings.shared.discordUsername) }
     var discordName by remember { mutableStateOf(Settings.shared.discordName) }
@@ -280,6 +286,9 @@ fun DiscordSettingsScreen(
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState)
+        },
         topBar = {
             LargeTopAppBar(
                 title = {
@@ -695,6 +704,81 @@ fun DiscordSettingsScreen(
                                 )
                             }
                         },
+                )
+            }
+
+            // ── Refresh RPC ──
+            AnimatedVisibility(
+                visible = isLoggedIn && advancedMode && discordRPC,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
+                Material3SettingsGroup(
+                    items =
+                        listOf(
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.discord_refresh_rpc)) },
+                                description = { Text(stringResource(R.string.discord_refresh_rpc_description)) },
+                                onClick = {
+                                    val song = currentSong
+                                    if (song == null) {
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                message = context.getString(R.string.discord_refresh_error),
+                                                duration = SnackbarDuration.Short,
+                                            )
+                                        }
+                                        return@Material3SettingsItem
+                                    }
+                                    val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+                                    val songTitle = song.title
+                                    val startTime = System.currentTimeMillis()
+                                    val endTime = song.duration?.let { startTime + it * 1000L }
+                                    val activity = DiscordActivityBuilder.build(
+                                        song = song,
+                                        artistName = artistName,
+                                        albumName = song.album?.name,
+                                        artistThumbnail = song.artists.firstOrNull()?.thumbnail,
+                                        songTitle = songTitle,
+                                        startTimestamp = startTime,
+                                        endTimestamp = endTime,
+                                        advancedMode = advancedMode,
+                                        activityType = activityType.toIntOrNull() ?: DiscordActivity.TYPE_LISTENING,
+                                        activityName = activityName,
+                                        stateTemplate = stateTemplate,
+                                        detailsTemplate = detailsTemplate,
+                                        btn1Enabled = btn1Enabled,
+                                        btn1Label = btn1Label,
+                                        btn1Url = btn1Url,
+                                        btn2Enabled = btn2Enabled,
+                                        btn2Label = btn2Label,
+                                        btn2Url = btn2Url,
+                                    )
+                                    val successStr = context.getString(R.string.discord_refresh_success)
+                                    val rateLimitedStr = context.getString(R.string.discord_refresh_rate_limited)
+                                    val errorStr = context.getString(R.string.discord_refresh_error)
+                                    coroutineScope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            DiscordRpcManager.refreshPresence(
+                                                activity = activity,
+                                                songId = song.id,
+                                                isPlaying = playbackState == PlaybackState.READY,
+                                            )
+                                        }
+                                        val message = when (result) {
+                                            DiscordRpcManager.RefreshResult.Success -> successStr
+                                            DiscordRpcManager.RefreshResult.RateLimited -> rateLimitedStr
+                                            DiscordRpcManager.RefreshResult.NotReady,
+                                            DiscordRpcManager.RefreshResult.Error -> errorStr
+                                        }
+                                        snackbarHostState.showSnackbar(
+                                            message = message,
+                                            duration = SnackbarDuration.Short,
+                                        )
+                                    }
+                                },
+                            ),
+                        ),
                 )
             }
 
