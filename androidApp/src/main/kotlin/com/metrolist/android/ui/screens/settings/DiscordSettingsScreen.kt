@@ -608,20 +608,18 @@ fun DiscordSettingsScreen(
                 )
             }
 
-            // ── Buttons Category ──
+            // ── Button 1 ──
             AnimatedVisibility(
                 visible = isLoggedIn && advancedMode,
                 enter = fadeIn(tween(300)) + expandVertically(tween(300)),
                 exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
             ) {
                 Material3SettingsGroup(
-                    title = stringResource(R.string.discord_buttons),
                     items =
                         buildList {
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_1)) },
-                                    description = { Text(btn1Label) },
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn1Enabled,
@@ -651,10 +649,22 @@ fun DiscordSettingsScreen(
                                     ),
                                 )
                             }
+                        },
+                )
+            }
+
+            // ── Button 2 ──
+            AnimatedVisibility(
+                visible = isLoggedIn && advancedMode,
+                enter = fadeIn(tween(300)) + expandVertically(tween(300)),
+                exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
+            ) {
+                Material3SettingsGroup(
+                    items =
+                        buildList {
                             add(
                                 Material3SettingsItem(
                                     title = { Text(stringResource(R.string.discord_button_2)) },
-                                    description = { Text(btn2Label) },
                                     trailingContent = {
                                         ExpressiveSwitch(
                                             checked = btn2Enabled,
@@ -761,8 +771,9 @@ fun DiscordSettingsScreen(
             title = stringResource(R.string.discord_button1_label),
             value = btn1Label,
             onDone = {
-                btn1Label = it
-                Settings.shared.discordButton1Text = it
+                val resolved = it.ifEmpty { DiscordDefaults.BUTTON1_LABEL }
+                btn1Label = resolved
+                Settings.shared.discordButton1Text = resolved
                 onPrefChanged()
             },
             onDismiss = { showBtn1LabelDialog = false },
@@ -774,8 +785,9 @@ fun DiscordSettingsScreen(
             title = stringResource(R.string.discord_button1_url),
             value = btn1Url,
             onDone = {
-                btn1Url = it
-                Settings.shared.discordButton1Url = it
+                val resolved = it.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE }
+                btn1Url = resolved
+                Settings.shared.discordButton1Url = resolved
                 onPrefChanged()
             },
             onDismiss = { showBtn1UrlDialog = false },
@@ -787,8 +799,9 @@ fun DiscordSettingsScreen(
             title = stringResource(R.string.discord_button2_label),
             value = btn2Label,
             onDone = {
-                btn2Label = it
-                Settings.shared.discordButton2Text = it
+                val resolved = it.ifEmpty { DiscordDefaults.BUTTON2_LABEL }
+                btn2Label = resolved
+                Settings.shared.discordButton2Text = resolved
                 onPrefChanged()
             },
             onDismiss = { showBtn2LabelDialog = false },
@@ -800,8 +813,9 @@ fun DiscordSettingsScreen(
             title = stringResource(R.string.discord_button2_url),
             value = btn2Url,
             onDone = {
-                btn2Url = it
-                Settings.shared.discordButton2Url = it
+                val resolved = it.ifEmpty { DiscordDefaults.BUTTON2_URL }
+                btn2Url = resolved
+                Settings.shared.discordButton2Url = resolved
                 onPrefChanged()
             },
             onDismiss = { showBtn2UrlDialog = false },
