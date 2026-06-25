@@ -15,8 +15,8 @@ object DiscordTemplateRenderer {
         albumId: String = "",
     ): String {
         val artistUrl = if (artistId.isNotEmpty()) "https://music.youtube.com/channel/$artistId" else ""
-        val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else ""
         val songUrl = if (songId.isNotEmpty()) "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId" else ""
+        val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else songUrl
         var result = template
             .replace("{song.name}", title)
             .replace("{song.url}", songUrl)
