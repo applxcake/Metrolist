@@ -11,12 +11,19 @@ object DiscordTemplateRenderer {
         artist: String,
         album: String?,
         songId: String = "",
+        artistId: String = "",
+        albumId: String = "",
     ): String {
+        val artistUrl = if (artistId.isNotEmpty()) "https://music.youtube.com/channel/$artistId" else ""
+        val albumUrl = if (albumId.isNotEmpty()) "https://music.youtube.com/playlist?list=$albumId" else ""
+        val songUrl = if (songId.isNotEmpty()) "${DiscordDefaults.YOUTUBE_WATCH_URL}$songId" else ""
         var result = template
             .replace("{song.name}", title)
-            .replace("{song.id}", songId)
+            .replace("{song.url}", songUrl)
             .replace("{artist.name}", artist)
+            .replace("{artist.url}", artistUrl)
             .replace("{album.name}", album ?: DiscordDefaults.UNKNOWN_ALBUM)
+            .replace("{album.url}", albumUrl)
         Timber.tag(TAG).v("render: template=%s -> result=%s", template, result)
         return result
     }
@@ -25,6 +32,8 @@ object DiscordTemplateRenderer {
         "{song.name}",
         "{artist.name}",
         "{album.name}",
-        "{song.id}",
+        "{song.url}",
+        "{artist.url}",
+        "{album.url}",
     )
 }

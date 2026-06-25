@@ -149,7 +149,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var discordDetailsTemplate by preference("{song.name}")
     var discordButton1Enabled by preference(true)
     var discordButton1Text by preference("Listen on YouTube Music")
-    var discordButton1Url by preference("https://music.youtube.com/watch?v={song.id}")
+    var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
     var discordButton2Text by preference("Visit Metrolist")
     var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")

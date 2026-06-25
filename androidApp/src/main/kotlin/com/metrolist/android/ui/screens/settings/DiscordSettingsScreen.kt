@@ -515,6 +515,8 @@ fun DiscordSettingsScreen(
                         thumbnailUrl = currentSong?.thumbnail,
                         artistThumbnailUrl = resolvedArtistThumbnail,
                         songId = currentSong?.id ?: "",
+                        artistId = currentSong?.artists?.firstOrNull()?.id ?: "",
+                        albumId = currentSong?.album?.id ?: "",
                         durationMs = currentSong?.duration?.times(1000L) ?: 0L,
                         currentPlaybackTimeMillis = position,
                         advancedMode = advancedMode,
@@ -966,6 +968,8 @@ fun RichPresencePreview(
     thumbnailUrl: String? = null,
     artistThumbnailUrl: String? = null,
     songId: String = "",
+    artistId: String = "",
+    albumId: String = "",
     durationMs: Long = 0L,
     currentPlaybackTimeMillis: Long = 0L,
     advancedMode: Boolean = false,
@@ -983,22 +987,22 @@ fun RichPresencePreview(
     connectionStatus: DiscordRpcManager.Status = DiscordRpcManager.Status.Disconnected,
 ) {
     val renderedState = if (advancedMode) {
-        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, songTitle, artistName, albumName, songId)
+        DiscordTemplateRenderer.render(stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE }, songTitle, artistName, albumName, songId, artistId, albumId)
     } else {
         artistName
     }
     val renderedDetails = if (advancedMode) {
-        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, songTitle, artistName, albumName, songId)
+        DiscordTemplateRenderer.render(detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE }, songTitle, artistName, albumName, songId, artistId, albumId)
     } else {
         songTitle
     }
     val renderedBtn1Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, songTitle, artistName, albumName, songId)
+        DiscordTemplateRenderer.render(btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL }, songTitle, artistName, albumName, songId, artistId, albumId)
     } else {
         DiscordDefaults.BUTTON1_LABEL
     }
     val renderedBtn2Label = if (advancedMode) {
-        DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, songTitle, artistName, albumName, songId)
+        DiscordTemplateRenderer.render(btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL }, songTitle, artistName, albumName, songId, artistId, albumId)
     } else {
         DiscordDefaults.BUTTON2_LABEL
     }

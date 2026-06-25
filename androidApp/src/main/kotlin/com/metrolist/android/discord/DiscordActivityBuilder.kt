@@ -33,37 +33,40 @@ object DiscordActivityBuilder {
         val renderedBtn2Label: String?
         val renderedBtn2Url: String?
 
+        val artistId = song.artists.firstOrNull()?.id ?: ""
+        val albumId = song.album?.id ?: ""
+
         if (advancedMode) {
             state = DiscordTemplateRenderer.render(
                 stateTemplate.ifEmpty { DiscordDefaults.STATE_TEMPLATE },
-                songTitle, artistName, albumName, song.id
+                songTitle, artistName, albumName, song.id, artistId, albumId
             )
             details = DiscordTemplateRenderer.render(
                 detailsTemplate.ifEmpty { DiscordDefaults.DETAILS_TEMPLATE },
-                songTitle, artistName, albumName, song.id
+                songTitle, artistName, albumName, song.id, artistId, albumId
             )
             renderedBtn1Label = if (btn1Enabled) {
                 DiscordTemplateRenderer.render(
                     btn1Label.ifEmpty { DiscordDefaults.BUTTON1_LABEL },
-                    songTitle, artistName, albumName, song.id
+                    songTitle, artistName, albumName, song.id, artistId, albumId
                 )
             } else null
             renderedBtn1Url = if (btn1Enabled) {
                 DiscordTemplateRenderer.render(
                     btn1Url.ifEmpty { DiscordDefaults.BUTTON1_URL_TEMPLATE },
-                    songTitle, artistName, albumName, song.id
+                    songTitle, artistName, albumName, song.id, artistId, albumId
                 )
             } else null
             renderedBtn2Label = if (btn2Enabled) {
                 DiscordTemplateRenderer.render(
                     btn2Label.ifEmpty { DiscordDefaults.BUTTON2_LABEL },
-                    songTitle, artistName, albumName, song.id
+                    songTitle, artistName, albumName, song.id, artistId, albumId
                 )
             } else null
             renderedBtn2Url = if (btn2Enabled) {
                 DiscordTemplateRenderer.render(
                     btn2Url.ifEmpty { DiscordDefaults.BUTTON2_URL },
-                    songTitle, artistName, albumName, song.id
+                    songTitle, artistName, albumName, song.id, artistId, albumId
                 )
             } else null
         } else {
@@ -78,7 +81,7 @@ object DiscordActivityBuilder {
         val renderedName = if (advancedMode && !activityName.isNullOrEmpty()) {
             DiscordTemplateRenderer.render(
                 activityName,
-                songTitle, artistName, albumName, song.id,
+                songTitle, artistName, albumName, song.id, artistId, albumId,
             )
         } else {
             activityName?.takeIf { it.isNotEmpty() } ?: artistName
