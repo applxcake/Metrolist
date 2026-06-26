@@ -1,10 +1,12 @@
 package com.metrolist.android.ui
 
+import androidx.compose.animation.AnimatedContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -223,9 +225,18 @@ fun BottomBar(
             val isSelected = navigationState.topLevelRoute == screen
             NavigationBarItem(
                 icon = {
-                    val icon = if (isSelected) screen.iconFilled else screen.icon
-                    if (icon != null) {
-                        Icon(icon, contentDescription = screen.label)
+                    AnimatedContent(
+                        targetState = isSelected,
+                        transitionSpec = {
+                            (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
+                                (fadeOut() + scaleOut(targetScale = 0.8f))
+                        },
+                        contentKey = { it },
+                    ) { selected ->
+                        val icon = if (selected) screen.iconFilled else screen.icon
+                        if (icon != null) {
+                            Icon(icon, contentDescription = screen.label)
+                        }
                     }
                 },
                 label = { screen.label?.let { Text(it) } },

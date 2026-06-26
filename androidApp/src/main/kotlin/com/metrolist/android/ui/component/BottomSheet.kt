@@ -112,7 +112,7 @@ fun BottomSheet(
                             .toPx()
                             .coerceAtLeast(0f)
                     translationY = y
-                }.then(dragGestureModifier)
+                }.then(if (state.isCollapsed) Modifier else dragGestureModifier)
                 .graphicsLayer {
                     val cornerRadius = if (!state.isExpanded) 16.dp.toPx() else 0f
                     shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)

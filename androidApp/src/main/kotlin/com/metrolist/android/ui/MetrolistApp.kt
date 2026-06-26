@@ -239,9 +239,11 @@ fun MetrolistApp() {
             mapOf(
                 Screen.Home to 0,
                 Screen.Search to 1,
-                Screen.Library to 2
+                Screen.Library to 2,
             )
         }
+        val quickSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
+        val quickEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
         CompositionLocalProvider(
             LocalPlayerConnection provides playerConnection,
@@ -419,16 +421,20 @@ fun MetrolistApp() {
 
                                     val enterTransition =
                                         if (targetIndex == -1 || targetIndex > initialIndex) {
-                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                fadeIn(quickEffectsSpec)
                                         } else {
-                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                fadeIn(quickEffectsSpec)
                                         }
 
                                     val exitTransition =
                                         if (targetIndex == -1 || targetIndex > initialIndex) {
-                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                fadeOut(quickEffectsSpec)
                                         } else {
-                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                fadeOut(quickEffectsSpec)
                                         }
 
                                     enterTransition togetherWith exitTransition
@@ -442,16 +448,20 @@ fun MetrolistApp() {
 
                                     val enterTransition =
                                         if (initialIndex != -1 && initialIndex < targetIndex) {
-                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                fadeIn(quickEffectsSpec)
                                         } else {
-                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                fadeIn(quickEffectsSpec)
                                         }
 
                                     val exitTransition =
                                         if (initialIndex != -1 && initialIndex < targetIndex) {
-                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally(animationSpec = quickSpatialSpec) { -it / 8 } +
+                                                fadeOut(quickEffectsSpec)
                                         } else {
-                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally(animationSpec = quickSpatialSpec) { it / 8 } +
+                                                fadeOut(quickEffectsSpec)
                                         }
 
                                     enterTransition togetherWith exitTransition
@@ -465,16 +475,16 @@ fun MetrolistApp() {
 
                                     val enterTransition =
                                         if (initialIndex != -1 && initialIndex < targetIndex) {
-                                            slideInHorizontally { it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally { it / 8 } + fadeIn()
                                         } else {
-                                            slideInHorizontally { -it / 8 } + fadeIn(tween(200))
+                                            slideInHorizontally { -it / 8 } + fadeIn()
                                         }
 
                                     val exitTransition =
                                         if (initialIndex != -1 && initialIndex < targetIndex) {
-                                            slideOutHorizontally { -it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally { -it / 8 } + fadeOut()
                                         } else {
-                                            slideOutHorizontally { it / 8 } + fadeOut(tween(200))
+                                            slideOutHorizontally { it / 8 } + fadeOut()
                                         }
 
                                     enterTransition togetherWith exitTransition
