@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,11 +56,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.WavySlider
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.icons.LyricsIcon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -86,6 +90,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -165,8 +170,10 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val isImmersive = Settings.shared.immersivePlayer
+    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
+    val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
     val playerBackground =
-        if (isImmersive) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
+        if (isImmersive || usesFullscreenThumbnail) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
     // Gradient state (matching reference implementation)
@@ -336,6 +343,7 @@ fun PlayerScreen(
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
     ) {
+        val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val queuePeekHeight = QueuePeekHeight + navigationBarBottomPadding
@@ -359,8 +367,105 @@ fun PlayerScreen(
                         .background(backgroundColor),
             )
 
-            if (isImmersive && currentSong?.thumbnail != null) {
-                // Base: unblurred artwork fills the screen (no darkening)
+            if (usesFullscreenThumbnail && currentSong?.thumbnail != null) {
+                // Full-screen thumbnail style: a full-screen blurred artwork serves as the
+                // background, while a full-screen clear copy is masked so the top stays
+                // sharp and smoothly fades into the blur above the title/controls.
+                val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 72.dp
+                val topFadeEnd = 0.12f
+                val fadeStart = 0.50f
+                val fadeEnd = 0.72f
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clipToBounds()
+                        .alpha(backgroundAlphaImmediate),
+                ) {
+                    // Blurred artwork covering the whole screen.
+                    AsyncImage(
+                        url = currentSong.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                    renderEffect = android.graphics.RenderEffect
+                                        .createBlurEffect(90f, 90f, android.graphics.Shader.TileMode.CLAMP)
+                                        .asComposeRenderEffect()
+                                }
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            },
+                        contentScale = ContentScale.Crop,
+                    )
+
+                    // Darken only the lower area where text and controls sit, keeping
+                    // the clear-to-blur transition free of any dark band.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Transparent,
+                                            fadeEnd to Color.Transparent,
+                                            0.86f to Color.Black.copy(alpha = 0.35f),
+                                            1.0f to Color.Black.copy(alpha = 0.62f),
+                                        ),
+                                    ),
+                                )
+                            },
+                    )
+
+                    // Clear artwork covering the whole screen, masked to fade into the
+                    // blurred layer below. Because both layers are full-screen and identically
+                    // cropped, the transition is perfectly aligned and smooth.
+                    AsyncImage(
+                        url = currentSong.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                compositingStrategy = CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Transparent,
+                                            topFadeEnd to Color.Black,
+                                            fadeStart to Color.Black,
+                                            fadeEnd to Color.Transparent,
+                                        ),
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            },
+                        contentScale = ContentScale.Crop,
+                    )
+
+                    // Fade from black at the status bar down through the blurred artwork
+                    // before the sharp artwork fades in.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarFadeHeight)
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Black.copy(alpha = 0.82f),
+                                        0.25f to Color.Black.copy(alpha = 0.32f),
+                                        0.55f to Color.Black.copy(alpha = 0.06f),
+                                        1.0f to Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+                }
+            } else if (isImmersive && currentSong?.thumbnail != null) {
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
@@ -369,8 +474,6 @@ fun PlayerScreen(
                         .alpha(backgroundAlphaImmediate),
                     contentScale = ContentScale.Crop,
                 )
-                // Overlay: blurred artwork with fade-in from bottom
-                // When lyrics are visible, use full blur (no mask); otherwise fade from bottom
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
@@ -516,7 +619,7 @@ fun PlayerScreen(
                                     modifier = Modifier.weight(1f),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (!isImmersive && currentSong?.thumbnail != null) {
+                                    if (!isImmersive && !usesFullscreenThumbnail && currentSong?.thumbnail != null) {
                                         with(sharedTransitionScope) {
                                             AsyncImage(
                                                 url = currentSong.thumbnail,
@@ -531,7 +634,9 @@ fun PlayerScreen(
                                                             boundsTransform = albumArtBoundsTransform,
                                                             clipInOverlayDuringTransition = OverlayClip(albumArtShape),
                                                         )
-                                                        .size(364.dp)
+                                                        .fillMaxWidth()
+                                                        .widthIn(max = 364.dp)
+                                                        .aspectRatio(1f)
                                                         .clip(albumArtShape)
                                                         .graphicsLayer {
                                                             val scale = lerp(0.8f, 1f, bottomSheetState.progress)
@@ -560,7 +665,7 @@ fun PlayerScreen(
                         ) {
                             // Always show album art next to title if lyrics are visible
                             AnimatedVisibility(
-                                visible = !isImmersive && uiState.isLyricsVisible && currentSong?.thumbnail != null,
+                                visible = !isImmersive && !usesFullscreenThumbnail && uiState.isLyricsVisible && currentSong?.thumbnail != null,
                                 enter = expandHorizontally(),
                                 exit = shrinkHorizontally(),
                             ) {
@@ -743,7 +848,33 @@ fun PlayerScreen(
                     )
 
                     when (sliderStyle) {
-                        SliderStyle.WAVY -> {
+                        SliderStyle.LINEAR -> {
+                            Slider(
+                                value = sliderValue,
+                                onValueChange = { newValue ->
+                                    if (!isDraggingSlider) isDraggingSlider = true
+                                    sliderValue = newValue
+                                },
+                                onValueChangeFinished = {
+                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
+                                    viewModel.seekTo(sliderValue)
+                                    isDraggingSlider = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = sliderColors,
+                                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                                track = { sliderState ->
+                                    PlayerSliderTrack(
+                                        sliderState = sliderState,
+                                        colors = sliderColors,
+                                        trackHeight = 4.dp,
+                                    )
+                                },
+                            )
+                        }
+
+                        SliderStyle.LINEAR_WAVY -> {
                             WavySlider(
                                 value = sliderValue,
                                 onValueChange = { newValue ->
@@ -756,9 +887,9 @@ fun PlayerScreen(
                                     viewModel.seekTo(sliderValue)
                                     isDraggingSlider = false
                                 },
-                                isPlaying = isPlaying,
                                 colors = sliderColors,
                                 modifier = Modifier.fillMaxWidth(),
+                                isPlaying = isPlaying,
                             )
                         }
 
@@ -781,42 +912,7 @@ fun PlayerScreen(
                             )
                         }
 
-                        SliderStyle.SLIM -> {
-                            Slider(
-                                value = sliderValue,
-                                onValueChange = { newValue ->
-                                    if (!isDraggingSlider) isDraggingSlider = true
-                                    sliderValue = newValue
-                                },
-                                onValueChangeFinished = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
-                                    viewModel.seekTo(sliderValue)
-                                    isDraggingSlider = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = sliderColors,
-                                track = { sliderState ->
-                                    SliderDefaults.Track(
-                                        sliderState = sliderState,
-                                        modifier = Modifier.height(4.dp),
-                                        colors = sliderColors,
-                                        drawStopIndicator = null,
-                                        thumbTrackGapSize = 0.dp,
-                                    )
-                                },
-                                thumb = {
-                                    if (isDraggingSlider) {
-                                        SliderDefaults.Thumb(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            colors = sliderColors,
-                                        )
-                                    }
-                                }
-                            )
-                        }
-
-                        else -> {
+                        SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
                             Slider(
                                 value = sliderValue,
                                 onValueChange = { newValue ->

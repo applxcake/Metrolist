@@ -48,6 +48,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var showMiniplayer by preference(false)
     var miniplayerFocusMode by preference(false)
     var miniPlayerBackgroundStyle by preference("DEFAULT")
+    var playerThumbnailStyle by preference(PlayerThumbnailStyle.COMPACT)
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.BLURRED_ARTWORK)
     var sliderStyle by preference(SliderStyle.DEFAULT)
     var useRoundedRectPlayButton by preference(false)

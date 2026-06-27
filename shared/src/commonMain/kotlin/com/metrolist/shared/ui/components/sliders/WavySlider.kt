@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,9 +27,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
-import kotlin.math.sin
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WavySlider(
     value: Float,
@@ -40,6 +41,8 @@ fun WavySlider(
     enabled: Boolean = true,
     strokeWidth: Dp = 4.dp,
     thumbRadius: Dp = 8.dp,
+    wavelength: Dp = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
+    waveSpeed: Dp = wavelength,
 ) {
     val density = LocalDensity.current
     val strokeWidthPx = with(density) { strokeWidth.toPx() }
@@ -55,25 +58,14 @@ fun WavySlider(
 
     var isDragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(normalizedValue) }
-    var wavePhase by remember { mutableFloatStateOf(0f) }
 
     val displayValue = if (isDragging) dragValue else normalizedValue
-
-    // Animate wave when playing
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) {
-            while (true) {
-                wavePhase += 0.15f
-                delay(16) // ~60fps
-            }
-        }
-    }
 
     val activeColor = colors.activeTrackColor
     val inactiveColor = colors.inactiveTrackColor
     val thumbColor = colors.thumbColor
 
-    val containerHeight = thumbRadius * 3
+    val containerHeight = maxOf(WavyProgressIndicatorDefaults.LinearContainerHeight, thumbRadius * 2)
 
     val baseModifier =
         modifier
@@ -120,53 +112,32 @@ fun WavySlider(
         modifier = interactiveModifier,
         contentAlignment = Alignment.Center,
     ) {
-        // Custom wave progress indicator
+        LinearWavyProgressIndicator(
+            progress = { displayValue },
+            modifier = Modifier.fillMaxWidth(),
+            color = activeColor,
+            trackColor = inactiveColor,
+            stroke = stroke,
+            trackStroke = stroke,
+            gapSize = thumbRadius + 4.dp,
+            stopSize = WavyProgressIndicatorDefaults.LinearTrackStopIndicatorSize,
+            amplitude = { if (isPlaying && !isDragging) 1f else 0f },
+            wavelength = wavelength,
+            waveSpeed = if (isPlaying && !isDragging) waveSpeed else 0.dp,
+        )
+
         Canvas(modifier = Modifier.fillMaxSize()) {
             val width = size.width
             val height = size.height
             val centerY = height / 2
             val progressWidth = width * displayValue
+            val thumbCenterX = progressWidth.coerceIn(thumbRadiusPx, width - thumbRadiusPx)
 
-            // Draw background track
-            drawLine(
-                color = inactiveColor,
-                start = Offset(0f, centerY),
-                end = Offset(width, centerY),
-                strokeWidth = strokeWidthPx,
-                cap = StrokeCap.Round,
+            drawCircle(
+                color = thumbColor,
+                radius = thumbRadiusPx,
+                center = Offset(thumbCenterX, centerY),
             )
-
-            // Draw active track with wave
-            if (progressWidth > 0) {
-                val path =
-                    androidx.compose.ui.graphics
-                        .Path()
-                path.moveTo(0f, centerY)
-
-                for (x in 0..progressWidth.toInt() step 4) {
-                    val waveY =
-                        if (isPlaying) {
-                            centerY + sin((x * 0.05f) + wavePhase) * 4f
-                        } else {
-                            centerY
-                        }
-                    path.lineTo(x.toFloat(), waveY)
-                }
-                path.lineTo(progressWidth, centerY)
-
-                drawPath(
-                    path = path,
-                    color = activeColor,
-                    style = stroke,
-                )
-
-                // Draw progress head/thumb
-                drawCircle(
-                    color = thumbColor,
-                    radius = thumbRadiusPx,
-                    center = Offset(progressWidth, centerY),
-                )
-            }
         }
     }
 }

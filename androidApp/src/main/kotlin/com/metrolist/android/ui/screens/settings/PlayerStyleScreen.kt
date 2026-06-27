@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.settings.Settings
 
@@ -21,6 +22,13 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
     ) {
         SettingsSubScreenGroup(
             items = listOf(
+                ListChooserSettingsItem(
+                    title = stringResource(R.string.player_thumbnail_style),
+                    options = PlayerThumbnailStyle.entries,
+                    selectedOption = Settings.shared.playerThumbnailStyle,
+                    optionToString = { it.toDisplayName() },
+                    onOptionSelected = { Settings.shared.playerThumbnailStyle = it },
+                ),
                 ListChooserSettingsItem(
                     title = stringResource(R.string.player_background_style),
                     options = PlayerBackgroundStyle.entries,
@@ -41,8 +49,16 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                 ),
                 ListChooserSettingsItem(
                     title = stringResource(R.string.slider_style),
-                    options = SliderStyle.entries,
-                    selectedOption = Settings.shared.sliderStyle,
+                    options = listOf(
+                        SliderStyle.DEFAULT,
+                        SliderStyle.LINEAR,
+                        SliderStyle.LINEAR_WAVY,
+                        SliderStyle.SQUIGGLY,
+                    ),
+                    selectedOption = when (Settings.shared.sliderStyle) {
+                        SliderStyle.WAVY, SliderStyle.SLIM -> SliderStyle.DEFAULT
+                        else -> Settings.shared.sliderStyle
+                    },
                     optionToString = { it.toDisplayName() },
                     onOptionSelected = { Settings.shared.sliderStyle = it },
                 ),
@@ -70,10 +86,18 @@ private fun PlayerBackgroundStyle.toDisplayName(): String =
         PlayerBackgroundStyle.ANIMATED_GRADIENT -> "Animated gradient"
     }
 
+private fun PlayerThumbnailStyle.toDisplayName(): String =
+    when (this) {
+        PlayerThumbnailStyle.COMPACT -> "Compact rounded"
+        PlayerThumbnailStyle.FULLSCREEN -> "Full screen"
+    }
+
 private fun SliderStyle.toDisplayName(): String =
     when (this) {
-        SliderStyle.DEFAULT -> "Default"
-        SliderStyle.WAVY -> "Wavy"
-        SliderStyle.SLIM -> "Slim"
+        SliderStyle.DEFAULT -> "Slider"
+        SliderStyle.WAVY -> "Slider"
+        SliderStyle.SLIM -> "Slider"
         SliderStyle.SQUIGGLY -> "Squiggly"
+        SliderStyle.LINEAR -> "Linear"
+        SliderStyle.LINEAR_WAVY -> "Linear wavy"
     }

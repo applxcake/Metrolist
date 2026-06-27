@@ -24,6 +24,13 @@ enum class SliderStyle {
     WAVY,
     SLIM,
     SQUIGGLY,
+    LINEAR,
+    LINEAR_WAVY,
+}
+
+enum class PlayerThumbnailStyle {
+    COMPACT,
+    FULLSCREEN,
 }
 
 enum class PlayerBackgroundStyle {
