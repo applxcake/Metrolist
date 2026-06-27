@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,6 +88,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val ListItemHeight = 48.dp
 val ThumbnailCornerRadius = 4.dp
@@ -523,31 +525,19 @@ fun Dice(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
 ) {
-    var isLoading by remember { mutableStateOf(false) }
-    val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
-        ?: remember { mutableStateOf(null) }
-
-    LaunchedEffect(currentSong?.id) {
-        isLoading = false
-    }
-
-    LaunchedEffect(isLoading) {
-        if (isLoading) {
-            delay(3000)
-            isLoading = false
-        }
-    }
-
-    // Generate a die face (1-6) based on the current song ID, or random if no song
-    val diceFace =
-        remember(currentSong?.id) {
-            val seed = currentSong?.id?.hashCode() ?: System.currentTimeMillis().toInt()
-            kotlin.math.abs(seed % 6) + 1
-        }
+    var isRolling by remember { mutableStateOf(false) }
+    var showRollLoading by remember { mutableStateOf(false) }
+    var dotsVisible by remember { mutableStateOf(true) }
+    var diceFace by remember { mutableStateOf(5) }
+    val collapseProgress by animateFloatAsState(
+        targetValue = if (isRolling && !showRollLoading) 1f else 0f,
+        animationSpec = tween(durationMillis = 240),
+        label = "diceCollapse",
+    )
 
     // Animation state for dot appearance
     val animationProgress by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (dotsVisible) 1f else 0f,
         animationSpec =
             tween(
                 durationMillis = 400,
@@ -562,25 +552,35 @@ fun Dice(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .clickable {
-                    if (isLoading) return@clickable
+                    if (isRolling) return@clickable
+                    val nextFace = (1..6).filter { it != diceFace }.random()
                     val randomItem = items.random()
-                    if (randomItem is SongItem) {
-                        isLoading = true
+                    scope.launch {
+                        isRolling = true
+                        dotsVisible = false
+                        delay(260)
+                        showRollLoading = true
+                        delay(650)
+                        diceFace = nextFace
+                        showRollLoading = false
+                        dotsVisible = true
+                        delay(220)
+                        isRolling = false
+                        handleItemClick(
+                            randomItem,
+                            onNavigateToAlbum,
+                            onNavigateToArtist,
+                            onNavigateToPlaylist,
+                            onNavigateToPodcast,
+                            playerConnection,
+                            scope,
+                        )
                     }
-                    handleItemClick(
-                        randomItem,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope,
-                    )
                 },
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
-            targetState = isLoading,
+            targetState = showRollLoading,
             transitionSpec = {
                 (
                     fadeIn(animationSpec = tween(250)) +
@@ -610,6 +610,7 @@ fun Dice(
                     modifier = Modifier.fillMaxSize(),
                     dotColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     animationProgress = animationProgress,
+                    collapseProgress = collapseProgress,
                 )
             }
         }
@@ -622,6 +623,7 @@ private fun AnimatedDiceFace(
     modifier: Modifier = Modifier,
     dotColor: Color,
     animationProgress: Float,
+    collapseProgress: Float,
 ) {
     val dotPositions =
         remember(face) {
@@ -641,6 +643,7 @@ private fun AnimatedDiceFace(
         contentAlignment = Alignment.Center,
     ) {
         val size = minOf(maxWidth, maxHeight)
+        val density = LocalDensity.current
 
         // Scaling factors based on the 123px design (123px container, 15px dots, 10px gaps)
         val dotSize = size * (15f / 123f)
@@ -658,6 +661,8 @@ private fun AnimatedDiceFace(
                     repeat(3) { col ->
                         val index = row * 3 + col
                         val hasDot = index in dotPositions
+                        val centerOffsetX = (dotSize + gapSize) * (1 - col).toFloat()
+                        val centerOffsetY = (dotSize + gapSize) * (1 - row).toFloat()
                         Box(
                             modifier = Modifier.size(dotSize),
                             contentAlignment = Alignment.Center,
@@ -669,6 +674,10 @@ private fun AnimatedDiceFace(
                                 Box(
                                     modifier =
                                         Modifier
+                                            .graphicsLayer {
+                                                translationX = with(density) { centerOffsetX.toPx() } * collapseProgress
+                                                translationY = with(density) { centerOffsetY.toPx() } * collapseProgress
+                                            }
                                             .fillMaxSize(dotScale)
                                             .clip(CircleShape)
                                             .background(dotColor),

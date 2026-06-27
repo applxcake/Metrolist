@@ -200,6 +200,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")
     var homeSectionVisibility by preference("")
+    var lastHomePageJson by preference("")
     var showHomeGreeting by preference(false)
     var useColorfulIcons by preference(false)
 

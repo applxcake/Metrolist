@@ -95,6 +95,7 @@ fun HomeScreen(
     val authManager = remember { AuthManager() }
     val isLoggedIn = authManager.isLoggedIn
     var isRefreshing by remember { mutableStateOf(false) }
+    val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
 
     val selectedChip = uiState.selectedChip
 
@@ -118,20 +119,27 @@ fun HomeScreen(
 
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
+        isRefreshing = showTopRefreshIndicator,
         onRefresh = {
             isRefreshing = true
             viewModel.refresh { isRefreshing = false }
         },
         state = pullToRefreshState,
         indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = pullToRefreshState,
-                isRefreshing = isRefreshing,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = topPadding),
-            )
+            ) {
+                if (showTopRefreshIndicator) {
+                    ContainedLoadingIndicator()
+                } else {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullToRefreshState,
+                        isRefreshing = false,
+                    )
+                }
+            }
         },
         modifier = Modifier.fillMaxSize(),
     ) {

@@ -11,6 +11,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.getCurrentTimeMillis
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 fun Song.toSongItem(): SongItem =
     SongItem(
@@ -46,6 +51,7 @@ fun Song.toSongItem(): SongItem =
     )
 
 @Stable
+@Serializable
 data class UserPlaylist(
     val id: String,
     val name: String,
@@ -64,19 +70,41 @@ class HomeViewModel(
 
     private var cachedAllContent: HomeUiState? = null
     private var _isLoadingMore = false
+    private val json = Json { ignoreUnknownKeys = true }
 
     init {
-        loadHomeData()
+        val restoredState = loadLastHomePage()
+        if (restoredState != null) {
+            _uiState.value = restoredState.copy(isLoading = false, isRefreshing = true, isLoadingMore = false, error = null)
+            if (restoredState.selectedChip == null) {
+                cachedAllContent = _uiState.value.copy(isRefreshing = false)
+            }
+            loadHomeData(params = restoredState.selectedChip?.params, isRefresh = true)
+        } else {
+            loadHomeData()
+        }
     }
 
-    private fun loadHomeData() {
+    private fun loadHomeData(
+        params: String? = null,
+        isRefresh: Boolean = false,
+        onComplete: () -> Unit = {},
+    ) {
         scope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, isContentLoading = false, isLoadingMore = false) }
+            _uiState.update { state ->
+                state.copy(
+                    isLoading = !isRefresh && state.hasNoHomeContent(),
+                    isRefreshing = isRefresh,
+                    error = null,
+                    isContentLoading = false,
+                    isLoadingMore = false,
+                )
+            }
 
             try {
                 // Fetch home page data and playlists in parallel
                 val homePageDataDeferred =
-                    async { GlobalYouTubeRepository.instance.getHomePageData() }
+                    async { GlobalYouTubeRepository.instance.getHomePageData(params) }
                 val userPlaylistsDeferred = async { fetchUserPlaylists() }
                 val accountInfoDeferred =
                     async { GlobalYouTubeRepository.instance.getAccountInfo() }
@@ -135,6 +163,7 @@ class HomeViewModel(
                     state.copy(
                         data = sections,
                         isLoading = false,
+                        isRefreshing = false,
                         chips = homePageData.chips,
                         continuation = homePageData.continuation,
                         // Use browseId matching for locale-independent section identification
@@ -168,17 +197,23 @@ class HomeViewModel(
                         accountThumbnail = accountInfo?.thumbnailUrl,
                     )
                 }
+                saveLastHomePage(_uiState.value)
                 // Cache the "All" state for instant fallback when unselecting chips
-                cachedAllContent =
-                    _uiState.value.copy(
-                        isLoading = false,
-                        isContentLoading = false,
-                        isLoadingMore = false,
-                        error = null,
-                        selectedChip = null,
-                    )
+                if (params == null) {
+                    cachedAllContent =
+                        _uiState.value.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            isContentLoading = false,
+                            isLoadingMore = false,
+                            error = null,
+                            selectedChip = null,
+                        )
+                }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, error = e.message) }
+                _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = e.message) }
+            } finally {
+                onComplete()
             }
         }
     }
@@ -285,11 +320,7 @@ class HomeViewModel(
     }
 
     fun refresh(onComplete: () -> Unit) {
-        try {
-            loadHomeData()
-        } finally {
-            onComplete()
-        }
+        loadHomeData(params = _uiState.value.selectedChip?.params, isRefresh = true, onComplete = onComplete)
     }
 
     private fun restoreAllContent() {
@@ -298,10 +329,12 @@ class HomeViewModel(
                 cached.copy(
                     selectedChip = null,
                     isLoading = false,
+                    isRefreshing = false,
                     isContentLoading = false,
                     isLoadingMore = false,
                     error = null,
                 )
+            saveLastHomePage(_uiState.value)
         } ?: loadHomeData()
     }
 
@@ -325,6 +358,7 @@ class HomeViewModel(
             cachedAllContent =
                 currentState.copy(
                     isLoading = false,
+                    isRefreshing = false,
                     isContentLoading = false,
                     isLoadingMore = false,
                     error = null,
@@ -387,6 +421,7 @@ class HomeViewModel(
                 _uiState.update { state ->
                     state.copy(
                         isContentLoading = false,
+                        isRefreshing = false,
                         chips = homePageData.chips,
                         continuation = homePageData.continuation,
                         // Use browseId matching for locale-independent section identification
@@ -417,9 +452,37 @@ class HomeViewModel(
                         userPlaylists = state.userPlaylists,
                     )
                 }
+                saveLastHomePage(_uiState.value)
             } catch (e: Exception) {
                 _uiState.update { it.copy(isContentLoading = false, error = e.message) }
             }
+        }
+    }
+
+    private fun loadLastHomePage(): HomeUiState? {
+        val saved = Settings.shared.lastHomePageJson
+        if (saved.isBlank()) return null
+        return try {
+            json.decodeFromString<HomeUiState>(saved)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun saveLastHomePage(state: HomeUiState) {
+        if (state.hasNoHomeContent()) return
+        try {
+            Settings.shared.lastHomePageJson =
+                json.encodeToString(
+                    state.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        isContentLoading = false,
+                        isLoadingMore = false,
+                        error = null,
+                    ),
+                )
+        } catch (_: Exception) {
         }
     }
 
@@ -569,9 +632,11 @@ class HomeViewModel(
         return hasKnownBrowseId || isExplicitlyRendered
     }
 
+    @Serializable
     data class HomeUiState(
         val data: List<HomeSection>? = null,
         val isLoading: Boolean = false,
+        val isRefreshing: Boolean = false,
         val isContentLoading: Boolean = false,
         val isLoadingMore: Boolean = false,
         val error: String? = null,
@@ -598,14 +663,31 @@ class HomeViewModel(
         val userPlaylists: List<UserPlaylist> = emptyList(),
         // Uncategorized sections
         val sections: List<HomeSection> = emptyList(),
-    )
+    ) {
+        fun hasNoHomeContent(): Boolean =
+            chips.isEmpty() &&
+                trending.isEmpty() &&
+                quickPicks.isEmpty() &&
+                speedDialItems.isEmpty() &&
+                newReleases.isEmpty() &&
+                keepListening.isEmpty() &&
+                forgottenFavorites.isEmpty() &&
+                communityPlaylist.isEmpty() &&
+                moodsAndGenres.isEmpty() &&
+                recapPlaylists.isEmpty() &&
+                podcasts.isEmpty() &&
+                similarRecommendations.isEmpty() &&
+                sections.isEmpty()
+    }
 
+    @Serializable
     data class Genre(
         val name: String,
         val id: String,
         val thumbnail: String? = null,
     )
 
+    @Serializable
     data class SimilarRecommendation(
         val artist: ArtistItem,
         val items: List<YTItem>,
