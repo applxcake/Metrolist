@@ -263,6 +263,11 @@ fun MetrolistApp() {
                         initialAnchor = dismissedAnchor,
                     )
 
+                LaunchedEffect(Unit) {
+                    navigationState.topLevelRoute = Screen.Home
+                    playerBottomSheetState.snapTo(0.dp)
+                }
+
                 LaunchedEffect(hasMedia, hideMiniPlayer) {
                     when {
                         !hasMedia -> playerBottomSheetState.dismiss()
@@ -510,12 +515,14 @@ fun MetrolistApp() {
                     state = playerBottomSheetState,
                     modifier = Modifier.fillMaxSize(),
                     background = {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.5f)),
-                        )
+                        if (hasMedia) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.5f)),
+                            )
+                        }
                     },
                     onDismiss = null,
                     collapsedContentAlpha = { progress -> 1f - progress },

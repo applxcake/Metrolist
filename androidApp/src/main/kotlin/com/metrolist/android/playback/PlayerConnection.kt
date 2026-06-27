@@ -223,6 +223,10 @@ class PlayerConnection(
         }
     }
 
+    fun stop() {
+        service?.stopPlayback()
+    }
+
     fun seekTo(position: Long) {
         service?.player?.seekTo(position)
     }

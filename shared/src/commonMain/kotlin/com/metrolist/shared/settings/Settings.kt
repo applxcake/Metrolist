@@ -66,6 +66,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var audioOffload by preference(false)
     var volume by preference(0.7f)
     var persistentQueue by preference(true)
+    var persistentPlaybackState by preference("")
     var persistentShuffleAcrossQueues by preference(false)
     var rememberShuffleAndRepeat by preference(true)
     var shuffleEnabled by preference(false)

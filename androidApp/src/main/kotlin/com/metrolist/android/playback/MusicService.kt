@@ -27,6 +27,7 @@ import com.metrolist.android.discord.DiscordDefaults
 import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.DiscordTemplateRenderer
 import com.metrolist.android.discord.PresenceStatus
+import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.ui.utils.resize
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.android.ext.android.inject
@@ -103,6 +105,7 @@ class MusicService :
     private var queuePopulationJob: Job? = null
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
+    private var playbackPersistenceJob: Job? = null
 
     private val queuedSongIds = linkedSetOf<String>()
     private var recommendationPool: List<SongItem> = emptyList()
@@ -115,6 +118,12 @@ class MusicService :
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
     private var isRecommendationPrefetchRunning = false
+    private var isRestoringPlayback = false
+
+    private val persistenceJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     private val _isQueueLoading = MutableStateFlow(false)
     val isQueueLoading: StateFlow<Boolean> = _isQueueLoading.asStateFlow()
@@ -233,6 +242,9 @@ class MusicService :
         initializeDiscord()
         Timber.tag(TAG).d("onCreate Discord init complete elapsed=%dms", SystemClock.elapsedRealtime() - discordStart)
 
+        restorePersistedPlayback()
+        startPlaybackPersistence()
+
         Timber.tag(TAG).d("onCreate service init complete totalElapsed=%dms", SystemClock.elapsedRealtime() - onCreateStart)
     }
 
@@ -275,7 +287,11 @@ class MusicService :
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        if (!player.isPlaying.value) {
+        savePersistedPlaybackSnapshot()
+        if (Settings.shared.stopMusicOnTaskClear) {
+            stopPlayback()
+            stopSelf()
+        } else if (!player.isPlaying.value) {
             stopSelf()
         }
         super.onTaskRemoved(rootIntent)
@@ -628,6 +644,8 @@ class MusicService :
 
     override fun onDestroy() {
         super.onDestroy()
+        savePersistedPlaybackSnapshot()
+        playbackPersistenceJob?.cancel()
         queuePopulationJob?.cancel()
         recommendationBootstrapJob?.cancel()
         recommendationPrefetchJob?.cancel()
@@ -647,6 +665,122 @@ class MusicService :
         mediaSession?.release()
         mediaSession = null
         player.release()
+    }
+
+    fun stopPlayback() {
+        player.stop()
+        Settings.shared.persistentPlaybackState = ""
+    }
+
+    private fun startPlaybackPersistence() {
+        playbackPersistenceJob?.cancel()
+        playbackPersistenceJob =
+            serviceScope.launch {
+                while (isActive) {
+                    delay(1_000)
+                    savePersistedPlaybackSnapshot()
+                }
+            }
+    }
+
+    private fun savePersistedPlaybackSnapshot() {
+        if (isRestoringPlayback) return
+
+        if (!Settings.shared.persistentQueue) {
+            Settings.shared.persistentPlaybackState = ""
+            return
+        }
+
+        val songs = player.songQueue.value
+        val exoPlayer = player.exoPlayerInstance
+        if (songs.isEmpty() || exoPlayer == null || exoPlayer.mediaItemCount == 0) {
+            Settings.shared.persistentPlaybackState = ""
+            return
+        }
+
+        val currentIndex = exoPlayer.currentMediaItemIndex.coerceAtLeast(0)
+        val state =
+            PersistPlayerState(
+                playWhenReady = exoPlayer.playWhenReady,
+                repeatMode = exoPlayer.repeatMode,
+                shuffleModeEnabled = exoPlayer.shuffleModeEnabled,
+                volume = exoPlayer.volume,
+                currentPosition = player.currentPosition.value,
+                currentMediaItemIndex = currentIndex.coerceAtMost(songs.lastIndex),
+                playbackState = exoPlayer.playbackState,
+                queueTitle = _queueTitle.value,
+                queueSongs = songs,
+            )
+        Settings.shared.persistentPlaybackState = persistenceJson.encodeToString(PersistPlayerState.serializer(), state)
+    }
+
+    private fun restorePersistedPlayback() {
+        if (!Settings.shared.persistentQueue) return
+
+        val rawState = Settings.shared.persistentPlaybackState.takeIf { it.isNotBlank() } ?: return
+        val state =
+            runCatching {
+                persistenceJson.decodeFromString(PersistPlayerState.serializer(), rawState)
+            }.getOrElse { error ->
+                Timber.tag(TAG).w(error, "Failed to decode persisted playback state")
+                Settings.shared.persistentPlaybackState = ""
+                return
+            }
+
+        if (state.queueSongs.isEmpty()) {
+            Settings.shared.persistentPlaybackState = ""
+            return
+        }
+
+        serviceScope.launch {
+            isRestoringPlayback = true
+            try {
+                val sessionId = resetQueueSession(queueTitle = state.queueTitle, finite = true)
+                val queueStart = SystemClock.elapsedRealtime()
+                val seed = withQueueLoading { resolveQueueSeed(state.queueSongs, state.currentMediaItemIndex) }
+
+                if (seed == null || sessionId != queueSessionId) {
+                    Settings.shared.persistentPlaybackState = ""
+                    return@launch
+                }
+
+                recommendationSeedSongId = seed.song.id
+                registerQueuedSong(seed.song.id)
+                player.playQueueItems(
+                    items = listOf(seed.mediaItem),
+                    songs = listOf(seed.song),
+                    startIndex = 0,
+                    startPositionMs = if (seed.originalIndex == state.currentMediaItemIndex) state.currentPosition else 0L,
+                    playWhenReady = state.playWhenReady,
+                )
+
+                player.setVolume((state.volume.coerceIn(0f, 1f) * 100).toInt())
+                if (Settings.shared.rememberShuffleAndRepeat) {
+                    player.setRepeatMode(state.repeatMode)
+                    player.setShuffleModeEnabled(state.shuffleModeEnabled)
+                }
+
+                queuePopulationJob?.cancel()
+                queuePopulationJob =
+                    serviceScope.launch {
+                        withQueueLoading {
+                            isPopulatingInitialQueue = true
+                            try {
+                                appendRemainingQueueItems(
+                                    songs = state.queueSongs,
+                                    seedOriginalIndex = seed.originalIndex,
+                                    queueStartTimeMs = queueStart,
+                                    sessionId = sessionId,
+                                )
+                            } finally {
+                                isPopulatingInitialQueue = false
+                            }
+                        }
+                    }
+            } finally {
+                isRestoringPlayback = false
+            }
+        }
     }
 
     fun playSong(
@@ -677,6 +811,10 @@ class MusicService :
         }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         if (url.isBlank()) {
+            val showPendingPlayback = player.currentSong.value == null
+            if (showPendingPlayback) {
+                player.showPendingPlayback(listOf(song))
+            }
             serviceScope.launch {
                 val result = withQueueLoading { fetchPlaybackResource(song) }
                 if (result.resource != null) {
@@ -689,6 +827,9 @@ class MusicService :
                         reason = "playSong(resolve)",
                     )
                 } else {
+                    if (showPendingPlayback && sessionId == queueSessionId) {
+                        stopPlayback()
+                    }
                     Timber.tag(TAG).w("playSong resolve failed songId=%s", song.id)
                     showPlaybackErrorToast(result.errorReason ?: "Unable to play this track.")
                 }
@@ -722,11 +863,18 @@ class MusicService :
     ) {
         Timber.tag(TAG).d("playQueue start size=%d startIndex=%d", songs.size, startIndex)
         val sessionId = resetQueueSession(queueTitle = queueTitle, finite = finite)
+        val showPendingPlayback = player.currentSong.value == null
+        if (showPendingPlayback) {
+            player.showPendingPlayback(songs, startIndex)
+        }
         serviceScope.launch {
             val queueStart = SystemClock.elapsedRealtime()
             val seed = withQueueLoading { resolveQueueSeed(songs, startIndex) }
 
             if (seed == null) {
+                if (showPendingPlayback && sessionId == queueSessionId) {
+                    stopPlayback()
+                }
                 Timber.tag(TAG).w("playQueue failed: no playable items")
                 showPlaybackErrorToast("Unable to play this queue: no playable tracks were found.")
                 return@launch

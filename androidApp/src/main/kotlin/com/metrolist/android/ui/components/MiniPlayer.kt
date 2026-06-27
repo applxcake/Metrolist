@@ -106,6 +106,7 @@ fun MiniPlayer(
     val hapticManager = rememberHapticManager()
 
     val offsetXAnimatable = remember { Animatable(0f) }
+    val offsetYAnimatable = remember { Animatable(0f) }
 
     val animationSpec =
         remember {
@@ -124,7 +125,7 @@ fun MiniPlayer(
     )
 
     val density = LocalDensity.current
-    val verticalThresholdPx = with(density) { 120.dp.toPx() }
+    val verticalThresholdPx = with(density) { 48.dp.toPx() }
 
     Box(
         modifier =
@@ -160,9 +161,15 @@ fun MiniPlayer(
                                 }
                             }
 
-                            if (directionLocked == 1 && bottomSheetState != null) {
-                                // Vertical: forward to bottom sheet for interactive dragging
-                                bottomSheetState.dispatchRawDelta(dragAmount.y)
+                            if (directionLocked == 1) {
+                                if (accumulatedY > 0f) {
+                                    coroutineScope.launch {
+                                        offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
+                                    }
+                                } else if (bottomSheetState != null) {
+                                    // Upward drags still expand the full player sheet.
+                                    bottomSheetState.dispatchRawDelta(dragAmount.y)
+                                }
                             } else {
                                 // Horizontal: update offset for skip gesture
                                 val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
@@ -177,6 +184,7 @@ fun MiniPlayer(
                             directionLocked = 0
                             coroutineScope.launch {
                                 offsetXAnimatable.animateTo(0f, animationSpec)
+                                offsetYAnimatable.animateTo(0f, animationSpec)
                             }
                         },
                         onDragEnd = {
@@ -184,9 +192,19 @@ fun MiniPlayer(
                             val velocity = -velocityTracker.calculateVelocity().y
                             velocityTracker.resetTracking()
 
-                            if (directionLocked == 1 && bottomSheetState != null) {
-                                // Let bottom sheet decide final anchor based on velocity and current position
-                                bottomSheetState.performFling(velocity, null)
+                            if (directionLocked == 1) {
+                                if (accumulatedY > verticalThresholdPx) {
+                                    Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
+                                    hapticManager.performHapticFeedback(HapticType.MEDIUM)
+                                    playerConnection.stop()
+                                } else if (accumulatedY < 0f && bottomSheetState != null) {
+                                    // Let bottom sheet decide final anchor based on velocity and current position.
+                                    bottomSheetState.performFling(velocity, null)
+                                }
+
+                                coroutineScope.launch {
+                                    offsetYAnimatable.animateTo(0f, animationSpec)
+                                }
                             } else {
                                 // horizontal end: treat as skip if large enough
                                 val currentOffset = offsetXAnimatable.value
@@ -221,7 +239,7 @@ fun MiniPlayer(
                 Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
+                    .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
                     .clip(RoundedCornerShape(32.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

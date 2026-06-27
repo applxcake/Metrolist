@@ -328,6 +328,19 @@ class ExoMusicPlayer {
         _currentSong.value = deduped.getOrNull(startIndex)
     }
 
+    fun showPendingPlayback(
+        songs: List<SongItem>,
+        startIndex: Int = 0,
+    ) {
+        if (songs.isEmpty()) return
+        val seen = mutableSetOf<String>()
+        val deduped = songs.filter { seen.add(it.id) }
+        _songQueue.value = deduped
+        _currentSong.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))
+        _currentPosition.value = 0L
+        _duration.value = deduped.getOrNull(startIndex.coerceIn(0, deduped.lastIndex))?.duration?.times(1000L) ?: 0L
+    }
+
     fun pause() {
         exoPlayer?.pause()
     }
@@ -378,6 +391,7 @@ class ExoMusicPlayer {
         songs: List<SongItem>,
         startIndex: Int = 0,
         startPositionMs: Long = 0,
+        playWhenReady: Boolean = true,
     ) {
         // Dedup: keep only the first occurrence of each song ID
         val seen = mutableSetOf<String>()
@@ -395,7 +409,11 @@ class ExoMusicPlayer {
             ensureQueueListener(player)
             player.setMediaItems(dedupedItems, adjustedStart, startPositionMs)
             player.prepare()
-            player.play()
+            if (playWhenReady) {
+                player.play()
+            } else {
+                player.pause()
+            }
         }
     }
 

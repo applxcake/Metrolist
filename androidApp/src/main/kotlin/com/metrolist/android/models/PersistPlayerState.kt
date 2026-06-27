@@ -5,8 +5,10 @@
 
 package com.metrolist.android.models
 
-import java.io.Serializable
+import com.metrolist.shared.model.SongItem
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class PersistPlayerState(
     val playWhenReady: Boolean,
     val repeatMode: Int,
@@ -15,5 +17,7 @@ data class PersistPlayerState(
     val currentPosition: Long,
     val currentMediaItemIndex: Int,
     val playbackState: Int,
+    val queueTitle: String? = null,
+    val queueSongs: List<SongItem> = emptyList(),
     val timestamp: Long = System.currentTimeMillis(),
-) : Serializable
+) : java.io.Serializable
