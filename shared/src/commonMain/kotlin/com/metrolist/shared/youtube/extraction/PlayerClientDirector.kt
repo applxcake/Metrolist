@@ -36,6 +36,7 @@ class PlayerClientDirector(
         hints: ContentHints,
         excludedClients: Set<String> = emptySet(),
         acceptCipherOnlyResponse: Boolean = false,
+        directAudioOnlyClients: Boolean = false,
     ): List<ClientResult> {
         val startTime = Clock.System.now().toEpochMilliseconds()
         ensureVisitorData(playerConfig)
@@ -43,11 +44,14 @@ class PlayerClientDirector(
             fallbackStrategy
                 .resolveClients(hints)
                 .filterNot { it.clientName in excludedClients }
+                .let { resolvedClients ->
+                    if (directAudioOnlyClients) resolvedClients.filterNot { it.useWebPoTokens } else resolvedClients
+                }
         YtLogger.d(
             TAG,
             "fetchPlayerResponses start videoId=$videoId clients=${clients.joinToString {
                 it.clientName
-            }} excluded=${excludedClients.joinToString()} hints=$hints",
+            }} excluded=${excludedClients.joinToString()} directAudioOnlyClients=$directAudioOnlyClients hints=$hints",
         )
         val playableResults = mutableListOf<ClientResult>()
         for (client in clients) {

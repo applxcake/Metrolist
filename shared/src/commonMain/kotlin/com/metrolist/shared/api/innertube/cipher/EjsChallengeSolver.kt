@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlin.time.Clock
 
 /**
  * Runs yt-dlp's embedded JS solver (EJS) inside QuickJS — needed when the player uses
@@ -50,6 +51,7 @@ internal class EjsChallengeSolver(
     private suspend fun ensureBootstrapped() {
         initMutex.withLock {
             if (bootstrapped) return
+            val startMs = Clock.System.now().toEpochMilliseconds()
             engine.initialize()
             engine.setupYoutubeGlobals()
             val lib = readYtEjsSolverScript("yt.solver.lib.min.js")
@@ -58,6 +60,7 @@ internal class EjsChallengeSolver(
             engine.execute("Object.assign(globalThis, lib);")
             engine.execute(core)
             bootstrapped = true
+            YtLogger.d(TAG, "EJS bootstrap done elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms")
         }
     }
 
@@ -154,7 +157,12 @@ internal class EjsChallengeSolver(
                   return JSON.stringify(out);
                 })()
                 """.trimIndent()
+            val evaluateStartMs = Clock.System.now().toEpochMilliseconds()
             val raw = engine.evaluate(js).trim()
+            YtLogger.d(
+                TAG,
+                "EJS evaluate done preprocessed=${preprocessed != null} requests=${requestOrder.sumOf { it.second.size }} elapsed=${Clock.System.now().toEpochMilliseconds() - evaluateStartMs}ms playerUrl=$playerUrl",
+            )
             parseOutput(playerUrl, raw, requestOrder)
         } catch (e: CancellationException) {
             throw e

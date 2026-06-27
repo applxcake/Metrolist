@@ -7,6 +7,8 @@ import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -133,21 +135,52 @@ class InnerTubeExtractor(
             YtLogger.d(TAG, "watch page skip bypassed for explicit videoId=$videoId useLoginCookies=$useLoginCookies")
         }
 
-        val configStart = Clock.System.now().toEpochMilliseconds()
-        val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
-        YtLogger.d(
-            TAG,
-            "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
-        )
-        cachePlayerConfig(useLoginCookies, freshConfig)
-        return extractWithConfig(
-            videoId = videoId,
-            hints = hints,
-            excludedClients = excludedClients,
-            playerConfig = freshConfig,
-            totalStartMs = totalStartMs,
-            audioQuality = audioQuality,
-        )
+        val fetchHints =
+            if (hints.isExplicit == false && hints.isKidsContent != true && hints.isLive != true) {
+                YtLogger.d(TAG, "watch page retry promoting to explicit clients videoId=$videoId")
+                hints.copy(isExplicit = true)
+            } else {
+                hints
+            }
+
+        return coroutineScope {
+            val ejsWarmup =
+                if (fetchHints.isExplicit == true) {
+                    async {
+                        val warmupStartMs = Clock.System.now().toEpochMilliseconds()
+                        cipherService.prewarmEjs()
+                        YtLogger.d(TAG, "EJS warmup done videoId=$videoId elapsed=${Clock.System.now().toEpochMilliseconds() - warmupStartMs}ms")
+                    }
+                } else {
+                    null
+                }
+
+            val configStart = Clock.System.now().toEpochMilliseconds()
+            val freshConfig = configParser.fetchConfig(videoId, useLoginCookies)
+            YtLogger.d(
+                TAG,
+                "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
+            )
+            cachePlayerConfig(useLoginCookies, freshConfig)
+            val playerJsPreload =
+                if (fetchHints.isExplicit == true) {
+                    async { cipherService.preloadPlayerCode(freshConfig.playerUrl) }
+                } else {
+                    null
+                }
+            val stream =
+                extractWithConfig(
+                    videoId = videoId,
+                    hints = fetchHints,
+                    excludedClients = excludedClients,
+                    playerConfig = freshConfig,
+                    totalStartMs = totalStartMs,
+                    audioQuality = audioQuality,
+                )
+            ejsWarmup?.await()
+            playerJsPreload?.await()
+            stream
+        }
     }
 
     private fun getCachedPlayerConfig(
@@ -221,6 +254,7 @@ class InnerTubeExtractor(
                 hints = hints,
                 excludedClients = excludedClients,
                 acceptCipherOnlyResponse = allowCipherProcessing,
+                directAudioOnlyClients = !allowCipherProcessing,
             )
         YtLogger.d(
             TAG,
@@ -316,23 +350,43 @@ class InnerTubeExtractor(
 
             val cipherStart = Clock.System.now().toEpochMilliseconds()
             val rawAudioFormats = allFormats.filter { it.width == null }
-            val processedFormats =
+            val preferredRawAudioFormat = selectBestAudioFormat(rawAudioFormats, audioQuality, requireUrl = false)
+            val formatsForCipher = preferredRawAudioFormat?.let { listOf(it) } ?: rawAudioFormats
+            var processedFormats =
                 cipherService.processFormats(
                     playerUrl = playerConfig.playerUrl,
-                    formats = rawAudioFormats,
+                    formats = formatsForCipher,
                 )
             YtLogger.d(
                 TAG,
-                "cipher processed videoId=$videoId client=${result.clientName} processed=${processedFormats.size} elapsed=${Clock.System.now().toEpochMilliseconds() - cipherStart}ms",
+                "cipher processed videoId=$videoId client=${result.clientName} requested=${formatsForCipher.size}/${rawAudioFormats.size} processed=${processedFormats.size} elapsed=${Clock.System.now().toEpochMilliseconds() - cipherStart}ms",
             )
 
-            val audioFormats = processedFormats
-            val usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
-            val directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
-            val selectionPool =
+            var audioFormats = processedFormats
+            var usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
+            var directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
+            var selectionPool =
                 if (directUrlAudioFormats.isNotEmpty()) directUrlAudioFormats else usableAudioFormats
+            var audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
 
-            val audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
+            if (audioFormat == null && formatsForCipher.size != rawAudioFormats.size) {
+                val fallbackCipherStart = Clock.System.now().toEpochMilliseconds()
+                processedFormats =
+                    cipherService.processFormats(
+                        playerUrl = playerConfig.playerUrl,
+                        formats = rawAudioFormats,
+                    )
+                YtLogger.d(
+                    TAG,
+                    "cipher fallback processed videoId=$videoId client=${result.clientName} requested=${rawAudioFormats.size} processed=${processedFormats.size} elapsed=${Clock.System.now().toEpochMilliseconds() - fallbackCipherStart}ms",
+                )
+                audioFormats = processedFormats
+                usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
+                directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
+                selectionPool =
+                    if (directUrlAudioFormats.isNotEmpty()) directUrlAudioFormats else usableAudioFormats
+                audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
+            }
 
             if (audioFormat == null) {
                 val totalAudio = audioFormats.size
@@ -447,8 +501,9 @@ class InnerTubeExtractor(
     private fun selectBestAudioFormat(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,
         audioQuality: AudioQuality = AudioQuality.AUTO,
+        requireUrl: Boolean = true,
     ): com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format? {
-        val validFormats = formats.filter { !it.url.isNullOrBlank() }
+        val validFormats = if (requireUrl) formats.filter { !it.url.isNullOrBlank() } else formats
         if (validFormats.isEmpty()) return null
 
         return when (audioQuality) {
