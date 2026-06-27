@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,6 +100,9 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -173,7 +177,16 @@ fun PlayerScreen(
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
     val playerBackground =
-        if (isImmersive || usesFullscreenThumbnail) PlayerBackgroundStyle.BLURRED_ARTWORK else Settings.shared.playerBackgroundStyle
+        if (isImmersive) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK
+        } else {
+            val selected = Settings.shared.playerBackgroundStyle
+            if (usesFullscreenThumbnail && selected == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+                PlayerBackgroundStyle.GRADIENT
+            } else {
+                selected
+            }
+        }
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
     // Gradient state (matching reference implementation)
@@ -356,8 +369,36 @@ fun PlayerScreen(
                 initialAnchor = collapsedAnchor,
             )
 
+        var playerRootHeightPx by remember { mutableFloatStateOf(0f) }
+        var songTitleTopPx by remember { mutableFloatStateOf(Float.NaN) }
+        var artistBottomPx by remember { mutableFloatStateOf(Float.NaN) }
+        val fullscreenTransitionBounds =
+            remember(playerRootHeightPx, songTitleTopPx, artistBottomPx) {
+                if (
+                    playerRootHeightPx > 0f &&
+                    !songTitleTopPx.isNaN() &&
+                    !artistBottomPx.isNaN()
+                ) {
+                    val start =
+                        (
+                            (songTitleTopPx - playerRootHeightPx * FullscreenTitleTransitionOffsetFraction) /
+                                playerRootHeightPx
+                            ).coerceIn(0f, 1f)
+                    val end = (artistBottomPx / playerRootHeightPx).coerceIn(start, 1f)
+                    FullscreenTransitionBounds(
+                        bottomTransitionStartFraction = start,
+                        bottomTransitionEndFraction = end,
+                    )
+                } else {
+                    null
+                }
+            }
+
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { playerRootHeightPx = it.height.toFloat() },
         ) {
             // Background
             Box(
@@ -368,103 +409,14 @@ fun PlayerScreen(
             )
 
             if (usesFullscreenThumbnail && currentSong?.thumbnail != null) {
-                // Full-screen thumbnail style: a full-screen blurred artwork serves as the
-                // background, while a full-screen clear copy is masked so the top stays
-                // sharp and smoothly fades into the blur above the title/controls.
-                val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 72.dp
-                val topFadeEnd = 0.12f
-                val fadeStart = 0.50f
-                val fadeEnd = 0.72f
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clipToBounds()
-                        .alpha(backgroundAlphaImmediate),
-                ) {
-                    // Blurred artwork covering the whole screen.
-                    AsyncImage(
-                        url = currentSong.thumbnail,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                    renderEffect = android.graphics.RenderEffect
-                                        .createBlurEffect(90f, 90f, android.graphics.Shader.TileMode.CLAMP)
-                                        .asComposeRenderEffect()
-                                }
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            },
-                        contentScale = ContentScale.Crop,
-                    )
-
-                    // Darken only the lower area where text and controls sit, keeping
-                    // the clear-to-blur transition free of any dark band.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .drawWithContent {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to Color.Transparent,
-                                            fadeEnd to Color.Transparent,
-                                            0.86f to Color.Black.copy(alpha = 0.35f),
-                                            1.0f to Color.Black.copy(alpha = 0.62f),
-                                        ),
-                                    ),
-                                )
-                            },
-                    )
-
-                    // Clear artwork covering the whole screen, masked to fade into the
-                    // blurred layer below. Because both layers are full-screen and identically
-                    // cropped, the transition is perfectly aligned and smooth.
-                    AsyncImage(
-                        url = currentSong.thumbnail,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                compositingStrategy = CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to Color.Transparent,
-                                            topFadeEnd to Color.Black,
-                                            fadeStart to Color.Black,
-                                            fadeEnd to Color.Transparent,
-                                        ),
-                                    ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            },
-                        contentScale = ContentScale.Crop,
-                    )
-
-                    // Fade from black at the status bar down through the blurred artwork
-                    // before the sharp artwork fades in.
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .height(statusBarFadeHeight)
-                            .background(
-                                Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0.0f to Color.Black.copy(alpha = 0.82f),
-                                        0.25f to Color.Black.copy(alpha = 0.32f),
-                                        0.55f to Color.Black.copy(alpha = 0.06f),
-                                        1.0f to Color.Transparent,
-                                    ),
-                                ),
-                            ),
-                    )
-                }
+                FullscreenThumbnailBackground(
+                    thumbnailUrl = currentSong.thumbnail,
+                    playerBackground = playerBackground,
+                    backgroundColor = backgroundColor,
+                    gradientColorStops = gradientColorStops,
+                    alpha = backgroundAlphaImmediate,
+                    transitionBounds = fullscreenTransitionBounds,
+                )
             } else if (isImmersive && currentSong?.thumbnail != null) {
                 AsyncImage(
                     url = currentSong.thumbnail,
@@ -490,6 +442,7 @@ fun PlayerScreen(
                         }
                         .drawWithContent {
                             drawContent()
+                            drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
                             if (!uiState.isLyricsVisible) {
                                 drawRect(
                                     brush = Brush.verticalGradient(
@@ -519,9 +472,19 @@ fun PlayerScreen(
                         },
                     contentScale = ContentScale.Crop
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundAlphaImmediate)
+                        .background(Color.Black.copy(alpha = BlurredArtworkFullScrimAlpha)),
+                )
             }
 
-            if (gradientColorStops.isNotEmpty() && (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)) {
+            if (
+                !usesFullscreenThumbnail &&
+                gradientColorStops.isNotEmpty() &&
+                (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
+            ) {
                 val animatedStops = if (playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
                     var gradientShift by remember { mutableFloatStateOf(0f) }
                     LaunchedEffect(Unit) {
@@ -706,7 +669,18 @@ fun PlayerScreen(
                                         color = textBackgroundColor,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.basicMarquee(),
+                                        modifier =
+                                            Modifier
+                                                .basicMarquee()
+                                                .then(
+                                                    if (usesFullscreenThumbnail) {
+                                                        Modifier.onGloballyPositioned { coordinates ->
+                                                            songTitleTopPx = coordinates.positionInRoot().y
+                                                        }
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
                                     )
                                 }
                                 Text(
@@ -715,9 +689,21 @@ fun PlayerScreen(
                                     color = textBackgroundColor.copy(alpha = 0.7f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
-                                        currentSong?.artists?.firstOrNull()?.id?.let { onNavigateToArtist(it) }
-                                    },
+                                    modifier =
+                                        Modifier
+                                            .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                                currentSong?.artists?.firstOrNull()?.id?.let { onNavigateToArtist(it) }
+                                            }
+                                            .then(
+                                                if (usesFullscreenThumbnail) {
+                                                    Modifier.onGloballyPositioned { coordinates ->
+                                                        artistBottomPx =
+                                                            coordinates.positionInRoot().y + coordinates.size.height
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            ),
                                 )
                             }
                         }
@@ -1287,5 +1273,221 @@ private fun lerp(
     stop: Float,
     fraction: Float,
 ): Float = start + fraction * (stop - start)
+
+private data class FullscreenTransitionBounds(
+    val bottomTransitionStartFraction: Float,
+    val bottomTransitionEndFraction: Float,
+)
+
+@Composable
+private fun FullscreenThumbnailBackground(
+    thumbnailUrl: String,
+    playerBackground: PlayerBackgroundStyle,
+    backgroundColor: Color,
+    gradientColorStops: Array<Pair<Float, Color>>,
+    alpha: Float,
+    transitionBounds: FullscreenTransitionBounds?,
+) {
+    val bottomTransitionStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
+    val bottomTransitionEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
+    val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
+    val artworkFadeMask = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Black,
+            bottomTransitionStart to Color.Black,
+            bottomTransitionEnd to Color.Transparent,
+            1.0f to Color.Transparent,
+        ),
+    )
+    val bottomBlurMask = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Transparent,
+            bottomTransitionStart to Color.Transparent,
+            bottomTransitionEnd to Color.Black,
+            1.0f to Color.Black,
+        ),
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .alpha(alpha),
+    ) {
+        val artworkZoneHeight = maxHeight * bottomTransitionEnd
+
+        when (playerBackground) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+                FullscreenBlurredArtworkLayer(
+                    thumbnailUrl = thumbnailUrl,
+                    blurRadius = FullscreenBackdropBlurRadius,
+                    alphaMask = fullscreenTopExclusionMask(statusBarFadeHeight, maxHeight),
+                )
+            }
+
+            PlayerBackgroundStyle.GRADIENT -> {
+                if (gradientColorStops.isNotEmpty()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Brush.verticalGradient(colorStops = gradientColorStops)),
+                    )
+                }
+            }
+
+            PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> Unit
+        }
+
+        if (
+            playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+            playerBackground == PlayerBackgroundStyle.GRADIENT
+        ) {
+            FullscreenBlurredArtworkLayer(
+                thumbnailUrl = thumbnailUrl,
+                blurRadius = FullscreenBottomBlurRadius,
+                alphaMask = bottomBlurMask,
+            )
+        }
+
+        if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    bottomTransitionEnd to Color.Transparent,
+                                    0.92f to Color.Black.copy(alpha = 0.40f),
+                                    1.0f to Color.Black.copy(alpha = 0.66f),
+                                ),
+                            ),
+                        )
+                    },
+            )
+        }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = artworkFadeMask,
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(artworkZoneHeight)
+                        .clipToBounds(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                AsyncImage(
+                    url = thumbnailUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxHeight(),
+                    contentScale = ContentScale.FillHeight,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(statusBarFadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.52f),
+                            0.45f to Color.Black.copy(alpha = 0.20f),
+                            1.0f to Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun FullscreenBlurredArtworkLayer(
+    thumbnailUrl: String,
+    blurRadius: Float,
+    alphaMask: Brush? = null,
+) {
+    AsyncImage(
+        url = thumbnailUrl,
+        contentDescription = null,
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    renderEffect = android.graphics.RenderEffect
+                        .createBlurEffect(blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP)
+                        .asComposeRenderEffect()
+                }
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
+                if (alphaMask != null) {
+                    drawRect(
+                        brush = alphaMask,
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            },
+        contentScale = ContentScale.Crop,
+    )
+}
+
+private const val FullscreenTitleTransitionOffsetFraction = 0.08f
+private const val FullscreenBackdropBlurRadius = 90f
+private const val FullscreenBottomBlurRadius = 150f
+private const val BlurredArtworkScrimAlpha = 0.20f
+private const val BlurredArtworkFullScrimAlpha = 0.30f
+
+private fun fullscreenTopExclusionMask(scrimHeight: Dp, totalHeight: Dp): Brush {
+    val scrimFraction = (scrimHeight / totalHeight).coerceIn(0f, 0.25f)
+    val fadeEnd = (scrimFraction * 1.6f).coerceIn(scrimFraction, 0.3f)
+    return Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to Color.Transparent,
+            scrimFraction to Color.Transparent,
+            fadeEnd to Color.Black,
+            1.0f to Color.Black,
+        ),
+    )
+}
+
+@Composable
+private fun rememberAnimatedGradientStops(
+    gradientColorStops: Array<Pair<Float, Color>>,
+    animate: Boolean,
+): Array<Pair<Float, Color>> {
+    if (!animate) return gradientColorStops
+
+    var gradientShift by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(50)
+            gradientShift = (gradientShift + 0.00625f) % 1f
+        }
+    }
+    return gradientColorStops
+        .map { stop -> ((stop.first + gradientShift) % 1f) to stop.second }
+        .sortedBy { it.first }
+        .toTypedArray()
+}
 
 private const val AlbumArtSharedKey = "player_album_art"

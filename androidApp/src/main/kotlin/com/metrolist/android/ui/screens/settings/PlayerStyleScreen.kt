@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.screens.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -16,6 +17,22 @@ private enum class MiniPlayerBg(val displayName: String) {
 
 @Composable
 fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
+    val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
+    val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
+
+    LaunchedEffect(usesFullscreenThumbnail) {
+        if (usesFullscreenThumbnail && Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
+            Settings.shared.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
+        }
+    }
+
+    val playerBackgroundOptions =
+        if (usesFullscreenThumbnail) {
+            PlayerBackgroundStyle.entries.filter { it != PlayerBackgroundStyle.ANIMATED_GRADIENT }
+        } else {
+            PlayerBackgroundStyle.entries
+        }
+
     SettingsSubScreen(
         title = stringResource(R.string.appearance_player_style),
         onNavigateBack = onNavigateBack,
@@ -27,12 +44,28 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                     options = PlayerThumbnailStyle.entries,
                     selectedOption = Settings.shared.playerThumbnailStyle,
                     optionToString = { it.toDisplayName() },
-                    onOptionSelected = { Settings.shared.playerThumbnailStyle = it },
+                    onOptionSelected = { style ->
+                        Settings.shared.playerThumbnailStyle = style
+                        if (
+                            style == PlayerThumbnailStyle.FULLSCREEN &&
+                            Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                        ) {
+                            Settings.shared.playerBackgroundStyle = PlayerBackgroundStyle.GRADIENT
+                        }
+                    },
                 ),
                 ListChooserSettingsItem(
                     title = stringResource(R.string.player_background_style),
-                    options = PlayerBackgroundStyle.entries,
-                    selectedOption = Settings.shared.playerBackgroundStyle,
+                    options = playerBackgroundOptions,
+                    selectedOption =
+                        if (
+                            usesFullscreenThumbnail &&
+                            Settings.shared.playerBackgroundStyle == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                        ) {
+                            PlayerBackgroundStyle.GRADIENT
+                        } else {
+                            Settings.shared.playerBackgroundStyle
+                        },
                     optionToString = { it.toDisplayName() },
                     onOptionSelected = { Settings.shared.playerBackgroundStyle = it },
                 ),
