@@ -124,6 +124,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var songCacheEnabled by preference(true)
     var maxSongCacheSize by preference(1024)
     var maxImageCacheSize by preference(512)
+    var audioCacheLocation by preference("INTERNAL")
+    var downloadLocation by preference("INTERNAL")
     var autoDownloadOnLike by preference(false)
 
     // --- System & Integrations ---

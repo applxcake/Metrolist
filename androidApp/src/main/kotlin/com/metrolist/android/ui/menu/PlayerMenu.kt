@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -41,22 +42,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.R
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.NewAction
 import com.metrolist.android.ui.component.NewActionGrid
 import com.metrolist.android.ui.component.VolumeSlider
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.images.AsyncImage
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +82,9 @@ fun PlayerMenu(
     val thumbnail = currentSong?.thumbnail
     val isPlaying = uiState.isPlaying
     val isLiked = uiState.isLiked
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -320,7 +331,30 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Download") },
-                                onClick = { onDismiss() },
+                                onClick = {
+                                    currentSong?.let { song ->
+                                        coroutineScope.launch {
+                                        val ok =
+                                            downloadManager.download(
+                                                SongItem(
+                                                    id = song.id,
+                                                    title = song.title,
+                                                    thumbnail = song.thumbnail,
+                                                    artists = song.artists,
+                                                    album = song.album?.let { AlbumTiny(id = null, name = it) },
+                                                    duration = song.duration,
+                                                    isExplicit = song.isExplicit,
+                                                ),
+                                            )
+                                            Toast.makeText(
+                                                context,
+                                                if (ok) "Downloaded ${song.title}" else "Download failed",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                    onDismiss()
+                                },
                             ),
                             Material3MenuItemData(
                                 icon = {

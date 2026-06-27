@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,13 +63,16 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,6 +93,9 @@ fun PlaylistScreen(
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val playerConnection = LocalPlayerConnection.current
+    val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
@@ -95,6 +103,13 @@ fun PlaylistScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+
+    fun downloadSongs(targetSongs: List<SongItem>) {
+        coroutineScope.launch {
+            val completed = downloadManager.downloadAll(targetSongs)
+            Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        }
+    }
     
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -251,6 +266,7 @@ fun PlaylistScreen(
                     onDismiss = { showMenu = false },
                     onPlay = { playerConnection?.playQueue(songs, 0, playlist.title); showMenu = false },
                     onShuffle = { playerConnection?.playQueue(songs.shuffled(), 0, playlist.title); showMenu = false },
+                    onDownload = { downloadSongs(songs) },
                 )
             }
         }
@@ -262,7 +278,8 @@ fun PlaylistScreen(
                 onDismiss = { selectedSongForMenu = null },
                 onLike = {
                     SongLikeState.toggleLike(selectedSongForMenu!!)
-                }
+                },
+                onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
             )
         }
     }

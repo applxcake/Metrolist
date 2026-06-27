@@ -15,6 +15,7 @@ import com.metrolist.shared.db.daos.SpeedDialDao
 import com.metrolist.shared.db.entities.AlbumArtistMap
 import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.FormatEntity
 import com.metrolist.shared.db.entities.LyricsEntity
@@ -34,7 +35,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 39
+const val DATABASE_VERSION = 41
 
 @Database(
     entities = [
@@ -56,6 +57,7 @@ const val DATABASE_VERSION = 39
         RecognitionHistory::class,
         SpeedDialItem::class,
         PodcastEntity::class,
+        CachedAudioEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,

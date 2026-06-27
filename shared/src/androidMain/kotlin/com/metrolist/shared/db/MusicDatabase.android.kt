@@ -11,6 +11,37 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+val MIGRATION_39_40 =
+    object : Migration(39, 40) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS cached_audio (
+                    songId TEXT NOT NULL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    artist TEXT NOT NULL,
+                    album TEXT,
+                    thumbnailUrl TEXT,
+                    filePath TEXT NOT NULL,
+                    mimeType TEXT,
+                    fileSize INTEGER NOT NULL,
+                    cachedAt INTEGER NOT NULL,
+                    lastAccessedAt INTEGER NOT NULL,
+                    cacheLocation TEXT NOT NULL,
+                    kind TEXT NOT NULL DEFAULT 'CACHE'
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+val MIGRATION_40_41 =
+    object : Migration(40, 41) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE cached_audio ADD COLUMN kind TEXT NOT NULL DEFAULT 'CACHE'")
+        }
+    }
+
 val MIGRATION_38_39 =
     object : Migration(38, 39) {
         override fun migrate(db: SupportSQLiteDatabase) {
@@ -329,7 +360,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
         .databaseBuilder<MusicDatabase>(
             context = appContext,
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
 }
-
-

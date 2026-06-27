@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.player
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -53,6 +54,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -75,11 +78,14 @@ import com.metrolist.android.utils.rememberHapticManager
 import timber.log.Timber
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -856,6 +862,9 @@ fun QueueScreen(
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
     var trackMenuIndex by remember { mutableStateOf<Int?>(null) }
     var pendingReorder by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
 
     val tracks =
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying) {
@@ -881,6 +890,14 @@ fun QueueScreen(
 
     LaunchedEffect(tracks) {
         reorderableTracks = tracks
+    }
+
+    fun downloadQueueSongs(indices: Set<Int>) {
+        val songs = indices.mapNotNull { viewModel.getQueueSongAt(it) }
+        coroutineScope.launch {
+            val completed = downloadManager.downloadAll(songs)
+            Toast.makeText(context, "Downloaded $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        }
     }
 
     val suggestedTracks =
@@ -1004,7 +1021,8 @@ fun QueueScreen(
                 }
 
                 QueueEvent.DownloadSelected -> {
-                    // TODO: Implement download for selected queue items
+                    downloadQueueSongs(selectedIndices)
+                    selectedIndices = emptySet()
                 }
 
                 QueueEvent.LikeSelected -> {
@@ -1096,6 +1114,9 @@ fun QueueScreen(
                 },
                 onShare = {
                     viewModel.shareSong()
+                },
+                onDownload = {
+                    downloadQueueSongs(setOf(menuIndex))
                 },
                 onShowInfo = {
                     // TODO: Show song info dialog

@@ -54,8 +54,14 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.shared.constants.SongSortType
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,6 +71,7 @@ fun AutoPlaylistScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val database: MusicDatabase = koinInject()
 
     val title = when (type) {
         "liked" -> "Liked Songs"
@@ -103,8 +110,18 @@ fun AutoPlaylistScreen(
                 }
             }
             "downloaded" -> {
-                // TODO: Load downloaded songs from database
-                songs = emptyList()
+                songs =
+                    database.dao().downloadedSongs(SongSortType.CREATE_DATE, descending = true).first().map { song ->
+                        SongItem(
+                            id = song.song.id,
+                            title = song.song.title,
+                            thumbnail = song.song.thumbnailUrl,
+                            artists = song.orderedArtists.map { ArtistTiny(id = it.id, name = it.name, thumbnail = it.thumbnailUrl) },
+                            album = song.album?.let { AlbumTiny(id = it.id, name = it.title) },
+                            duration = song.song.duration.takeIf { it > 0 }?.toLong(),
+                            isExplicit = song.song.explicit,
+                        )
+                    }
             }
             "top50" -> {
                 // TODO: Load top songs from database/stats

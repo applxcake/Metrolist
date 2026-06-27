@@ -4,8 +4,40 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import com.metrolist.shared.utils.XdgUtils
 import java.io.File
+
+val MIGRATION_39_40 =
+    object : Migration(39, 40) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS cached_audio (
+                    songId TEXT NOT NULL PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    artist TEXT NOT NULL,
+                    album TEXT,
+                    thumbnailUrl TEXT,
+                    filePath TEXT NOT NULL,
+                    mimeType TEXT,
+                    fileSize INTEGER NOT NULL,
+                    cachedAt INTEGER NOT NULL,
+                    lastAccessedAt INTEGER NOT NULL,
+                    cacheLocation TEXT NOT NULL,
+                    kind TEXT NOT NULL DEFAULT 'CACHE'
+                )
+                """.trimIndent(),
+            )
+        }
+    }
+
+val MIGRATION_40_41 =
+    object : Migration(40, 41) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE cached_audio ADD COLUMN kind TEXT NOT NULL DEFAULT 'CACHE'")
+        }
+    }
 
 val MIGRATION_38_39 =
     object : Migration(38, 39) {
@@ -34,5 +66,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     return Room
         .databaseBuilder<MusicDatabase>(
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
 }

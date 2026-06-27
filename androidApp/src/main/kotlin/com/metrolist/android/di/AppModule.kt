@@ -14,7 +14,9 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
+import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -58,7 +60,17 @@ val appModule =
             StandaloneDatabaseProvider(androidContext())
         }
 
-        // TODO: add downloading once its actually implemented
+        single<AudioCacheManager> {
+            AudioCacheManager(
+                context = androidContext(),
+                database = get(),
+                scope = get(),
+            )
+        }
+
+        single<SongDownloadManager> {
+            SongDownloadManager(audioCacheManager = get())
+        }
 
         single<ImageLoader> {
             val maxImageCacheSize = Settings.shared.maxImageCacheSize

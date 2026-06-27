@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -105,7 +106,7 @@ class ExoMusicPlayer {
 
         val resolvingDataSourceFactory =
             ResolvingDataSource.Factory(
-                httpDataSourceFactory,
+                DefaultDataSource.Factory(context, httpDataSourceFactory),
             ) { dataSpec ->
                 val res = currentResource
                 val uriString = dataSpec.uri.toString()
@@ -291,7 +292,13 @@ class ExoMusicPlayer {
                 MediaItem
                     .Builder()
                     .setMediaId(song.id)
-                    .setUri("metrolist://${resource.videoId}")
+                    .setUri(
+                        if (resource.url.startsWith("file:")) {
+                            resource.url
+                        } else {
+                            "metrolist://${resource.videoId}"
+                        },
+                    )
                     .setMediaMetadata(
                         androidx.media3.common.MediaMetadata
                             .Builder()

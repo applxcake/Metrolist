@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,9 +40,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.model.SongItem
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,12 +59,16 @@ fun SongMenu(
     onAddToPlaylist: () -> Unit = {},
     onLike: () -> Unit = {},
     onShare: () -> Unit = {},
+    onDownload: (() -> Unit)? = null,
     onGoToAlbum: () -> Unit = {},
     onGoToArtist: () -> Unit = {},
     onPinToSpeedDial: () -> Unit = {},
     isPinned: Boolean = false,
 ) {
     val artistName = song.artists.joinToString(", ") { it.name }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -123,6 +133,26 @@ fun SongMenu(
                             title = { Text("Add to queue") },
                             description = { Text("Add to end of queue") },
                             onClick = { onAddToQueue(); onDismiss() },
+                        ),
+                        Material3CardItem(
+                            icon = MetrolistIcons.Outlined.Download,
+                            title = { Text("Download") },
+                            description = { Text("Save original audio file") },
+                            onClick = {
+                                if (onDownload != null) {
+                                    onDownload()
+                                } else {
+                                    coroutineScope.launch {
+                                        val ok = downloadManager.download(song)
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "Downloaded ${song.title}" else "Download failed",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                                }
+                                onDismiss()
+                            },
                         ),
                     ),
                 )

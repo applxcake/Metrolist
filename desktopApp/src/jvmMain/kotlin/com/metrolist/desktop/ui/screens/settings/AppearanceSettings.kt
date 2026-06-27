@@ -462,6 +462,8 @@ fun AppearanceSettingsScreen(
                             SliderStyle.WAVY -> "Wavy"
                             SliderStyle.SLIM -> "Slim"
                             SliderStyle.SQUIGGLY -> "Squiggly"
+                            SliderStyle.LINEAR -> "Linear"
+                            SliderStyle.LINEAR_WAVY -> "Linear wavy"
                         },
                     colorScheme = colorScheme,
                     expanded = sliderStyleExpanded,
@@ -525,6 +527,31 @@ fun AppearanceSettingsScreen(
                             } else {
                                 Spacer(Modifier.weight(1f))
                             }
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            SliderStyleOption(
+                                style = SliderStyle.LINEAR,
+                                isSelected = Settings.shared.sliderStyle == SliderStyle.LINEAR,
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    Settings.shared.sliderStyle = SliderStyle.LINEAR
+                                    sliderStyleExpanded = false
+                                },
+                            )
+                            SliderStyleOption(
+                                style = SliderStyle.LINEAR_WAVY,
+                                isSelected = Settings.shared.sliderStyle == SliderStyle.LINEAR_WAVY,
+                                colorScheme = colorScheme,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    Settings.shared.sliderStyle = SliderStyle.LINEAR_WAVY
+                                    sliderStyleExpanded = false
+                                },
+                            )
                         }
                     }
                 }
@@ -855,4 +882,3 @@ fun ThemeSettingsScreen() {
         }
     }
 }
-

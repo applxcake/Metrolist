@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.menu
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,19 +26,24 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.model.AlbumItem
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,10 +53,14 @@ fun AlbumMenu(
     onPlay: () -> Unit = {},
     onShuffle: () -> Unit = {},
     onShare: () -> Unit = {},
+    onDownload: (() -> Unit)? = null,
     onPlayNext: () -> Unit = {},
     onAddToQueue: () -> Unit = {},
 ) {
     val artistName = album.artists.joinToString(", ") { it.name }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -99,6 +109,22 @@ fun AlbumMenu(
                 Spacer(modifier = Modifier.height(16.dp))
                 Material3CardsGroup(
                     items = listOfNotNull(
+                        Material3CardItem(
+                            icon = MetrolistIcons.Outlined.Download,
+                            title = { Text("Download") },
+                            description = { Text("Save album songs") },
+                            onClick = {
+                                if (onDownload != null) {
+                                    onDownload()
+                                } else {
+                                    coroutineScope.launch {
+                                        val completed = downloadManager.downloadAlbum(album.id)
+                                        Toast.makeText(context, "Downloaded $completed songs", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                onDismiss()
+                            },
+                        ),
                         Material3CardItem(
                             icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
                             title = { Text("Play next") },

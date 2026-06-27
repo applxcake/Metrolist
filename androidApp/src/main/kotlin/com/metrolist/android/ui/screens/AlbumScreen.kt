@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.screens
 
+import android.widget.Toast
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +71,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
@@ -81,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
 import androidx.compose.foundation.lazy.LazyRow
 
@@ -98,6 +102,9 @@ fun AlbumScreen(
     onAlbumClick: (String) -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val downloadManager: SongDownloadManager = koinInject()
 
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
@@ -115,6 +122,13 @@ fun AlbumScreen(
         index: Int,
     ) {
         playerConnection?.playQueue(songs, index, albumInfo?.title, finite = true)
+    }
+
+    fun downloadSongs(targetSongs: List<SongItem>) {
+        coroutineScope.launch {
+            val completed = downloadManager.downloadAll(targetSongs)
+            Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        }
     }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -308,6 +322,7 @@ fun AlbumScreen(
                 onDismiss = { showMenu = false },
                 onPlay = { playQueue(songs, 0); showMenu = false },
                 onShuffle = { playQueue(songs.shuffled(), 0); showMenu = false },
+                onDownload = { downloadSongs(songs) },
             )
         }
     }
@@ -319,7 +334,8 @@ fun AlbumScreen(
             onDismiss = { selectedSongForMenu = null },
             onLike = {
                 SongLikeState.toggleLike(selectedSongForMenu!!)
-            }
+            },
+            onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
         )
     }
 }

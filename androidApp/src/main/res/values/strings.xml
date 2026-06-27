@@ -313,13 +313,21 @@
     <string name="max_cache_size">Max cache size</string>
     <string name="unlimited">Unlimited</string>
     <string name="clear_all_downloads">Clear all download</string>
+    <string name="clear_all_downloads_dialog">Are you sure you want to remove all downloaded audio files?</string>
     <string name="max_image_cache_size">Max image cache size</string>
     <string name="clear_image_cache">Clear image cache</string>
     <string name="max_song_cache_size">Max song cache size</string>
     <string name="clear_song_cache">Clear song cache</string>
+    <string name="song_cache_location">Song cache location</string>
+    <string name="song_cache_location_internal">Internal app storage</string>
+    <string name="song_cache_location_internal_desc">Hidden in app storage</string>
+    <string name="song_cache_location_shared_media">Shared media folder</string>
+    <string name="song_cache_location_shared_media_desc">Visible under Android/media for file managers and media scanners</string>
+    <string name="song_cache_directory">Song cache directory</string>
     <string name="size_used">%s used</string>
     <string name="storage_in_total">%s in total</string>
     <string name="downloads">Downloads</string>
+    <string name="download_location">Download location</string>
 
     <string name="privacy">Privacy</string>
     <string name="listen_history">Listen history</string>

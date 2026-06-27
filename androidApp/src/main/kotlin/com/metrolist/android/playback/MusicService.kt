@@ -91,6 +91,7 @@ class MusicService :
     private val discordScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamResolver: StreamResolver by inject()
     private val database: MusicDatabase by inject()
+    private val audioCacheManager: AudioCacheManager by inject()
 
     lateinit var player: ExoMusicPlayer
         private set
@@ -793,6 +794,7 @@ class MusicService :
         }
         val sessionId = resetQueueSession(seedSongId = song.id, queueTitle = null)
         registerQueuedSong(song.id)
+        maybeCachePlaybackResource(song, resource)
         player.play(song, resource)
         bootstrapRecommendationsForSession(
             sessionId = sessionId,
@@ -819,6 +821,7 @@ class MusicService :
                 val result = withQueueLoading { fetchPlaybackResource(song) }
                 if (result.resource != null) {
                     if (sessionId != queueSessionId) return@launch
+                    maybeCachePlaybackResource(song, result.resource)
                     player.play(song, result.resource)
                     registerQueuedSong(song.id)
                     bootstrapRecommendationsForSession(
@@ -835,17 +838,17 @@ class MusicService :
                 }
             }
         } else {
-            // Legacy path: wrap plain URL into a minimal PlaybackResource
-            player.play(
-                song,
+            val resource =
                 PlaybackResource(
                     videoId = song.id,
                     url = url,
                     headers = emptyMap(),
                     loudnessDb = null,
                     expiresAt = null,
-                ),
-            )
+                )
+            // Legacy path: wrap plain URL into a minimal PlaybackResource
+            maybeCachePlaybackResource(song, resource)
+            player.play(song, resource)
             registerQueuedSong(song.id)
             bootstrapRecommendationsForSession(
                 sessionId = sessionId,
@@ -971,6 +974,7 @@ class MusicService :
             val result = fetchPlaybackResource(song)
             val resource = result.resource
             if (resource != null) {
+                maybeCachePlaybackResource(song, resource)
                 return QueueSeedResult(
                     mediaItem = buildStreamMediaItem(song, resource),
                     song = song,
@@ -1016,6 +1020,7 @@ class MusicService :
             val result = fetchPlaybackResource(song)
             val resource = result.resource
             if (resource != null) {
+                maybeCachePlaybackResource(song, resource)
                 player.addToQueue(
                     item = buildStreamMediaItem(song, resource),
                     song = song,
@@ -1330,6 +1335,8 @@ class MusicService :
                     continue
                 }
 
+                maybeCachePlaybackResource(song, resource)
+
                 player.addToQueue(
                     item = buildStreamMediaItem(song, resource),
                     song = song,
@@ -1393,7 +1400,13 @@ class MusicService :
         MediaItem
             .Builder()
             .setMediaId(song.id)
-            .setUri(resource.url)
+            .setUri(
+                if (resource.url.startsWith("file:")) {
+                    resource.url
+                } else {
+                    "metrolist://${resource.videoId}"
+                },
+            )
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata
                     .Builder()
@@ -1425,6 +1438,10 @@ class MusicService :
         withContext(Dispatchers.IO) {
             val startTime = SystemClock.elapsedRealtime()
             try {
+                audioCacheManager.getCachedPlaybackResource(videoId)?.let { cachedResource ->
+                    return@withContext PlaybackFetchResult(resource = cachedResource)
+                }
+
                 val resolver = GlobalYouTubeRepository.streamResolver
                 if (resolver != null) {
                     val resource = resolver.resolve(videoId, hints, resolveAudioQuality())
@@ -1463,6 +1480,14 @@ class MusicService :
                 PlaybackFetchResult(errorReason = reason)
             }
         }
+
+    private fun maybeCachePlaybackResource(
+        song: SongItem,
+        resource: PlaybackResource,
+    ) {
+        if (resource.profileId == "cached-audio") return
+        audioCacheManager.cacheInBackground(song, resource)
+    }
 
     private fun showPlaybackErrorToast(reason: String) {
         Toast

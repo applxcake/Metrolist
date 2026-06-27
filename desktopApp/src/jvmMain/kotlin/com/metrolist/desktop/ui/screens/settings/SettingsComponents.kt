@@ -807,7 +807,9 @@ fun SliderStyleOption(
                     )
                 }
 
-                SliderStyle.WAVY -> {
+                SliderStyle.WAVY,
+                SliderStyle.LINEAR_WAVY,
+                -> {
                     // Wavy slider preview
                     WavySlider(
                         value = previewValue,
@@ -820,7 +822,9 @@ fun SliderStyleOption(
                     )
                 }
 
-                SliderStyle.SLIM -> {
+                SliderStyle.SLIM,
+                SliderStyle.LINEAR,
+                -> {
                     // Slim slider preview - no thumb, only track
                     Slider(
                         value = previewValue,

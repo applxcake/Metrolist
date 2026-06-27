@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.metrolist.shared.db.entities.FormatEntity
 import com.metrolist.shared.db.entities.LyricsEntity
+import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.SetVideoIdEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -26,6 +27,25 @@ interface CacheDao {
     @Query("SELECT * FROM lyrics WHERE id = :id")
     fun lyrics(id: String?): Flow<LyricsEntity?>
 
+    @Transaction
+    @Query("SELECT * FROM cached_audio WHERE songId = :songId")
+    suspend fun cachedAudio(songId: String): CachedAudioEntity?
+
+    @Transaction
+    @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY cachedAt DESC")
+    fun cachedAudioByKind(kind: String): Flow<List<CachedAudioEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM cached_audio ORDER BY cachedAt DESC")
+    fun cachedAudio(): Flow<List<CachedAudioEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY lastAccessedAt ASC")
+    suspend fun cachedAudioByLastAccessed(kind: String): List<CachedAudioEntity>
+
+    @Query("SELECT COALESCE(SUM(fileSize), 0) FROM cached_audio WHERE kind = :kind")
+    suspend fun cachedAudioSize(kind: String): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(setVideoIdEntity: SetVideoIdEntity)
 
@@ -37,4 +57,19 @@ interface CacheDao {
 
     @Upsert
     suspend fun upsert(format: FormatEntity)
+
+    @Upsert
+    suspend fun upsert(cachedAudio: CachedAudioEntity)
+
+    @Query("UPDATE cached_audio SET lastAccessedAt = :timestamp WHERE songId = :songId")
+    suspend fun updateCachedAudioLastAccessed(
+        songId: String,
+        timestamp: Long,
+    )
+
+    @Query("DELETE FROM cached_audio WHERE songId = :songId")
+    suspend fun deleteCachedAudio(songId: String)
+
+    @Query("DELETE FROM cached_audio WHERE kind = :kind")
+    suspend fun clearCachedAudio(kind: String)
 }
