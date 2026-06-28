@@ -43,6 +43,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -69,6 +70,7 @@ fun SongMenu(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -139,16 +141,18 @@ fun SongMenu(
                             title = { Text("Download") },
                             description = { Text("Save original audio file") },
                             onClick = {
-                                if (onDownload != null) {
-                                    onDownload()
-                                } else {
-                                    coroutineScope.launch {
-                                        val ok = downloadManager.download(song)
-                                        Toast.makeText(
-                                            context,
-                                            if (ok) "Downloaded ${song.title}" else "Download failed",
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
+                                requireDownloadNotifications {
+                                    if (onDownload != null) {
+                                        onDownload()
+                                    } else {
+                                        coroutineScope.launch {
+                                            val ok = downloadManager.download(song)
+                                            Toast.makeText(
+                                                context,
+                                                if (ok) "Downloaded ${song.title}" else "Download failed",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
                                     }
                                 }
                                 onDismiss()

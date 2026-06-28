@@ -79,6 +79,7 @@ import timber.log.Timber
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
@@ -865,6 +866,7 @@ fun QueueScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val tracks =
         remember(uiState.queueItems, uiState.currentQueueIndex, uiState.isPlaying) {
@@ -894,9 +896,11 @@ fun QueueScreen(
 
     fun downloadQueueSongs(indices: Set<Int>) {
         val songs = indices.mapNotNull { viewModel.getQueueSongAt(it) }
-        coroutineScope.launch {
-            val completed = downloadManager.downloadAll(songs)
-            Toast.makeText(context, "Downloaded $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        requireDownloadNotifications {
+            coroutineScope.launch {
+                val completed = downloadManager.downloadAll(songs)
+                Toast.makeText(context, "Downloaded $completed/${songs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

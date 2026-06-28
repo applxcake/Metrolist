@@ -19,12 +19,18 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 import java.io.File
+import java.io.RandomAccessFile
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -117,14 +123,18 @@ class AudioCacheManager(
     suspend fun downloadSong(
         song: SongItem,
         resource: PlaybackResource,
+        control: AudioDownloadControl? = null,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) = withContext(Dispatchers.IO) {
-        storeAudioFile(song, resource, KIND_DOWNLOAD)
+        storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress)
     }
 
     private suspend fun storeAudioFile(
         song: SongItem,
         resource: PlaybackResource,
         kind: String,
+        control: AudioDownloadControl? = null,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) {
         val existing = database.dao().cachedAudio(song.id)
         if (existing?.kind == kind && File(existing.filePath).exists()) return
@@ -134,26 +144,19 @@ class AudioCacheManager(
         val safeId = song.id.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val tempFile = File(cacheDir, "$safeId.tmp")
 
-        val requestBuilder = Request.Builder().url(resource.url)
-        resource.headers.forEach { (name, value) -> requestBuilder.header(name, value) }
-        val contentLength = resource.contentLengthBytes
-        if (resource.requireBoundedRange && contentLength != null && contentLength > 0L) {
-            requestBuilder.header("Range", "bytes=0-${contentLength - 1}")
-        }
-
-        client.newCall(requestBuilder.build()).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
-            val body = response.body
-            tempFile.outputStream().use { output ->
-                body.byteStream().use { input -> input.copyTo(output) }
-            }
+        try {
+            val mimeType =
+                if (kind == KIND_DOWNLOAD) {
+                    downloadWithRanges(resource, tempFile, control, onProgress)
+                } else {
+                    null
+                } ?: downloadSingleStream(resource, tempFile, control, onProgress)
 
             if (tempFile.length() < MIN_AUDIO_BYTES) {
                 tempFile.delete()
                 error("Downloaded audio is too small")
             }
 
-            val mimeType = body.contentType()?.toString()?.substringBefore(';')
             val finalFile = File(cacheDir, "$safeId${extensionForMimeType(mimeType)}")
             if (finalFile.exists()) finalFile.delete()
             if (!tempFile.renameTo(finalFile)) {
@@ -202,8 +205,167 @@ class AudioCacheManager(
                 evictIfNeeded()
             }
             scanIfShared(finalFile, mimeType, kind)
+        } catch (e: Exception) {
+            tempFile.delete()
+            throw e
         }
     }
+
+    private fun buildRequest(
+        resource: PlaybackResource,
+        range: String? = null,
+    ): Request {
+        val builder = Request.Builder().url(resource.url)
+        resource.headers.forEach { (name, value) -> builder.header(name, value) }
+        if (range != null) builder.header("Range", range)
+        return builder.build()
+    }
+
+    private suspend fun downloadSingleStream(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): String {
+        val contentLength = resource.contentLengthBytes
+        val boundedRange =
+            if (resource.requireBoundedRange && contentLength != null && contentLength > 0L) {
+                "bytes=0-${contentLength - 1}"
+            } else {
+                null
+            }
+        client.newCall(buildRequest(resource, boundedRange)).execute().use { response ->
+            if (!response.isSuccessful) error("HTTP ${response.code}")
+            val body = response.body
+            val totalBytes = contentLength ?: body.contentLength().takeIf { it > 0L }
+            tempFile.outputStream().use { output ->
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                    var downloadedBytes = 0L
+                    var lastProgressBytes = 0L
+                    while (true) {
+                        control?.awaitIfPaused()
+                        if (control?.isCancelled == true) error("Download cancelled")
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                        downloadedBytes += read
+                        if (downloadedBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                            lastProgressBytes = downloadedBytes
+                            onProgress(downloadedBytes, totalBytes)
+                        }
+                    }
+                    onProgress(downloadedBytes, totalBytes)
+                }
+            }
+            return body.contentType()?.toString()?.substringBefore(';') ?: "application/octet-stream"
+        }
+    }
+
+    private suspend fun downloadWithRanges(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): String? {
+        val probe = probeRange(resource)
+        val totalBytes = resource.contentLengthBytes ?: probe?.totalBytes ?: return null
+        if (totalBytes <= 0L) return null
+
+        val chunkSize = resource.rangeChunkSizeBytes.coerceAtLeast(MIN_RANGE_CHUNK_BYTES)
+        val chunks =
+            generateSequence(0L) { start ->
+                val next = start + chunkSize
+                if (next < totalBytes) next else null
+            }.map { start -> start to minOf(start + chunkSize - 1, totalBytes - 1) }
+                .toList()
+        if (chunks.size <= 1) return null
+
+        Timber.tag(TAG).d("range download start videoId=%s bytes=%d chunks=%d", resource.videoId, totalBytes, chunks.size)
+        RandomAccessFile(tempFile, "rw").use { it.setLength(totalBytes) }
+        val downloadedBytes = AtomicLong(0L)
+        val mimeType = arrayOf(probe?.mimeType)
+
+        coroutineScope {
+            chunks.chunked(PARALLEL_RANGE_DOWNLOADS).forEach { batch ->
+                batch.map { (start, end) ->
+                    async(Dispatchers.IO) {
+                        downloadRangeChunk(
+                            resource = resource,
+                            tempFile = tempFile,
+                            start = start,
+                            end = end,
+                            totalBytes = totalBytes,
+                            downloadedBytes = downloadedBytes,
+                            control = control,
+                            onProgress = onProgress,
+                        )?.let { chunkMimeType ->
+                            if (mimeType[0] == null) mimeType[0] = chunkMimeType
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        onProgress(totalBytes, totalBytes)
+        return mimeType[0]
+    }
+
+    private fun probeRange(resource: PlaybackResource): RangeProbe? =
+        try {
+            client.newCall(buildRequest(resource, "bytes=0-0")).execute().use { response ->
+                if (response.code != 206) return null
+                val contentRange = response.header("Content-Range") ?: return null
+                val totalBytes = contentRange.substringAfter('/').toLongOrNull() ?: return null
+                RangeProbe(
+                    totalBytes = totalBytes,
+                    mimeType = response.body.contentType()?.toString()?.substringBefore(';'),
+                )
+            }
+        } catch (e: Exception) {
+            Timber.tag(TAG).d(e, "range probe failed videoId=%s", resource.videoId)
+            null
+        }
+
+    private suspend fun downloadRangeChunk(
+        resource: PlaybackResource,
+        tempFile: File,
+        start: Long,
+        end: Long,
+        totalBytes: Long,
+        downloadedBytes: AtomicLong,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+    ): String? {
+        client.newCall(buildRequest(resource, "bytes=$start-$end")).execute().use { response ->
+            if (response.code != 206) error("HTTP ${response.code}")
+            val body = response.body
+            RandomAccessFile(tempFile, "rw").use { output ->
+                output.seek(start)
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                    var lastProgressBytes = downloadedBytes.get()
+                    while (true) {
+                        control?.awaitIfPaused()
+                        if (control?.isCancelled == true) error("Download cancelled")
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                        val currentBytes = downloadedBytes.addAndGet(read.toLong())
+                        if (currentBytes - lastProgressBytes >= PROGRESS_STEP_BYTES) {
+                            lastProgressBytes = currentBytes
+                            onProgress(currentBytes.coerceAtMost(totalBytes), totalBytes)
+                        }
+                    }
+                }
+            }
+            return body.contentType()?.toString()?.substringBefore(';')
+        }
+    }
+
+    private data class RangeProbe(
+        val totalBytes: Long,
+        val mimeType: String?,
+    )
 
     private suspend fun evictIfNeeded() {
         val maxMb = Settings.shared.maxSongCacheSize
@@ -281,7 +443,40 @@ class AudioCacheManager(
     companion object {
         const val LOCATION_INTERNAL = "INTERNAL"
         const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
+        private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
+        private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
+        private const val PARALLEL_RANGE_DOWNLOADS = 4
+        private const val PROGRESS_STEP_BYTES = 256 * 1024L
         private const val MIN_AUDIO_BYTES = 1024L
         private const val TAG = "AudioCacheManager"
+    }
+}
+
+class AudioDownloadControl {
+    @Volatile
+    var isPaused: Boolean = false
+        private set
+
+    @Volatile
+    var isCancelled: Boolean = false
+        private set
+
+    fun pause() {
+        isPaused = true
+    }
+
+    fun resume() {
+        isPaused = false
+    }
+
+    fun cancel() {
+        isCancelled = true
+        isPaused = false
+    }
+
+    suspend fun awaitIfPaused() {
+        while (isPaused && !isCancelled) {
+            delay(250)
+        }
     }
 }

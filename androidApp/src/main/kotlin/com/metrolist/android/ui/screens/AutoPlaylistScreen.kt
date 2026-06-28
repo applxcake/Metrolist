@@ -56,11 +56,12 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.constants.SongSortType
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,19 +111,23 @@ fun AutoPlaylistScreen(
                 }
             }
             "downloaded" -> {
-                songs =
-                    database.dao().downloadedSongs(SongSortType.CREATE_DATE, descending = true).first().map { song ->
-                        SongItem(
-                            id = song.song.id,
-                            title = song.song.title,
-                            thumbnail = song.song.thumbnailUrl,
-                            artists = song.orderedArtists.map { ArtistTiny(id = it.id, name = it.name, thumbnail = it.thumbnailUrl) },
-                            album = song.album?.let { AlbumTiny(id = it.id, name = it.title) },
-                            duration = song.song.duration.takeIf { it > 0 }?.toLong(),
-                            isExplicit = song.song.explicit,
-                        )
+                database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
+                    songs =
+                        downloadedSongs.map { entry ->
+                            SongItem(
+                                id = entry.songId,
+                                title = entry.title,
+                                thumbnail = entry.thumbnailUrl,
+                                artists = entry.artist.split(",").mapNotNull { name ->
+                                    name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let { ArtistTiny(id = null, name = it) }
+                                },
+                                album = entry.album?.let { AlbumTiny(id = null, name = it) },
+                            )
+                        }
+                    isLoading = false
+                }
+                return@LaunchedEffect
                     }
-            }
             "top50" -> {
                 // TODO: Load top songs from database/stats
                 songs = emptyList()

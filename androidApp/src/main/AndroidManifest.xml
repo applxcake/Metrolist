@@ -49,6 +49,10 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name="com.metrolist.android.playback.DownloadNotificationReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".ui.screens.CrashActivity"
             android:exported="false"

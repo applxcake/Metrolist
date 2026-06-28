@@ -72,6 +72,7 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
@@ -105,6 +106,7 @@ fun AlbumScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
@@ -125,9 +127,11 @@ fun AlbumScreen(
     }
 
     fun downloadSongs(targetSongs: List<SongItem>) {
-        coroutineScope.launch {
-            val completed = downloadManager.downloadAll(targetSongs)
-            Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        requireDownloadNotifications {
+            coroutineScope.launch {
+                val completed = downloadManager.downloadAll(targetSongs)
+                Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

@@ -10,6 +10,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.SystemClock
 import com.metrolist.android.di.appModule
+import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.utils.CrashHandler
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
@@ -49,9 +50,16 @@ class App : Application() {
                 "Updates",
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
+        val downloadChannel =
+            NotificationChannel(
+                SongDownloadManager.CHANNEL_ID,
+                "Downloads",
+                NotificationManager.IMPORTANCE_LOW,
+            )
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(downloadChannel)
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }

@@ -69,7 +69,10 @@ val appModule =
         }
 
         single<SongDownloadManager> {
-            SongDownloadManager(audioCacheManager = get())
+            SongDownloadManager(
+                context = androidContext(),
+                audioCacheManager = get(),
+            )
         }
 
         single<ImageLoader> {

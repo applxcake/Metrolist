@@ -41,6 +41,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3CardItem
 import com.metrolist.android.ui.component.Material3CardsGroup
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.model.AlbumItem
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -61,6 +62,7 @@ fun AlbumMenu(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -114,12 +116,14 @@ fun AlbumMenu(
                             title = { Text("Download") },
                             description = { Text("Save album songs") },
                             onClick = {
-                                if (onDownload != null) {
-                                    onDownload()
-                                } else {
-                                    coroutineScope.launch {
-                                        val completed = downloadManager.downloadAlbum(album.id)
-                                        Toast.makeText(context, "Downloaded $completed songs", Toast.LENGTH_SHORT).show()
+                                requireDownloadNotifications {
+                                    if (onDownload != null) {
+                                        onDownload()
+                                    } else {
+                                        coroutineScope.launch {
+                                            val completed = downloadManager.downloadAlbum(album.id)
+                                            Toast.makeText(context, "Downloaded $completed songs", Toast.LENGTH_SHORT).show()
+                                        }
                                     }
                                 }
                                 onDismiss()

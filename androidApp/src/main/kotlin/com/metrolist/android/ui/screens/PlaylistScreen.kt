@@ -64,6 +64,7 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.state.SongLikeState
@@ -96,6 +97,7 @@ fun PlaylistScreen(
     val context = LocalContext.current
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
@@ -105,9 +107,11 @@ fun PlaylistScreen(
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
 
     fun downloadSongs(targetSongs: List<SongItem>) {
-        coroutineScope.launch {
-            val completed = downloadManager.downloadAll(targetSongs)
-            Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+        requireDownloadNotifications {
+            coroutineScope.launch {
+                val completed = downloadManager.downloadAll(targetSongs)
+                Toast.makeText(context, "Downloaded $completed/${targetSongs.distinctBy { it.id }.size} songs", Toast.LENGTH_SHORT).show()
+            }
         }
     }
     

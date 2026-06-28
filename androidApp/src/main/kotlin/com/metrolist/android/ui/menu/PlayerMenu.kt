@@ -56,6 +56,7 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
+import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.component.NewAction
 import com.metrolist.android.ui.component.NewActionGrid
 import com.metrolist.android.ui.component.VolumeSlider
@@ -85,6 +86,7 @@ fun PlayerMenu(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -333,24 +335,26 @@ fun PlayerMenu(
                                 title = { Text("Download") },
                                 onClick = {
                                     currentSong?.let { song ->
-                                        coroutineScope.launch {
-                                        val ok =
-                                            downloadManager.download(
-                                                SongItem(
-                                                    id = song.id,
-                                                    title = song.title,
-                                                    thumbnail = song.thumbnail,
-                                                    artists = song.artists,
-                                                    album = song.album?.let { AlbumTiny(id = null, name = it) },
-                                                    duration = song.duration,
-                                                    isExplicit = song.isExplicit,
-                                                ),
-                                            )
-                                            Toast.makeText(
-                                                context,
-                                                if (ok) "Downloaded ${song.title}" else "Download failed",
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
+                                        requireDownloadNotifications {
+                                            coroutineScope.launch {
+                                                val ok =
+                                                    downloadManager.download(
+                                                        SongItem(
+                                                            id = song.id,
+                                                            title = song.title,
+                                                            thumbnail = song.thumbnail,
+                                                            artists = song.artists,
+                                                            album = song.album?.let { AlbumTiny(id = null, name = it) },
+                                                            duration = song.duration,
+                                                            isExplicit = song.isExplicit,
+                                                        ),
+                                                    )
+                                                Toast.makeText(
+                                                    context,
+                                                    if (ok) "Downloaded ${song.title}" else "Download failed",
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
                                         }
                                     }
                                     onDismiss()
