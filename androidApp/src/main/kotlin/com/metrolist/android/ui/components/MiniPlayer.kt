@@ -1,10 +1,15 @@
 package com.metrolist.android.ui.components
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -34,7 +39,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,47 +52,52 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
-import com.metrolist.android.R
-import com.metrolist.android.ui.component.BottomSheetState
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.android.R
+import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.utils.HapticFeedbackManager
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.ui.components.images.AsyncImage
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalComposeUiApi::class)
 @UnstableApi
 @Composable
 fun MiniPlayer(
     onExpand: () -> Unit = {},
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
+    bottomOffset: Dp = 0.dp,
 ) {
     val playerConnection = LocalPlayerConnection.current
     if (playerConnection == null) return
@@ -100,308 +109,426 @@ fun MiniPlayer(
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState(initial = false)
 
     if (currentSong == null) return
+    val song = currentSong!!
 
-    val layoutDirection = LocalLayoutDirection.current
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
 
     val offsetXAnimatable = remember { Animatable(0f) }
     val offsetYAnimatable = remember { Animatable(0f) }
 
-    val animationSpec =
-        remember {
-            spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
-        }
+    val animationSpec = remember {
+        spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+    }
 
-    val swipeThreshold = 100f
-
-    val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val outlineColor = MaterialTheme.colorScheme.outline
+    // 73% → 1.0x (current behaviour), 100% → 0.73x (easier), 0% → 1.73x (harder).
+    val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
+    val swipeThreshold = 100f * sensitivityFactor
+    val verticalThresholdPx = with(density) { (48.dp * sensitivityFactor).toPx() }
+    val dismissDistancePx = with(density) { bottomOffset.toPx() }.coerceAtLeast(1f)
 
     val arcAlpha by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0.5f,
         label = "arcAlpha",
     )
 
-    val density = LocalDensity.current
-    val verticalThresholdPx = with(density) { 48.dp.toPx() }
-
     Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 12.dp)
-                .pointerInput(Unit) {
-                    var accumulatedX = 0f
-                    var accumulatedY = 0f
-                    var directionLocked: Int = 0 // 0 = unknown, 1 = vertical, 2 = horizontal
-                    val touchSlopPx = 8f
-                    val velocityTracker = VelocityTracker()
-
-                    detectDragGestures(
-                        onDragStart = {
-                            accumulatedX = 0f
-                            accumulatedY = 0f
-                            directionLocked = 0
-                            velocityTracker.resetTracking()
-                        },
-                        onDrag = { change, dragAmount ->
-                            // track velocity
-                            velocityTracker.addPointerInputChange(change)
-
-                            accumulatedX += dragAmount.x
-                            accumulatedY += dragAmount.y
-
-                            if (directionLocked == 0) {
-                                if (kotlin.math.abs(accumulatedY) > touchSlopPx || kotlin.math.abs(accumulatedX) > touchSlopPx) {
-                                    directionLocked = if (kotlin.math.abs(accumulatedY) > kotlin.math.abs(accumulatedX)) 1 else 2
-                                }
-                            }
-
-                            if (directionLocked == 1) {
-                                if (accumulatedY > 0f) {
-                                    coroutineScope.launch {
-                                        offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
-                                    }
-                                } else if (bottomSheetState != null) {
-                                    // Upward drags still expand the full player sheet.
-                                    bottomSheetState.dispatchRawDelta(dragAmount.y)
-                                }
-                            } else {
-                                // Horizontal: update offset for skip gesture
-                                val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
-                                coroutineScope.launch {
-                                    offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                                }
-                            }
-
-                            change.consume()
-                        },
-                        onDragCancel = {
-                            directionLocked = 0
-                            coroutineScope.launch {
-                                offsetXAnimatable.animateTo(0f, animationSpec)
-                                offsetYAnimatable.animateTo(0f, animationSpec)
-                            }
-                        },
-                        onDragEnd = {
-                            // compute fling velocity
-                            val velocity = -velocityTracker.calculateVelocity().y
-                            velocityTracker.resetTracking()
-
-                            if (directionLocked == 1) {
-                                if (accumulatedY > verticalThresholdPx) {
-                                    Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
-                                    hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                                    playerConnection.stop()
-                                } else if (accumulatedY < 0f && bottomSheetState != null) {
-                                    // Let bottom sheet decide final anchor based on velocity and current position.
-                                    bottomSheetState.performFling(velocity, null)
-                                }
-
-                                coroutineScope.launch {
-                                    offsetYAnimatable.animateTo(0f, animationSpec)
-                                }
-                            } else {
-                                // horizontal end: treat as skip if large enough
-                                val currentOffset = offsetXAnimatable.value
-
-                                if (currentOffset.absoluteValue > swipeThreshold) {
-                                    if (currentOffset > 0 && canSkipPrevious) {
-                                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe previous")
-                                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                                        playerConnection.skipToPrevious()
-                                    } else if (currentOffset < 0 && canSkipNext) {
-                                        Timber.tag("Haptics").d("Trigger MiniPlayer swipe next")
-                                        hapticManager.performHapticFeedback(HapticType.MEDIUM)
-                                        playerConnection.skipToNext()
-                                    }
-                                }
-
-                                coroutineScope.launch {
-                                    offsetXAnimatable.animateTo(0f, animationSpec)
-                                }
-                            }
-
-                            directionLocked = 0
-                        },
-                    )
-                },
+        modifier = modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 12.dp)
+            .miniPlayerGestures(
+                layoutDirection = layoutDirection,
+                coroutineScope = coroutineScope,
+                hapticManager = hapticManager,
+                offsetXAnimatable = offsetXAnimatable,
+                offsetYAnimatable = offsetYAnimatable,
+                animationSpec = animationSpec,
+                swipeThreshold = swipeThreshold,
+                verticalThresholdPx = verticalThresholdPx,
+                dismissDistancePx = dismissDistancePx,
+                canSkipNext = canSkipNext,
+                canSkipPrevious = canSkipPrevious,
+                bottomSheetState = bottomSheetState,
+                onDismiss = onDismiss,
+                onSkipNext = { playerConnection.skipToNext() },
+                onSkipPrevious = { playerConnection.skipToPrevious() },
+            ),
     ) {
-        // Determine whether to render blurred artwork as the miniplayer background.
-        val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong?.thumbnail != null
-
-        Card(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
-                    .clip(RoundedCornerShape(32.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            Timber.tag("Haptics").d("Trigger MiniPlayer expand click")
-                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                            onExpand()
-                        },
-                    ),
-            shape = RoundedCornerShape(32.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-            // When using blurred artwork background, make the card container transparent
-            // and draw the artwork behind the content so it is cropped to the miniplayer.
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = if (useBlurMiniPlayer) Color.Transparent else backgroundColor,
-                ),
-            border =
-                BorderStroke(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                ),
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (useBlurMiniPlayer) {
-                    // Draw the blurred artwork cropped to miniplayer bounds.
-                    AsyncImage(
-                        url = currentSong?.thumbnail ?: "",
-                        contentDescription = null,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer {
-                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                    renderEffect = android.graphics.RenderEffect
-                                        .createBlurEffect(30f, 30f, android.graphics.Shader.TileMode.CLAMP)
-                                        .asComposeRenderEffect()
-                                }
-                            },
-                        contentScale = ContentScale.Crop,
-                    )
+        MiniPlayerCard(
+            currentSong = song,
+            isPlaying = isPlaying,
+            progress = progress,
+            arcAlpha = arcAlpha,
+            offsetXAnimatable = offsetXAnimatable,
+            offsetYAnimatable = offsetYAnimatable,
+            dismissDistancePx = dismissDistancePx,
+            onExpand = {
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                onExpand()
+            },
+            onTogglePlayPause = {
+                hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                playerConnection.togglePlayPause()
+            },
+            onSubscribe = { channelId ->
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                coroutineScope.launch {
+                    GlobalYouTubeRepository.instance.subscribeChannel(channelId, true)
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                ) {
-                PlayButtonWithProgress(
-                    isPlaying = isPlaying,
-                    progress = progress,
-                    thumbnailUrl = currentSong?.thumbnail,
-                    primaryColor = primaryColor,
-                    outlineColor = outlineColor,
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger MiniPlayer play pause click isPlaying=%s", isPlaying)
-                        hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
-                        playerConnection.togglePlayPause()
-                    },
-                    arcAlpha = arcAlpha,
-                )
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = currentSong?.title ?: "",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
-                    )
-
-                    Text(
-                        text = currentSong?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            Modifier
-                                .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
-                    )
+            },
+            onLike = { songId ->
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                SongLikeState.toggleLike(song)
+                coroutineScope.launch {
+                    if (SongLikeState.isLiked(songId)) {
+                        GlobalYouTubeRepository.instance.likeVideo(songId)
+                    } else {
+                        GlobalYouTubeRepository.instance.unlikeVideo(songId)
+                    }
                 }
+            },
+        )
+    }
+}
 
-                Spacer(modifier = Modifier.width(12.dp))
+private fun Modifier.miniPlayerGestures(
+    layoutDirection: LayoutDirection,
+    coroutineScope: CoroutineScope,
+    hapticManager: HapticFeedbackManager,
+    offsetXAnimatable: Animatable<Float, *>,
+    offsetYAnimatable: Animatable<Float, *>,
+    animationSpec: AnimationSpec<Float>,
+    swipeThreshold: Float,
+    verticalThresholdPx: Float,
+    dismissDistancePx: Float,
+    canSkipNext: Boolean,
+    canSkipPrevious: Boolean,
+    bottomSheetState: BottomSheetState?,
+    onDismiss: (() -> Unit)?,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+) = pointerInput(Unit) {
+    var accumulatedX = 0f
+    var accumulatedY = 0f
+    var directionLocked: Int = 0
+    val touchSlopPx = 8f
+    val velocityTracker = VelocityTracker()
 
-                // Outline style buttons matching legacy app
-                val outlineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+    detectDragGestures(
+        onDragStart = {
+            accumulatedX = 0f
+            accumulatedY = 0f
+            directionLocked = 0
+            velocityTracker.resetTracking()
+        },
+        onDrag = { change, dragAmount ->
+            velocityTracker.addPointerInputChange(change)
 
-                // Subscribe/Unsubscribe (for podcasts/episodes)
-                val btnModifier = Modifier.size(40.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, outlineColor, CircleShape)
+            accumulatedX += dragAmount.x
+            accumulatedY += dragAmount.y
 
-                val isEpisode = currentSong?.musicVideoType == "MUSIC_VIDEO_TYPE_EPISODE"
-                val channelIds = currentSong?.artists?.filter { it.id?.startsWith("UC") == true } ?: emptyList()
-                val channelId = channelIds.firstOrNull()?.id
-
-                Box(
-                    modifier = btnModifier.clickable {
-                        Timber.tag("Haptics").d("Trigger MiniPlayer subscribe click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        channelId?.let { cid ->
-                            kotlinx.coroutines.MainScope().launch {
-                                GlobalYouTubeRepository.instance.subscribeChannel(cid, true)
-                            }
-                        }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Default.Add,
-                        contentDescription = "Subscribe",
-                        modifier = Modifier.size(20.dp),
-                        tint = iconTint,
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Like/Favorite
-                val isLiked = currentSong?.let { SongLikeState.isLiked(it.id) } == true
-                Box(
-                    modifier = btnModifier.clickable {
-                        Timber.tag("Haptics").d("Trigger MiniPlayer favorite click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        currentSong?.let { song ->
-                            SongLikeState.toggleLike(song)
-                            
-                            // Sync with YouTube Music via coroutine scope
-                            coroutineScope.launch {
-                                if (SongLikeState.isLiked(song.id)) {
-                                    GlobalYouTubeRepository.instance.likeVideo(song.id)
-                                } else {
-                                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
-                                }
-                            }
-                        }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
-                        modifier = Modifier.size(20.dp),
-                        tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
-                    )
+            if (directionLocked == 0) {
+                if (abs(accumulatedY) > touchSlopPx || abs(accumulatedX) > touchSlopPx) {
+                    directionLocked = if (abs(accumulatedY) > abs(accumulatedX)) 1 else 2
                 }
             }
+
+            if (directionLocked == 1) {
+                if (accumulatedY > 0f) {
+                    coroutineScope.launch {
+                        offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
+                    }
+                } else if (bottomSheetState != null) {
+                    bottomSheetState.dispatchRawDelta(dragAmount.y)
+                }
+            } else {
+                val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
+                coroutineScope.launch {
+                    offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
+                }
+            }
+
+            change.consume()
+        },
+        onDragCancel = {
+            directionLocked = 0
+            coroutineScope.launch {
+                offsetXAnimatable.animateTo(0f, animationSpec)
+                offsetYAnimatable.animateTo(0f, animationSpec)
+            }
+        },
+        onDragEnd = {
+            val velocity = -velocityTracker.calculateVelocity().y
+            velocityTracker.resetTracking()
+
+            if (directionLocked == 1) {
+                onVerticalDragEnd(
+                    accumulatedY = accumulatedY,
+                    velocity = velocity,
+                    verticalThresholdPx = verticalThresholdPx,
+                    dismissDistancePx = dismissDistancePx,
+                    offsetYAnimatable = offsetYAnimatable,
+                    animationSpec = animationSpec,
+                    coroutineScope = coroutineScope,
+                    hapticManager = hapticManager,
+                    bottomSheetState = bottomSheetState,
+                    onDismiss = onDismiss,
+                )
+            } else {
+                onHorizontalDragEnd(
+                    offsetXAnimatable = offsetXAnimatable,
+                    animationSpec = animationSpec,
+                    swipeThreshold = swipeThreshold,
+                    coroutineScope = coroutineScope,
+                    hapticManager = hapticManager,
+                    canSkipNext = canSkipNext,
+                    canSkipPrevious = canSkipPrevious,
+                    onSkipNext = onSkipNext,
+                    onSkipPrevious = onSkipPrevious,
+                )
+            }
+
+            directionLocked = 0
+        },
+    )
+}
+
+private fun onVerticalDragEnd(
+    accumulatedY: Float,
+    velocity: Float,
+    verticalThresholdPx: Float,
+    dismissDistancePx: Float,
+    offsetYAnimatable: Animatable<Float, *>,
+    animationSpec: AnimationSpec<Float>,
+    coroutineScope: CoroutineScope,
+    hapticManager: HapticFeedbackManager,
+    bottomSheetState: BottomSheetState?,
+    onDismiss: (() -> Unit)?,
+) {
+    if (accumulatedY > verticalThresholdPx && onDismiss != null) {
+        Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
+        hapticManager.performHapticFeedback(HapticType.MEDIUM)
+        val dismiss = onDismiss
+        val startY = offsetYAnimatable.value
+        coroutineScope.launch {
+            offsetYAnimatable.animateTo(
+                targetValue = startY + dismissDistancePx,
+                animationSpec = tween(durationMillis = 200),
+            )
+            dismiss()
+        }
+    } else if (accumulatedY < 0f && bottomSheetState != null) {
+        bottomSheetState.performFling(velocity, null)
+        coroutineScope.launch {
+            offsetYAnimatable.animateTo(0f, animationSpec)
+        }
+    } else {
+        coroutineScope.launch {
+            offsetYAnimatable.animateTo(0f, animationSpec)
         }
     }
+}
+
+private fun onHorizontalDragEnd(
+    offsetXAnimatable: Animatable<Float, *>,
+    animationSpec: AnimationSpec<Float>,
+    swipeThreshold: Float,
+    coroutineScope: CoroutineScope,
+    hapticManager: HapticFeedbackManager,
+    canSkipNext: Boolean,
+    canSkipPrevious: Boolean,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+) {
+    val currentOffset = offsetXAnimatable.value
+
+    if (currentOffset.absoluteValue > swipeThreshold) {
+        if (currentOffset > 0 && canSkipPrevious) {
+            Timber.tag("Haptics").d("Trigger MiniPlayer swipe previous")
+            hapticManager.performHapticFeedback(HapticType.MEDIUM)
+            onSkipPrevious()
+        } else if (currentOffset < 0 && canSkipNext) {
+            Timber.tag("Haptics").d("Trigger MiniPlayer swipe next")
+            hapticManager.performHapticFeedback(HapticType.MEDIUM)
+            onSkipNext()
+        }
+    }
+
+    coroutineScope.launch {
+        offsetXAnimatable.animateTo(0f, animationSpec)
+    }
+}
+
+@UnstableApi
+@Composable
+private fun MiniPlayerCard(
+    currentSong: SongItem,
+    isPlaying: Boolean,
+    progress: Float,
+    arcAlpha: Float,
+    offsetXAnimatable: Animatable<Float, *>,
+    offsetYAnimatable: Animatable<Float, *>,
+    dismissDistancePx: Float,
+    onExpand: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSubscribe: (channelId: String) -> Unit,
+    onLike: (songId: String) -> Unit,
+) {
+    val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong.thumbnail != null
+    val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .offset { IntOffset(offsetXAnimatable.value.roundToInt(), offsetYAnimatable.value.roundToInt()) }
+            .graphicsLayer {
+                alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
+            }
+            .clip(RoundedCornerShape(32.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onExpand,
+            ),
+        shape = RoundedCornerShape(32.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (useBlurMiniPlayer) Color.Transparent else backgroundColor,
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+        ),
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (useBlurMiniPlayer) {
+                AsyncImage(
+                    url = currentSong.thumbnail ?: "",
+                    contentDescription = null,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                renderEffect = RenderEffect
+                                    .createBlurEffect(30f, 30f, Shader.TileMode.CLAMP)
+                                    .asComposeRenderEffect()
+                            }
+                        },
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            MiniPlayerContent(
+                currentSong = currentSong,
+                isPlaying = isPlaying,
+                progress = progress,
+                arcAlpha = arcAlpha,
+                onTogglePlayPause = onTogglePlayPause,
+                onSubscribe = onSubscribe,
+                onLike = onLike,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerContent(
+    currentSong: SongItem,
+    isPlaying: Boolean,
+    progress: Float,
+    arcAlpha: Float,
+    onTogglePlayPause: () -> Unit,
+    onSubscribe: (channelId: String) -> Unit,
+    onLike: (songId: String) -> Unit,
+) {
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val buttonBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+    val iconTint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+
+    val channelId = currentSong.artists.firstOrNull { it.id?.startsWith("UC") == true }?.id
+    val isLiked = SongLikeState.isLiked(currentSong.id)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        PlayButtonWithProgress(
+            isPlaying = isPlaying,
+            progress = progress,
+            thumbnailUrl = currentSong.thumbnail,
+            primaryColor = primaryColor,
+            outlineColor = buttonBorderColor,
+            onClick = onTogglePlayPause,
+            arcAlpha = arcAlpha,
+        )
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = currentSong.title,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+            )
+
+            Text(
+                text = currentSong.artists.joinToString { it.name }.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        val btnModifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .border(1.dp, buttonBorderColor, CircleShape)
+
+        if (channelId != null) {
+            Box(
+                modifier = btnModifier.clickable { onSubscribe(channelId) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MetrolistIcons.Default.Add,
+                    contentDescription = "Subscribe",
+                    modifier = Modifier.size(20.dp),
+                    tint = iconTint,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+
+        Box(
+            modifier = btnModifier.clickable { onLike(currentSong.id) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                contentDescription = if (isLiked) "Remove from favorites" else "Add to favorites",
+                modifier = Modifier.size(20.dp),
+                tint = if (isLiked) MaterialTheme.colorScheme.error else iconTint,
+            )
+        }
     }
 }
 
@@ -420,44 +547,40 @@ private fun PlayButtonWithProgress(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(48.dp)
-                .drawWithContent {
-                    drawContent()
-                    val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
-                    val startAngle = -90f
-                    val sweepAngle = 360f * progress.coerceIn(0f, 1f)
-                    val diameter = size.minDimension
-                    val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+        modifier = Modifier
+            .size(48.dp)
+            .drawWithContent {
+                drawContent()
+                val stroke = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round)
+                val diameter = size.minDimension
+                val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
 
-                    drawArc(
-                        color = trackColor.copy(alpha = arcAlpha),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = Size(diameter, diameter),
-                        style = stroke,
-                    )
-                    drawArc(
-                        color = primaryColor.copy(alpha = arcAlpha),
-                        startAngle = startAngle,
-                        sweepAngle = sweepAngle,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = Size(diameter, diameter),
-                        style = stroke,
-                    )
-                },
+                drawArc(
+                    color = trackColor.copy(alpha = arcAlpha),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(diameter, diameter),
+                    style = stroke,
+                )
+                drawArc(
+                    color = primaryColor.copy(alpha = arcAlpha),
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(diameter, diameter),
+                    style = stroke,
+                )
+            },
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClick),
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClick),
         ) {
             AsyncImage(
                 url = thumbnailUrl,
@@ -468,10 +591,9 @@ private fun PlayButtonWithProgress(
 
             if (!isPlaying) {
                 Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.4f), CircleShape),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.4f), CircleShape),
                 )
                 Icon(
                     imageVector = MetrolistIcons.Outlined.PlayArrow,

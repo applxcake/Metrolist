@@ -78,6 +78,8 @@ class PlaybackViewModel(
                 .collectLatest { url ->
                     if (url != null) {
                         extractColor(url, context)
+                    } else {
+                        _seedColor.value = DefaultThemeColor
                     }
                 }
         }

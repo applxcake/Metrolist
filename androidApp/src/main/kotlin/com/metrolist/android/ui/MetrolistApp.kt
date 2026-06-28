@@ -219,7 +219,13 @@ fun MetrolistApp() {
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navPadding = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp
 
-        val miniPlayerBottomOffset = navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing
+        // Ensure enough space below the mini player for the swipe-down dismiss gesture,
+        // even when the navigation bar is hidden (e.g. settings screens).
+        val miniPlayerGestureClearance = 56.dp
+        val miniPlayerBottomOffset = maxOf(
+            navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
+            miniPlayerGestureClearance,
+        )
         val miniPlayerCollapsedBound =
             if (!hasMedia || hideMiniPlayer) {
                 0.dp
@@ -266,6 +272,16 @@ fun MetrolistApp() {
                 LaunchedEffect(Unit) {
                     navigationState.topLevelRoute = Screen.Home
                     playerBottomSheetState.snapTo(0.dp)
+                }
+
+                // When the collapsed bound changes (e.g. rotation changes insets),
+                // snap to the new bound immediately to avoid a frame where
+                // isCollapsed is false (old value ≠ new bound), which would
+                // briefly reveal the player screen.
+                LaunchedEffect(miniPlayerCollapsedBound) {
+                    if (hasMedia && !hideMiniPlayer && !playerBottomSheetState.isExpanded) {
+                        playerBottomSheetState.snapTo(miniPlayerCollapsedBound)
+                    }
                 }
 
                 LaunchedEffect(hasMedia, hideMiniPlayer) {
@@ -538,8 +554,10 @@ fun MetrolistApp() {
                             ) {
                                 MiniPlayer(
                                     onExpand = { playerBottomSheetState.expandSoft() },
+                                    onDismiss = { playerConnection.stop() },
                                     modifier = Modifier.align(Alignment.TopCenter),
                                     bottomSheetState = playerBottomSheetState,
+                                    bottomOffset = miniPlayerBottomOffset,
                                 )
                             }
                         }
