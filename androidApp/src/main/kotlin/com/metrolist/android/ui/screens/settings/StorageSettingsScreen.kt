@@ -7,9 +7,9 @@ package com.metrolist.android.ui.screens.settings
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,15 +39,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.SingletonImageLoader
@@ -410,7 +409,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                        text = totalSizeValue,
+                            text = totalSizeValue,
                             style =
                                 MaterialTheme.typography.displayLarge.copy(
                                     fontSize = 57.sp,
@@ -450,47 +449,11 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(41.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    // Active part
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight(overallProgress.coerceIn(0.01f, 0.99f))
-                                .height(41.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(16.dp),
-                                ),
-                    )
-                    // Inactive part
-                    Box(
-                        modifier =
-                            Modifier
-                                .weight((1f - overallProgress).coerceIn(0.01f, 0.99f))
-                                .height(41.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(16.dp),
-                                ),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        // Decorative dot at the end of the inactive track
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(end = 12.dp)
-                                    .size(5.dp)
-                                    .clip(RoundedCornerShape(2.5.dp))
-                                    .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
+                StorageProgressBar(
+                    progress = overallProgress,
+                    thickness = 12.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             Column(
@@ -776,10 +739,10 @@ private fun CacheInfoCard(
 
         StorageProgressBar(
             progress = progress,
+            thickness = 4.dp,
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .height(12.dp),
+                    .fillMaxWidth(),
         )
     }
 }
@@ -901,43 +864,18 @@ private fun CacheSliderCard(
 @Composable
 private fun StorageProgressBar(
     progress: Float,
+    thickness: Dp,
     modifier: Modifier = Modifier,
 ) {
     val clamped = progress.coerceIn(0f, 1f)
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .weight(clamped.coerceAtLeast(0.01f))
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-        )
-        Box(
-            modifier =
-                Modifier
-                    .weight((1f - clamped).coerceAtLeast(0.01f))
-                    .fillMaxWidth()
-                    .height(12.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .padding(end = 8.dp)
-                        .size(7.dp)
-                        .clip(RoundedCornerShape(3.5.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-            )
-        }
-    }
+    LinearProgressIndicator(
+        progress = { clamped },
+        modifier = modifier.height(thickness),
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+        strokeCap = StrokeCap.Round,
+    )
 }
 
 private fun File.calculateDirectorySize(): Long {

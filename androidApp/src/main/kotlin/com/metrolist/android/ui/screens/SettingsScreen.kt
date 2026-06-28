@@ -43,6 +43,7 @@ import coil3.imageLoader
 import com.metrolist.android.LocalShowIconContainer
 import com.metrolist.android.R
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.ui.component.Material3SettingsGroup
 import com.metrolist.android.ui.component.Material3SettingsItem
 import com.metrolist.android.ui.component.rememberSettingsIconTones
@@ -52,6 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,6 +71,7 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
+    val audioCacheManager: AudioCacheManager = koinInject()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val titleFontSize = 32.sp
 
@@ -81,9 +84,12 @@ fun SettingsScreen(
             val exoplayerDir = context.filesDir.resolve("exoplayer")
             val coilDir = context.cacheDir.resolve("coil")
             val imageDiskCache = context.imageLoader.diskCache
-            val songCacheSize = withContext(Dispatchers.IO) { exoplayerDir.calculateDirectorySize() }
+            val songCacheSize = withContext(Dispatchers.IO) {
+                audioCacheManager.getCacheSizeBytes() + exoplayerDir.calculateDirectorySize()
+            }
+            val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             val imageCacheSize = withContext(Dispatchers.IO) { imageDiskCache?.size ?: coilDir.calculateDirectorySize() }
-            totalCacheSize = songCacheSize + imageCacheSize
+            totalCacheSize = songCacheSize + imageCacheSize + downloadSize
             isCalculatingCacheSize = false
             delay(1000)
         }
