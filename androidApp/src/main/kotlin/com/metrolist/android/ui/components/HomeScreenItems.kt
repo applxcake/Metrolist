@@ -137,14 +137,14 @@ fun ChipsRow(
     chips: List<Chip>,
     currentValue: Chip?,
     onValueUpdate: (Chip?) -> Unit,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     modifier: Modifier = Modifier,
 ) {
     LazyRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(44.dp)
+                .height(52.dp)
                 .background(MaterialTheme.colorScheme.surface),
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,12 +188,12 @@ private fun AnimatedChip(
         onClick = onClick,
         shape = RoundedCornerShape(50.dp),
         color = backgroundColor,
-        modifier = Modifier.height(28.dp),
+        modifier = Modifier.height(36.dp),
     ) {
         Box(
             modifier =
                 Modifier.padding(
-                    horizontal = 14.dp,
+                    horizontal = 18.dp,
                     vertical = 0.dp,
                 ),
             // Adjust vertical padding for fixed height
@@ -201,7 +201,7 @@ private fun AnimatedChip(
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
             )
         }
@@ -855,16 +855,18 @@ fun YtGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     imageSize: androidx.compose.ui.unit.Dp = 140.dp,
+    imageShape: androidx.compose.ui.graphics.Shape? = null,
     subtitleOverride: String? = null,
     fillWidth: Boolean = false,
     useInternalClip: Boolean = true,
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val shape =
-        when (item) {
-            is PodcastItem -> CircleShape
-            else -> RoundedCornerShape(ThumbnailCornerRadius)
-        }
+        imageShape
+            ?: when (item) {
+                is PodcastItem -> CircleShape
+                else -> RoundedCornerShape(ThumbnailCornerRadius)
+            }
 
     Column(
         modifier = modifier.clickable(onClick = onClick),

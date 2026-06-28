@@ -198,6 +198,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var likedSongsJson by preference("[]")
     var likedSongIds by preference("")
     var blockedSongIds by preference("")
+    var lastLibraryItemsJson by preference("")
+    var libraryGridView by preference(true)
 
     // --- Complex Logic & Helpers ---
     var homeSectionOrder by preference("")

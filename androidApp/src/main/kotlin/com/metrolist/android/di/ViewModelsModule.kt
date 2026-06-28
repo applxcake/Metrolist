@@ -6,6 +6,7 @@ import com.metrolist.android.viewmodels.AccountViewModel
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.android.viewmodels.HistoryViewModel
+import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.PlaylistViewModel
@@ -48,6 +49,7 @@ val viewModelsModule =
 
         viewModelOf(::AccountViewModel)
         viewModelOf(::HistoryViewModel)
+        viewModelOf(::LibraryViewModel)
 
         viewModel {
             HomeViewModel(

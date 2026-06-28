@@ -62,6 +62,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.shared.constants.SongSortType
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
@@ -86,7 +87,8 @@ fun AutoPlaylistScreen(
     fun autoPlaylistTitle(type: String) = when (type) {
         "liked" -> "Liked Songs"
         "downloaded" -> "Downloaded"
-        "top50" -> "My Top 50"
+        "top50" -> "My top 100"
+        "cached" -> "Cached"
         "uploaded" -> "Uploaded"
         "podcasts" -> "Podcasts"
         else -> "Songs"
@@ -96,6 +98,7 @@ fun AutoPlaylistScreen(
         "liked" -> MetrolistIcons.Rounded.FavoriteBorder
         "downloaded" -> MetrolistIcons.Outlined.Download
         "top50" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
+        "cached" -> MetrolistIcons.Outlined.Cached
         "uploaded" -> MetrolistIcons.Outlined.CloudUpload
         "podcasts" -> MetrolistIcons.Filled.Podcasts
         else -> MetrolistIcons.Outlined.LibraryMusic
@@ -105,7 +108,8 @@ fun AutoPlaylistScreen(
         listOf(
             DetailGalleryItem("liked", "Liked Songs", null),
             DetailGalleryItem("downloaded", "Downloaded", null),
-            DetailGalleryItem("top50", "My Top 50", null),
+            DetailGalleryItem("top50", "My top 100", null),
+            DetailGalleryItem("cached", "Cached", null),
             DetailGalleryItem("uploaded", "Uploaded", null),
             DetailGalleryItem("podcasts", "Podcasts", null),
         )
@@ -151,6 +155,25 @@ fun AutoPlaylistScreen(
                 }
                 return@LaunchedEffect
                     }
+            "cached" -> {
+                database.dao().cachedAudioByKind(KIND_CACHE).collectLatest { cachedSongs ->
+                    songs =
+                        cachedSongs.map { entry ->
+                            SongItem(
+                                id = entry.songId,
+                                title = entry.title,
+                                thumbnail = entry.thumbnailUrl,
+                                artists = entry.artist.split(",").mapNotNull { name ->
+                                    name.trim().takeIf { it.isNotBlank() && it != "Unknown" }?.let { ArtistTiny(id = null, name = it) }
+                                },
+                                album = entry.album?.let { AlbumTiny(id = null, name = it) },
+                            )
+                        }
+                    isLoading = false
+                    hasLoadedOnce = true
+                }
+                return@LaunchedEffect
+            }
             "top50" -> {
                 // TODO: Load top songs from database/stats
                 songs = emptyList()

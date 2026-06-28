@@ -6,6 +6,12 @@
 package com.metrolist.android.ui
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,26 +31,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +62,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,8 +82,9 @@ import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.launch
+import com.metrolist.shared.settings.Settings
+import com.metrolist.android.viewmodels.LibraryViewModel
+import org.koin.androidx.compose.koinViewModel
 
 private data class AutoPlaylist(
     val type: String,
@@ -79,28 +94,28 @@ private data class AutoPlaylist(
 )
 
 private val autoPlaylists = listOf(
-    AutoPlaylist("liked", "Liked Songs", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
+    AutoPlaylist("liked", "Liked", "Favorite songs", MetrolistIcons.Rounded.FavoriteBorder),
     AutoPlaylist("downloaded", "Downloaded", "Offline songs", MetrolistIcons.Outlined.Download),
-    AutoPlaylist("top50", "My Top 50", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
+    AutoPlaylist("top50", "My top 100", "Your top songs", MetrolistIcons.AutoMirrored.Outlined.TrendingUp),
+    AutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached),
     AutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
-    AutoPlaylist("podcasts", "Podcasts", "Your podcasts", MetrolistIcons.Filled.Podcasts),
 )
 
 private val libraryFilterChips = listOf(
-    Chip("Mix"),
     Chip("Playlists"),
     Chip("Songs"),
+    Chip("Owned"),
     Chip("Artists"),
     Chip("Albums"),
 )
 
 private enum class SortType(val displayName: String) {
-    RECENTLY_ADDED("Recently added"),
+    RECENTLY_ADDED("Date added"),
     NAME("Name"),
-    LAST_UPDATED("Last updated"),
+    LAST_UPDATED("Updated"),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibraryScreen(
     onNavigateToAlbum: (String) -> Unit = {},
@@ -108,25 +123,15 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
+    viewModel: LibraryViewModel = koinViewModel(),
 ) {
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
-    var selectedChip by remember { mutableStateOf<Chip?>(libraryFilterChips.first()) }
-    var libraryItems by remember { mutableStateOf<List<YTItem>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(true) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    var isGridView by remember { mutableStateOf(true) }
+    val uiState by viewModel.uiState.collectAsState()
+    var selectedChip by remember { mutableStateOf<Chip?>(null) }
+    var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(SortType.RECENTLY_ADDED) }
-    var showSortMenu by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        try {
-            val page = GlobalYouTubeRepository.instance.getLibrary()
-            libraryItems = page.items
-        } catch (_: Exception) {
-        }
-        isLoading = false
-    }
+    val libraryItems = remember(uiState.items, sortType) { uiState.items.sortedBy(sortType) }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -135,23 +140,13 @@ fun LibraryScreen(
 
     val pullToRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = {
-            isRefreshing = true
-            scope.launch {
-                try {
-                    val page = GlobalYouTubeRepository.instance.getLibrary()
-                    libraryItems = page.items
-                } catch (_: Exception) {
-                }
-                isRefreshing = false
-            }
-        },
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = { viewModel.refresh() },
         state = pullToRefreshState,
         indicator = {
             PullToRefreshDefaults.Indicator(
                 state = pullToRefreshState,
-                isRefreshing = isRefreshing,
+                isRefreshing = uiState.isRefreshing,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = topPadding),
@@ -161,150 +156,120 @@ fun LibraryScreen(
             .fillMaxSize()
             .padding(bottom = miniPlayerInset),
     ) {
-        val filterLabel = selectedChip?.title ?: "Mix"
+        val filteredItems = libraryItems.filteredFor(selectedChip?.title)
 
-        if (filterLabel == "Mix") {
-            LibraryMixView(
-                autoPlaylists = autoPlaylists,
-                libraryItems = libraryItems,
-                isLoading = isLoading,
-                isGridView = isGridView,
-                sortType = sortType,
-                filterChips = libraryFilterChips,
-                selectedChip = selectedChip,
-                topPadding = topPadding,
-                onFilterChange = { selectedChip = it },
-                onToggleView = { isGridView = !isGridView },
-                onSortClick = { showSortMenu = true },
-                showSortMenu = showSortMenu,
-                onSortMenuDismiss = { showSortMenu = false },
-                onSortTypeChange = { sortType = it; showSortMenu = false },
-                onItemClick = { item ->
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope
-                    )
-                },
-                onAutoPlaylistClick = onNavigateToAutoPlaylist,
-            )
-        } else {
-            val items = when (filterLabel) {
-                "Songs" -> libraryItems.filterIsInstance<SongItem>()
-                "Artists" -> libraryItems.filterIsInstance<ArtistItem>()
-                "Playlists" -> libraryItems.filterIsInstance<PlaylistItem>()
-                    .filterNot {
-                        it.id.startsWith("LM:") || it.title.equals(
-                            "Liked Music",
-                            ignoreCase = true
-                        ) || it.title.equals("Episodes for Later", ignoreCase = true)
-                    }
-
-                "Albums" -> libraryItems.filterIsInstance<PlaylistItem>()
-                else -> emptyList()
-            }
-
-            LibraryFilteredView(
-                items = items,
-                isLoading = isLoading,
-                isGridView = isGridView && filterLabel != "Songs",
-                filterLabel = filterLabel,
-                filterChips = libraryFilterChips,
-                selectedChip = selectedChip,
-                sortType = sortType,
-                topPadding = topPadding,
-                onFilterChange = { selectedChip = it },
-                onToggleView = { isGridView = !isGridView },
-                onSortClick = { showSortMenu = true },
-                showSortMenu = showSortMenu,
-                onSortMenuDismiss = { showSortMenu = false },
-                onSortTypeChange = { sortType = it; showSortMenu = false },
-                onItemClick = { item ->
-                    handleItemClick(
-                        item,
-                        onNavigateToAlbum,
-                        onNavigateToArtist,
-                        onNavigateToPlaylist,
-                        onNavigateToPodcast,
-                        playerConnection,
-                        scope
-                    )
-                },
-            )
-        }
+        LibraryMixView(
+            autoPlaylists = autoPlaylists,
+            libraryItems = filteredItems,
+            isLoading = uiState.isLoading,
+            isGridView = isGridView,
+            sortType = sortType,
+            filterChips = libraryFilterChips,
+            selectedChip = selectedChip,
+            topPadding = topPadding,
+            onFilterChange = { selectedChip = it },
+            onViewModeChange = { gridView ->
+                isGridView = gridView
+                Settings.shared.libraryGridView = gridView
+            },
+            onSortTypeChange = { sortType = it },
+            onItemClick = { item ->
+                handleItemClick(
+                    item,
+                    onNavigateToAlbum,
+                    onNavigateToArtist,
+                    onNavigateToPlaylist,
+                    onNavigateToPodcast,
+                    playerConnection,
+                    scope
+                )
+            },
+            onAutoPlaylistClick = onNavigateToAutoPlaylist,
+        )
     }
 }
 
+private fun List<YTItem>.filteredFor(filterLabel: String?): List<YTItem> =
+    when (filterLabel) {
+        "Songs" -> filterIsInstance<SongItem>()
+        "Artists" -> filterIsInstance<ArtistItem>()
+        "Playlists" -> filterIsInstance<PlaylistItem>()
+            .filterNot { it.isHiddenLibraryPlaylist() }
+        "Albums" -> filterIsInstance<com.metrolist.shared.model.AlbumItem>()
+        "Owned" -> filterIsInstance<PlaylistItem>()
+            .filter { it.id.startsWith("VL") || it.author.isNullOrBlank() }
+            .filterNot { it.isHiddenLibraryPlaylist() }
+        else -> this
+    }
+
+private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
+    id.startsWith("LM:") || title.equals("Liked Music", ignoreCase = true) || title.equals("Episodes for Later", ignoreCase = true)
+
+private fun List<YTItem>.sortedBy(sortType: SortType): List<YTItem> =
+    when (sortType) {
+        SortType.RECENTLY_ADDED -> this
+        SortType.NAME -> sortedBy { it.title.lowercase() }
+        SortType.LAST_UPDATED -> asReversed()
+    }
+
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun TopButtonsRow(
     sortType: SortType,
     isGridView: Boolean,
-    onSortClick: () -> Unit,
-    showSortMenu: Boolean,
-    onSortMenuDismiss: () -> Unit,
     onSortTypeChange: (SortType) -> Unit,
-    onToggleView: () -> Unit,
+    onViewModeChange: (Boolean) -> Unit,
     edgePadding: Boolean = true,
 ) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (edgePadding) Modifier.padding(horizontal = 16.dp) else Modifier)
-            .height(48.dp),
+            .heightIn(min = SplitButtonDefaults.MediumContainerHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Sort split button
         Box {
-            Row(
-                modifier = Modifier
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clickable(onClick = onSortClick),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = sortType.displayName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.padding(start = 16.dp, end = 8.dp),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(48.dp, 40.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary,
-                            RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
+            SplitButtonLayout(
+                leadingButton = {
+                    SplitButtonDefaults.TonalLeadingButton(
+                        onClick = { onSortTypeChange(sortType.next()) },
+                    ) {
+                        Text(sortType.displayName, maxLines = 1)
+                    }
+                },
+                trailingButton = {
+                    SplitButtonDefaults.TonalTrailingButton(
+                        checked = sortMenuExpanded,
+                        onCheckedChange = { sortMenuExpanded = it },
+                    ) {
+                        val rotation by animateFloatAsState(
+                            targetValue = if (sortMenuExpanded) 180f else 0f,
+                            label = "Sort menu icon rotation",
                         )
-                        .clickable(onClick = onSortClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
-                        contentDescription = "Sort",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Sort options",
+                            modifier = Modifier
+                                .size(SplitButtonDefaults.TrailingIconSize)
+                                .graphicsLayer { rotationZ = rotation },
+                        )
+                    }
+                },
+            )
 
             DropdownMenu(
-                expanded = showSortMenu,
-                onDismissRequest = onSortMenuDismiss,
+                expanded = sortMenuExpanded,
+                onDismissRequest = { sortMenuExpanded = false },
             ) {
                 SortType.entries.forEach { sort ->
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                sort.displayName,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                        text = { Text(sort.displayName) },
+                        onClick = {
+                            onSortTypeChange(sort)
+                            sortMenuExpanded = false
                         },
-                        onClick = { onSortTypeChange(sort) },
                     )
                 }
             }
@@ -312,53 +277,59 @@ private fun TopButtonsRow(
 
         Spacer(Modifier.weight(1f))
 
-        // Right: View toggle connected button group
-        Row(
-            modifier = Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer),
+        ButtonGroup(
+            overflowIndicator = { menuState ->
+                ButtonGroupDefaults.OverflowIndicator(menuState = menuState)
+            },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         ) {
-            // List button
-            Surface(
-                onClick = { if (isGridView) onToggleView() },
-                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 8.dp, bottomEnd = 8.dp),
-                color = if (!isGridView) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Box(
-                    modifier = Modifier.size(width = 52.dp, height = 40.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.AutoMirrored.Outlined.List,
-                        contentDescription = "List",
-                        tint = if (!isGridView) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            // Grid button
-            Surface(
-                onClick = { if (!isGridView) onToggleView() },
-                shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 20.dp, bottomEnd = 20.dp),
-                color = if (isGridView) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Box(
-                    modifier = Modifier.size(width = 52.dp, height = 40.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = MetrolistIcons.Default.GridView,
-                        contentDescription = "Grid",
-                        tint = if (isGridView) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+            listOf(false, true).forEachIndexed { index, gridView ->
+                val label = if (gridView) "Grid" else "List"
+                val icon = if (gridView) MetrolistIcons.Default.GridView else MetrolistIcons.AutoMirrored.Outlined.List
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = isGridView == gridView,
+                            onCheckedChange = { onViewModeChange(gridView) },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            },
+                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                            modifier = Modifier.semantics { role = Role.RadioButton },
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                )
+                            },
+                            text = { Text(label) },
+                            onClick = { onViewModeChange(gridView) },
+                        )
+                    },
+                )
             }
         }
     }
 }
+
+private fun SortType.next(): SortType =
+    when (this) {
+        SortType.RECENTLY_ADDED -> SortType.NAME
+        SortType.NAME -> SortType.LAST_UPDATED
+        SortType.LAST_UPDATED -> SortType.RECENTLY_ADDED
+    }
 
 @Composable
 private fun LibraryMixView(
@@ -371,10 +342,7 @@ private fun LibraryMixView(
     selectedChip: Chip?,
     topPadding: androidx.compose.ui.unit.Dp,
     onFilterChange: (Chip?) -> Unit,
-    onToggleView: () -> Unit,
-    onSortClick: () -> Unit,
-    showSortMenu: Boolean,
-    onSortMenuDismiss: () -> Unit,
+    onViewModeChange: (Boolean) -> Unit,
     onSortTypeChange: (SortType) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onAutoPlaylistClick: ((String) -> Unit)? = null,
@@ -386,236 +354,136 @@ private fun LibraryMixView(
         ) || item.title.equals("Episodes for Later", ignoreCase = true))
     }
 
-    if (isGridView) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 140.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = topPadding,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 16.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ChipsRow(
-                    chips = filterChips,
-                    currentValue = selectedChip,
-                    onValueUpdate = onFilterChange,
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                )
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                TopButtonsRow(
-                    sortType = sortType,
-                    isGridView = isGridView,
-                    onSortClick = onSortClick,
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = onSortMenuDismiss,
-                    onSortTypeChange = onSortTypeChange,
-                    onToggleView = onToggleView,
-                    edgePadding = false,
-                )
-            }
-
-            items(autoPlaylists) { playlist ->
-                AutoPlaylistGridCard(
-                    playlist = playlist,
-                    onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
-                )
-            }
-
-            if (filtered.isEmpty() && !isLoading) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState("Your library is empty")
-                }
-            } else {
-                items(filtered) { item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        modifier = Modifier.fillMaxWidth(),
-                        fillWidth = true,
-                    )
-                }
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = topPadding, start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isGridView) 16.dp else 0.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LibraryHeader(
+                filterChips = filterChips,
+                selectedChip = selectedChip,
+                sortType = sortType,
+                isGridView = isGridView,
+                onFilterChange = onFilterChange,
+                onSortTypeChange = onSortTypeChange,
+                onViewModeChange = onViewModeChange,
+                edgePadding = false,
+            )
         }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = topPadding)
-        ) {
-            item {
-                ChipsRow(
-                    chips = filterChips,
-                    currentValue = selectedChip,
-                    onValueUpdate = onFilterChange,
-                )
-            }
 
-            item {
-                TopButtonsRow(
-                    sortType = sortType,
+        items(
+            items = autoPlaylists,
+            span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
+        ) { playlist ->
+            LibraryAutoPlaylistItem(
+                playlist = playlist,
+                isGridView = isGridView,
+                onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
+            )
+        }
+
+        if (filtered.isEmpty() && !isLoading) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState("Your library is empty")
+            }
+        } else {
+            items(
+                items = filtered,
+                span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
+            ) { item ->
+                LibraryItem(
+                    item = item,
                     isGridView = isGridView,
-                    onSortClick = onSortClick,
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = onSortMenuDismiss,
-                    onSortTypeChange = onSortTypeChange,
-                    onToggleView = onToggleView,
+                    onClick = { onItemClick(item) },
                 )
             }
+        }
 
-            items(autoPlaylists) { playlist ->
-                AutoPlaylistListItem(
-                    playlist = playlist,
-                    onClick = { onAutoPlaylistClick?.invoke(playlist.type) },
-                )
-            }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
+    }
+}
 
-            if (filtered.isEmpty() && !isLoading) {
-                item { EmptyState("Your library is empty") }
-            } else {
-                items(filtered) { item ->
-                    LibraryListItem(item = item, onClick = { onItemClick(item) })
-                }
-            }
-
-            item { Spacer(Modifier.height(80.dp)) }
+@Composable
+private fun LibraryAutoPlaylistItem(
+    playlist: AutoPlaylist,
+    isGridView: Boolean,
+    onClick: () -> Unit,
+) {
+    AnimatedContent(
+        targetState = isGridView,
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
+        label = "Library auto playlist item transition",
+    ) { gridView ->
+        if (gridView) {
+            AutoPlaylistGridCard(playlist = playlist, onClick = onClick)
+        } else {
+            AutoPlaylistListItem(playlist = playlist, onClick = onClick)
         }
     }
 }
 
 @Composable
-private fun LibraryFilteredView(
-    items: List<YTItem>,
-    isLoading: Boolean,
+private fun LibraryItem(
+    item: YTItem,
     isGridView: Boolean,
-    filterLabel: String,
+    onClick: () -> Unit,
+) {
+    AnimatedContent(
+        targetState = isGridView,
+        transitionSpec = { (fadeIn() togetherWith fadeOut()).using(SizeTransform(clip = false)) },
+        label = "Library item transition",
+    ) { gridView ->
+        if (gridView) {
+            YtGridItem(
+                item = item,
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth(),
+                imageSize = 120.dp,
+                imageShape = RoundedCornerShape(12.dp),
+                fillWidth = false,
+            )
+        } else {
+            LibraryListItem(item = item, onClick = onClick)
+        }
+    }
+}
+
+@Composable
+private fun LibraryHeader(
     filterChips: List<Chip>,
     selectedChip: Chip?,
     sortType: SortType,
-    topPadding: androidx.compose.ui.unit.Dp,
+    isGridView: Boolean,
     onFilterChange: (Chip?) -> Unit,
-    onToggleView: () -> Unit,
-    onSortClick: () -> Unit,
-    showSortMenu: Boolean,
-    onSortMenuDismiss: () -> Unit,
     onSortTypeChange: (SortType) -> Unit,
-    onItemClick: (YTItem) -> Unit,
+    onViewModeChange: (Boolean) -> Unit,
+    edgePadding: Boolean = true,
 ) {
-    if (isGridView) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 140.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = topPadding,
-                start = 16.dp,
-                end = 16.dp,
-                bottom = 16.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                ChipsRow(
-                    chips = filterChips,
-                    currentValue = selectedChip,
-                    onValueUpdate = onFilterChange,
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                )
-            }
-
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                TopButtonsRow(
-                    sortType = sortType,
-                    isGridView = isGridView,
-                    onSortClick = onSortClick,
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = onSortMenuDismiss,
-                    onSortTypeChange = onSortTypeChange,
-                    onToggleView = onToggleView,
-                    edgePadding = false,
-                )
-            }
-
-            if (items.isEmpty() && !isLoading) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState("Nothing here yet")
-                }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ChipsRow(
+            chips = filterChips,
+            currentValue = selectedChip,
+            onValueUpdate = onFilterChange,
+            contentPadding = if (edgePadding) {
+                PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             } else {
-                items(items) { item ->
-                    YtGridItem(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        modifier = Modifier.fillMaxWidth(),
-                        fillWidth = true,
-                        subtitleOverride = if (item is ArtistItem) "" else null,
-                    )
-                }
-            }
+                PaddingValues(vertical = 8.dp)
+            },
+        )
 
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = topPadding)
-        ) {
-            item {
-                ChipsRow(
-                    chips = filterChips,
-                    currentValue = selectedChip,
-                    onValueUpdate = onFilterChange,
-                )
-            }
-
-            item {
-                TopButtonsRow(
-                    sortType = sortType,
-                    isGridView = isGridView,
-                    onSortClick = onSortClick,
-                    showSortMenu = showSortMenu,
-                    onSortMenuDismiss = onSortMenuDismiss,
-                    onSortTypeChange = onSortTypeChange,
-                    onToggleView = onToggleView,
-                )
-            }
-
-            if (filterLabel == "Artists") {
-                if (items.isNotEmpty()) {
-                    item {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                        ) {
-                            items(items) { item ->
-                                YtGridItem(
-                                    item = item,
-                                    onClick = { onItemClick(item) },
-                                    imageSize = 120.dp,
-                                    subtitleOverride = "",
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                items(items) { item ->
-                    LibraryListItem(item = item, onClick = { onItemClick(item) })
-                }
-            }
-
-            if (items.isEmpty() && !isLoading) {
-                item { EmptyState("Nothing here yet") }
-            }
-
-            item { Spacer(Modifier.height(80.dp)) }
-        }
+        TopButtonsRow(
+            sortType = sortType,
+            isGridView = isGridView,
+            onSortTypeChange = onSortTypeChange,
+            onViewModeChange = onViewModeChange,
+            edgePadding = edgePadding,
+        )
     }
 }
 

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.constants.NavigationBarHeight
@@ -82,7 +83,8 @@ fun HomeScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
-    viewModel: HomeViewModel = koinViewModel<HomeViewModel>()
+    viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
+    libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current
@@ -109,6 +111,12 @@ fun HomeScreen(
             if (lastVisibleIndex != null && lastVisibleIndex >= len - 3) {
                 viewModel.loadMoreSections()
             }
+        }
+    }
+
+    LaunchedEffect(uiState.isLoading, uiState.isRefreshing, uiState.hasNoHomeContent()) {
+        if (!uiState.isLoading && !uiState.isRefreshing && !uiState.hasNoHomeContent()) {
+            libraryViewModel.refreshAfterHomeLoaded()
         }
     }
 
@@ -176,7 +184,6 @@ fun HomeScreen(
                             currentValue = selectedChip,
                             onValueUpdate = { chip -> viewModel.toggleChip(chip) },
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            modifier = Modifier.padding(top = 10.dp),
                         )
                     }
 
