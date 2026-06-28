@@ -302,6 +302,7 @@ fun MetrolistApp() {
                 }
 
                 Scaffold(
+                    contentWindowInsets = WindowInsets(0),
                     topBar = {
                         AnimatedVisibility(
                             visible = shouldShowTopBar,
