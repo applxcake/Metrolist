@@ -7,6 +7,7 @@ import com.metrolist.shared.youtube.extraction.models.ExtractedStream
 import com.metrolist.shared.youtube.extraction.models.PlayerConfig
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.playback.AudioQuality
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.Clock
@@ -23,6 +24,7 @@ class InnerTubeExtractor(
         private const val DEFAULT_BOUNDED_RANGE_CHUNK_BYTES = 1_048_576L
         private const val PLAYER_CONFIG_CACHE_TTL_MS = 30 * 60 * 1000L
         private const val DEFAULT_PLAYER_URL = "https://www.youtube.com/s/player/default/player_ias.vflset/en_US/base.js"
+        private const val PREWARM_VIDEO_ID = "dQw4w9WgXcQ"
     }
 
     private data class CachedPlayerConfig(
@@ -32,6 +34,27 @@ class InnerTubeExtractor(
 
     private var anonymousPlayerConfigCache: CachedPlayerConfig? = null
     private var authPlayerConfigCache: CachedPlayerConfig? = null
+
+    suspend fun prewarm() {
+        val startMs = Clock.System.now().toEpochMilliseconds()
+        cipherService.initialize()
+        try {
+            val config = configParser.fetchConfig(PREWARM_VIDEO_ID, useLoginCookies = false)
+            cachePlayerConfig(useLoginCookies = false, config)
+            cipherService.preloadPlayerCode(config.playerUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YtLogger.d(TAG, "player config prewarm failed: ${e.message}")
+            coroutineScope {
+                val ejsWarmup = async { cipherService.prewarmEjs() }
+                val playerJsPreload = async { cipherService.preloadPlayerCode(DEFAULT_PLAYER_URL) }
+                ejsWarmup.await()
+                playerJsPreload.await()
+            }
+        }
+        YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms")
+    }
 
     suspend fun extract(
         videoId: String,

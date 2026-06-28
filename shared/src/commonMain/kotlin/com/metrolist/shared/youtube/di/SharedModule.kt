@@ -37,7 +37,7 @@ val sharedModule =
             )
         }
 
-        single<StreamResolver> { DefaultStreamResolver(get()) }
+        single<StreamResolver> { DefaultStreamResolver(get(), get()) }
 
         single { com.metrolist.shared.state.GlobalYouTube.repository }
         single {

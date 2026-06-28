@@ -36,6 +36,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.pow
+import java.util.concurrent.ConcurrentHashMap
 
 @UnstableApi
 class ExoMusicPlayer {
@@ -73,6 +74,7 @@ class ExoMusicPlayer {
 
     private var currentResource: PlaybackResource? = null
     val currentPlaybackResource: PlaybackResource? get() = currentResource
+    private val resourcesByVideoId = ConcurrentHashMap<String, PlaybackResource>()
     private var lastResolvedRangeHeader: String? = null
     private var lastRangeRecoveryKey: String? = null
     private var queueListenerAdded = false
@@ -108,9 +110,14 @@ class ExoMusicPlayer {
             ResolvingDataSource.Factory(
                 DefaultDataSource.Factory(context, httpDataSourceFactory),
             ) { dataSpec ->
-                val res = currentResource
-                val uriString = dataSpec.uri.toString()
-                if (res != null && uriString == "metrolist://${res.videoId}") {
+                val videoId = dataSpec.uri.host
+                val res =
+                    if (dataSpec.uri.scheme == "metrolist" && !videoId.isNullOrBlank()) {
+                        resourcesByVideoId[videoId] ?: currentResource?.takeIf { it.videoId == videoId }
+                    } else {
+                        null
+                    }
+                if (res != null) {
                     val requestHeaders = linkedMapOf<String, String>()
                     requestHeaders.putAll(dataSpec.httpRequestHeaders)
                     requestHeaders.putAll(res.headers)
@@ -278,6 +285,7 @@ class ExoMusicPlayer {
         resource: PlaybackResource,
         startPositionMs: Long = 0,
     ) {
+        rememberPlaybackResource(resource)
         currentResource = resource
         lastResolvedRangeHeader = null
         if (resource.requireBoundedRange) {
@@ -364,8 +372,13 @@ class ExoMusicPlayer {
         _currentPosition.value = 0L
         _duration.value = 0L
         currentResource = null
+        resourcesByVideoId.clear()
         lastResolvedRangeHeader = null
         lastRangeRecoveryKey = null
+    }
+
+    fun rememberPlaybackResource(resource: PlaybackResource) {
+        resourcesByVideoId[resource.videoId] = resource
     }
 
     fun seekTo(position: Long) {
@@ -495,6 +508,8 @@ class ExoMusicPlayer {
     fun clearQueue() {
         exoPlayer?.clearMediaItems()
         _songQueue.value = emptyList()
+        resourcesByVideoId.clear()
+        currentResource = null
     }
 
     fun skipToNext() {

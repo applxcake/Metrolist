@@ -68,6 +68,12 @@ class DesktopTokenProvider : TokenProvider {
             }
         }
 
+    override suspend fun prewarm(cookie: String?) {
+        withContext(Dispatchers.IO) {
+            ensureServerRunning()
+        }
+    }
+
     private fun ensureServerRunning() {
         if (isServerRunning()) return
         YtLogger.d(TAG, "PO token sidecar not running, attempting start")

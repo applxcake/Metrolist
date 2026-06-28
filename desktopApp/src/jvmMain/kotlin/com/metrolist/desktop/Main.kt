@@ -88,6 +88,7 @@ import com.metrolist.desktop.utils.SongCacheManager
 import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.youtube.playback.StreamResolver
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.event.WindowAdapter
@@ -95,6 +96,7 @@ import java.awt.event.WindowEvent
 import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @Composable
 fun WindowScope.App(
@@ -309,6 +311,10 @@ fun main() {
             com.metrolist.shared.youtube.di.sharedModule,
             com.metrolist.desktop.di.composeStateModule,
         )
+    }
+
+    CoroutineScope(Dispatchers.Default).launch {
+        org.koin.core.context.GlobalContext.get().get<StreamResolver>().prewarm()
     }
 
     LastFM.initialize(

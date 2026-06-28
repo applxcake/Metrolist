@@ -8,4 +8,6 @@ interface TokenProvider {
         videoId: String,
         cookie: String? = null,
     ): String?
+
+    suspend fun prewarm(cookie: String? = null) {}
 }

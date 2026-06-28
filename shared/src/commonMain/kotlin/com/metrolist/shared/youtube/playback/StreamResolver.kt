@@ -15,6 +15,8 @@ interface StreamResolver {
         audioQuality: AudioQuality = AudioQuality.AUTO,
     ): PlaybackResource
 
+    suspend fun prewarm() {}
+
     fun reportPlaybackFailure(
         videoId: String,
         clientName: String?,

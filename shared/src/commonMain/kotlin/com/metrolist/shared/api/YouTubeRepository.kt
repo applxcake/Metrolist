@@ -1426,7 +1426,7 @@ class YouTubeRepository(
     suspend fun getSearchSummary(query: String): SearchSummaryPage =
         try {
             val response = innerTube.search(YouTubeClient.WEB_REMIX, query = query).body<JsonObject>()
-            YtLogger.d("SearchResponse", "Full response: $response")
+            // YtLogger.d("SearchResponse", "Full response: $response") // whoever added this should be executed
             // Keyed by title so the API shelves and the inferred categories don't produce
             // duplicate "Songs"/"Videos"/… sections (which used to crash the LazyColumn
             // because both rendered the same `header_<title>` key). Insertion order is

@@ -142,6 +142,7 @@ class MusicService :
     private data class QueueSeedResult(
         val mediaItem: MediaItem,
         val song: SongItem,
+        val resource: PlaybackResource,
         val originalIndex: Int,
     )
 
@@ -747,6 +748,7 @@ class MusicService :
 
                 recommendationSeedSongId = seed.song.id
                 registerQueuedSong(seed.song.id)
+                player.rememberPlaybackResource(seed.resource)
                 player.playQueueItems(
                     items = listOf(seed.mediaItem),
                     songs = listOf(seed.song),
@@ -886,6 +888,7 @@ class MusicService :
 
             recommendationSeedSongId = seed.song.id
             registerQueuedSong(seed.song.id)
+            player.rememberPlaybackResource(seed.resource)
             player.playQueueItems(listOf(seed.mediaItem), listOf(seed.song), 0)
 
             val seedResolveElapsed = SystemClock.elapsedRealtime() - queueStart
@@ -978,6 +981,7 @@ class MusicService :
                 return QueueSeedResult(
                     mediaItem = buildStreamMediaItem(song, resource),
                     song = song,
+                    resource = resource,
                     originalIndex = index,
                 )
             }
@@ -1021,6 +1025,7 @@ class MusicService :
             val resource = result.resource
             if (resource != null) {
                 maybeCachePlaybackResource(song, resource)
+                player.rememberPlaybackResource(resource)
                 player.addToQueue(
                     item = buildStreamMediaItem(song, resource),
                     song = song,
@@ -1336,6 +1341,7 @@ class MusicService :
                 }
 
                 maybeCachePlaybackResource(song, resource)
+                player.rememberPlaybackResource(resource)
 
                 player.addToQueue(
                     item = buildStreamMediaItem(song, resource),

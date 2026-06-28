@@ -45,3 +45,10 @@ stuff/*
 dist/
 tools/
 /desktopApp/src/jvmMain/proto/listentogether.proto
+
+# ai
+.cortexkit
+.cursor
+.claude
+.codex
+.codeium

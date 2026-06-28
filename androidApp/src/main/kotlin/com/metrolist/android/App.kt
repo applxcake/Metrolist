@@ -15,7 +15,11 @@ import com.metrolist.android.utils.CrashHandler
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
+import com.metrolist.shared.youtube.playback.StreamResolver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.android.ext.android.get
 import org.koin.core.context.startKoin
 import timber.log.Timber
 
@@ -43,6 +47,10 @@ class App : Application() {
             modules(coreModule, sharedModule, appModule)
         }
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
+
+        get<CoroutineScope>().launch {
+            get<StreamResolver>().prewarm()
+        }
 
         val channel =
             NotificationChannel(
