@@ -6,6 +6,11 @@
 package com.metrolist.shared.settings
 
 import com.russhwolf.settings.Settings as KmpSettings
+import com.metrolist.shared.constants.EnableHighRefreshRateKey
+import com.metrolist.shared.constants.SlimNavBarKey
+import com.metrolist.shared.constants.SwipeToRemoveSongKey
+import com.metrolist.shared.constants.SwipeToSongKey
+import com.metrolist.shared.constants.UseColorfulIconsKey
 
 /**
  * Central settings manager for Metrolist.
@@ -38,7 +43,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var appFont by preference(FontOption.SYSTEM)
     var useGoogleSans by preference(false)
     var animatedGradient by preference(true)
-    var enableHighRefreshRate by preference(false)
+    var enableHighRefreshRate by preference(EnableHighRefreshRateKey.name, false)
     var enableDynamicIcon by preference(false)
     var enableHapticFeedback by preference(true)
 
@@ -57,7 +62,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var swapPlayerControls by preference(false)
     var immersivePlayer by preference(false)
     var isExpanded by preference(false)
-    var slimNavBar by preference(false)
+    var slimNavBar by preference(SlimNavBarKey.name, false)
     var floatingSearch by preference(false)
 
     // --- Playback ---
@@ -178,8 +183,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- Feature Specific ---
     var swipeThumbnail by preference(false)
     var swipeSensitivity by preference(73f)
-    var swipeToSong by preference(false)
-    var swipeToRemoveSong by preference(false)
+    var swipeToSong by preference(SwipeToSongKey.name, false)
+    var swipeToRemoveSong by preference(SwipeToRemoveSongKey.name, false)
     var autoLoadMore by preference(true)
     var disableLoadMoreWhenRepeatAll by preference(false)
     var similarContent by preference(true)
@@ -206,7 +211,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var homeSectionVisibility by preference("")
     var lastHomePageJson by preference("")
     var showHomeGreeting by preference(false)
-    var useColorfulIcons by preference(false)
+    var useColorfulIcons by preference(UseColorfulIconsKey.name, false)
 
     // Desktop-specific settings
     var macosWindowButtons by preference(false)

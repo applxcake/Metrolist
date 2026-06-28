@@ -283,6 +283,13 @@ class PlayerConnection(
         service?.player?.playNext(index)
     }
 
+    fun addToQueue(
+        song: SongItem,
+        playNext: Boolean = false,
+    ) {
+        service?.addToQueue(song, playNext)
+    }
+
     fun blockSong(songId: String) {
         service?.blockSong(songId)
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarHeight
+import com.metrolist.shared.settings.Settings
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
@@ -200,14 +201,16 @@ fun BottomBar(
     navigationState: NavigationState,
     playerBottomSheetState: BottomSheetState,
     navigationBarHeight: Dp,
+    navigationBarContentHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(Screen.Home, Screen.Search, Screen.Library)
 
     val hapticManager = rememberHapticManager()
+    val slimNavBar = Settings.shared.slimNavBar
 
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val navBarTotalHeight = navigationBarBottomPadding + NavigationBarHeight
+    val navBarTotalHeight = navigationBarBottomPadding + navigationBarContentHeight
 
     NavigationBar(
         modifier = modifier
@@ -224,7 +227,7 @@ fun BottomBar(
                         val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
                         val slideOffset = totalHeightPx * progress
                         val hideOffset =
-                            totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
+                            totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
                         slideOffset + hideOffset
                     }
             }
@@ -247,7 +250,7 @@ fun BottomBar(
                         }
                     }
                 },
-                label = { screen.label?.let { Text(it) } },
+                label = if (slimNavBar) null else ({ screen.label?.let { Text(it) } }),
                 selected = isSelected,
                 onClick = {
                     Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)

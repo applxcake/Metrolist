@@ -65,6 +65,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.shared.state.SongLikeState
@@ -254,6 +255,7 @@ fun PlaylistScreen(
                                 index == songs.size - 1 -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
                                 else -> RoundedCornerShape(5.dp)
                             }
+                            val canRemoveFromPlaylist = playlistInfo?.id?.startsWith("LP") == true
 
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
                                 TrackListItem(
@@ -269,6 +271,13 @@ fun PlaylistScreen(
                                     onMenuClick = {
                                         selectedSongForMenu = song
                                     },
+                                    onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
+                                    onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                                    onSwipeRemove = {
+                                        viewModel.removeLocalSongAt(index)
+                                        Toast.makeText(context, "Removed from playlist", Toast.LENGTH_SHORT).show()
+                                    },
+                                    canSwipeRemove = canRemoveFromPlaylist,
                                     onArtistClick = onArtistClick
                                 )
                             }
@@ -433,25 +442,40 @@ private fun TrackListItem(
     shape: Shape,
     onClick: () -> Unit,
     onMenuClick: () -> Unit,
+    onSwipeAddToQueue: () -> Unit,
+    onSwipePlayNext: () -> Unit,
+    onSwipeRemove: () -> Unit,
+    canSwipeRemove: Boolean,
     onArtistClick: (String) -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        color = if (isCurrentSong) 
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
-        else 
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-        shape = shape,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 4.dp)
+    val swipeToSong = Settings.shared.swipeToSong
+    val swipeToRemoveSong = Settings.shared.swipeToRemoveSong && canSwipeRemove
+    SwipeGestureHandler(
+        onSwipeLeft = when {
+            swipeToRemoveSong -> onSwipeRemove
+            swipeToSong -> onSwipeAddToQueue
+            else -> ({})
+        },
+        onSwipeRight = if (swipeToSong) onSwipePlayNext else ({}),
+        enabled = swipeToSong || swipeToRemoveSong,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            onClick = onClick,
+            color = if (isCurrentSong) 
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
+            else 
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+            shape = shape,
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 4.dp)
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
             Box(
                 modifier = Modifier.size(48.dp),
                 contentAlignment = Alignment.Center
@@ -537,6 +561,7 @@ private fun TrackListItem(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
+            }
             }
         }
     }

@@ -147,6 +147,13 @@ interface PlaylistDao {
     suspend fun clearPlaylist(playlistId: String)
 
     @Transaction
+    @Query("UPDATE playlist_song_map SET position = position - 1 WHERE playlistId = :playlistId AND position > :fromPosition")
+    suspend fun decrementPositionsAfter(
+        playlistId: String,
+        fromPosition: Int,
+    )
+
+    @Transaction
     @Query("SELECT * FROM playlist_song_map WHERE songId = :songId")
     suspend fun playlistSongMaps(songId: String): List<PlaylistSongMap>
 

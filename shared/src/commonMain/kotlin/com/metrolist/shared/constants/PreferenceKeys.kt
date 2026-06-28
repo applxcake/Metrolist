@@ -18,6 +18,10 @@ val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val EnableSystemWindowFrameKey = booleanPreferencesKey("enableSystemWindowFrame")
 val EnableHapticFeedbackKey = booleanPreferencesKey("enableHapticFeedback")
+val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
+val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
+val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
+val UseColorfulIconsKey = booleanPreferencesKey("useColorfulIcons")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

@@ -65,6 +65,7 @@ import com.metrolist.android.constants.MiniPlayerBottomSpacing
 import com.metrolist.android.constants.MiniPlayerHeight
 import com.metrolist.android.constants.NavigationBarAnimationSpec
 import com.metrolist.android.constants.NavigationBarHeight
+import com.metrolist.android.constants.SlimNavBarHeight
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalShowIconContainer
@@ -210,14 +211,15 @@ fun MetrolistApp() {
             }
         }
 
+        val navigationBarContentHeight = if (Settings.shared.slimNavBar) SlimNavBarHeight else NavigationBarHeight
         val navigationBarHeight by animateDpAsState(
-            targetValue = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp,
+            targetValue = if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp,
             animationSpec = NavigationBarAnimationSpec,
             label = "navBarHeight",
         )
 
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val navPadding = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp
+        val navPadding = if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp
 
         // Ensure enough space below the mini player for the swipe-down dismiss gesture,
         // even when the navigation bar is hidden (e.g. settings screens).
@@ -523,6 +525,7 @@ fun MetrolistApp() {
                             navigationState = navigationState,
                             playerBottomSheetState = playerBottomSheetState,
                             navigationBarHeight = navigationBarHeight,
+                            navigationBarContentHeight = navigationBarContentHeight,
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )
                     }

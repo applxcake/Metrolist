@@ -494,6 +494,8 @@
     <string name="appearance_swipe_song_gesture_playlists_description">Swipe on a song to remove it from a playlist</string>
     <string name="appearance_enable_high_refresh_rate">Enable high refresh rate</string>
     <string name="appearance_enable_high_refresh_rate_description">Forces the display to run at its highest supported refresh rate (e.g. 120Hz instead of 60Hz)</string>
+    <string name="appearance_colorful_menu_icons">Colorful menu icons</string>
+    <string name="appearance_colorful_menu_icons_description">Use different accent colors for menu icons</string>
     <string name="appearance_enable_haptic_feedback">Enable haptic feedback</string>
     <string name="appearance_enable_haptic_feedback_description">Vibrate on button presses and interactions</string>
     <string name="appearance_auto_playlists">Auto playlists</string>

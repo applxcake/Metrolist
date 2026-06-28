@@ -932,6 +932,46 @@ class MusicService :
         }
     }
 
+    fun addToQueue(
+        song: SongItem,
+        playNext: Boolean = false,
+    ) {
+        if (isSongBlocked(song.id)) {
+            Timber.tag(TAG).d("addToQueue ignored blocked songId=%s", song.id)
+            return
+        }
+        if (queuedSongIds.contains(song.id)) return
+
+        serviceScope.launch {
+            val result = withQueueLoading { fetchPlaybackResource(song) }
+            val resource = result.resource
+            if (resource == null) {
+                Timber.tag(TAG).w(
+                    "addToQueue skip songId=%s reason=%s",
+                    song.id,
+                    result.errorReason ?: "unknown",
+                )
+                showPlaybackErrorToast(result.errorReason ?: "Unable to add this track to the queue.")
+                return@launch
+            }
+
+            maybeCachePlaybackResource(song, resource)
+            player.rememberPlaybackResource(resource)
+            val insertIndex =
+                if (playNext) {
+                    (player.currentMediaItemIndex + 1).coerceIn(0, player.mediaItemCount)
+                } else {
+                    null
+                }
+            player.addToQueue(
+                item = buildStreamMediaItem(song, resource),
+                song = song,
+                index = insertIndex,
+            )
+            registerQueuedSong(song.id)
+        }
+    }
+
     fun blockSong(songId: String) {
         if (songId.isBlank()) return
 

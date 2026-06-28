@@ -46,6 +46,7 @@ import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 
 /**
  * Interactive search result item for songs with play/pause functionality
@@ -57,16 +58,24 @@ fun InteractiveSongItem(
     isCurrentSong: Boolean,
     onPlayClick: (SongItem) -> Unit,
     onMenuClick: (SongItem) -> Unit,
+    onSwipeAddToQueue: ((SongItem) -> Unit)? = null,
+    onSwipePlayNext: ((SongItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .clickable { onPlayClick(song) }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    SwipeGestureHandler(
+        onSwipeLeft = { onSwipeAddToQueue?.invoke(song) },
+        onSwipeRight = { onSwipePlayNext?.invoke(song) },
+        enabled = Settings.shared.swipeToSong && onSwipeAddToQueue != null && onSwipePlayNext != null,
+        modifier = modifier.fillMaxWidth(),
     ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onPlayClick(song) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
          // Thumbnail
          Box(
              modifier =
@@ -170,6 +179,7 @@ fun InteractiveSongItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
+        }
         }
     }
 }
@@ -456,4 +466,3 @@ val searchFilterOptions =
         SearchFilterOption("ARTISTS", "Artists", MetrolistIcons.Outlined.Person),
         SearchFilterOption("PLAYLISTS", "Playlists", MetrolistIcons.Outlined.LibraryMusic),
     )
-

@@ -74,6 +74,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.AlbumSeed
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
@@ -302,6 +303,8 @@ fun AlbumScreen(
                                             playQueue(songs, index)
                                         }
                                     },
+                                    onSwipeAddToQueue = { playerConnection?.addToQueue(song) },
+                                    onSwipePlayNext = { playerConnection?.addToQueue(song, playNext = true) },
                                     onArtistClick = onArtistClick
                                 )
                             }
@@ -507,25 +510,32 @@ private fun TrackListItem(
     isLiked: Boolean,
     shape: Shape,
     onClick: () -> Unit,
+    onSwipeAddToQueue: () -> Unit,
+    onSwipePlayNext: () -> Unit,
     onArtistClick: (String) -> Unit,
 ) {
-    Surface(
-        onClick = onClick,
-        color = if (isCurrentSong) 
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
-        else 
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-        shape = shape,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(bottom = 4.dp)
+    SwipeGestureHandler(
+        onSwipeLeft = onSwipeAddToQueue,
+        onSwipeRight = onSwipePlayNext,
+        enabled = Settings.shared.swipeToSong,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            onClick = onClick,
+            color = if (isCurrentSong) 
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) 
+            else 
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+            shape = shape,
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 4.dp)
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
             Box(
                 modifier = Modifier.width(40.dp),
                 contentAlignment = Alignment.Center
@@ -594,6 +604,7 @@ private fun TrackListItem(
                         }
                     }
                 }
+            }
             }
         }
     }

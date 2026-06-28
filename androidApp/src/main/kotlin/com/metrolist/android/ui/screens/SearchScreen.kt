@@ -758,6 +758,8 @@ private fun SearchResultItem(
     onPlaylistClick: (PlaylistItem) -> Unit,
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
 ) {
+    val playerConnection = LocalPlayerConnection.current
+
     when (item) {
         is SongItem -> InteractiveSongItem(
             song = item,
@@ -765,6 +767,8 @@ private fun SearchResultItem(
             isCurrentSong = item.id == currentSong?.id,
             onPlayClick = onSongClick,
             onMenuClick = onSongMenuClick,
+            onSwipeAddToQueue = { playerConnection?.addToQueue(it) },
+            onSwipePlayNext = { playerConnection?.addToQueue(it, playNext = true) },
         )
         is AlbumItem -> InteractiveAlbumItem(
             album = item,

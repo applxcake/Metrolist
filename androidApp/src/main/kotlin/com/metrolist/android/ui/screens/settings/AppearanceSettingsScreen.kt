@@ -163,8 +163,8 @@ fun AppearanceSettingsScreen(
                         onCheckedChange = { Settings.shared.showHomeGreeting = it },
                     ),
                     SwitchSettingsItem(
-                        title = "Colorful menu icons",
-                        description = "Use different accent colors for menu icons",
+                        title = stringResource(R.string.appearance_colorful_menu_icons),
+                        description = stringResource(R.string.appearance_colorful_menu_icons_description),
                         checked = Settings.shared.useColorfulIcons,
                         onCheckedChange = { Settings.shared.useColorfulIcons = it },
                     ),
