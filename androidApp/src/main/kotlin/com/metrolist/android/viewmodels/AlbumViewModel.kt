@@ -15,5 +15,6 @@ class AlbumViewModel(
     val errorMessage = sharedViewModel.errorMessage
 
     fun loadAlbum() = sharedViewModel.loadAlbum()
+    fun loadAlbum(albumId: String) = sharedViewModel.loadAlbum(albumId)
     fun refresh() = sharedViewModel.refresh()
 }

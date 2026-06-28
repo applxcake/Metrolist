@@ -61,6 +61,7 @@ val viewModelsModule =
         viewModel { params ->
             PlaylistViewModel(
                 params.getOrNull(),
+                get(),
             )
         }
 

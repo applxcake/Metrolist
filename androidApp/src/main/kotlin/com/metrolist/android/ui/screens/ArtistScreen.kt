@@ -92,7 +92,7 @@ fun ArtistScreen(
             key = artistId,
             parameters = { parametersOf(artistId) },
         ),
-    onNavigateToAlbum: (String) -> Unit = {},
+    onNavigateToAlbum: (String, List<AlbumItem>) -> Unit = { _, _ -> },
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
@@ -175,7 +175,7 @@ fun ArtistScreen(
                                                 LatestReleaseSection(
                                                     items = items,
                                                     onItemClick = { item ->
-                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                        handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
                                                     }
                                                 )
                                             }
@@ -184,7 +184,7 @@ fun ArtistScreen(
                                                     title = title,
                                                     items = items,
                                                     onItemClick = { item ->
-                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                        handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
                                                     },
                                                     onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
                                                 )
@@ -198,11 +198,16 @@ fun ArtistScreen(
                                                 )
                                             }
                                             else -> {
+                                                val sectionAlbums = items.filterIsInstance<AlbumItem>()
                                                 ArtistCarouselSection(
                                                     title = title,
                                                     items = items,
                                                     onItemClick = { item ->
-                                                        handleItemClick(item, onNavigateToAlbum, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                        if (sectionAlbums.isNotEmpty() && item is AlbumItem) {
+                                                            onNavigateToAlbum(item.id, sectionAlbums)
+                                                        } else {
+                                                            handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
+                                                        }
                                                     },
                                                     onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
                                                 )

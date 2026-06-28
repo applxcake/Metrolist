@@ -31,6 +31,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 
 @Serializable
+data class AlbumSeed(
+    val id: String,
+    val title: String,
+    val thumbnail: String? = null,
+)
+
+@Serializable
 sealed class Screen(
     val label: String? = null,
     @Transient val icon: ImageVector? = null,
@@ -65,6 +72,7 @@ sealed class Screen(
     @Serializable
     data class Album(
         val id: String,
+        val gallery: List<AlbumSeed> = emptyList(),
     ) : Screen()
 
     @Serializable

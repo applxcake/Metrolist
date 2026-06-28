@@ -12,9 +12,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class AlbumViewModel(
-    val albumId: String? = null,
+    albumId: String? = null,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
+    private val _albumId = mutableStateOf(albumId)
+
     private val _albumPage = mutableStateOf<AlbumPage?>(null)
     val albumPage: State<AlbumPage?> = _albumPage
 
@@ -34,8 +36,9 @@ class AlbumViewModel(
         loadAlbum()
     }
 
-    fun loadAlbum() {
+    fun loadAlbum(albumId: String? = _albumId.value) {
         if (albumId == null) return
+        _albumId.value = albumId
         scope.launch {
             _isLoading.value = true
             _errorMessage.value = null

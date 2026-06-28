@@ -628,6 +628,7 @@ fun getEntryProvider(
         entry<Screen.Album>(metadata = navTabMetadata) { album ->
             AlbumScreen(
                 albumId = album.id,
+                initialGallery = album.gallery,
                 onBackClick = { navigator.goBack() },
                 onArtistClick = { artistId ->
                     navigator.navigate(Screen.Artist(artistId))
@@ -642,8 +643,13 @@ fun getEntryProvider(
             ArtistScreen(
                 artistId = artist.id,
                 onBackClick = { navigator.goBack() },
-                onNavigateToAlbum = { albumId ->
-                    navigator.navigate(Screen.Album(albumId))
+                onNavigateToAlbum = { albumId, albums ->
+                    navigator.navigate(
+                        Screen.Album(
+                            id = albumId,
+                            gallery = albums.map { com.metrolist.android.ui.AlbumSeed(it.id, it.title, it.thumbnail) },
+                        ),
+                    )
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
@@ -670,7 +676,7 @@ fun getEntryProvider(
         entry<Screen.Playlist>(metadata = navTabMetadata) { playlist ->
             PlaylistScreen(
                 playlistId = playlist.id,
-                onBackClick = { navigator.goBack() }
+                onBackClick = { navigator.goBack() },
             )
         }
 

@@ -71,6 +71,7 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.settings.Settings
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
+import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -85,12 +86,14 @@ fun PlaylistScreen(
         koinViewModel(
             key = playlistId,
             parameters = { parametersOf(playlistId) },
-        ),
+    ),
     onBackClick: () -> Unit = {},
     onArtistClick: (String) -> Unit = {},
 ) {
     val playlistInfo by viewModel.playlistInfo
     val songs by viewModel.songs
+    val libraryPlaylists by viewModel.libraryPlaylists
+    var galleryItems by remember { mutableStateOf<List<DetailGalleryItem>>(emptyList()) }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
     val playerConnection = LocalPlayerConnection.current
@@ -105,6 +108,14 @@ fun PlaylistScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(libraryPlaylists, playlistInfo) {
+        if (galleryItems.isEmpty()) {
+            galleryItems = (listOfNotNull(playlistInfo) + libraryPlaylists)
+                .distinctBy { it.id }
+                .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
+        }
+    }
 
     fun downloadSongs(targetSongs: List<SongItem>) {
         requireDownloadNotifications {
@@ -171,13 +182,13 @@ fun PlaylistScreen(
                 .padding(bottom = miniPlayerInset),
         ) {
             when {
-                isLoading -> {
+                isLoading && playlistInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.ContainedLoadingIndicator()
                     }
                 }
 
-                error != null -> {
+                error != null && playlistInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Error: $error")
@@ -200,7 +211,13 @@ fun PlaylistScreen(
                             Spacer(Modifier.height(paddingValues.calculateTopPadding()))
                         }
                         item {
-                            CoverArt(playlistInfo)
+                            DetailArtGallery(
+                                items = galleryItems.ifEmpty {
+                                    playlistInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
+                                },
+                                selectedId = playlistInfo?.id,
+                                onItemSelected = { viewModel.loadPlaylist(it.id) },
+                            )
                         }
 
                         item {
@@ -238,27 +255,39 @@ fun PlaylistScreen(
                                 else -> RoundedCornerShape(5.dp)
                             }
 
-                            TrackListItem(
-                                song = song,
-                                index = index,
-                                isPlaying = isCurrentSong && isPlaying,
-                                isCurrentSong = isCurrentSong,
-                                isLiked = isLiked,
-                                shape = shape,
-                                onClick = {
-                                    playerConnection?.playQueue(songs, index, playlistInfo?.title)
-                                },
-                                onMenuClick = {
-                                    selectedSongForMenu = song
-                                },
-                                onArtistClick = onArtistClick
-                            )
+                            Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
+                                TrackListItem(
+                                    song = song,
+                                    index = index,
+                                    isPlaying = isCurrentSong && isPlaying,
+                                    isCurrentSong = isCurrentSong,
+                                    isLiked = isLiked,
+                                    shape = shape,
+                                    onClick = {
+                                        playerConnection?.playQueue(songs, index, playlistInfo?.title)
+                                    },
+                                    onMenuClick = {
+                                        selectedSongForMenu = song
+                                    },
+                                    onArtistClick = onArtistClick
+                                )
+                            }
                         }
 
                         item {
                             Spacer(Modifier.height(80.dp))
                         }
                     }
+                }
+            }
+
+            if (isLoading && playlistInfo != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = paddingValues.calculateTopPadding()),
+                ) {
+                    androidx.compose.material3.ContainedLoadingIndicator()
                 }
             }
         }
@@ -286,27 +315,6 @@ fun PlaylistScreen(
                 onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
             )
         }
-    }
-}
-
-@Composable
-private fun CoverArt(
-    playlistInfo: com.metrolist.shared.model.PlaylistItem?,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        AsyncImage(
-            url = playlistInfo?.thumbnail ?: "",
-            contentDescription = playlistInfo?.title,
-            modifier = Modifier
-                .size(320.dp)
-                .clip(RoundedCornerShape(28.dp)),
-            contentScale = ContentScale.Crop
-        )
     }
 }
 

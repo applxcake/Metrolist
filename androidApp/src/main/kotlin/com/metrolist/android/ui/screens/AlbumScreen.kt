@@ -71,6 +71,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.AlbumSeed
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
@@ -81,6 +82,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.extraction.models.toContentHints
+import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,6 +95,7 @@ import androidx.compose.foundation.lazy.LazyRow
 @Composable
 fun AlbumScreen(
     albumId: String,
+    initialGallery: List<AlbumSeed> = emptyList(),
     viewModel: AlbumViewModel =
         koinViewModel(
             key = albumId,
@@ -111,6 +114,9 @@ fun AlbumScreen(
     val albumPage by viewModel.albumPage
     val albumInfo = albumPage?.album
     val songs = albumPage?.songs ?: emptyList()
+    var galleryItems by remember(initialGallery) {
+        mutableStateOf(initialGallery.map { DetailGalleryItem(it.id, it.title, it.thumbnail) })
+    }
     val isLoading by viewModel.isLoading
     val error by viewModel.errorMessage
 
@@ -136,7 +142,15 @@ fun AlbumScreen(
     }
 
     var showMenu by remember { mutableStateOf(false) }
-    var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(albumPage) {
+        val page = albumPage ?: return@LaunchedEffect
+        if (galleryItems.isEmpty()) {
+            galleryItems = (listOf(page.album) + page.artistAlbums)
+                .distinctBy { it.id }
+                .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
+        }
+    }
     
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -190,13 +204,13 @@ fun AlbumScreen(
         val miniPlayerInset = LocalMiniPlayerBottomInset.current
         Box(modifier = Modifier.fillMaxSize().padding(bottom = miniPlayerInset)) {
             when {
-                isLoading -> {
+                isLoading && albumInfo == null -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.ContainedLoadingIndicator()
                     }
                 }
 
-                error != null -> {
+                error != null && albumInfo == null -> {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -210,7 +224,7 @@ fun AlbumScreen(
                     }
                 }
 
-                songs.isEmpty() -> {
+                songs.isEmpty() && albumInfo == null -> {
                     Column(
                         Modifier
                             .fillMaxSize()
@@ -234,7 +248,13 @@ fun AlbumScreen(
                             Spacer(Modifier.height(paddingValues.calculateTopPadding()))
                         }
                         item {
-                            AlbumCover(albumInfo)
+                            DetailArtGallery(
+                                items = galleryItems.ifEmpty {
+                                    albumInfo?.let { listOf(DetailGalleryItem(it.id, it.title, it.thumbnail)) } ?: emptyList()
+                                },
+                                selectedId = albumInfo?.id,
+                                onItemSelected = { viewModel.loadAlbum(it.id) },
+                            )
                         }
 
                         item {
@@ -248,6 +268,7 @@ fun AlbumScreen(
                                     albumInfo = albumInfo!!,
                                     songs = songs,
                                     description = albumPage?.description,
+                                    isLoading = isLoading,
                                     onArtistClick = onArtistClick,
                                     onPlayAll = { playQueue(songs, 0) },
                                     onShuffle = { playQueue(songs.shuffled(), 0) },
@@ -266,25 +287,24 @@ fun AlbumScreen(
                                 else -> RoundedCornerShape(5.dp)
                             }
 
-                            TrackListItem(
-                                song = song,
-                                index = index,
-                                isPlaying = isCurrentSong && isPlaying,
-                                isCurrentSong = isCurrentSong,
-                                isLiked = isLiked,
-                                shape = shape,
-                                onClick = {
-                                    if (isCurrentSong) {
-                                        playerConnection?.togglePlayPause()
-                                    } else {
-                                        playQueue(songs, index)
-                                    }
-                                },
-                                onMenuClick = {
-                                    selectedSongForMenu = song
-                                },
-                                onArtistClick = onArtistClick
-                            )
+                            Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
+                                TrackListItem(
+                                    song = song,
+                                    index = index,
+                                    isPlaying = isCurrentSong && isPlaying,
+                                    isCurrentSong = isCurrentSong,
+                                    isLiked = isLiked,
+                                    shape = shape,
+                                    onClick = {
+                                        if (isCurrentSong) {
+                                            playerConnection?.togglePlayPause()
+                                        } else {
+                                            playQueue(songs, index)
+                                        }
+                                    },
+                                    onArtistClick = onArtistClick
+                                )
+                            }
                         }
 
                         val otherVersions = albumPage?.otherVersions ?: emptyList()
@@ -316,6 +336,16 @@ fun AlbumScreen(
                     }
                 }
             }
+
+            if (isLoading && albumInfo != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = paddingValues.calculateTopPadding()),
+                ) {
+                    androidx.compose.material3.ContainedLoadingIndicator()
+                }
+            }
         }
     }
 
@@ -331,38 +361,6 @@ fun AlbumScreen(
         }
     }
 
-    if (selectedSongForMenu != null) {
-        SongMenu(
-            song = selectedSongForMenu!!,
-            isLiked = SongLikeState.isLiked(selectedSongForMenu!!.id),
-            onDismiss = { selectedSongForMenu = null },
-            onLike = {
-                SongLikeState.toggleLike(selectedSongForMenu!!)
-            },
-            onDownload = { selectedSongForMenu?.let { downloadSongs(listOf(it)) } },
-        )
-    }
-}
-
-@Composable
-private fun AlbumCover(
-    albumInfo: AlbumItem?,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        AsyncImage(
-            url = albumInfo?.thumbnail ?: "",
-            contentDescription = albumInfo?.title,
-            modifier = Modifier
-                .size(320.dp)
-                .clip(RoundedCornerShape(28.dp)),
-            contentScale = ContentScale.Crop
-        )
-    }
 }
 
 @Composable
@@ -370,6 +368,7 @@ private fun AlbumHeaderInfo(
     albumInfo: AlbumItem,
     songs: List<SongItem>,
     description: String?,
+    isLoading: Boolean,
     onArtistClick: (String) -> Unit,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -422,7 +421,9 @@ private fun AlbumHeaderInfo(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { isDescriptionExpanded = !isDescriptionExpanded }
+                modifier = Modifier
+                    .then(if (isLoading) Modifier.shimmer() else Modifier)
+                    .clickable { isDescriptionExpanded = !isDescriptionExpanded }
             )
         }
 
@@ -506,7 +507,6 @@ private fun TrackListItem(
     isLiked: Boolean,
     shape: Shape,
     onClick: () -> Unit,
-    onMenuClick: () -> Unit,
     onArtistClick: (String) -> Unit,
 ) {
     Surface(
@@ -594,15 +594,6 @@ private fun TrackListItem(
                         }
                     }
                 }
-            }
-
-            IconButton(onClick = onMenuClick) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = "More",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
             }
         }
     }

@@ -25,18 +25,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -61,6 +67,7 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
+import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
 
@@ -74,7 +81,9 @@ fun AutoPlaylistScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val database: MusicDatabase = koinInject()
 
-    val title = when (type) {
+    var currentType by remember(type) { mutableStateOf(type) }
+
+    fun autoPlaylistTitle(type: String) = when (type) {
         "liked" -> "Liked Songs"
         "downloaded" -> "Downloaded"
         "top50" -> "My Top 50"
@@ -83,20 +92,33 @@ fun AutoPlaylistScreen(
         else -> "Songs"
     }
 
-    val icon = when (type) {
+    fun autoPlaylistIcon(type: String) = when (type) {
         "liked" -> MetrolistIcons.Rounded.FavoriteBorder
         "downloaded" -> MetrolistIcons.Outlined.Download
         "top50" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
         "uploaded" -> MetrolistIcons.Outlined.CloudUpload
+        "podcasts" -> MetrolistIcons.Filled.Podcasts
         else -> MetrolistIcons.Outlined.LibraryMusic
+    }
+
+    val galleryItems = remember {
+        listOf(
+            DetailGalleryItem("liked", "Liked Songs", null),
+            DetailGalleryItem("downloaded", "Downloaded", null),
+            DetailGalleryItem("top50", "My Top 50", null),
+            DetailGalleryItem("uploaded", "Uploaded", null),
+            DetailGalleryItem("podcasts", "Podcasts", null),
+        )
     }
 
     // Load songs based on type
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var hasLoadedOnce by remember { mutableStateOf(false) }
 
-    LaunchedEffect(type) {
-        when (type) {
+    LaunchedEffect(currentType) {
+        isLoading = true
+        when (currentType) {
             "liked" -> {
                 val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }
                 // Convert to SongItem with minimal info
@@ -125,6 +147,7 @@ fun AutoPlaylistScreen(
                             )
                         }
                     isLoading = false
+                    hasLoadedOnce = true
                 }
                 return@LaunchedEffect
                     }
@@ -142,51 +165,32 @@ fun AutoPlaylistScreen(
             }
         }
         isLoading = false
+        hasLoadedOnce = true
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    FilledTonalIconButton(
+                        onClick = onBackClick,
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f),
+                        ),
+                    ) {
                         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+        Box(modifier = Modifier.fillMaxSize()) {
             when {
-                isLoading -> {
+                isLoading && !hasLoadedOnce -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ContainedLoadingIndicator()
-                    }
-                }
-
-                songs.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(64.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            Text(
-                                text = when (type) {
-                                    "liked" -> "No liked songs yet"
-                                    "downloaded" -> "No downloaded songs"
-                                    "top50" -> "No songs played yet"
-                                    "uploaded" -> "No uploaded songs"
-                                    "podcasts" -> "No podcasts"
-                                    else -> "No songs"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
 
@@ -196,11 +200,41 @@ fun AutoPlaylistScreen(
                         contentPadding = PaddingValues(bottom = miniPlayerInset + 80.dp),
                     ) {
                         item {
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(paddingValues.calculateTopPadding()))
+                        }
+
+                        item {
+                            DetailArtGallery(
+                                items = galleryItems,
+                                selectedId = currentType,
+                                onItemSelected = { currentType = it.id },
+                            )
+                        }
+
+                        item {
+                            AutoPlaylistHeader(
+                                title = autoPlaylistTitle(currentType),
+                                subtitle = "${songs.size} tracks",
+                                icon = autoPlaylistIcon(currentType),
+                                onPlayAll = {
+                                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs, 0, autoPlaylistTitle(currentType))
+                                },
+                                onShuffle = {
+                                    if (songs.isNotEmpty()) playerConnection?.playQueue(songs.shuffled(), 0, autoPlaylistTitle(currentType))
+                                },
+                            )
+                        }
+
+                        if (songs.isEmpty()) {
+                            item {
+                                EmptyAutoPlaylistState(currentType)
+                            }
                         }
 
                         itemsIndexed(songs) { index, song ->
-                            AutoPlaylistSongItem(song = song, index = index)
+                            Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
+                                AutoPlaylistSongItem(song = song, index = index)
+                            }
                             if (index < songs.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(start = 72.dp),
@@ -215,8 +249,103 @@ fun AutoPlaylistScreen(
                     }
                 }
             }
+
+            if (isLoading && hasLoadedOnce) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = paddingValues.calculateTopPadding()),
+                ) {
+                    ContainedLoadingIndicator()
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun AutoPlaylistHeader(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(top = 16.dp, bottom = 8.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium.copy(lineHeight = 32.sp),
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilledTonalIconButton(
+                onClick = {},
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            }
+            Button(
+                onClick = onPlayAll,
+                shape = RoundedCornerShape(100.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+                Icon(MetrolistIcons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Play", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            FilledTonalButton(
+                onClick = onShuffle,
+                shape = RoundedCornerShape(100.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                ),
+            ) {
+                Icon(MetrolistIcons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Shuffle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyAutoPlaylistState(type: String) {
+    Text(
+        text = when (type) {
+            "liked" -> "No liked songs yet"
+            "downloaded" -> "No downloaded songs"
+            "top50" -> "No songs played yet"
+            "uploaded" -> "No uploaded songs"
+            "podcasts" -> "No podcasts"
+            else -> "No songs"
+        },
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(24.dp),
+    )
 }
 
 @Composable

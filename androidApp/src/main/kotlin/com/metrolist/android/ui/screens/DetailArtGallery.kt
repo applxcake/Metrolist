@@ -1,0 +1,102 @@
+package com.metrolist.android.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.images.AsyncImage
+
+data class DetailGalleryItem(
+    val id: String,
+    val title: String,
+    val thumbnail: String?,
+)
+
+@Composable
+fun DetailArtGallery(
+    items: List<DetailGalleryItem>,
+    selectedId: String?,
+    modifier: Modifier = Modifier,
+    onItemSelected: (DetailGalleryItem) -> Unit = {},
+) {
+    val pagerState = rememberPagerState(pageCount = { items.size.coerceAtLeast(1) })
+
+    LaunchedEffect(selectedId, items) {
+        val selectedIndex = items.indexOfFirst { it.id == selectedId }
+        if (selectedIndex >= 0 && selectedIndex != pagerState.currentPage) {
+            pagerState.scrollToPage(selectedIndex)
+        }
+    }
+
+    LaunchedEffect(pagerState.settledPage, items, selectedId) {
+        val item = items.getOrNull(pagerState.settledPage)
+        if (item != null && item.id != selectedId) {
+            onItemSelected(item)
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val pageWidth = (maxWidth - 72.dp).coerceAtLeast(220.dp)
+
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 36.dp),
+            pageSpacing = 10.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
+            val item = items.getOrNull(page)
+            val itemModifier = Modifier
+                .width(pageWidth)
+                .height(pageWidth)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(enabled = item != null && item.id != selectedId) {
+                    item?.let(onItemSelected)
+                }
+
+            if (item?.thumbnail.isNullOrBlank()) {
+                Box(
+                    modifier = itemModifier.background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = item?.title.orEmpty(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    )
+                }
+            } else {
+                AsyncImage(
+                    url = item.thumbnail,
+                    contentDescription = item.title,
+                    modifier = itemModifier,
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+    }
+}
