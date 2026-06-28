@@ -7,7 +7,6 @@ package com.metrolist.android.ui.screens.settings
 
 import android.os.Build
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.metrolist.android.R
 import com.metrolist.shared.settings.Settings
@@ -171,62 +170,34 @@ fun AppearanceSettingsScreen(
                     ),
                 ),
         )
-        val visiblePlaylists =
-            remember(Settings.shared.visibleAutoPlaylists) {
-                Settings.shared.visibleAutoPlaylists
-                    .split(",")
-                    .filter { it.isNotBlank() }
-                    .toSet()
-            }
-
         SettingsSubScreenGroup(
             title = stringResource(R.string.appearance_auto_playlists),
             items =
                 listOf(
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_liked_playlist),
-                        checked = "liked" in visiblePlaylists,
-                        onCheckedChange = { isChecked ->
-                            val updated =
-                                if (isChecked) visiblePlaylists + "liked" else visiblePlaylists - "liked"
-                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
-                        },
+                        checked = Settings.shared.showLikedPlaylist,
+                        onCheckedChange = { Settings.shared.showLikedPlaylist = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_downloaded_playlist),
-                        checked = "downloaded" in visiblePlaylists,
-                        onCheckedChange = { isChecked ->
-                            val updated =
-                                if (isChecked) visiblePlaylists + "downloaded" else visiblePlaylists - "downloaded"
-                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
-                        },
+                        checked = Settings.shared.showDownloadedPlaylist,
+                        onCheckedChange = { Settings.shared.showDownloadedPlaylist = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_top_playlist),
-                        checked = "top" in visiblePlaylists,
-                        onCheckedChange = { isChecked ->
-                            val updated =
-                                if (isChecked) visiblePlaylists + "top" else visiblePlaylists - "top"
-                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
-                        },
+                        checked = Settings.shared.showTopPlaylist,
+                        onCheckedChange = { Settings.shared.showTopPlaylist = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_uploaded_playlist),
-                        checked = "uploaded" in visiblePlaylists,
-                        onCheckedChange = { isChecked ->
-                            val updated =
-                                if (isChecked) visiblePlaylists + "uploaded" else visiblePlaylists - "uploaded"
-                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
-                        },
+                        checked = Settings.shared.showUploadedPlaylist,
+                        onCheckedChange = { Settings.shared.showUploadedPlaylist = it },
                     ),
                     SwitchSettingsItem(
                         title = stringResource(R.string.appearance_show_cached_playlist),
-                        checked = "cached" in visiblePlaylists,
-                        onCheckedChange = { isChecked ->
-                            val updated =
-                                if (isChecked) visiblePlaylists + "cached" else visiblePlaylists - "cached"
-                            Settings.shared.visibleAutoPlaylists = updated.joinToString(",")
-                        },
+                        checked = Settings.shared.showCachedPlaylist,
+                        onCheckedChange = { Settings.shared.showCachedPlaylist = it },
                     ),
                 ),
         )

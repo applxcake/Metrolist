@@ -132,6 +132,17 @@ fun LibraryScreen(
     var isGridView by remember { mutableStateOf(Settings.shared.libraryGridView) }
     var sortType by remember { mutableStateOf(SortType.RECENTLY_ADDED) }
     val libraryItems = remember(uiState.items, sortType) { uiState.items.sortedBy(sortType) }
+    val visibleAutoPlaylists =
+        autoPlaylists.filter { playlist ->
+            when (playlist.type) {
+                "liked" -> Settings.shared.showLikedPlaylist
+                "downloaded" -> Settings.shared.showDownloadedPlaylist
+                "top50" -> Settings.shared.showTopPlaylist
+                "cached" -> Settings.shared.showCachedPlaylist
+                "uploaded" -> Settings.shared.showUploadedPlaylist
+                else -> true
+            }
+        }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -159,7 +170,7 @@ fun LibraryScreen(
         val filteredItems = libraryItems.filteredFor(selectedChip?.title)
 
         LibraryMixView(
-            autoPlaylists = autoPlaylists,
+            autoPlaylists = visibleAutoPlaylists,
             libraryItems = filteredItems,
             isLoading = uiState.isLoading,
             isGridView = isGridView,

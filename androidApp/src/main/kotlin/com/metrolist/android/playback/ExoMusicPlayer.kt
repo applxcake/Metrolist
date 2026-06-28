@@ -20,6 +20,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -321,13 +322,14 @@ class ExoMusicPlayer {
             player.prepare()
             player.play()
 
-            // Loudness normalization
-            resource.loudnessDb?.let { db ->
-                val gain = 10f.pow(-db.toFloat() / 20f)
-                // Preserve user volume setting while applying normalization
-                val baseVolume = player.volume.coerceIn(0f, 1f)
-                player.volume = (baseVolume * gain).coerceIn(0f, 1f)
-                Timber.tag(TAG).d("applied loudness normalization db=%.2f gain=%.3f", db, gain)
+            if (Settings.shared.audioNormalization) {
+                resource.loudnessDb?.let { db ->
+                    val gain = 10f.pow(-db.toFloat() / 20f)
+                    // Preserve user volume setting while applying normalization.
+                    val baseVolume = player.volume.coerceIn(0f, 1f)
+                    player.volume = (baseVolume * gain).coerceIn(0f, 1f)
+                    Timber.tag(TAG).d("applied loudness normalization db=%.2f gain=%.3f", db, gain)
+                }
             }
         }
     }
