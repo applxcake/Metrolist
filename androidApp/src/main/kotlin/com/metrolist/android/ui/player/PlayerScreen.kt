@@ -328,6 +328,11 @@ fun PlayerScreen(
         label = "backgroundAlphaAnimated",
     )
     val backgroundAlphaImmediate = bottomSheetState.progress.coerceIn(0f, 1f)
+    val lyricsBackgroundAlpha by animateFloatAsState(
+        targetValue = if (uiState.isLyricsVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = if (uiState.isLyricsVisible) 400 else 300),
+        label = "lyricsBackgroundAlpha",
+    )
 
     val albumArtCornerRadius by animateDpAsState(
         targetValue = if (uiState.isLyricsVisible) 8.dp else 28.dp,
@@ -408,7 +413,7 @@ fun PlayerScreen(
                     playerBackground = playerBackground,
                     backgroundColor = backgroundColor,
                     gradientColorStops = gradientColorStops,
-                    alpha = backgroundAlphaImmediate,
+                    alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
                     transitionBounds = fullscreenTransitionBounds,
                 )
             } else if (isImmersive && currentSong?.thumbnail != null) {
@@ -479,35 +484,26 @@ fun PlayerScreen(
                 gradientColorStops.isNotEmpty() &&
                 (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT)
             ) {
-                val animatedStops = if (playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-                    var gradientShift by remember { mutableFloatStateOf(0f) }
-                    LaunchedEffect(Unit) {
-                        while (true) {
-                            delay(50)
-                            gradientShift = (gradientShift + 0.00625f) % 1f
-                        }
-                    }
-                    gradientColorStops.map { stop ->
-                        ((stop.first + gradientShift) % 1f) to stop.second
-                    }.sortedBy { it.first }.toTypedArray()
-                } else {
-                    gradientColorStops
-                }
-
-                AnimatedContent(
-                    targetState = animatedStops,
-                    transitionSpec = { fadeIn(tween(800)) togetherWith fadeOut(tween(800)) },
-                    label = "gradientBackground",
-                ) { stops ->
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .alpha(backgroundAlphaAnimated)
-                            .background(Brush.verticalGradient(colorStops = stops))
-                            .background(Color.Black.copy(alpha = 0.2f)),
-                    )
-                }
+                val stops = rememberAnimatedGradientStops(
+                    gradientColorStops = gradientColorStops,
+                    animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT,
+                )
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .alpha(backgroundAlphaAnimated)
+                        .background(Brush.verticalGradient(colorStops = stops))
+                        .background(Color.Black.copy(alpha = 0.2f)),
+                )
             }
+
+            LyricsPlayerBackground(
+                playerBackground = playerBackground,
+                thumbnailUrl = currentSong?.thumbnail,
+                backgroundColor = backgroundColor,
+                gradientColorStops = gradientColorStops,
+                alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
+            )
 
             // Main player content
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
@@ -622,17 +618,28 @@ fun PlayerScreen(
                         ) {
                             // Always show album art next to title if lyrics are visible
                             AnimatedVisibility(
-                                visible = !isImmersive && !usesFullscreenThumbnail && uiState.isLyricsVisible && currentSong?.thumbnail != null,
+                                visible = !isImmersive && uiState.isLyricsVisible && currentSong?.thumbnail != null,
                                 enter = expandHorizontally(),
                                 exit = shrinkHorizontally(),
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    with(sharedTransitionScope) {
+                                    if (usesFullscreenThumbnail) {
                                         AsyncImage(
                                             url = currentSong?.thumbnail,
                                             contentDescription = "Small Art",
                                             modifier =
                                                 Modifier
+                                                    .size(48.dp)
+                                                    .clip(albumArtShape),
+                                            contentScale = ContentScale.Crop,
+                                        )
+                                    } else {
+                                        with(sharedTransitionScope) {
+                                            AsyncImage(
+                                                url = currentSong?.thumbnail,
+                                                contentDescription = "Small Art",
+                                                modifier =
+                                                    Modifier
                                                     .sharedElement(
                                                         sharedContentState = rememberSharedContentState(
                                                             AlbumArtSharedKey
@@ -643,8 +650,9 @@ fun PlayerScreen(
                                                     )
                                                     .size(48.dp)
                                                     .clip(albumArtShape),
-                                            contentScale = ContentScale.Crop,
-                                        )
+                                                contentScale = ContentScale.Crop,
+                                            )
+                                        }
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                 }
@@ -1268,10 +1276,114 @@ private fun lerp(
     fraction: Float,
 ): Float = start + fraction * (stop - start)
 
+private fun lerpColor(
+    start: Color,
+    stop: Color,
+    fraction: Float,
+): Color = Color(
+    red = lerp(start.red, stop.red, fraction),
+    green = lerp(start.green, stop.green, fraction),
+    blue = lerp(start.blue, stop.blue, fraction),
+    alpha = lerp(start.alpha, stop.alpha, fraction),
+)
+
 private data class FullscreenTransitionBounds(
     val bottomTransitionStartFraction: Float,
     val bottomTransitionEndFraction: Float,
 )
+
+@Composable
+private fun LyricsPlayerBackground(
+    playerBackground: PlayerBackgroundStyle,
+    thumbnailUrl: String?,
+    backgroundColor: Color,
+    gradientColorStops: Array<Pair<Float, Color>>,
+    alpha: Float,
+) {
+    when (playerBackground) {
+        PlayerBackgroundStyle.BLURRED_ARTWORK -> {
+            if (thumbnailUrl != null) {
+                LyricsBlurredArtworkBackground(
+                    thumbnailUrl = thumbnailUrl,
+                    alpha = alpha,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .alpha(alpha)
+                        .background(backgroundColor),
+                )
+            }
+        }
+
+        PlayerBackgroundStyle.GRADIENT,
+        PlayerBackgroundStyle.ANIMATED_GRADIENT -> {
+            val stops = rememberAnimatedGradientStops(
+                gradientColorStops = gradientColorStops,
+                animate = playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(alpha)
+                    .background(
+                        if (stops.isNotEmpty()) {
+                            Brush.verticalGradient(colorStops = stops)
+                        } else {
+                            Brush.verticalGradient(listOf(backgroundColor, backgroundColor))
+                        },
+                    )
+                    .background(Color.Black.copy(alpha = 0.2f)),
+            )
+        }
+
+        PlayerBackgroundStyle.SOLID -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(alpha)
+                    .background(backgroundColor),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsBlurredArtworkBackground(
+    thumbnailUrl: String,
+    alpha: Float,
+) {
+    AsyncImage(
+        url = thumbnailUrl,
+        contentDescription = null,
+        modifier = Modifier
+            .fillMaxSize()
+            .alpha(alpha)
+            .graphicsLayer {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    renderEffect = android.graphics.RenderEffect
+                        .createBlurEffect(180f, 180f, android.graphics.Shader.TileMode.CLAMP)
+                        .asComposeRenderEffect()
+                }
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                drawRect(Color.Black.copy(alpha = BlurredArtworkFullScrimAlpha))
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.White.copy(alpha = 0.12f),
+                            0.52f to Color.Transparent,
+                            1.0f to Color.Black.copy(alpha = 0.42f),
+                        ),
+                    ),
+                )
+            },
+        contentScale = ContentScale.Crop,
+    )
+}
 
 @Composable
 private fun FullscreenThumbnailBackground(
@@ -1470,18 +1582,30 @@ private fun rememberAnimatedGradientStops(
     animate: Boolean,
 ): Array<Pair<Float, Color>> {
     if (!animate) return gradientColorStops
+    if (gradientColorStops.size < 2) return gradientColorStops
 
-    var gradientShift by remember { mutableFloatStateOf(0f) }
+    val colors = remember(gradientColorStops) { gradientColorStops.map { it.second } }
+    var gradientPhase by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(50)
-            gradientShift = (gradientShift + 0.00625f) % 1f
+            gradientPhase = (gradientPhase + 0.0125f) % colors.size
         }
     }
-    return gradientColorStops
-        .map { stop -> ((stop.first + gradientShift) % 1f) to stop.second }
-        .sortedBy { it.first }
-        .toTypedArray()
+
+    val baseIndex = gradientPhase.toInt()
+    val fraction = gradientPhase - baseIndex
+    fun colorAt(offset: Int): Color {
+        val start = colors[(baseIndex + offset) % colors.size]
+        val stop = colors[(baseIndex + offset + 1) % colors.size]
+        return lerpColor(start, stop, fraction)
+    }
+
+    return arrayOf(
+        0.0f to colorAt(0),
+        0.5f to colorAt(1),
+        1.0f to colorAt(2),
+    )
 }
 
 private const val AlbumArtSharedKey = "player_album_art"
