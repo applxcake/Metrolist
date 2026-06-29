@@ -65,6 +65,7 @@ fun ListenTogetherScreen(onNavigateBack: () -> Unit) {
     var username by remember(usernameState) { mutableStateOf(usernameState) }
     var serverUrl by remember(serverUrlState) { mutableStateOf(serverUrlState) }
     var roomCode by remember { mutableStateOf("") }
+    val usernameEmptyMessage = stringResource(R.string.error_username_empty)
 
     LaunchedEffect(Unit) {
         manager.events.collect { event ->
@@ -164,7 +165,7 @@ fun ListenTogetherScreen(onNavigateBack: () -> Unit) {
                         Button(
                             onClick = {
                                 if (username.isBlank()) {
-                                    Toast.makeText(context, context.getString(R.string.error_username_empty), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, usernameEmptyMessage, Toast.LENGTH_SHORT).show()
                                 } else {
                                     manager.createRoom()
                                 }
@@ -181,7 +182,7 @@ fun ListenTogetherScreen(onNavigateBack: () -> Unit) {
                         OutlinedButton(
                             onClick = {
                                 if (username.isBlank()) {
-                                    Toast.makeText(context, context.getString(R.string.error_username_empty), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, usernameEmptyMessage, Toast.LENGTH_SHORT).show()
                                 } else if (roomCode.length == 8) {
                                     manager.joinRoom(roomCode)
                                 }

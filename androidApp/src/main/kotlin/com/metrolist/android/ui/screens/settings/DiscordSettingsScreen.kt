@@ -708,6 +708,9 @@ fun DiscordSettingsScreen(
             }
 
             // ── Refresh RPC ──
+            val discordRefreshSuccess = stringResource(R.string.discord_refresh_success)
+            val discordRefreshRateLimited = stringResource(R.string.discord_refresh_rate_limited)
+            val discordRefreshError = stringResource(R.string.discord_refresh_error)
             AnimatedVisibility(
                 visible = isLoggedIn && advancedMode && discordRPC,
                 enter = fadeIn(tween(300)) + expandVertically(tween(300)),
@@ -724,7 +727,7 @@ fun DiscordSettingsScreen(
                                     if (song == null) {
                                         coroutineScope.launch {
                                             snackbarHostState.showSnackbar(
-                                                message = context.getString(R.string.discord_refresh_error),
+                                                message = discordRefreshError,
                                                 duration = SnackbarDuration.Short,
                                             )
                                         }
@@ -754,9 +757,6 @@ fun DiscordSettingsScreen(
                                         btn2Label = btn2Label,
                                         btn2Url = btn2Url,
                                     )
-                                    val successStr = context.getString(R.string.discord_refresh_success)
-                                    val rateLimitedStr = context.getString(R.string.discord_refresh_rate_limited)
-                                    val errorStr = context.getString(R.string.discord_refresh_error)
                                     coroutineScope.launch {
                                         val result = withContext(Dispatchers.IO) {
                                             DiscordRpcManager.refreshPresence(
@@ -766,10 +766,10 @@ fun DiscordSettingsScreen(
                                             )
                                         }
                                         val message = when (result) {
-                                            DiscordRpcManager.RefreshResult.Success -> successStr
-                                            DiscordRpcManager.RefreshResult.RateLimited -> rateLimitedStr
+                                            DiscordRpcManager.RefreshResult.Success -> discordRefreshSuccess
+                                            DiscordRpcManager.RefreshResult.RateLimited -> discordRefreshRateLimited
                                             DiscordRpcManager.RefreshResult.NotReady,
-                                            DiscordRpcManager.RefreshResult.Error -> errorStr
+                                            DiscordRpcManager.RefreshResult.Error -> discordRefreshError
                                         }
                                         snackbarHostState.showSnackbar(
                                             message = message,
