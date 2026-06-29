@@ -4,6 +4,8 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +16,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 enum class SearchMode {
     ONLINE,
@@ -23,6 +29,7 @@ enum class SearchMode {
 class SearchViewModel(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Main + SupervisorJob()),
 ) {
+    private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
@@ -34,6 +41,9 @@ class SearchViewModel(
         if (saved.isNotBlank()) {
             val history = saved.split(",").filter { it.isNotBlank() }
             _uiState.update { it.copy(searchHistory = history) }
+        }
+        loadRecentPlayedSearchSongs()?.let { items ->
+            _uiState.update { it.copy(recentSearchItems = items) }
         }
     }
 
@@ -165,6 +175,54 @@ class SearchViewModel(
         persistSearchHistory(emptyList())
     }
 
+    fun removeRecentPlayedSearchSong(song: YTItem) {
+        _uiState.update { state ->
+            val updated = state.recentSearchItems.filter { it.id != song.id }
+            saveRecentPlayedSearchSongs(updated)
+            state.copy(recentSearchItems = updated)
+        }
+    }
+
+    fun clearRecentPlayedSearchSongs() {
+        _uiState.update { it.copy(recentSearchItems = emptyList()) }
+        saveRecentPlayedSearchSongs(emptyList())
+    }
+
+    fun addPlayedSearchSong(song: SongItem) {
+        _uiState.update { state ->
+            val updated = listOf(song) + state.recentSearchItems.filter { it.id != song.id }
+            val limited = updated.take(12)
+            saveRecentPlayedSearchSongs(limited)
+            state.copy(recentSearchItems = limited)
+        }
+    }
+
+    private fun loadRecentPlayedSearchSongs(): List<YTItem>? {
+        val saved = Settings.shared.recentPlayedSearchSongsJson
+        if (saved.isBlank()) return null
+        return try {
+            json.decodeFromString<PersistedSearchItems>(saved).items
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun saveRecentPlayedSearchSongs(items: List<YTItem>) {
+        try {
+            Settings.shared.recentPlayedSearchSongsJson = if (items.isEmpty()) {
+                ""
+            } else {
+                json.encodeToString(PersistedSearchItems(items))
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    @Serializable
+    private data class PersistedSearchItems(
+        val items: List<YTItem>,
+    )
+
     fun resetSearch() {
         _uiState.update {
             it.copy(
@@ -198,6 +256,7 @@ class SearchViewModel(
         val filteredResults: SearchResultPage? = null,
         val selectedFilter: SearchFilter? = null,
         val searchHistory: List<String> = emptyList(),
+        val recentSearchItems: List<YTItem> = emptyList(),
         val hasSearched: Boolean = false,
         val searchSuggestions: SearchSuggestions? = null
     )

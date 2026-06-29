@@ -53,6 +53,9 @@ class SearchViewModel : ViewModel() {
     private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
     val searchHistory: StateFlow<List<String>> = _searchHistory
 
+    private val _recentSearchItems = MutableStateFlow<List<YTItem>>(emptyList())
+    val recentSearchItems: StateFlow<List<YTItem>> = _recentSearchItems
+
     private val _hasSearched = MutableStateFlow(false)
     val hasSearched: StateFlow<Boolean> = _hasSearched
 
@@ -70,6 +73,7 @@ class SearchViewModel : ViewModel() {
                 _filteredResults.value = state.filteredResults
                 _selectedFilter.value = state.selectedFilter
                 _searchHistory.value = state.searchHistory
+                _recentSearchItems.value = state.recentSearchItems
                 _hasSearched.value = state.hasSearched
                 _searchSuggestions.value = state.searchSuggestions
             }
@@ -102,6 +106,18 @@ class SearchViewModel : ViewModel() {
 
     fun searchFromHistory(query: String) {
         sharedViewModel.searchFromHistory(query)
+    }
+
+    fun addPlayedSearchSong(song: SongItem) {
+        sharedViewModel.addPlayedSearchSong(song)
+    }
+
+    fun removeRecentPlayedSearchSong(item: YTItem) {
+        sharedViewModel.removeRecentPlayedSearchSong(item)
+    }
+
+    fun clearRecentPlayedSearchSongs() {
+        sharedViewModel.clearRecentPlayedSearchSongs()
     }
 
     fun removeSearchHistoryItem(query: String) {

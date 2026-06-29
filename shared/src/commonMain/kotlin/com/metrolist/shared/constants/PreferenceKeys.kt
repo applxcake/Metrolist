@@ -22,6 +22,7 @@ val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 val SwipeToSongKey = booleanPreferencesKey("swipeToSong")
 val SwipeToRemoveSongKey = booleanPreferencesKey("swipeToRemoveSong")
 val UseColorfulIconsKey = booleanPreferencesKey("useColorfulIcons")
+val RecentPlayedSearchSongsJsonKey = stringPreferencesKey("recentPlayedSearchSongsJson")
 
 // YouTube / network settings
 val ContentCountryKey = stringPreferencesKey("contentCountry")

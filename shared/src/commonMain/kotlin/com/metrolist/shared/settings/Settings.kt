@@ -7,6 +7,7 @@ package com.metrolist.shared.settings
 
 import com.russhwolf.settings.Settings as KmpSettings
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
+import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
 import com.metrolist.shared.constants.SwipeToSongKey
@@ -107,6 +108,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pauseListenHistory by preference(false)
     var pauseSearchHistory by preference(false)
     var searchHistory by preference("")
+    var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey.name, "")
     var historyDuration by preference(30f)
     var ytmSync by preference(true)
     var defaultOpenTab by preference("HOME")
