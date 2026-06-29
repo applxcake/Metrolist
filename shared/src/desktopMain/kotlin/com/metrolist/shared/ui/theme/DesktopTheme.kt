@@ -6,9 +6,7 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.PaletteStyle
@@ -70,7 +68,7 @@ actual class ThemeColorExtractor {
             val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
             val hsv = Color(argb).toHsv()
-            if (hsv[2] < 0.1f || hsv[2] > 0.9f || hsv[1] < 0.05f) continue
+            if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
 
             colorsToPopulation[argb] = colorsToPopulation.getOrDefault(argb, 0) + 1
         }
@@ -113,7 +111,7 @@ actual class ThemeColorExtractor {
             val argb = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
             val hsv = Color(argb).toHsv()
-            if (hsv[2] < 0.1f || hsv[2] > 0.9f || hsv[1] < 0.05f) continue
+            if (hsv[2] !in 0.1f..0.9f || hsv[1] < 0.05f) continue
 
             colorCounts[argb] = colorCounts.getOrDefault(argb, 0) + 1
         }

@@ -5,11 +5,6 @@
 
 package com.metrolist.desktop.ui.layouts
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.settings.Settings
-
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.AuthState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,11 +52,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
-import com.metrolist.desktop.state.AppState
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.api.innertube.utils.parseCookieString
-import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.desktop.state.AuthState
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
+import com.metrolist.shared.api.innertube.utils.parseCookieString
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun AccountMenu(
@@ -227,22 +225,6 @@ fun AccountMenu(
                             )
                         }
 
-                        if (false) { // Disabled in favor of shared TokenLoginScreen
-                            val currentCookie = Settings.shared.innerTubeCookie
-                            val currentVisitorData = Settings.shared.visitorData
-                            val currentDataSyncId = Settings.shared.dataSyncId
-
-                            TokenEditDialog(
-                                initialCookie = currentCookie,
-                                initialVisitorData = currentVisitorData,
-                                initialDataSyncId = currentDataSyncId,
-                                onDismiss = { showTokenEditor = false },
-                                onSave = { cookie, visitorData, dataSyncId ->
-                                    AuthState.updateAuth(cookie, visitorData, dataSyncId)
-                                    showTokenEditor = false
-                                },
-                            )
-                        }
                         HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

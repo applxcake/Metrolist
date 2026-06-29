@@ -50,8 +50,7 @@ data class CachedSongEntry(
                 ),
             thumbnail =
                 thumbnailPath?.let {
-                    java.io
-                        .File(it)
+                    File(it)
                         .toURI()
                         .toString()
                 },

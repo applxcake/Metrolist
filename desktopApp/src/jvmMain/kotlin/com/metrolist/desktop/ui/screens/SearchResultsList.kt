@@ -22,16 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.ui.components.ChipsRow
 import com.metrolist.desktop.ui.components.NavigationTitle
 import com.metrolist.desktop.ui.components.YTListItem
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -46,7 +41,7 @@ fun SearchResultsList(colorScheme: ColorScheme) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         ChipsRow(
-            chips = listOf<Pair<SearchFilter?, String>>(
+            chips = listOf(
                 null to "All",
                 SearchFilter.SONG to "Songs",
                 SearchFilter.VIDEO to "Videos",

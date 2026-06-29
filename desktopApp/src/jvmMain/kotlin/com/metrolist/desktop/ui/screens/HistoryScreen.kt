@@ -5,10 +5,8 @@
 
 package com.metrolist.desktop.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.PlayerState
-
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,15 +21,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,18 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
-import com.metrolist.shared.ui.components.images.AsyncImage
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.rememberCoroutineScope
+import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
 import com.metrolist.shared.ui.components.LoadingScreen
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -279,7 +277,7 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
                 else -> date.format(monthFmt)
             }
         @Suppress("UNCHECKED_CAST")
-        (result.getOrPut(bucket) { mutableListOf<HistoryEntry>() } as MutableList<HistoryEntry>).add(entry)
+        (result.getOrPut(bucket) { mutableListOf() } as MutableList<HistoryEntry>).add(entry)
     }
     return result
 }

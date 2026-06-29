@@ -28,6 +28,7 @@ import kotlin.coroutines.resume
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.filterIsInstance
 
 // TODO: dont actually store the cookies after logging in
 
@@ -61,7 +62,7 @@ private fun WebViewContent(onAuthDataExtracted: (cookie: String, visitorData: St
 
     LaunchedEffect(webViewState, navigator) {
         snapshotFlow { webViewState.loadingState }
-            .filter { it is LoadingState.Finished }
+            .filterIsInstance<LoadingState.Finished>()
             .collect {
                 if (hasCompletedLogin) return@collect
 

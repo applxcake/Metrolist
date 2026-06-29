@@ -7,22 +7,18 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.model.AlbumItem
-import com.metrolist.shared.model.ArtistItem
-import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
-
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.viewmodels.SearchMode
-import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.metrolist.shared.viewmodels.SearchViewModel as SharedSearchViewModel
 
 typealias SearchMode = SearchMode
 

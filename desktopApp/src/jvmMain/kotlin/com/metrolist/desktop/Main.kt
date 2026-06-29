@@ -97,6 +97,7 @@ import com.metrolist.desktop.ui.components.FloatingSearchOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.system.exitProcess
 
 @Composable
 fun WindowScope.App(
@@ -290,7 +291,7 @@ fun main() {
         MprisManager.onQuit = {
             AppLogger.info("Main", "MPRIS quit requested, shutting down")
             shutdownApp(null)
-            java.awt.EventQueue.invokeLater { System.exit(0) }
+            java.awt.EventQueue.invokeLater { exitProcess(0) }
         }
     }
 
@@ -663,7 +664,7 @@ fun main() {
                 if (UiState.restartRequested) {
                     AppLogger.info("Main", "Restarting application for setting change")
                     shutdownApp(windowState)
-                    java.awt.EventQueue.invokeLater { System.exit(0) }
+                    java.awt.EventQueue.invokeLater { exitProcess(0) }
                 }
             }
 

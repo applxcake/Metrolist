@@ -74,7 +74,7 @@ fun ThumbnailSnapLayoutInfoProvider(
                 }
 
                 // Find item that is closest to center, but after it
-                if (offset >= 0 && offset < upperBoundOffset) {
+                if (offset in 0f..<upperBoundOffset) {
                     upperBoundOffset = offset
                 }
             }

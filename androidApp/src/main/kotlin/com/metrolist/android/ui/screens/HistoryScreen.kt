@@ -298,7 +298,7 @@ private fun groupHistoryByDate(entries: List<HistoryEntry>): Map<String, List<Hi
             else -> date.format(monthFmt)
         }
         @Suppress("UNCHECKED_CAST")
-        (result.getOrPut(bucket) { mutableListOf<HistoryEntry>() } as MutableList<HistoryEntry>).add(entry)
+        (result.getOrPut(bucket) { mutableListOf() } as MutableList<HistoryEntry>).add(entry)
     }
     return result
 }

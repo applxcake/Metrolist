@@ -5,24 +5,18 @@
 
 package com.metrolist.android.ui.player
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope.OverlayClip
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -56,17 +50,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
-import com.metrolist.shared.ui.components.sliders.SquigglySlider
-import com.metrolist.shared.ui.components.sliders.WavySlider
-import com.metrolist.shared.settings.PlayerBackgroundStyle
-import com.metrolist.shared.settings.PlayerThumbnailStyle
-import com.metrolist.shared.settings.SliderStyle
-import com.metrolist.shared.ui.icons.LyricsIcon
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -80,9 +67,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,43 +86,51 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.metrolist.shared.ui.components.images.AsyncImage
+import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
-import androidx.palette.graphics.Palette
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.compose.ui.graphics.toArgb
-import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
+import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.BottomSheet
 import com.metrolist.android.ui.component.BottomSheetState
+import com.metrolist.android.ui.component.SleepTimerDialog
 import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
-import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
-import com.metrolist.android.ui.component.SleepTimerDialog
-import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
-import org.koin.compose.viewmodel.koinViewModel
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
+import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
+import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.icons.LyricsIcon
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
@@ -197,18 +192,17 @@ fun PlayerScreen(
 
     LaunchedEffect(currentSong?.id, playerBackground) {
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
-            val song = currentSong
-            if (song != null && song.thumbnail != null) {
-                val cached = gradientColorsCache[song.id]
+            if (currentSong != null && currentSong.thumbnail != null) {
+                val cached = gradientColorsCache[currentSong.id]
                 if (cached != null) {
                     gradientColors = cached
                     return@LaunchedEffect
                 }
                 withContext(Dispatchers.IO) {
                     val request = ImageRequest.Builder(contextForGradient)
-                        .data(song.thumbnail)
+                        .data(currentSong.thumbnail)
                         .size(100, 100)
-                        .memoryCacheKey("gradient_${song.id}")
+                        .memoryCacheKey("gradient_${currentSong.id}")
                         .build()
                     val result = runCatching { contextForGradient.imageLoader.execute(request) }.getOrNull()
                     if (result != null) {
@@ -223,7 +217,7 @@ fun PlayerScreen(
                                         .generate()
                                 }
                                 val extracted = PlayerColorExtractor.extractGradientColors(palette, fallbackColor)
-                                gradientColorsCache[song.id] = extracted
+                                gradientColorsCache[currentSong.id] = extracted
                                 withContext(Dispatchers.Main) { gradientColors = extracted }
                             }
                         }

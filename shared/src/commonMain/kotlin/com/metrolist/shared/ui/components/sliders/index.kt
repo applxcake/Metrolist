@@ -6,6 +6,6 @@
 package com.metrolist.shared.ui.components.sliders
 
 // Shared slider components
-public class SlidersPackage {
+class SlidersPackage {
     // Export: PlayerSliderTrack, SquigglySlider
 }

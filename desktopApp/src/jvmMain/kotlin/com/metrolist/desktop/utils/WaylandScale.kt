@@ -39,7 +39,7 @@ object WaylandScale {
         val override = System.getProperty("metrolist.overrideScale")?.toFloatOrNull()
         val scale = override?.coerceIn(1.0f, 6.0f) ?: detectScale()
 
-        if (scale >= 1.0f && scale <= 6.0f) {
+        if (scale in 1.0f..6.0f) {
             applyScale(scale)
             applied = true
         }
@@ -59,7 +59,7 @@ object WaylandScale {
 
         // Wayland without DISPLAY: find XWayland socket and set DISPLAY
         val x11Dir = File("/tmp/.X11-unix")
-        if (x11Dir.isDirectory()) {
+        if (x11Dir.isDirectory) {
             val sockets = x11Dir.listFiles()
                 ?.filter { it.name.startsWith("X") }
                 ?.mapNotNull { it.name.removePrefix("X").toIntOrNull() }
@@ -90,7 +90,7 @@ object WaylandScale {
             var theme = runCommand("gsettings", "get", "org.gnome.desktop.interface", "cursor-theme")
                 ?.trim()?.removePrefix("'")?.removeSuffix("'")
             
-            if (theme == null || theme.isBlank()) {
+            if (theme.isNullOrBlank()) {
                 val kcminputrc = File(System.getProperty("user.home"), ".config/kcminputrc")
                 if (kcminputrc.exists()) {
                     val content = kcminputrc.readText()
@@ -113,7 +113,7 @@ object WaylandScale {
             // 3. Apply via LibC setenv (so libXcursor picks it up)
             val libc = Native.load("c", LibC::class.java) as LibC
             
-            if (theme != null && theme.isNotBlank() && System.getenv("XCURSOR_THEME") == null) {
+            if (!theme.isNullOrBlank() && System.getenv("XCURSOR_THEME") == null) {
                 log("Setting XCURSOR_THEME to $theme")
                 libc.setenv("XCURSOR_THEME", theme, 1)
                 libc.setenv("GDK_CURSOR_THEME", theme, 1)
@@ -247,7 +247,7 @@ object WaylandScale {
     private fun detectScaleFromGsettings(): Float? {
         // Try GNOME scale via gsettings
         val output = runCommand("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor")
-        return output?.let { it.trim() }
+        return output?.trim()
                 ?.removePrefix("'")
                 ?.removeSuffix("'")
                 ?.toFloatOrNull()
@@ -298,7 +298,7 @@ object WaylandScale {
         return output?.let {
             Regex("""Scale:\s*(\d+)""")
                 .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -310,7 +310,7 @@ object WaylandScale {
         return output?.let {
             Regex("""scale:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -322,7 +322,7 @@ object WaylandScale {
         return output?.let {
             Regex(""""scale"\s*:\s*(\d+\.?\d*)""")
                 .findAll(it)
-                .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
                 .minOrNull()
         }
     }
@@ -337,7 +337,7 @@ object WaylandScale {
             focusedRegex.find(it)?.groupValues?.get(1)?.toFloatOrNull()
                 ?: Regex(""""scale"\s*:\s*([\d.]+)""")
                     .findAll(it)
-                    .mapNotNull { it.groupValues[1].toFloatOrNull() }
+                    .mapNotNull { it -> it.groupValues[1].toFloatOrNull() }
                     .minOrNull()
         }
     }
@@ -358,9 +358,7 @@ object WaylandScale {
         return output?.let {
             val scaleRegex = """'scale',\s*<(\d+)>""".toRegex()
             scaleRegex
-                .findAll(it)
-                .map { match -> match.groupValues[1].toFloatOrNull() }
-                .filterNotNull()
+                .findAll(it).mapNotNull { match -> match.groupValues[1].toFloatOrNull() }
                 .maxOrNull()
         }
     }

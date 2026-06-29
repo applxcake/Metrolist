@@ -18,8 +18,6 @@ import coil3.request.SuccessResult
 import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.ui.theme.MetrolistTheme
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.LyricsEntry
@@ -28,6 +26,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

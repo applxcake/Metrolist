@@ -94,7 +94,7 @@ val protocConfiguration = configurations.detachedConfiguration(
         } + "@exe")
 )
 
-val generateProto by tasks.registering(Exec::class) {
+val generateProto = tasks.register<Exec>("generateProto") {
     val protoSourceDir = rootProject.file("metroproto")
     val outputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
 
@@ -119,7 +119,7 @@ val generateProto by tasks.registering(Exec::class) {
 // Wire proto generation into the Android build
 val protoOutputDir = layout.buildDirectory.dir("generated/source/proto/main/java").get().asFile
 android.sourceSets.getByName("main") {
-    java.srcDir(protoOutputDir)
+    java.directories.add(protoOutputDir.absolutePath)
 }
 // Ensure proto generation runs before any compilation task
 // that may use the generated Java proto source files
@@ -128,7 +128,7 @@ tasks.named("preBuild") {
 }
 
 dependencies {
-    implementation(project(":shared"))
+    implementation(dependencies.project(":shared"))
     implementation(libs.protobuf.java)
 
     // Core Android / Compose

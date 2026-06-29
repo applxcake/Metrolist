@@ -7,12 +7,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.ArtistState
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.components.sliders.WavySlider
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseInBack
@@ -34,6 +28,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -58,7 +53,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -106,25 +100,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.constants.BottomPlayerHeight
-import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.LyricsState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lyrics.LyricsUtils
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.settings.SliderStyle
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.LyricsView
 import com.metrolist.shared.ui.components.sliders.PlayerSliderTrack
 import com.metrolist.shared.ui.components.sliders.SquigglySlider
+import com.metrolist.shared.ui.components.sliders.WavySlider
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.state.LyricsState
 
 
 @Composable
@@ -573,9 +572,8 @@ internal fun QueueListItem(
 }
 
 internal fun formatQueueTime(durationSec: Long): String {
-    val totalSeconds = durationSec
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
+    val minutes = durationSec / 60
+    val seconds = durationSec % 60
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 

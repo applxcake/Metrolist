@@ -1022,11 +1022,11 @@ class ListenTogetherClient {
     }
 
     fun blockUser(username: String) {
-        _blockedUsernames.value = _blockedUsernames.value + username
+        _blockedUsernames.value += username
     }
 
     fun unblockUser(username: String) {
-        _blockedUsernames.value = _blockedUsernames.value - username
+        _blockedUsernames.value -= username
     }
 
     fun isUserBlocked(username: String): Boolean = _blockedUsernames.value.contains(username)

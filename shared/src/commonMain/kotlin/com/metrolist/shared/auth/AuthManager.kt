@@ -10,7 +10,6 @@ import com.metrolist.shared.utils.clearWebCookies
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class AuthManager {
     val cookieMap = parseCookieString(Settings.shared.innerTubeCookie)

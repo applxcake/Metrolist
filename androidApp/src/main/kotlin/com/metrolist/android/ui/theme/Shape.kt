@@ -6,5 +6,3 @@
 package com.metrolist.android.ui.theme
 
 // Re-export shared shapes for Android compatibility
-import com.metrolist.shared.ui.theme.MetrolistShapes
-import com.metrolist.shared.ui.theme.ComponentShapes

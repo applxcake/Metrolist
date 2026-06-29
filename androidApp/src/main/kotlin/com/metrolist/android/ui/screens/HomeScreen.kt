@@ -6,7 +6,6 @@
 package com.metrolist.android.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -40,19 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.metrolist.android.viewmodels.HomeViewModel
-import com.metrolist.android.viewmodels.LibraryViewModel
-import com.metrolist.shared.auth.AuthManager
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ChipsRow
 import com.metrolist.android.ui.components.ErrorBox
-import com.metrolist.android.ui.component.shimmer.HomeScreenShimmer
 import com.metrolist.android.ui.components.ForgottenFavoritesHorizontalGrid
 import com.metrolist.android.ui.components.KeepListeningGrid
 import com.metrolist.android.ui.components.MoodAndGenresCarousel
@@ -67,6 +60,9 @@ import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playQueue
 import com.metrolist.android.ui.utils.playSong
+import com.metrolist.android.viewmodels.HomeViewModel
+import com.metrolist.android.viewmodels.LibraryViewModel
+import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import kotlinx.coroutines.CoroutineScope
@@ -257,7 +253,7 @@ private fun LazyListScope.renderHomeContent(
         items: List<com.metrolist.shared.model.YTItem>,
         title: String,
     ) {
-        val songs = items.filterIsInstance<com.metrolist.shared.model.SongItem>()
+        val songs = items.filterIsInstance<SongItem>()
         if (songs.isNotEmpty()) {
             playQueue(songs, 0, playerConnection, queueTitle = title)
         }

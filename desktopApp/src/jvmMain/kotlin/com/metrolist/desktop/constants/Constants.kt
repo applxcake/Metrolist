@@ -5,7 +5,6 @@
 
 package com.metrolist.desktop.constants
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 val ListItemHeight = 64.dp

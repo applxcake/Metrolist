@@ -228,10 +228,8 @@ val MIGRATION_36_37 =
                 // 1. Handle speed_dial table rename / index column
                 val sdCursor = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='speed_dial_item'")
                 val hasOldSd =
-                    try {
+                    sdCursor.use { sdCursor ->
                         sdCursor.moveToFirst()
-                    } finally {
-                        sdCursor.close()
                     }
                 if (hasOldSd) {
                     db.execSQL("ALTER TABLE speed_dial_item RENAME TO speed_dial")
@@ -239,7 +237,7 @@ val MIGRATION_36_37 =
                 } else {
                     val pragmaCursor = db.query("PRAGMA table_info(speed_dial)")
                     var hasIndex = false
-                    try {
+                    pragmaCursor.use { pragmaCursor ->
                         val nameIndex = pragmaCursor.getColumnIndexOrThrow("name")
                         while (pragmaCursor.moveToNext()) {
                             if (pragmaCursor.getString(nameIndex) == "index") {
@@ -247,8 +245,6 @@ val MIGRATION_36_37 =
                                 break
                             }
                         }
-                    } finally {
-                        pragmaCursor.close()
                     }
                     if (!hasIndex) {
                         db.execSQL("ALTER TABLE speed_dial ADD COLUMN `index` INTEGER NOT NULL DEFAULT 0")
@@ -263,7 +259,7 @@ val MIGRATION_36_37 =
                     expected: String,
                 ): Boolean {
                     val c = db.query("PRAGMA table_info($table)")
-                    return try {
+                    return c.use { c ->
                         val nameIdx = c.getColumnIndexOrThrow("name")
                         val dfltIdx = c.getColumnIndexOrThrow("dflt_value")
                         var match = false
@@ -274,8 +270,6 @@ val MIGRATION_36_37 =
                             }
                         }
                         match
-                    } finally {
-                        c.close()
                     }
                 }
 

@@ -1,7 +1,5 @@
 package com.metrolist.android.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,15 +35,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.shared.model.RepeatMode
-import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
-import timber.log.Timber
+import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PlayerUtilityControls
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.utils.formatDuration
+import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class)
 @UnstableApi

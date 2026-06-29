@@ -4,8 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.screens.settings
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.settings.Settings
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -21,7 +19,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -73,13 +70,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.state.DiscordRpcState
 
 private enum class IntegrationSection(
     val title: String,
@@ -285,7 +284,7 @@ fun DiscordSettingsScreen(colorScheme: ColorScheme) {
                     color = colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
 
-                var appIdInput by remember { mutableStateOf<String>(DiscordRpcState.discordRpcAppId) }
+                var appIdInput by remember { mutableStateOf(DiscordRpcState.discordRpcAppId) }
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                     Spacer(Modifier.height(6.dp))

@@ -7,11 +7,9 @@ package com.metrolist.shared.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import com.metrolist.shared.settings.Settings
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
@@ -73,17 +71,16 @@ fun Color.toHsv(): FloatArray {
     val min = minOf(r, minOf(g, b))
     val d = max - min
     val h =
-        when {
-            max == min -> 0f
-            max == r -> (g - b) / d + (if (g < b) 6 else 0)
-            max == g -> (b - r) / d + 2
+        when (max) {
+            min -> 0f
+            r -> (g - b) / d + (if (g < b) 6 else 0)
+            g -> (b - r) / d + 2
             else -> (r - g) / d + 4
         }
     val s = if (max == 0f) 0f else d / max
-    val v = max
 
     val normalizedH = (h * 60f + 360f) % 360f
-    return floatArrayOf(normalizedH, s, v)
+    return floatArrayOf(normalizedH, s, max)
 }
 
 fun getGradientColors(accentColor: Color): List<Color> {

@@ -79,7 +79,7 @@ object DownloadManager {
         }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val maxConcurrentDownloads = 3
+    private const val maxConcurrentDownloads = 3
     private val downloadSemaphore = Semaphore(maxConcurrentDownloads)
 
     private val _downloadStates = MutableStateFlow<Map<String, DownloadState>>(emptyMap())

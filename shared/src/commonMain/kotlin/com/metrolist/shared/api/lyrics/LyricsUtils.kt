@@ -110,7 +110,7 @@ object LyricsUtils {
             else lastActiveIndex.coerceIn(0, lines.lastIndex)
         }
 
-        if (primaryIndex > lastActiveIndex && lastActiveIndex >= 0) {
+        if (lastActiveIndex in 0..<primaryIndex) {
             val currentEnd  = getLineEndTime(lines[lastActiveIndex], lines.getOrNull(lastActiveIndex + 1))
             val candidateEnd = getLineEndTime(lines[primaryIndex], lines.getOrNull(primaryIndex + 1))
             if (candidateEnd == currentEnd && activeAtPred.size <= 3) primaryIndex = lastActiveIndex
@@ -147,7 +147,7 @@ object LyricsUtils {
 
         lyrics.forEachIndexed { index, line ->
             val singerId  = line.agent
-            var textAlign = base
+            var textAlign: TextAlign
 
             if (singerId != null) {
                 // Prefer explicit AgentInfo type; fall back to legacy heuristics

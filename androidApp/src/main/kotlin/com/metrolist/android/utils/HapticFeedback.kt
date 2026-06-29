@@ -43,7 +43,7 @@ enum class HapticType {
  * Uses the platform vibrator directly because view haptic constants can be too
  * subtle or ignored entirely on some Android devices.
  */
-class HapticFeedbackManager constructor(
+class HapticFeedbackManager(
     private val vibrator: Vibrator?,
 ) {
     companion object {

@@ -114,7 +114,7 @@ object DiscordRpcManager {
 
     private var scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val appId: String = DISCORD_APP_ID
+    private const val appId: String = DISCORD_APP_ID
 
     private val auth: DiscordAuth = DiscordAuth()
 
@@ -429,7 +429,6 @@ object DiscordRpcManager {
         )
 
         val activityIdAtLaunch = currentActivityId.get()
-        val songIdAtLaunch = songId
 
         imageResolutionJob = scope.launch {
             val tokenHeader = "Bearer $currentToken"
@@ -492,7 +491,7 @@ object DiscordRpcManager {
                     activities = listOf(payloadWithImages),
                 )
                 Timber.tag(TAG).i("setActivity: re-sending with images for songId=%s — large=%s, small=%s",
-                    songIdAtLaunch, largeResolved?.take(40), smallResolved?.take(40))
+                    songId, largeResolved?.take(40), smallResolved?.take(40))
                 gateway.presenceUpdate(presenceJson)
                 lastActivity = payloadWithImages
             } catch (e: IllegalStateException) {
@@ -683,7 +682,7 @@ object DiscordRpcManager {
         currentActivityHadImages = false
     }
 
-    private suspend fun handleGatewayEvent(event: GatewayEvent) {
+    private fun handleGatewayEvent(event: GatewayEvent) {
         when (event) {
             is GatewayEvent.Ready -> {
                 Timber.tag(TAG).i("gateway: READY (sessionId prefix=%s)", event.sessionId.take(8))

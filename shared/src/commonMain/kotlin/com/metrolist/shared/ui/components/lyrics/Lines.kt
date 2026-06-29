@@ -2,11 +2,11 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -25,30 +24,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -61,9 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.WordTimestamp
 import com.metrolist.shared.settings.Settings
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.PI
+import kotlin.math.cos
 
 @Composable
 internal fun InlineLyricsLine(
@@ -146,7 +139,6 @@ internal fun InlineLyricsLine(
     // This component handles only visual effects: alpha fade, scale depth, and word highlights.
 
     val lineColor        = textColor.copy(alpha = animatedAlpha)
-    val expressiveAccent = textColor
 
     val mainStyle = TextStyle(
         fontSize      = lyricsTextSize.sp,
@@ -210,7 +202,7 @@ internal fun InlineLyricsLine(
                     adjustedEndTimeMs = adjustedEndTimeMs,
                     lyricStyle      = mainStyle,
                     lineColor       = lineColor,
-                    expressiveAccent = expressiveAccent,
+                    expressiveAccent = textColor,
                     isBackground    = false,
                     focusedAlpha    = focusedAlpha,
                     alignment       = alignment,
@@ -238,7 +230,7 @@ internal fun InlineLyricsLine(
                         .graphicsLayer { alpha = visibilityFactor; clip = true }
                         .padding(top = 4.dp),
                 ) {
-                    if (isLrcSynced && !bgWords.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
+                    if (isLrcSynced && bgWords.isNotEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
                         WordLevelLyrics(
                             mainText        = bgText,
                             words           = bgWords,
@@ -247,7 +239,7 @@ internal fun InlineLyricsLine(
                             adjustedEndTimeMs = adjustedEndTimeMs,
                             lyricStyle      = bgStyle,
                             lineColor       = bgColor,
-                            expressiveAccent = expressiveAccent,
+                            expressiveAccent = textColor,
                             isBackground    = true,
                             focusedAlpha    = 0.5f,
                             alignment       = alignment,
@@ -596,7 +588,6 @@ internal fun WordLevelLyricsImpl(
                         val raw = (msPerLetter - minMs) / msRange
                         val intensity = 0.3f + 0.7f * raw.coerceIn(0f, 1f)
 
-                        val easedProgress = intensity
                         val penaltyFactor = 1.0f
 
                         val isLongWord = wordLen > 5
@@ -626,7 +617,7 @@ internal fun WordLevelLyricsImpl(
 
                             val positionInWord = if (numChars > 1) charIdx.toFloat() / (numChars - 1).toFloat() else 0f
                             val decayFactor = 1.0f - positionInWord * maxDecayRate
-                            val charProgress = easedProgress * penaltyFactor * decayFactor
+                            val charProgress = intensity * penaltyFactor * decayFactor
 
                             val baseGrowth = if (numChars <= 3) 0.04f else 0.03f
                             vc.charMaxScale = 1.0f + baseGrowth + charProgress * 0.04f
@@ -649,27 +640,26 @@ internal fun WordLevelLyricsImpl(
         val lineEndTime   = remember(words) { words.lastOrNull()?.let { (it.endTime   * 1000).toLong() } ?: 0L }
         val effectiveEndTimeMs = adjustedEndTimeMs ?: lineEndTime
 
-        val progressMs = currentPosition
         val animState = remember { LyricAnimationState() }
 
-        val targetGX = remember(progressMs, alignedSyllables, totalWidth, lineStartTime, lineEndTime) {
+        val targetGX = remember(currentPosition, alignedSyllables, totalWidth, lineStartTime, lineEndTime) {
             var gx = 0f; var found = false; var lastEnd = 0f; var lastEndTime = lineStartTime
-            if (progressMs < lastEndTime) { gx = 0f; found = true }
+            if (currentPosition < lastEndTime) { gx = 0f; found = true }
             if (!found) {
                 for (s in alignedSyllables) {
                     val ssMs = (s.syllable.startTime * 1000).toLong()
                     val seMs = (s.syllable.endTime * 1000).toLong()
                     val sgStart = globalX(s.startOffset)
                     val sgEnd = globalX(s.endOffset)
-                    if (progressMs < ssMs) {
+                    if (currentPosition < ssMs) {
                         val gap = ssMs - lastEndTime
                         gx = if (gap > 0) {
-                            val r = ((progressMs - lastEndTime).toFloat() / gap).coerceIn(0f, 1f)
+                            val r = ((currentPosition - lastEndTime).toFloat() / gap).coerceIn(0f, 1f)
                             lastEnd + (sgStart - lastEnd) * r
                         } else lastEnd
                         found = true; break
-                    } else if (progressMs in ssMs..seMs) {
-                        val r = ((progressMs - ssMs).toFloat() / maxOf(1, seMs - ssMs)).coerceIn(0f, 1f)
+                    } else if (currentPosition in ssMs..seMs) {
+                        val r = ((currentPosition - ssMs).toFloat() / maxOf(1, seMs - ssMs)).coerceIn(0f, 1f)
                         gx = sgStart + (sgEnd - sgStart) * r
                         found = true; break
                     }
@@ -680,8 +670,8 @@ internal fun WordLevelLyricsImpl(
             gx
         }
 
-        val targetCS = if (progressMs > effectiveEndTimeMs) 1f else 0f
-        val targetSS = if (progressMs in lineStartTime..effectiveEndTimeMs) 1f else 0f
+        val targetCS = if (currentPosition > effectiveEndTimeMs) 1f else 0f
+        val targetSS = if (currentPosition in lineStartTime..effectiveEndTimeMs) 1f else 0f
 
         LaunchedEffect(targetGX) {
             if (animState.isFirstRun) {
@@ -722,7 +712,7 @@ internal fun WordLevelLyricsImpl(
 
         alignedSyllables.forEachIndexed { sylIdx, as_ ->
             val sylStartMs = (as_.syllable.startTime * 1000).toLong()
-            val targetElev = if (isActiveLine && progressMs >= sylStartMs) -elevationAmount else 0f
+            val targetElev = if (isActiveLine && currentPosition >= sylStartMs) -elevationAmount else 0f
             val elevAnim = remember(sylIdx) { animState.elevationFor(sylIdx) }
             LaunchedEffect(targetElev) {
                 elevAnim.animateTo(
@@ -738,7 +728,7 @@ internal fun WordLevelLyricsImpl(
             val growFraction = if (!isActiveLine || !vc.isHeavy) {
                 0f
             } else {
-                if (progressMs >= charStart) 1f else 0f
+                if (currentPosition >= charStart) 1f else 0f
             }
             val growAnim = animState.growAnimFor(idx)
             LaunchedEffect(growFraction) {
@@ -815,19 +805,18 @@ internal fun WordLevelLyricsImpl(
                 var scale = 1.0f; var shift = 0f; var glowAlpha = 0f; var translateY = 0f
 
                 if (vc.isHeavy && growFraction > 0f && !vc.disableScale) {
-                    val p = growFraction
 
                     val peakP = 0.27f
                     val scalePeak: Float
                     val yPeak: Float
 
-                    if (p <= peakP) {
-                        val t = p / peakP
+                    if (growFraction <= peakP) {
+                        val t = growFraction / peakP
                         val eased = (1f - cos(PI * t).toFloat()) / 2f
                         scalePeak = 1.0f + (vc.charMaxScale - 1.0f) * eased
                         yPeak = vc.charTranslateYPeak / 100f * fontSizePx * eased
                     } else {
-                        val t = (p - peakP) / (1f - peakP)
+                        val t = (growFraction - peakP) / (1f - peakP)
                         val eased = 1f - (1f - t) * (1f - t)
                         scalePeak = vc.charMaxScale + (1.0f - vc.charMaxScale) * eased
                         val yPeakPx = vc.charTranslateYPeak / 100f * fontSizePx
@@ -837,14 +826,13 @@ internal fun WordLevelLyricsImpl(
                     scale = scalePeak
                     translateY = yPeak
 
-                    val spreadT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
+                    val spreadT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
                     shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
 
-                    val glowT = if (p <= peakP) p / peakP else 1f - ((p - peakP) / (1f - peakP))
+                    val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
                     glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                 } else if (vc.isHeavy && growFraction > 0f && vc.disableScale) {
-                    val p = growFraction
-                    val glowT = if (p <= 0.27f) p / 0.27f else 1f - ((p - 0.27f) / 0.73f)
+                    val glowT = if (growFraction <= 0.27f) growFraction / 0.27f else 1f - ((growFraction - 0.27f) / 0.73f)
                     glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
                 }
 

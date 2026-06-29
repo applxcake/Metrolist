@@ -389,7 +389,7 @@ class InnerTubeExtractor(
             var usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
             var directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
             var selectionPool =
-                if (directUrlAudioFormats.isNotEmpty()) directUrlAudioFormats else usableAudioFormats
+                directUrlAudioFormats.ifEmpty { usableAudioFormats }
             var audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
 
             if (audioFormat == null && formatsForCipher.size != rawAudioFormats.size) {
@@ -407,7 +407,7 @@ class InnerTubeExtractor(
                 usableAudioFormats = audioFormats.filter { !it.url.isNullOrBlank() }
                 directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
                 selectionPool =
-                    if (directUrlAudioFormats.isNotEmpty()) directUrlAudioFormats else usableAudioFormats
+                    directUrlAudioFormats.ifEmpty { usableAudioFormats }
                 audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
             }
 

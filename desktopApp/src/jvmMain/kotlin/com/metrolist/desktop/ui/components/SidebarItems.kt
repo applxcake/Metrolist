@@ -7,10 +7,6 @@
 
 package com.metrolist.desktop.ui.components
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.PlayerState
-import com.metrolist.desktop.state.PlaylistAlbumState
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,9 +47,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
-import com.metrolist.shared.settings.NavItem
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.settings.NavItem
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @Composable
 fun EditingSidebarNavItem(

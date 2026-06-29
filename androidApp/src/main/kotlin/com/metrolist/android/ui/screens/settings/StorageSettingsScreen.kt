@@ -5,10 +5,9 @@
 
 package com.metrolist.android.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,10 +26,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,14 +55,15 @@ import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 import java.io.File
 import kotlin.math.roundToInt
-import org.koin.compose.koinInject
 
 @OptIn(
     ExperimentalCoilApi::class,
@@ -90,7 +89,7 @@ fun StorageSettingsScreen(onNavigateBack: () -> Unit) {
     var showCacheWarningDialog by remember { mutableStateOf(false) }
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
-    var onCacheWarningConfirm by remember { mutableStateOf<() -> Unit>({}) }
+    var onCacheWarningConfirm by remember { mutableStateOf({}) }
 
     // Cache directories - legacy compatible paths
     val exoplayerDir = remember { context.filesDir.resolve("exoplayer") }

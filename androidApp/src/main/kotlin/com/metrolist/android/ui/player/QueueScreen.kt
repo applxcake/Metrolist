@@ -6,7 +6,6 @@
 package com.metrolist.android.ui.player
 
 import android.widget.Toast
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,17 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -73,23 +68,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.android.utils.HapticType
-import com.metrolist.android.utils.rememberHapticManager
-import timber.log.Timber
-import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.android.R
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.QueueMenu
+import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import timber.log.Timber
 
 sealed class QueueEvent {
     data class PlayTrack(
@@ -748,7 +744,7 @@ private fun TrackItem(
             } else {
                 IconButton(
                     onClick = {
-                        timber.log.Timber.tag("Haptics").d("Trigger QueueScreen track menu click index=%s", trackIndex)
+                        Timber.tag("Haptics").d("Trigger QueueScreen track menu click index=%s", trackIndex)
                         hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
                         onEvent(QueueEvent.OpenTrackMenu(trackIndex))
                     },
@@ -1008,7 +1004,7 @@ fun QueueScreen(
 
                 QueueEvent.CommitReorder -> {
                     pendingReorder?.let { (from, to) ->
-                        if (from in 0 until tracks.size && to in 0 until tracks.size) {
+                        if (from in tracks.indices && to in tracks.indices) {
                             viewModel.moveQueueItem(from, to)
                         }
                         pendingReorder = null
@@ -1063,7 +1059,7 @@ fun QueueScreen(
                     if (isQueueLocked) {
                         // Commit any pending reorder before locking
                         pendingReorder?.let { (from, to) ->
-                            if (from in 0 until tracks.size && to in 0 until tracks.size) {
+                            if (from in tracks.indices && to in tracks.indices) {
                                 viewModel.moveQueueItem(from, to)
                             }
                             pendingReorder = null

@@ -689,7 +689,7 @@ class ListenTogetherManager(
                         val position = action.position ?: 0L
 
                         val queue = action.queue
-                        if (queue != null && queue.isNotEmpty()) {
+                        if (!queue.isNullOrEmpty()) {
                             applyPlaybackState(
                                 currentTrack = track,
                                 isPlaying = false,
@@ -802,7 +802,7 @@ class ListenTogetherManager(
 
             try {
                 // Set the queue first if provided, so the player knows about all tracks
-                if (queueSongs != null && queueSongs.isNotEmpty()) {
+                if (!queueSongs.isNullOrEmpty()) {
                     // Find the index of the current track in the queue
                     val currentIndex = queueSongs.indexOfFirst { it.id == currentTrack.id }
                     val indexToUse = if (currentIndex >= 0) currentIndex else 0

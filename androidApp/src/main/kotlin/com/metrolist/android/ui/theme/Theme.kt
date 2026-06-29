@@ -8,7 +8,6 @@ package com.metrolist.android.ui.theme
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -28,7 +27,6 @@ import com.materialkolor.rememberDynamicColorScheme
 import com.materialkolor.score.Score
 import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.shared.ui.theme.MetrolistShapes
-import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.pureBlack
 

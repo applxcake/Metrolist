@@ -23,7 +23,7 @@ class YouTubeSubtitleLyricsProvider(
     /**
      * Search for lyrics by title and artist using YouTube search.
      */
-    suspend fun searchAndFetch(
+    fun searchAndFetch(
         videoId: String,
         title: String,
         artist: String,

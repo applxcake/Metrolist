@@ -11,9 +11,6 @@
 
 package com.metrolist.desktop.ui.layouts
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.desktop.state.PlayerState
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -54,7 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import com.metrolist.desktop.constants.SideRailWidth
-import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.LibraryState
+import com.metrolist.desktop.state.PlayerState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.components.AddToPlaylistDialog
 import com.metrolist.desktop.ui.components.CustomTitleBar
 import com.metrolist.desktop.ui.components.FloatingAccountPanel
@@ -66,9 +65,8 @@ import com.metrolist.desktop.ui.components.StandardBottomPlayer
 import com.metrolist.desktop.ui.components.TopBarWithPlayer
 import com.metrolist.desktop.ui.components.WindowControls
 import com.metrolist.desktop.ui.screens.settings.SettingsOverlay
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.state.LibraryState
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 data class LayoutState(
     val searchText: String,
@@ -914,7 +912,7 @@ private fun TopBarPlayerContent(
 
     Column(Modifier.fillMaxSize()) {
         // This calls the actual TopBarWithPlayer from PlayerComponents
-        com.metrolist.desktop.ui.components.TopBarWithPlayer(
+        TopBarWithPlayer(
             colorScheme = colorScheme,
             searchText = layoutState.searchText,
             onSearchChange = layoutState.onSearchChange,

@@ -99,8 +99,7 @@ fun MiniPlayer(
     bottomSheetState: BottomSheetState? = null,
     bottomOffset: Dp = 0.dp,
 ) {
-    val playerConnection = LocalPlayerConnection.current
-    if (playerConnection == null) return
+    val playerConnection = LocalPlayerConnection.current ?: return
 
     val currentSong by playerConnection.currentSong.collectAsState(initial = null)
     val isPlaying by playerConnection.isPlaying.collectAsState(initial = false)
@@ -214,7 +213,7 @@ private fun Modifier.miniPlayerGestures(
 ) = pointerInput(Unit) {
     var accumulatedX = 0f
     var accumulatedY = 0f
-    var directionLocked: Int = 0
+    var directionLocked = 0
     val touchSlopPx = 8f
     val velocityTracker = VelocityTracker()
 
@@ -242,9 +241,7 @@ private fun Modifier.miniPlayerGestures(
                     coroutineScope.launch {
                         offsetYAnimatable.snapTo((offsetYAnimatable.value + dragAmount.y).coerceAtLeast(0f))
                     }
-                } else if (bottomSheetState != null) {
-                    bottomSheetState.dispatchRawDelta(dragAmount.y)
-                }
+                } else bottomSheetState?.dispatchRawDelta(dragAmount.y)
             } else {
                 val adjustedDragAmount = if (layoutDirection == LayoutDirection.Rtl) -dragAmount.x else dragAmount.x
                 coroutineScope.launch {
@@ -312,14 +309,13 @@ private fun onVerticalDragEnd(
     if (accumulatedY > verticalThresholdPx && onDismiss != null) {
         Timber.tag("Haptics").d("Trigger MiniPlayer swipe down close")
         hapticManager.performHapticFeedback(HapticType.MEDIUM)
-        val dismiss = onDismiss
         val startY = offsetYAnimatable.value
         coroutineScope.launch {
             offsetYAnimatable.animateTo(
                 targetValue = startY + dismissDistancePx,
                 animationSpec = tween(durationMillis = 200),
             )
-            dismiss()
+            onDismiss()
         }
     } else if (accumulatedY < 0f && bottomSheetState != null) {
         bottomSheetState.performFling(velocity, null)

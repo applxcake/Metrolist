@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +35,8 @@ import com.metrolist.android.R
 import com.metrolist.shared.api.lyrics.LyricsProviderRegistry
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableColumn
-import sh.calvin.reorderable.ReorderableItem
 
 private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
     val p = LyricsProvider.parseTokenFromSettings(canonicalName) ?: return canonicalName
@@ -60,6 +59,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
         mutableStateOf(
             enabledKey
                 .split(",")
+                .asSequence()
                 .map { it.trim() }
                 .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
                 .filter { it in LyricsProvider.userConfigurable }
@@ -74,6 +74,7 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
         enabledProviders =
             enabledKey
                 .split(",")
+                .asSequence()
                 .map { it.trim() }
                 .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
                 .filter { it in LyricsProvider.userConfigurable }

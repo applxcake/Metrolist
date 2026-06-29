@@ -723,8 +723,7 @@ fun DiscordSettingsScreen(
                                 title = { Text(stringResource(R.string.discord_refresh_rpc)) },
                                 description = { Text(stringResource(R.string.discord_refresh_rpc_description)) },
                                 onClick = {
-                                    val song = currentSong
-                                    if (song == null) {
+                                    if (currentSong == null) {
                                         coroutineScope.launch {
                                             snackbarHostState.showSnackbar(
                                                 message = discordRefreshError,
@@ -733,15 +732,15 @@ fun DiscordSettingsScreen(
                                         }
                                         return@Material3SettingsItem
                                     }
-                                    val artistName = song.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
-                                    val songTitle = song.title
+                                    val artistName = currentSong.artists.joinToString { it.name }.ifEmpty { DiscordDefaults.UNKNOWN_ARTIST }
+                                    val songTitle = currentSong.title
                                     val startTime = System.currentTimeMillis()
-                                    val endTime = song.duration?.let { startTime + it * 1000L }
+                                    val endTime = currentSong.duration?.let { startTime + it * 1000L }
                                     val activity = DiscordActivityBuilder.build(
-                                        song = song,
+                                        song = currentSong,
                                         artistName = artistName,
-                                        albumName = song.album?.name,
-                                        artistThumbnail = song.artists.firstOrNull()?.thumbnail,
+                                        albumName = currentSong.album?.name,
+                                        artistThumbnail = currentSong.artists.firstOrNull()?.thumbnail,
                                         songTitle = songTitle,
                                         startTimestamp = startTime,
                                         endTimestamp = endTime,
@@ -761,7 +760,7 @@ fun DiscordSettingsScreen(
                                         val result = withContext(Dispatchers.IO) {
                                             DiscordRpcManager.refreshPresence(
                                                 activity = activity,
-                                                songId = song.id,
+                                                songId = currentSong.id,
                                                 isPlaying = playbackState == PlaybackState.READY,
                                             )
                                         }

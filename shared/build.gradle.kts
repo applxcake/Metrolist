@@ -26,7 +26,7 @@ kotlin {
             languageSettings.optIn("kotlin.RequiresOptIn")
             languageSettings.optIn("kotlin.ExperimentalStdlibApi")
         }
-        val commonMain by getting {
+        getByName("commonMain") {
             dependencies {
                 // Explicit compose dependencies (replacing deprecated shorthand properties)
                 implementation(libs.runtime)
@@ -65,7 +65,7 @@ kotlin {
                 implementation(libs.coil.network.ktor3)
             }
         }
-        val androidMain by getting {
+        getByName("androidMain") {
             dependencies {
                 implementation(libs.multiplatform.settings.coroutines)
                 api(libs.room.runtime)
@@ -77,7 +77,7 @@ kotlin {
                 implementation(libs.timber)
             }
         }
-        val desktopMain by getting {
+        getByName("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.room.runtime)
@@ -88,7 +88,7 @@ kotlin {
                 implementation(libs.gstreamer)
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
-                implementation("de.swiesend:secret-service:2.0.1-alpha")
+                implementation(libs.secret.service)
 
                 // No-arg Settings for Desktop (uses java.util.prefs)
                 implementation(libs.multiplatform.settings.no.arg)
@@ -114,7 +114,7 @@ if (localPropertiesFile.exists()) {
 }
 
 // Generate a Config file for Last.FM API keys
-val generateBuildConfig by tasks.registering {
+val generateBuildConfig = tasks.register("generateBuildConfig") {
     val outputDir =
         layout.buildDirectory
             .dir("generated/source/config/main/kotlin")
@@ -160,7 +160,7 @@ val generateBuildConfig by tasks.registering {
 
 kotlin {
     sourceSets {
-        val commonMain by getting {
+        getByName("commonMain") {
             kotlin.srcDir(generateBuildConfig)
         }
     }

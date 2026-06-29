@@ -13,10 +13,9 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.ui.theme.MetrolistTheme
-import com.metrolist.shared.ui.theme.DefaultThemeColor
 import com.metrolist.android.ui.theme.extractThemeColor
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.ui.theme.DefaultThemeColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +60,7 @@ class PlaybackViewModel(
 
     val playbackState: StateFlow<PlayerConnection.PlaybackState> = playerConnection.playbackState
 
-    private val _seedColor = MutableStateFlow<Color>(DefaultThemeColor)
+    private val _seedColor = MutableStateFlow(DefaultThemeColor)
     val seedColor: StateFlow<Color> = _seedColor.asStateFlow()
     private var colorExtractionJob: Job? = null
 

@@ -131,7 +131,7 @@ class DiscordGateway(
         }
     }
 
-    suspend fun identify(token: String) {
+    fun identify(token: String) {
         val frame = buildIdentifyFrame(token)
         send(frame)
         Timber.tag(TAG).i("identify: IDENTIFY sent (token length=%d)", token.length)
@@ -141,7 +141,7 @@ class DiscordGateway(
         send(presenceJson)
     }
 
-    suspend fun resume(sessionId: String, seq: Int, token: String) {
+    fun resume(sessionId: String, seq: Int, token: String) {
         val frame = buildResumeFrame(sessionId, seq, token)
         send(frame)
         Timber.tag(TAG).i("resume: RESUME sent (sessionId prefix=%s, seq=%d)", sessionId.take(8), seq)

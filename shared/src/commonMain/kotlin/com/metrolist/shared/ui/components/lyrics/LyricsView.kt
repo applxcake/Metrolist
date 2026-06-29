@@ -233,15 +233,14 @@ fun LyricsView(
         remember(lyrics, provider) {
             val items = mutableListOf<LyricsListItem>()
             var lastEndTime: Long? = null
-            var lineIndex = 0
 
             // Add initial gap if lyrics don't start at the beginning
-            if (lyrics.firstOrNull()?.time ?: 0L > 5000L) {
+            if ((lyrics.firstOrNull()?.time ?: 0L) > 5000L) {
                 items.add(LyricsListItem.Indicator(0L, lyrics.first().time, -1))
                 lastEndTime = lyrics.first().time
             }
 
-            for (entry in lyrics) {
+            for ((lineIndex, entry) in lyrics.withIndex()) {
                 // Add gap between lines if needed
                 if (lastEndTime != null && entry.time > lastEndTime + 5000L) {
                     items.add(LyricsListItem.Indicator(lastEndTime, entry.time, lineIndex - 1))
@@ -249,7 +248,6 @@ fun LyricsView(
 
                 items.add(LyricsListItem.Line(lineIndex, entry))
                 lastEndTime = entry.endTime ?: entry.words?.lastOrNull()?.endTime?.times(1000)?.toLong() ?: entry.time
-                lineIndex++
             }
 
             // Add provider info if available
@@ -467,7 +465,7 @@ fun LyricsView(
 
         // Clamp user offset to bounds
         LaunchedEffect(scrollLow, scrollHigh) {
-            if (userManualOffset < scrollLow || userManualOffset > scrollHigh) {
+            if (userManualOffset !in scrollLow..scrollHigh) {
                 userManualOffset = userManualOffset.coerceIn(scrollLow, scrollHigh)
             }
         }
@@ -615,7 +613,8 @@ fun LyricsView(
                             key(listItem) {
                                 val distance = abs(listIndex - activeListIndex)
                                 val targetOffset =
-                                    anchorY + (positions[listIndex] ?: (listIndex - activeListIndex) * fallbackHeightPx)
+                                    anchorY + (positions[listIndex]
+                                        ?: ((listIndex - activeListIndex) * fallbackHeightPx))
 
                                 // Frozen offset: when user scrolls manually, freeze the last auto-scroll position
                                 // so items don't jump back to their auto-scroll targets.

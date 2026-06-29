@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.screens.settings
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,15 +38,15 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import com.metrolist.android.LocalShowIconContainer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import com.metrolist.android.LocalShowIconContainer
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 /**
  * Settings sub-screen container that follows Material 3 Expressive design.

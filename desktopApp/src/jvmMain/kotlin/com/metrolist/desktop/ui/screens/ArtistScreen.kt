@@ -123,11 +123,9 @@ fun ArtistScreen(colorScheme: ColorScheme) {
                         // Check cached banner first to prevent flashing and ensure priority
                         val cachedBanner = artistInfo?.id?.let { ArtistState.artistBannerCache[it] }
                         val bannerUrl =
-                            if (cachedBanner != null) {
-                                // Always prioritize cached banner from non-YouTube sources
-                                cachedBanner
-                            } else {
-                                when (ArtistState.artistBannerSource) {
+                            // Always prioritize cached banner from non-YouTube sources
+                            cachedBanner
+                                ?: when (ArtistState.artistBannerSource) {
                                     ArtistSource.YOUTUBE -> {
                                         artistInfo?.banner ?: artistInfo?.thumbnail
                                     }
@@ -144,7 +142,6 @@ fun ArtistScreen(colorScheme: ColorScheme) {
 
                                     else -> null
                                 }
-                            }
 
                         Crossfade(
                             targetState = bannerUrl,

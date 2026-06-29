@@ -439,7 +439,7 @@ object PlayerState {
             val jsonString = Json.encodeToString(likedSongs)
             Settings.shared.likedSongsJson = jsonString
         } catch (_: Exception) {
-            val ids = likedSongs.map { it.id }.joinToString(",")
+            val ids = likedSongs.joinToString(",") { it.id }
             Settings.shared.likedSongIds = ids
         }
     }
@@ -587,7 +587,7 @@ object PlayerState {
     ) {
         scope.launch {
             // Set up queue if list is provided (like Android app)
-            if (list != null && list.isNotEmpty()) {
+            if (!list.isNullOrEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 replaceQueue(list, startIndex)
                 println("[PlayerState] Set up queue with ${list.size} songs, starting at index $startIndex")
@@ -630,7 +630,7 @@ object PlayerState {
     ) {
         withContext(Dispatchers.IO) {
             // Set up queue if list is provided (like Android app)
-            if (list != null && list.isNotEmpty()) {
+            if (!list.isNullOrEmpty()) {
                 val startIndex = list.indexOfFirst { it.id == track.id }.takeIf { it >= 0 } ?: 0
                 withContext(Dispatchers.Main) {
                     replaceQueue(list, startIndex)

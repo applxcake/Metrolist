@@ -549,7 +549,7 @@ class ExoMusicPlayer {
 
     fun removeQueueItem(index: Int) {
         val mutableSongs = _songQueue.value.toMutableList()
-        if (index in 0 until mutableSongs.size) {
+        if (index in mutableSongs.indices) {
             exoPlayer?.removeMediaItem(index)
             mutableSongs.removeAt(index)
             _songQueue.value = mutableSongs
@@ -561,7 +561,7 @@ class ExoMusicPlayer {
         toIndex: Int,
     ) {
         val mutableSongs = _songQueue.value.toMutableList()
-        if (fromIndex in 0 until mutableSongs.size && toIndex in 0 until mutableSongs.size) {
+        if (fromIndex in mutableSongs.indices && toIndex in mutableSongs.indices) {
             exoPlayer?.moveMediaItem(fromIndex, toIndex)
             val item = mutableSongs.removeAt(fromIndex)
             mutableSongs.add(toIndex, item)

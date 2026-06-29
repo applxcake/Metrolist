@@ -77,7 +77,7 @@ data class ReleaseInfo(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangelogScreen(onDismiss: () -> Unit) {
-    var releases by remember { mutableStateOf<List<ReleaseInfo>>(listOf(
+    var releases by remember { mutableStateOf(listOf(
         ReleaseInfo(
             tagName = "v1.0.0",
             description = "hi",

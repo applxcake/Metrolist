@@ -5,8 +5,6 @@
 
 package com.metrolist.desktop.ui.screens
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -44,17 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
 import com.metrolist.desktop.state.LyricsState
-import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.ui.screens.settings.AppearanceSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.ContentSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.IntegrationsSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.desktop.ui.screens.settings.PrivacySettingsScreen
 import com.metrolist.shared.model.LyricsProvider
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import sh.calvin.reorderable.ReorderableColumn
-import sh.calvin.reorderable.ReorderableItem
 
 @Composable
 fun ThemeColorGrid(colorScheme: ColorScheme) {

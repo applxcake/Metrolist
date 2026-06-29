@@ -588,7 +588,7 @@ private fun LocalTrackRow(
 
 private fun getSafeCachedSongs(): List<CachedSongEntry> = try { SongCacheManager.getCachedSongs() } catch (e: Exception) { emptyList() }
 
-private fun CachedSongEntry.toSafeSongItem(): SongItem? {
+private fun CachedSongEntry.toSafeSongItem(): SongItem {
     val safeThumbnail = try {
         thumbnailPath?.let { path ->
             val file = java.io.File(path)

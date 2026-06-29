@@ -71,7 +71,7 @@ fun PlayerStyleScreen(onNavigateBack: () -> Unit) {
                 ),
                 ListChooserSettingsItem(
                     title = stringResource(R.string.appearance_mini_player),
-                    options = MiniPlayerBg.values().toList(),
+                    options = MiniPlayerBg.entries,
                     selectedOption = try {
                         MiniPlayerBg.valueOf(Settings.shared.miniPlayerBackgroundStyle)
                     } catch (e: Exception) {

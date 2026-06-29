@@ -5,10 +5,8 @@
 
 package com.metrolist.shared.db
 
-import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.SpeedDialDao

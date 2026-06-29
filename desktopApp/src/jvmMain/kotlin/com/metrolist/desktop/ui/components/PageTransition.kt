@@ -15,7 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 
 @Composable
-public fun PageTransition(
+fun PageTransition(
     pageKey: String,
     content: @Composable (String) -> Unit,
 ) {

@@ -6,7 +6,6 @@
 package com.metrolist.android.playback
 
 import android.Manifest
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent

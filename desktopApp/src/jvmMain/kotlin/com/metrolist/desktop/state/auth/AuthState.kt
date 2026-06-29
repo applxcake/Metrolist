@@ -5,14 +5,11 @@
 
 package com.metrolist.desktop.state
 
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
-
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.shared.BuildConfig
-import com.metrolist.shared.model.HomePageData
+import com.metrolist.shared.api.innertube.utils.sanitizeCookieString
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope

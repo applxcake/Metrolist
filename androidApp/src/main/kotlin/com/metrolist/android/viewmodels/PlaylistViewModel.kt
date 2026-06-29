@@ -80,8 +80,7 @@ class PlaylistViewModel(
                 _songs.value = songs
                 println("PlaylistViewModel: Found ${songs.size} songs")
             } catch (t: Throwable) {
-                val id = playlistId
-                if (id == null || !loadLocalPlaylist(id)) {
+                if (playlistId == null || !loadLocalPlaylist(playlistId)) {
                     println("PlaylistViewModel: Error loading playlist: ${t.message}")
                     t.printStackTrace()
                     _errorMessage.value = t.message ?: "Unknown error"

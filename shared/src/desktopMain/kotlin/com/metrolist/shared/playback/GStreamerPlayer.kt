@@ -151,22 +151,20 @@ class GStreamerPlayer {
 
             // Set headers directly via source-setup signal
             if (isRemote && headers.isNotEmpty()) {
-                bin.connect(object : PlayBin.SOURCE_SETUP {
-                    override fun sourceSetup(playBin: PlayBin?, source: Element?) {
-                        if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
-                            try {
-                                // GStreamer Structure.fromString format: name, field=(type)value, ...
-                                // We use (string) for all headers and quote them for safety
-                                val headerItems = headers.entries.joinToString(", ") { (k, v) ->
-                                    val escapedValue = v.replace("\"", "\\\"")
-                                    "$k=(string)\"$escapedValue\""
-                                }
-                                val extraHeaders = Structure.fromString("extra-headers, $headerItems")
-                                source.set("extra-headers", extraHeaders)
-                                YtLogger.d(TAG, "Applied ${headers.size} headers to GStreamer source")
-                            } catch (e: Exception) {
-                                YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
+                bin.connect(PlayBin.SOURCE_SETUP { playBin, source ->
+                    if (source != null && (source.name.contains("http") || source.factory.name.contains("http"))) {
+                        try {
+                            // GStreamer Structure.fromString format: name, field=(type)value, ...
+                            // We use (string) for all headers and quote them for safety
+                            val headerItems = headers.entries.joinToString(", ") { (k, v) ->
+                                val escapedValue = v.replace("\"", "\\\"")
+                                "$k=(string)\"$escapedValue\""
                             }
+                            val extraHeaders = Structure.fromString("extra-headers, $headerItems")
+                            source.set("extra-headers", extraHeaders)
+                            YtLogger.d(TAG, "Applied ${headers.size} headers to GStreamer source")
+                        } catch (e: Exception) {
+                            YtLogger.e(TAG, "Failed to set headers on source: ${e.message}", e)
                         }
                     }
                 })
@@ -238,16 +236,16 @@ class GStreamerPlayer {
     }
 
     fun pause() {
-        playBin?.setState(State.PAUSED)
+        playBin?.state = State.PAUSED
     }
 
     fun resume() {
-        playBin?.setState(State.PLAYING)
+        playBin?.state = State.PLAYING
     }
 
     fun stop() {
         playBin?.let {
-            it.setState(State.NULL)
+            it.state = State.NULL
             it.dispose()
         }
         playBin = null

@@ -5,12 +5,10 @@
 
 package com.metrolist.android.ui.menu
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,17 +36,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.metrolist.android.ui.component.ExpressiveSwitch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.metrolist.android.ui.component.ExpressiveSwitch
 import com.metrolist.android.ui.component.Material3MenuGroup
 import com.metrolist.android.ui.component.Material3MenuItemData
 import com.metrolist.android.ui.component.NewAction
 import com.metrolist.android.ui.component.NewActionGrid
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

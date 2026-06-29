@@ -11,10 +11,9 @@ import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.encodeToString
 
 object SongLikeState {
-    var likedSongs by mutableStateOf<List<SongItem>>(loadLikedSongs())
+    var likedSongs by mutableStateOf(loadLikedSongs())
         private set
 
     private fun loadLikedSongs(): List<SongItem> {

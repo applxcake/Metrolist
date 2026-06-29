@@ -48,7 +48,7 @@ fun SnapLayoutInfoProvider(
                     lowerBoundOffset = offset
                 }
 
-                if (offset >= 0 && offset < upperBoundOffset) {
+                if (offset in 0f..<upperBoundOffset) {
                     upperBoundOffset = offset
                 }
             }

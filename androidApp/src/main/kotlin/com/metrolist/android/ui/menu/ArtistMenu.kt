@@ -5,7 +5,6 @@
 
 package com.metrolist.android.ui.menu
 
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,10 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.android.ui.component.Material3CardItem
-import com.metrolist.android.ui.component.Material3CardsGroup
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.icons.MetrolistIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

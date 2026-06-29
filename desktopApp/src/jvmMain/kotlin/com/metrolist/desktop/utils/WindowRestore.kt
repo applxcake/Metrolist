@@ -85,7 +85,7 @@ object WindowRestore {
                 object : MouseAdapter() {
                     override fun mousePressed(e: MouseEvent) {
                         if (e.button != MouseEvent.BUTTON1) return
-                        if (e.y < 0 || e.y >= titlebarHeight) return
+                        if (e.y !in 0..<titlebarHeight) return
 
                         if (isWayland) {
                             if (tryStartNativeMove(window)) return
@@ -101,8 +101,8 @@ object WindowRestore {
                                     pointer.y - 20,
                                 )
                         } else {
-                            dragStartScreen = Point(e.getXOnScreen(), e.getYOnScreen())
-                            windowOriginOnDrag = Point(e.getXOnScreen() - e.getX(), e.getYOnScreen() - e.getY())
+                            dragStartScreen = Point(e.xOnScreen, e.yOnScreen)
+                            windowOriginOnDrag = Point(e.xOnScreen - e.getX(), e.yOnScreen - e.getY())
                         }
                         isDragging = true
                     }

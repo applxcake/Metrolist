@@ -6,7 +6,6 @@
 package com.metrolist.desktop.input
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
@@ -21,8 +20,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.UiState
-import java.awt.KeyboardFocusManager
 import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
 import java.awt.event.KeyEvent as AwtKeyEvent
 
 @Composable

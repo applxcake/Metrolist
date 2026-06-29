@@ -1,35 +1,33 @@
 package com.metrolist.android.ui
 
 import androidx.compose.animation.AnimatedContent
-import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
-import com.metrolist.android.constants.MiniPlayerHeight
-import com.metrolist.android.constants.NavigationBarHeight
-import com.metrolist.shared.settings.Settings
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.navigation3.runtime.NavKey
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import timber.log.Timber
-import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Serializable
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 
 @Serializable
 data class AlbumSeed(

@@ -164,7 +164,7 @@ class LoopbackAuthServer(private val expectedState: String) {
         return java.net.URLDecoder.decode(s, "UTF-8")
     }
 
-    suspend fun awaitCode(timeoutMs: Long = 120_000L): AuthCodeResult {
+    fun awaitCode(timeoutMs: Long = 120_000L): AuthCodeResult {
         val deadline = System.currentTimeMillis() + timeoutMs
         synchronized(lock) {
             while (result == null && error == null) {

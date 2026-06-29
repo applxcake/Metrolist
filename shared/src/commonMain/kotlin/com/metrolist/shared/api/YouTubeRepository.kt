@@ -1281,7 +1281,7 @@ class YouTubeRepository(
                     ?.get("sectionListRenderer")
                     ?.jsonObject
                     ?.get("contents")
-                    ?.jsonArray ?: kotlinx.serialization.json.JsonArray(emptyList())
+                    ?.jsonArray ?: JsonArray(emptyList())
 
             var otherVersions = emptyList<AlbumItem>()
             var artistAlbums = emptyList<AlbumItem>()
@@ -1633,8 +1633,7 @@ class YouTubeRepository(
                 ?.get("contents")
                 ?.jsonArray
                 ?.mapNotNull { content ->
-                    content.jsonObject
-                        .get("searchSuggestionRenderer")
+                    content.jsonObject["searchSuggestionRenderer"]
                         ?.jsonObject
                         ?.get("suggestion")
                         ?.jsonObject

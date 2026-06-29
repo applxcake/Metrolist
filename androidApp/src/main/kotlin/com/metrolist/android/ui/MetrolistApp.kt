@@ -669,7 +669,7 @@ fun getEntryProvider(
                     navigator.navigate(
                         Screen.Album(
                             id = albumId,
-                            gallery = albums.map { com.metrolist.android.ui.AlbumSeed(it.id, it.title, it.thumbnail) },
+                            gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
                         ),
                     )
                 },

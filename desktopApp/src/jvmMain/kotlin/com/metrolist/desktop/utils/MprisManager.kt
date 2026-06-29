@@ -63,7 +63,7 @@ object MprisManager {
             PlayerState.player.currentSong.collectLatest { song ->
                 mediaPlayer?.updateMetadata(song)
                 val meta = mediaPlayer?.getMetadata()
-                if (meta != null && !meta.isEmpty()) {
+                if (!meta.isNullOrEmpty()) {
                     emitPropertyChange("org.mpris.MediaPlayer2.Player", "Metadata", Variant(java.util.HashMap(meta), "a{sv}"))
                 }
             }
@@ -81,7 +81,7 @@ object MprisManager {
         try {
             val changedProps = java.util.HashMap<String, Variant<*>>()
             changedProps[propertyName] = variantValue
-            val signal = Properties.PropertiesChanged("/org/mpris/MediaPlayer2", interfaceName, changedProps, java.util.ArrayList<String>())
+            val signal = Properties.PropertiesChanged("/org/mpris/MediaPlayer2", interfaceName, changedProps, java.util.ArrayList())
             conn.sendMessage(signal)
         } catch (_: Exception) { }
     }
@@ -111,7 +111,7 @@ object MprisManager {
         private var position: Long = 0
 
         init {
-            metadata.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o"))
+            metadata["mpris:trackid"] = Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o")
         }
 
         override fun isRemote(): Boolean = false
@@ -127,15 +127,15 @@ object MprisManager {
             if (song != null) {
                 // trackid MUST be a DBus Object Path. Path components MUST NOT start with a digit.
                 val trackIdStr = "/com/metrolist/track/v${song.id.replace("-", "_").replace(" ", "_")}"
-                map.put("mpris:trackid", Variant(DBusPath(trackIdStr), "o"))
-                map.put("mpris:length", Variant((song.duration ?: 0) * 1000000L, "x"))
-                map.put("xesam:title", Variant(song.title, "s"))
+                map["mpris:trackid"] = Variant(DBusPath(trackIdStr), "o")
+                map["mpris:length"] = Variant((song.duration ?: 0) * 1000000L, "x")
+                map["xesam:title"] = Variant(song.title, "s")
                 val artists = song.artists.map { it.name }.toTypedArray()
-                map.put("xesam:artist", Variant(artists, "as"))
-                map.put("xesam:album", Variant(song.album?.name ?: "", "s"))
-                map.put("mpris:artUrl", Variant(song.thumbnail ?: "", "s"))
+                map["xesam:artist"] = Variant(artists, "as")
+                map["xesam:album"] = Variant(song.album?.name ?: "", "s")
+                map["mpris:artUrl"] = Variant(song.thumbnail ?: "", "s")
             } else {
-                map.put("mpris:trackid", Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o"))
+                map["mpris:trackid"] = Variant(DBusPath("/org/mpris/MediaPlayer2/track/none"), "o")
             }
             metadata = map
         }
@@ -212,34 +212,35 @@ object MprisManager {
             val props = java.util.HashMap<String, Variant<*>>()
             when (interface_name) {
                 "org.mpris.MediaPlayer2" -> {
-                    props.put("CanQuit", Variant(true, "b"))
-                    props.put("CanRaise", Variant(true, "b"))
-                    props.put("HasTrackList", Variant(false, "b"))
-                    props.put("Identity", Variant("Metrolist", "s"))
-                    props.put("DesktopEntry", Variant("metrolist", "s"))
-                    props.put("SupportedUriSchemes", Variant(arrayOf("https"), "as"))
-                    props.put("SupportedMimeTypes", Variant(arrayOf("audio/mpeg", "audio/ogg", "audio/flac"), "as"))
+                    props["CanQuit"] = Variant(true, "b")
+                    props["CanRaise"] = Variant(true, "b")
+                    props["HasTrackList"] = Variant(false, "b")
+                    props["Identity"] = Variant("Metrolist", "s")
+                    props["DesktopEntry"] = Variant("metrolist", "s")
+                    props["SupportedUriSchemes"] = Variant(arrayOf("https"), "as")
+                    props["SupportedMimeTypes"] =
+                        Variant(arrayOf("audio/mpeg", "audio/ogg", "audio/flac"), "as")
                 }
                 "org.mpris.MediaPlayer2.Player" -> {
-                    props.put("PlaybackStatus", Variant(playbackStatus, "s"))
-                    props.put("LoopStatus", Variant(when (PlayerState.repeatMode) {
+                    props["PlaybackStatus"] = Variant(playbackStatus, "s")
+                    props["LoopStatus"] = Variant(when (PlayerState.repeatMode) {
                         RepeatMode.OFF -> "None"
                         RepeatMode.ALL -> "Playlist"
                         RepeatMode.ONE -> "Track"
-                    }, "s"))
-                    props.put("Rate", Variant(1.0, "d"))
-                    props.put("Shuffle", Variant(PlayerState.shuffleEnabled, "b"))
-                    props.put("Metadata", Variant(java.util.HashMap(metadata), "a{sv}"))
-                    props.put("Volume", Variant(PlayerState.volume.toDouble(), "d"))
-                    props.put("Position", Variant(position, "x"))
-                    props.put("MinimumRate", Variant(1.0, "d"))
-                    props.put("MaximumRate", Variant(1.0, "d"))
-                    props.put("CanGoNext", Variant(true, "b"))
-                    props.put("CanGoPrevious", Variant(true, "b"))
-                    props.put("CanPlay", Variant(true, "b"))
-                    props.put("CanPause", Variant(true, "b"))
-                    props.put("CanSeek", Variant(true, "b"))
-                    props.put("CanControl", Variant(true, "b"))
+                    }, "s")
+                    props["Rate"] = Variant(1.0, "d")
+                    props["Shuffle"] = Variant(PlayerState.shuffleEnabled, "b")
+                    props["Metadata"] = Variant(java.util.HashMap(metadata), "a{sv}")
+                    props["Volume"] = Variant(PlayerState.volume.toDouble(), "d")
+                    props["Position"] = Variant(position, "x")
+                    props["MinimumRate"] = Variant(1.0, "d")
+                    props["MaximumRate"] = Variant(1.0, "d")
+                    props["CanGoNext"] = Variant(true, "b")
+                    props["CanGoPrevious"] = Variant(true, "b")
+                    props["CanPlay"] = Variant(true, "b")
+                    props["CanPause"] = Variant(true, "b")
+                    props["CanSeek"] = Variant(true, "b")
+                    props["CanControl"] = Variant(true, "b")
                 }
             }
             return props

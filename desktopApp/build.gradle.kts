@@ -1,8 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import java.util.Properties
+import java.net.URI
 import java.nio.file.Files
-import java.io.ByteArrayOutputStream
-import java.net.URL
+import java.util.Properties
 
 val platformClassifier =
     org.gradle.internal.os.OperatingSystem.current().let { os ->
@@ -46,7 +45,7 @@ version = "14.0.0-a1"
 
 
 kotlin {
-    jvm() {
+    jvm {
     }
 
     sourceSets {
@@ -55,7 +54,7 @@ kotlin {
             languageSettings.optIn("kotlin.ExperimentalStdlibApi")
         }
 
-        val commonMain by getting {
+        getByName("commonMain") {
             dependencies {
                 implementation(libs.runtime)
                 implementation(libs.foundation)
@@ -65,9 +64,9 @@ kotlin {
             }
         }
 
-        val jvmMain by getting {
+        getByName("jvmMain") {
             dependencies {
-                implementation(project(":shared"))
+                implementation(dependencies.project(":shared"))
                 implementation(compose.desktop.currentOs)
                 api("io.github.kdroidfilter:composewebview:1.0.0-beta-02")
 
@@ -79,7 +78,7 @@ kotlin {
                 implementation(libs.jna.platform)
                 implementation(libs.discord.rpc)
                 implementation(libs.gson)
-                implementation("org.slf4j:slf4j-simple:2.0.16")
+                implementation(libs.slf4j.simple)
 
                 implementation(libs.dbusJavaCore)
                 implementation(libs.dbusJavaTransportNativeUnix)
@@ -97,10 +96,10 @@ kotlin {
                 implementation(libs.protobuf.java)
 
                 // System theme detection
-                implementation("org.openani.jsystemthemedetector:jSystemThemeDetector:3.9")
+                implementation(libs.jsystemthemedetector)
 
                 // Better Linux system tray support with ComposeNativeTray
-                implementation("io.github.kdroidfilter:composenativetray:1.3.0")
+                implementation(libs.composenativetray)
 
                 // Add proto bytecode for compilation
                 implementation(files(layout.buildDirectory.dir("generated/proto-bytecode")))
@@ -131,7 +130,7 @@ val protocConfiguration = configurations.detachedConfiguration(
         } + "@exe")
 )
 
-val generateProtobufClasses by tasks.registering(Exec::class) {
+val generateProtobufClasses = tasks.register<Exec>("generateProtobufClasses") {
     val protoSourceDir = rootProject.file("metroproto")
     val outputDir = layout.buildDirectory.dir("generated/proto").get().asFile
 
@@ -154,7 +153,7 @@ val generateProtobufClasses by tasks.registering(Exec::class) {
 }
 
 // Compile generated proto Java files to bytecode
-val compileProtobufClasses by tasks.registering(JavaCompile::class) {
+val compileProtobufClasses = tasks.register<JavaCompile>("compileProtobufClasses") {
     dependsOn(generateProtobufClasses)
 
     val protoSourceDir = layout.buildDirectory.dir("generated/proto").get().asFile
@@ -174,7 +173,7 @@ val compileProtobufClasses by tasks.registering(JavaCompile::class) {
 }
 
 // Copy compiled proto classes into Kotlin output so they're packaged in the JAR
-val copyProtoClasses by tasks.registering(Copy::class) {
+val copyProtoClasses = tasks.register<Copy>("copyProtoClasses") {
     dependsOn(compileProtobufClasses)
     dependsOn("compileKotlinJvm")
 
@@ -197,46 +196,10 @@ tasks.getByName("compileKotlinJvm") {
     dependsOn(compileProtobufClasses)
 }
 
-val syncExternalResources by tasks.registering(Sync::class) {
-    dependsOn(setupGStreamerPlugins)
-    val destination = layout.buildDirectory.dir("native-resources")
-    into(destination)
-
-    from(rootProject.file("external")) {
-        include("*.dll")
-        into("windows")
-    }
-    from(rootProject.file("external")) {
-        include("*.so")
-        into("linux")
-    }
-    from(rootProject.file("external")) {
-        include("*.dylib")
-        into("macos")
-    }
-
-    // Include sidecar binary (no extension)
-    from(rootProject.file("external")) {
-        include("bgutil-ytdlp-pot-provider-rs")
-        into("linux")
-    }
-    from(rootProject.file("external")) {
-        include("bgutil-ytdlp-pot-provider-rs.exe")
-        into("windows")
-    }
-
-    // Include GStreamer bundled plugins/libs/modules for self-contained distribution
-    if (platform == "linux") {
-        from(gstreamerResourcesDir) {
-            into("gstreamer")
-        }
-    }
-}
-
 // GStreamer resources extracted from system for self-contained Linux distribution
 val gstreamerResourcesDir = layout.buildDirectory.dir("gstreamer-resources")
 
-val setupGStreamerPlugins by tasks.registering {
+val setupGStreamerPlugins = tasks.register("setupGStreamerPlugins") {
     notCompatibleWithConfigurationCache("Downloads native GStreamer .so files at build time — relies on koji.mageia.org mirrors")
     group = "build"
     description = "Bundles GStreamer plugins, shared libraries, and GIO TLS modules into build/gstreamer-resources/ for self-contained Linux execution."
@@ -375,7 +338,7 @@ val setupGStreamerPlugins by tasks.registering {
             val rpmFile = File(downloadDir, "${pkg.name}.rpm")
             if (!rpmFile.exists()) {
                 logger.lifecycle("  downloading ${pkg.name}…")
-                URL(url).openStream().use { inp: java.io.InputStream ->
+                URI(url).toURL().openStream().use { inp: java.io.InputStream ->
                     rpmFile.outputStream().use { out: java.io.OutputStream ->
                         inp.copyTo(out)
                     }
@@ -410,6 +373,42 @@ val setupGStreamerPlugins by tasks.registering {
         }
 
         logger.lifecycle("GStreamer: download complete — plugins:${pluginsDir.listFiles()?.size} libs:${libDir.listFiles()?.size}")
+    }
+}
+
+val syncExternalResources = tasks.register<Sync>("syncExternalResources") {
+    dependsOn(setupGStreamerPlugins)
+    val destination = layout.buildDirectory.dir("native-resources")
+    into(destination)
+
+    from(rootProject.file("external")) {
+        include("*.dll")
+        into("windows")
+    }
+    from(rootProject.file("external")) {
+        include("*.so")
+        into("linux")
+    }
+    from(rootProject.file("external")) {
+        include("*.dylib")
+        into("macos")
+    }
+
+    // Include sidecar binary (no extension)
+    from(rootProject.file("external")) {
+        include("bgutil-ytdlp-pot-provider-rs")
+        into("linux")
+    }
+    from(rootProject.file("external")) {
+        include("bgutil-ytdlp-pot-provider-rs.exe")
+        into("windows")
+    }
+
+    // Include GStreamer bundled plugins/libs/modules for self-contained distribution
+    if (platform == "linux") {
+        from(gstreamerResourcesDir) {
+            into("gstreamer")
+        }
     }
 }
 
@@ -579,7 +578,7 @@ GST_SCANNER="${'$'}APPDIR/resources/gstreamer/scanner/gst-plugin-scanner"
 if [ -x "${'$'}GST_SCANNER" ]; then
     export GST_PLUGIN_SCANNER="${'$'}GST_SCANNER"
 fi
-exec "${'$'}APPDIR/bin/Metrolist" "${'$'}@"
+exec "${'$'}APPDIR/bin/Metrolist" "$@"
 """.trimIndent(),
         )
         appRunFile.setExecutable(true, false)

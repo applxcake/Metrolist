@@ -282,7 +282,9 @@ class AudioCacheManager(
         if (chunks.size <= 1) return null
 
         Timber.tag(TAG).d("range download start videoId=%s bytes=%d chunks=%d", resource.videoId, totalBytes, chunks.size)
-        RandomAccessFile(tempFile, "rw").use { it.setLength(totalBytes) }
+        withContext(Dispatchers.IO) {
+            RandomAccessFile(tempFile, "rw").use { it.setLength(totalBytes) }
+        }
         val downloadedBytes = AtomicLong(0L)
         val mimeType = arrayOf(probe?.mimeType)
 

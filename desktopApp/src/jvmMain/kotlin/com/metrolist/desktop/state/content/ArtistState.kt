@@ -4,18 +4,17 @@
  */
 
 package com.metrolist.desktop.state
-import com.metrolist.shared.settings.Settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.metrolist.desktop.utils.DiscordRPCManager
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPhoto
 import com.metrolist.shared.model.ArtistSource
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState

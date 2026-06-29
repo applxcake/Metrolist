@@ -54,7 +54,7 @@ class MusicQueue {
         val existingIds = _items.value.map { it.id }.toSet()
         val newSongs = songs.filter { it.id !in existingIds }
         if (newSongs.isNotEmpty()) {
-            _items.value = _items.value + newSongs
+            _items.value += newSongs
             if (originalItems.isNotEmpty()) originalItems = originalItems + newSongs
         }
     }

@@ -56,7 +56,7 @@ object HomeState {
                 result.sections.forEachIndexed { i, s ->
                     YtLogger.d("HomeState", "  section[$i]: title='${s.title}' browseId=${s.browseId} items=${s.items.size} isList=${s.isListStyle}")
                     s.items.take(3).forEach { item ->
-                        YtLogger.d("HomeState", "    item: ${item::class.simpleName} id=${(item as? com.metrolist.shared.model.SongItem)?.id ?: (item as? com.metrolist.shared.model.YTItem)?.title ?: "?"}")
+                        YtLogger.d("HomeState", "    item: ${item::class.simpleName} id=${(item as? com.metrolist.shared.model.SongItem)?.id ?: (item as? YTItem)?.title ?: "?"}")
                     }
                 }
 

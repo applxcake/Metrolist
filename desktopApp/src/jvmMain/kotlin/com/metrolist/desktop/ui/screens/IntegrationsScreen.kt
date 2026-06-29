@@ -4,8 +4,6 @@
  */
 
 package com.metrolist.desktop.ui.screens
-import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.settings.Settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,16 +50,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.AppState
+import com.metrolist.desktop.state.DiscordRpcState
+import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.ui.screens.settings.SettingsGroup
 import com.metrolist.desktop.ui.screens.settings.SettingsToggle
 import com.metrolist.shared.api.lastfm.LastFM
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import com.metrolist.desktop.state.UiState
-import com.metrolist.desktop.state.DiscordRpcState
 
 @Composable
 fun IntegrationsScreen(colorScheme: ColorScheme) {
@@ -106,7 +105,7 @@ private fun DiscordSection(colorScheme: ColorScheme) {
                 color = colorScheme.outlineVariant.copy(alpha = 0.5f),
             )
 
-            var appIdInput by remember { mutableStateOf<String>(DiscordRpcState.discordRpcAppId) }
+            var appIdInput by remember { mutableStateOf(DiscordRpcState.discordRpcAppId) }
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text("App ID", style = MaterialTheme.typography.labelLarge, color = colorScheme.primary)
                 Spacer(Modifier.height(6.dp))

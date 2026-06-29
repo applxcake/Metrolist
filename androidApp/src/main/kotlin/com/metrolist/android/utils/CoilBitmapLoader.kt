@@ -62,9 +62,7 @@ class CoilBitmapLoader(
                     .allowHardware(false)
                     .build()
 
-            val result = context.imageLoader.execute(request)
-
-            when (result) {
+            when (val result = context.imageLoader.execute(request)) {
                 is ErrorResult -> {
                     createFallbackBitmap()
                 }
