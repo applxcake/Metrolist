@@ -25,7 +25,7 @@ class BetterLyricsProvider(private val httpClient: HttpClient) {
         val response = httpClient.get("https://lyrics-api.boidu.dev/getLyrics") {
             parameter("s", title)
             parameter("a", artist)
-            if (duration != null && duration > 0) parameter("d", duration)
+            if (duration != null && duration > 0) parameter("d", duration / 1000)
             if (!album.isNullOrBlank()) parameter("al", album)
             header("Accept", "application/json")
         }

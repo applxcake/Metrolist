@@ -110,7 +110,7 @@ class MlxBuilder {
                 lyricLines.append(w.text)
                 if (w.hasTrailingSpace) lyricLines.append(' ')
             }
-            lyricLines.append(wts(endMs))
+            lyricLines.append(wts(backgroundWords.last().endMs))
             lyricLines.append(']')
         }
 

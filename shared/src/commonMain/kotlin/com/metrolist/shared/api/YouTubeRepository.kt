@@ -92,7 +92,7 @@ class YouTubeRepository(
     private val youtubeLyricsProvider = YouTubeLyricsProvider(innerTube)
     private val kuGouLyricsProvider = KuGouLyricsProvider(innerTube.httpClient)
     private val paxsenixLyricsProvider = PaxsenixLyricsProvider(innerTube.httpClient)
-    private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube.httpClient)
+    private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube)
     var lastAccountInfo: AccountInfo? = null
 
     fun setCookie(cookie: String?) {

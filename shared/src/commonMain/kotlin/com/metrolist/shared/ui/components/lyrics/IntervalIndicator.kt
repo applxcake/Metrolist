@@ -29,15 +29,12 @@ internal fun IntervalIndicator(
     modifier: Modifier = Modifier,
 ) {
     val animAlpha = remember { Animatable(0f) }
-    val rowHeightPx = remember { Animatable(0f) }
 
     LaunchedEffect(visible) {
         if (visible) {
-            rowHeightPx.animateTo(1f, tween(200))
             animAlpha.animateTo(1f, tween(200))
         } else {
             animAlpha.animateTo(0f, tween(200))
-            rowHeightPx.animateTo(0f, tween(200))
         }
     }
 
@@ -59,8 +56,8 @@ internal fun IntervalIndicator(
     Box(
         modifier =
             modifier
-                .height(targetHeightDp * rowHeightPx.value)
-                .padding(top = 16.dp * rowHeightPx.value)
+                .height(targetHeightDp)
+                .padding(top = 16.dp)
                 .graphicsLayer {
                     this.alpha = animAlpha.value
                     this.clip = true

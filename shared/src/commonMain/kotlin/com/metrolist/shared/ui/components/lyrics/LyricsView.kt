@@ -77,7 +77,7 @@ internal const val SCROLL_LOOK_AHEAD_MAX_MS = 500L
 internal const val HIGHLIGHT_LOOK_AHEAD_MS = 190L
 
 // Custom layout constants (port from ExperimentalLyrics)
-private const val LYRICS_ANCHOR_RATIO = 0.35f
+private const val LYRICS_ANCHOR_RATIO = 0.5f
 private val LYRICS_ITEM_FALLBACK_HEIGHT_DP = 68.dp
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
@@ -183,6 +183,75 @@ internal sealed interface LyricsListItem {
     ) : LyricsListItem
 
     data class Provider(val name: String) : LyricsListItem
+}
+
+internal fun calculateLyricsTargetViewportOffset(
+    processedItems: List<LyricsListItem>,
+    itemTopOffsets: Map<Int, Float>,
+    itemHeights: Map<Int, Int>,
+    activeListIndex: Int,
+    focusedLineIndices: Set<Int>,
+    anchorY: Float,
+    fallbackHeightPx: Float,
+): Float {
+    val targetCenter = calculateLyricsTargetBlockCenter(
+        processedItems = processedItems,
+        itemTopOffsets = itemTopOffsets,
+        itemHeights = itemHeights,
+        activeListIndex = activeListIndex,
+        focusedLineIndices = focusedLineIndices,
+        fallbackHeightPx = fallbackHeightPx,
+    ) ?: return anchorY
+
+    return anchorY - targetCenter
+}
+
+internal fun calculateLyricsTargetBlockCenter(
+    processedItems: List<LyricsListItem>,
+    itemTopOffsets: Map<Int, Float>,
+    itemHeights: Map<Int, Int>,
+    activeListIndex: Int,
+    focusedLineIndices: Set<Int>,
+    fallbackHeightPx: Float,
+): Float? {
+    if (processedItems.isEmpty() || activeListIndex == -1) return null
+
+    val focusedListIndices = focusedLineIndices.mapNotNull { focusedLineIndex ->
+        processedItems.indexOfFirst { it is LyricsListItem.Line && it.index == focusedLineIndex }
+            .takeIf { it >= 0 }
+    }
+    val targetListIndices = focusedListIndices.takeIf { it.isNotEmpty() } ?: listOf(activeListIndex)
+    val targetTop = targetListIndices.minOf { listIndex ->
+        itemTopOffsets[listIndex] ?: (listIndex * fallbackHeightPx)
+    }
+    val targetBottom = targetListIndices.maxOf { listIndex ->
+        val top = itemTopOffsets[listIndex] ?: (listIndex * fallbackHeightPx)
+        top + (itemHeights[listIndex]?.toFloat() ?: fallbackHeightPx)
+    }
+
+    return (targetTop + targetBottom) / 2f
+}
+
+internal fun calculateLyricsPlaybackListIndex(
+    processedItems: List<LyricsListItem>,
+    predictiveLineIndex: Int,
+    currentPosition: Long,
+    shouldFollowPlayback: Boolean,
+): Int {
+    val firstLineIndex = processedItems.indexOfFirst { it is LyricsListItem.Line }.coerceAtLeast(0)
+    if (!shouldFollowPlayback) return firstLineIndex
+
+    val gapIndex = processedItems.indexOfFirst {
+        it is LyricsListItem.Indicator && currentPosition >= it.gapStartMs && currentPosition < it.gapEndMs
+    }
+    if (gapIndex != -1) {
+        val gap = processedItems[gapIndex] as LyricsListItem.Indicator
+        return if (gap.afterLineIndex < 0) firstLineIndex else gapIndex
+    }
+
+    return processedItems.indexOfFirst {
+        it is LyricsListItem.Line && it.index == predictiveLineIndex
+    }.coerceAtLeast(0)
 }
 
 @Composable
@@ -292,7 +361,7 @@ fun LyricsView(
             }
         }
 
-    var lastActiveLineIndex by remember { mutableIntStateOf(0) }
+    var lastActiveLineIndex by remember(lyrics) { mutableIntStateOf(0) }
 
     val scrollLookAheadMs: Long = remember(currentPosition, retimedLyrics, isLrcSynced) {
         if (!isLrcSynced || retimedLyrics.isEmpty()) return@remember SCROLL_LOOK_AHEAD_MIN_MS
@@ -376,32 +445,22 @@ fun LyricsView(
 
     val playbackListIndex by remember(predictiveLineIndex, processedItems, currentPosition, shouldFollowPlayback) {
         derivedStateOf {
-            if (!shouldFollowPlayback) {
-                return@derivedStateOf processedItems.indexOfFirst { it is LyricsListItem.Line }.coerceAtLeast(0)
-            }
-            val gapIndex = processedItems.indexOfFirst {
-                it is LyricsListItem.Indicator && currentPosition >= it.gapStartMs && currentPosition < it.gapEndMs
-            }
-            if (gapIndex != -1) return@derivedStateOf gapIndex
-            processedItems.indexOfFirst {
-                it is LyricsListItem.Line && it.index == predictiveLineIndex
-            }.coerceAtLeast(0)
+            calculateLyricsPlaybackListIndex(
+                processedItems = processedItems,
+                predictiveLineIndex = predictiveLineIndex,
+                currentPosition = currentPosition,
+                shouldFollowPlayback = shouldFollowPlayback,
+            )
         }
     }
 
-    val shouldMoveViewportWithPlayback = shouldFollowPlayback && isAutoScrollEnabled
+    val autoScrollRequested = shouldFollowPlayback && isAutoScrollEnabled
     var frozenListIndex by remember(lyrics, processedItems.size) { mutableIntStateOf(0) }
 
-    LaunchedEffect(playbackListIndex, shouldMoveViewportWithPlayback) {
-        if (shouldMoveViewportWithPlayback) {
+    LaunchedEffect(playbackListIndex, autoScrollRequested) {
+        if (autoScrollRequested) {
             frozenListIndex = playbackListIndex
         }
-    }
-
-    val activeListIndex = if (shouldMoveViewportWithPlayback) {
-        playbackListIndex
-    } else {
-        frozenListIndex.coerceIn(0, (processedItems.size - 1).coerceAtLeast(0))
     }
 
     LaunchedEffect(lyrics) {
@@ -455,13 +514,33 @@ fun LyricsView(
             }
         }
 
-        val targetViewportOffset = remember(itemTopOffsets, activeListIndex, anchorY, fallbackHeightPx) {
-            if (processedItems.isEmpty() || activeListIndex == -1) {
-                anchorY
-            } else {
-                val activeTop = itemTopOffsets[activeListIndex] ?: (activeListIndex * fallbackHeightPx)
-                anchorY - activeTop
-            }
+        val followPlayback = autoScrollRequested
+        val activeListIndex = if (autoScrollRequested) {
+            playbackListIndex
+        } else {
+            frozenListIndex.coerceIn(0, (processedItems.size - 1).coerceAtLeast(0))
+        }
+
+        val targetViewportOffset = remember(
+            itemTopOffsets,
+            itemHeights.toMap(),
+            activeListIndex,
+            activeLineIndices,
+            processedItems,
+            autoScrollRequested,
+            followPlayback,
+            anchorY,
+            fallbackHeightPx,
+        ) {
+            calculateLyricsTargetViewportOffset(
+                processedItems = processedItems,
+                itemTopOffsets = itemTopOffsets,
+                itemHeights = itemHeights,
+                activeListIndex = activeListIndex,
+                focusedLineIndices = if (followPlayback) activeLineIndices else emptySet(),
+                anchorY = anchorY,
+                fallbackHeightPx = fallbackHeightPx,
+            )
         }
 
         // --- Scroll bounds ---
@@ -489,7 +568,6 @@ fun LyricsView(
 
         // Freeze the viewport while the user is manually scrolling; playback may keep advancing,
         // but the visible stack should not recenter until auto-scroll is explicitly restored.
-        val followPlayback = shouldFollowPlayback && isAutoScrollEnabled
         var frozenViewportOffset by remember(lyrics, processedItems.size) { mutableFloatStateOf(targetViewportOffset) }
         LaunchedEffect(shouldFollowPlayback, followPlayback, targetViewportOffset, isInitialLayout) {
             if (followPlayback || isInitialLayout || !shouldFollowPlayback) {
@@ -750,17 +828,7 @@ fun LyricsView(
                         FilledTonalButton(
                             onClick = {
                                 flingJob?.cancel()
-                                val targetLineIdx =
-                                    if (predictiveLineIndex >= 0) predictiveLineIndex
-                                    else lastActiveLineIndex
-                                if (targetLineIdx >= 0) {
-                                    val targetListIdx = processedItems.indexOfFirst {
-                                        it is LyricsListItem.Line && it.index == targetLineIdx
-                                    }.coerceAtLeast(0)
-                                    val targetTop = itemTopOffsets[targetListIdx]
-                                        ?: (targetListIdx * fallbackHeightPx)
-                                    userManualOffset += targetViewportOffset - (anchorY - targetTop)
-                                }
+                                frozenListIndex = playbackListIndex
                                 isAutoScrollEnabled = true
                             },
                             shape = RoundedCornerShape(24.dp),

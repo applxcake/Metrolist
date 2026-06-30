@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -63,6 +64,11 @@ kotlin {
 
                 implementation(libs.coil)
                 implementation(libs.coil.network.ktor3)
+            }
+        }
+        getByName("commonTest") {
+            dependencies {
+                implementation(kotlin("test"))
             }
         }
         getByName("androidMain") {
@@ -174,4 +180,15 @@ dependencies {
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+val runLiveLyricsTests =
+    providers.systemProperty("runLiveLyricsTests")
+        .orElse(providers.environmentVariable("RUN_LIVE_LYRICS_TESTS"))
+        .orElse("false")
+
+tasks.withType<Test>().configureEach {
+    inputs.property("runLiveLyricsTests", runLiveLyricsTests)
+    systemProperty("runLiveLyricsTests", runLiveLyricsTests.get())
+    environment("RUN_LIVE_LYRICS_TESTS", runLiveLyricsTests.get())
 }
