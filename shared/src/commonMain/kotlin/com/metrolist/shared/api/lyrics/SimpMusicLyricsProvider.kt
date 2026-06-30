@@ -46,7 +46,19 @@ class SimpMusicLyricsProvider(private val httpClient: HttpClient) {
                 ?: obj["syncedLyrics"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: return null
 
-            lrcToMlx(rawLyrics, null, null)
+            lrcToMlx(rawLyrics.removeNoobSyncCredit(), null, null)
         } catch (_: Exception) { null }
     }
+
+    private fun String.removeNoobSyncCredit(): String =
+        lines()
+            .filterNot { line ->
+                line
+                    .trim()
+                    .replace(Regex("""^(?:\[\d{1,2}:\d{2}\.\d{2,3}])+"""), "")
+                    .trim()
+                    .equals("Synced by Noob.exe", ignoreCase = true)
+            }
+            .joinToString("\n")
+            .trim()
 }

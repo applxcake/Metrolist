@@ -97,8 +97,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     /** LEFT, CENTER, or RIGHT */
     var lyricsTextPosition by preference("CENTER")
     var lyricsAutoScroll by preference(true)
-    var lyricsProviderOrder by preference("LYRICSPLUS,BETTERLYRICS,LRCLIB,KUGOU")
-    var lyricsEnabledProviders by preference("LYRICSPLUS,BETTERLYRICS,LRCLIB,KUGOU")
+    var lyricsProviderOrder by preference("BETTERLYRICS,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS")
+    var lyricsEnabledProviders by preference("BETTERLYRICS,LRCLIB,KUGOU,PAXSENIX,LYRICSPLUS")
     /** When true, dual-vocal lyrics use alternating sides (e.g. v1 left, v2 right). When false, both follow [lyricsTextPosition]. */
     var respectAgentPositioning by preference(true)
     /** When true, status bars are hidden while lyrics fullscreen is active in the player. */

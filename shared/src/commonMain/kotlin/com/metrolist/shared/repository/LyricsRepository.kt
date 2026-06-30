@@ -21,7 +21,7 @@ class LyricsRepository(
         artist: String,
         duration: Long?,
         album: String? = null,
-        preferredProviders: List<LyricsProvider> = LyricsProvider.entries.filter { it != LyricsProvider.AUTO },
+        preferredProviders: List<LyricsProvider> = LyricsProvider.userConfigurable + LyricsProvider.afterUserLyricsFallbacks,
         skipCache: Boolean = false,
     ): LyricsWithProviderModel? {
         // 1. Try to load from database first

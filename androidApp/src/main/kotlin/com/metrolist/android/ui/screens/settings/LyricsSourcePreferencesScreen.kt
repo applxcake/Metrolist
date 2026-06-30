@@ -45,6 +45,7 @@ private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
         LyricsProvider.BETTERLYRICS -> "BetterLyrics"
         LyricsProvider.LRCLIB -> "LrcLib"
         LyricsProvider.KUGOU -> "KuGou"
+        LyricsProvider.PAXSENIX -> "Paxsenix"
         else -> p.name
     }
 }
@@ -58,11 +59,8 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
     var enabledProviders by remember {
         mutableStateOf(
             enabledKey
-                .split(",")
+                .let { LyricsProvider.parseEnabledFromStoredCsv(it) }
                 .asSequence()
-                .map { it.trim() }
-                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-                .filter { it in LyricsProvider.userConfigurable }
                 .map { it.name }
                 .filter { it.isNotBlank() }
                 .toSet(),
@@ -73,11 +71,8 @@ fun LyricsSourcePreferencesScreen(onNavigateBack: () -> Unit) {
         providerOrder = LyricsProviderRegistry.normalizedProviderOrder(orderKey)
         enabledProviders =
             enabledKey
-                .split(",")
+                .let { LyricsProvider.parseEnabledFromStoredCsv(it) }
                 .asSequence()
-                .map { it.trim() }
-                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-                .filter { it in LyricsProvider.userConfigurable }
                 .map { it.name }
                 .filter { it.isNotBlank() }
                 .toSet()

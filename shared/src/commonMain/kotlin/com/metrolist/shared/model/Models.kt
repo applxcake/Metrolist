@@ -216,6 +216,7 @@ enum class LyricsProvider {
     SIMPMUSIC,
     LRCLIB,
     KUGOU,
+    PAXSENIX,
     YOUTUBESUBTITLE,
     LYRICSPLUS,
     YOUTUBE,
@@ -223,17 +224,19 @@ enum class LyricsProvider {
 
     companion object {
         /** Strips these from persisted user order; they are not shown in lyrics source settings. */
-        val alwaysLastFallbacks: List<LyricsProvider> = listOf(SIMPMUSIC, YOUTUBESUBTITLE)
+        val alwaysLastFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
 
-        /** Shown in lyrics source settings (reorder / enable). [YOUTUBE] is automatic after these. */
+        /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            entries.filter { it != AUTO && it != YOUTUBE && it !in alwaysLastFallbacks }
+            listOf(BETTERLYRICS, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS)
+
+        private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
 
         /**
-         * After all user-enabled sources are tried: YouTube Music lyrics, then YouTube subtitles,
-         * then SimpMusic. Not user-toggleable.
+         * After all user-enabled sources are tried: YouTube subtitles, then YouTube Music lyrics.
+         * These are not user-toggleable.
          */
-        val afterUserLyricsFallbacks: List<LyricsProvider> = listOf(YOUTUBE, YOUTUBESUBTITLE, SIMPMUSIC)
+        val afterUserLyricsFallbacks: List<LyricsProvider> = listOf(YOUTUBESUBTITLE, YOUTUBE)
 
         /**
          * Resolves a token from persisted settings (canonical [name] or legacy CSV labels).
@@ -247,6 +250,7 @@ enum class LyricsProvider {
                 "LyricsPlus" -> LYRICSPLUS
                 "LrcLib" -> LRCLIB
                 "KuGou" -> KUGOU
+                "Paxsenix" -> PAXSENIX
                 "SimpMusic" -> SIMPMUSIC
                 "YouTubeSubtitle" -> YOUTUBESUBTITLE
                 "YouTube Music", "YouTube" -> YOUTUBE
@@ -261,6 +265,7 @@ enum class LyricsProvider {
         fun parseUserOrderFromStoredCsv(csv: String): List<LyricsProvider> {
             val parsed =
                 csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it != AUTO }
+            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder) return userConfigurable
             val withoutFallbacks = parsed.filter { it !in alwaysLastFallbacks }
             val seen = LinkedHashSet<LyricsProvider>()
             for (p in withoutFallbacks) {
@@ -271,6 +276,13 @@ enum class LyricsProvider {
                 if (p !in ordered) ordered.add(p)
             }
             return ordered
+        }
+
+        fun parseEnabledFromStoredCsv(csv: String): Set<LyricsProvider> {
+            val parsed =
+                csv.split(",").mapNotNull { parseTokenFromSettings(it) }.filter { it in userConfigurable }
+            if (parsed.isEmpty() || parsed == legacyDefaultUserOrder) return userConfigurable.toSet()
+            return parsed.toSet()
         }
 
         fun preferredProvidersForFetch(

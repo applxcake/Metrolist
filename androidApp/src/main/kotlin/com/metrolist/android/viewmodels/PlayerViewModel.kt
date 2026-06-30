@@ -343,13 +343,7 @@ class PlayerViewModel(
 
             val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
 
-            val enabledParsed =
-                enabledProviders
-                    .split(",")
-                    .map { it.trim() }
-                    .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-                    .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
-                    .toSet()
+            val enabledParsed = LyricsProvider.parseEnabledFromStoredCsv(enabledProviders)
 
             val preferredProviders =
                 LyricsProvider.preferredProvidersForFetch(userOrder, enabledParsed)

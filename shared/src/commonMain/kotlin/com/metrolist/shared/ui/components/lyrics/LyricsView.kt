@@ -206,7 +206,9 @@ fun LyricsView(
     textColor: Color = Color.White,
 ) {
     val isLrcSynced = remember(lyrics) { lyrics.any { it.time > 0 } }
+    val shouldFollowPlayback = Settings.shared.lyricsAutoScroll && isLrcSynced
     val colorScheme = MaterialTheme.colorScheme
+    var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
 
     val retimedLyrics = remember(lyrics) {
         if (lyrics.isEmpty()) return@remember emptyList()
@@ -370,8 +372,11 @@ fun LyricsView(
         if (predictiveLineIndex >= 0) lastActiveLineIndex = predictiveLineIndex
     }
 
-    val activeListIndex by remember(predictiveLineIndex, processedItems, currentPosition) {
+    val playbackListIndex by remember(predictiveLineIndex, processedItems, currentPosition, shouldFollowPlayback) {
         derivedStateOf {
+            if (!shouldFollowPlayback) {
+                return@derivedStateOf processedItems.indexOfFirst { it is LyricsListItem.Line }.coerceAtLeast(0)
+            }
             val gapIndex = processedItems.indexOfFirst {
                 it is LyricsListItem.Indicator && currentPosition >= it.gapStartMs && currentPosition < it.gapEndMs
             }
@@ -382,7 +387,20 @@ fun LyricsView(
         }
     }
 
-    var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
+    val shouldMoveViewportWithPlayback = shouldFollowPlayback && isAutoScrollEnabled
+    var frozenListIndex by remember(lyrics, processedItems.size) { mutableIntStateOf(0) }
+
+    LaunchedEffect(playbackListIndex, shouldMoveViewportWithPlayback) {
+        if (shouldMoveViewportWithPlayback) {
+            frozenListIndex = playbackListIndex
+        }
+    }
+
+    val activeListIndex = if (shouldMoveViewportWithPlayback) {
+        playbackListIndex
+    } else {
+        frozenListIndex.coerceIn(0, (processedItems.size - 1).coerceAtLeast(0))
+    }
 
     LaunchedEffect(lyrics) {
         if (Settings.shared.lyricsAutoScroll) {
@@ -436,8 +454,9 @@ fun LyricsView(
         }
 
         // --- Scroll bounds ---
-        val scrollClampMin = remember(itemHeights.toMap(), processedItems, activeListIndex, anchorY) {
+        val scrollClampMin = remember(itemHeights.toMap(), processedItems, activeListIndex, viewportHeightPx, anchorY) {
             if (processedItems.isEmpty() || activeListIndex == -1) return@remember 0f
+            val bottomPaddingPx = with(density) { 50.dp.toPx() }
             val totalBelow = (activeListIndex until processedItems.size - 1).sumOf { i ->
                 val item = processedItems[i]
                 val nextItem = processedItems[i + 1]
@@ -446,18 +465,19 @@ fun LyricsView(
                 (height + if (nextNoGap) 0f else gapPx).toDouble()
             }.toFloat()
             val lastHeight = itemHeights[processedItems.size - 1]?.toFloat() ?: fallbackHeightPx
-            with(density) { 50.dp.toPx() } - anchorY - totalBelow - lastHeight
+            viewportHeightPx - bottomPaddingPx - anchorY - totalBelow - lastHeight
         }
 
         val scrollClampMax = remember(itemHeights.toMap(), processedItems, activeListIndex, viewportHeightPx, anchorY) {
             if (processedItems.isEmpty() || activeListIndex == -1) return@remember 0f
+            val topPaddingPx = with(density) { 50.dp.toPx() }
             val totalAbove = (0 until activeListIndex).sumOf { i ->
                 val item = processedItems[i]
                 val height = itemHeights[i]?.toFloat() ?: fallbackHeightPx
                 val noGap = item is LyricsListItem.Indicator
                 (height + if (noGap) 0f else gapPx).toDouble()
             }.toFloat()
-            viewportHeightPx - with(density) { 50.dp.toPx() } - anchorY + totalAbove + 500f
+            topPaddingPx - anchorY + totalAbove
         }
 
         val scrollLow = minOf(scrollClampMin, scrollClampMax)
@@ -541,11 +561,10 @@ fun LyricsView(
                             .fillMaxSize()
                             .fadingEdge(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP)
                             .clipToBounds()
-                            .pointerInput(Unit) {
+                            .pointerInput(scrollLow, scrollHigh) {
                                 awaitPointerEventScope {
                                     while (true) {
                                         val down = awaitFirstDown(requireUnconsumed = false)
-                                        if (isInitialLayout) continue
                                         flingJob?.cancel()
                                         val vt = VelocityTracker()
                                         vt.addPosition(down.uptimeMillis, down.position)
@@ -559,19 +578,12 @@ fun LyricsView(
                                                 dragDetected = true
                                             }
 
-                                            val oldOffset = userManualOffset
                                             userManualOffset =
                                                 (userManualOffset + (change.position.y - change.previousPosition.y))
                                                     .coerceIn(scrollLow, scrollHigh)
 
                                             vt.addPosition(change.uptimeMillis, change.position)
-
-                                            // Only consume if we actually moved the lyrics.
-                                            // If we're at the top/bottom boundary, let the parent
-                                            // (like FullscreenPlayer's Column) handle the drag.
-                                            if (userManualOffset != oldOffset) {
-                                                change.consume()
-                                            }
+                                            change.consume()
                                         }
                                         // Only fling if there was actual drag movement
                                         if (dragDetected) {
@@ -590,7 +602,7 @@ fun LyricsView(
                                     }
                                 }
                             }
-                            .pointerInput(Unit) {
+                            .pointerInput(scrollLow, scrollHigh) {
                                 // Mouse scroll wheel support for desktop
                                 awaitPointerEventScope {
                                     while (true) {
@@ -604,6 +616,7 @@ fun LyricsView(
                                             flingJob?.cancel()
                                             userManualOffset = (userManualOffset - yDelta * 48f)
                                                 .coerceIn(scrollLow, scrollHigh)
+                                            event.changes.forEach { it.consume() }
                                         }
                                     }
                                 }
@@ -619,15 +632,16 @@ fun LyricsView(
                                 // Frozen offset: when user scrolls manually, freeze the last auto-scroll position
                                 // so items don't jump back to their auto-scroll targets.
                                 val frozenOffset = remember { mutableFloatStateOf(targetOffset) }
-                                LaunchedEffect(isAutoScrollEnabled, targetOffset, isInitialLayout) {
-                                    if (isAutoScrollEnabled || isInitialLayout) {
+                                val followPlayback = shouldFollowPlayback && isAutoScrollEnabled
+                                LaunchedEffect(shouldFollowPlayback, followPlayback, targetOffset, isInitialLayout) {
+                                    if (followPlayback || isInitialLayout || !shouldFollowPlayback) {
                                         frozenOffset.floatValue = targetOffset
                                     }
                                 }
 
                                 // Animated Y offset with stagger delay
                                 val animatedOffset by animateFloatAsState(
-                                    targetValue = if (isAutoScrollEnabled) targetOffset else frozenOffset.floatValue,
+                                    targetValue = if (followPlayback) targetOffset else frozenOffset.floatValue,
                                     animationSpec = if (isInitialLayout) {
                                         snap()
                                     } else {
@@ -694,7 +708,7 @@ fun LyricsView(
                                         is LyricsListItem.Line -> {
                                             val entry = listItem.entry
                                             val idx = listItem.index
-                                            val isActive = if (!isLrcSynced) true else activeLineIndices.contains(idx)
+                                            val isActive = if (!shouldFollowPlayback) true else activeLineIndices.contains(idx)
                                             val signedDistance =
                                                 if (predictiveLineIndex >= 0) {
                                                     idx - predictiveLineIndex
@@ -714,8 +728,8 @@ fun LyricsView(
                                                 staggerDelayMs = staggerDelayMs,
                                                 currentPosition = currentPosition,
                                                 adjustedEndTimeMs = adjustedEndTimeMs,
-                                                isAutoScrollEnabled = Settings.shared.lyricsAutoScroll && isAutoScrollEnabled,
-                                                isLrcSynced = isLrcSynced,
+                                                isAutoScrollEnabled = shouldFollowPlayback && isAutoScrollEnabled,
+                                                isLrcSynced = shouldFollowPlayback,
                                                 onSeek = {
                                                     if (isSelectionMode) {
                                                         onToggleSelection(idx)

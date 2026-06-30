@@ -203,6 +203,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                                 LyricsProvider.BETTERLYRICS -> "BetterLyrics"
                                 LyricsProvider.LRCLIB -> "LRCLib"
                                 LyricsProvider.KUGOU -> "KuGou"
+                                LyricsProvider.PAXSENIX -> "Paxsenix"
                                 LyricsProvider.LYRICSPLUS -> "LyricsPlus"
                                 LyricsProvider.YOUTUBE -> "YouTube"
                                 LyricsProvider.SIMPMUSIC -> "SimpMusic"

@@ -54,21 +54,12 @@ fun LyricsSettingsScreen(colorScheme: ColorScheme) {
 
     var localOrder by remember { mutableStateOf(LyricsProvider.parseUserOrderFromStoredCsv(orderKey)) }
     var localEnabled by remember {
-        mutableStateOf(
-            enabledKey.split(",")
-                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-                .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
-                .toSet(),
-        )
+        mutableStateOf(LyricsProvider.parseEnabledFromStoredCsv(enabledKey))
     }
 
     LaunchedEffect(orderKey, enabledKey) {
         localOrder = LyricsProvider.parseUserOrderFromStoredCsv(orderKey)
-        localEnabled =
-            enabledKey.split(",")
-                .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-                .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
-                .toSet()
+        localEnabled = LyricsProvider.parseEnabledFromStoredCsv(enabledKey)
     }
 
     LazyColumn(

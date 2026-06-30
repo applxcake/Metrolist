@@ -11,6 +11,7 @@ import com.metrolist.shared.api.lyrics.BetterLyricsProvider
 import com.metrolist.shared.api.lyrics.KuGouLyricsProvider
 import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsPlusProvider
+import com.metrolist.shared.api.lyrics.PaxsenixLyricsProvider
 import com.metrolist.shared.api.lyrics.SimpMusicLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
@@ -90,6 +91,7 @@ class YouTubeRepository(
     private val simpMusicProvider = SimpMusicLyricsProvider(innerTube.httpClient)
     private val youtubeLyricsProvider = YouTubeLyricsProvider(innerTube)
     private val kuGouLyricsProvider = KuGouLyricsProvider(innerTube.httpClient)
+    private val paxsenixLyricsProvider = PaxsenixLyricsProvider(innerTube.httpClient)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube.httpClient)
     var lastAccountInfo: AccountInfo? = null
 
@@ -1874,6 +1876,10 @@ class YouTubeRepository(
                 LyricsWithProvider(kuGouLyricsProvider.getLyrics(title, artist, durationSec.toInt(), album), "KuGou")
             }
 
+            LyricsProvider.PAXSENIX -> {
+                LyricsWithProvider(paxsenixLyricsProvider.getLyrics(title, artist, duration, album), "Paxsenix")
+            }
+
             LyricsProvider.YOUTUBESUBTITLE -> {
                 LyricsWithProvider(
                     videoId?.let { youtubeSubtitleLyricsProvider.getLyrics(it).getOrNull() },
@@ -1890,18 +1896,19 @@ class YouTubeRepository(
             }
 
             LyricsProvider.AUTO -> {
-                // Priority: BetterLyrics -> SimpMusic -> LrcLib -> KuGou -> LyricsPlus -> YouTube Subtitle -> YouTube
+                // Priority: BetterLyrics -> LrcLib -> KuGou -> Paxsenix -> LyricsPlus -> YouTube Subtitle -> YouTube
                 betterLyricsProvider
                     .getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "BetterLyrics") }
-                (videoId?.let { simpMusicProvider.getLyrics(it, duration) })
-                    ?.let { return LyricsWithProvider(it, "SimpMusic") }
                 lyricsProvider
                     .getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "LrcLib") }
                 kuGouLyricsProvider
                     .getLyrics(title, artist, durationSec.toInt(), album)
                     ?.let { return LyricsWithProvider(it, "KuGou") }
+                paxsenixLyricsProvider
+                    .getLyrics(title, artist, duration, album)
+                    ?.let { return LyricsWithProvider(it, "Paxsenix") }
                 lyricsPlusProvider
                     .getLyrics(title, artist, duration, videoId)
                     ?.let { return LyricsWithProvider(it, "LyricsPlus") }

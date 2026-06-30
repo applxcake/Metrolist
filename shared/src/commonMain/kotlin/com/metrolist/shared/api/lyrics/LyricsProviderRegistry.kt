@@ -9,8 +9,7 @@ import com.metrolist.shared.model.LyricsProvider
  *
  * Persisted [lyricsProviderOrder] stores **user-configurable** providers only (canonical enum [LyricsProvider.name]).
  * [LyricsProvider.alwaysLastFallbacks] are stripped from stored order and not shown in settings.
- * [LyricsProvider.YOUTUBE] is not user-configurable; it is tried after enabled user sources, then
- * [LyricsProvider.afterUserLyricsFallbacks] applies (see [LyricsProvider.preferredProvidersForFetch]).
+ * Fixed fallbacks are tried after enabled user sources (see [LyricsProvider.preferredProvidersForFetch]).
  */
 object LyricsProviderRegistry {
     fun getProviderNames(): List<String> =

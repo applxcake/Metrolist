@@ -360,6 +360,7 @@ internal fun lyricsProviderLabel(provider: LyricsProvider) =
         LyricsProvider.SIMPMUSIC -> "SimpMusic"
         LyricsProvider.LRCLIB -> "LrcLib"
         LyricsProvider.KUGOU -> "KuGou"
+        LyricsProvider.PAXSENIX -> "Paxsenix"
         LyricsProvider.YOUTUBESUBTITLE -> "YouTube Subtitle"
         LyricsProvider.LYRICSPLUS -> "LyricsPlus"
         LyricsProvider.YOUTUBE -> "YouTube"

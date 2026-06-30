@@ -31,11 +31,7 @@ object LyricsState {
     )
 
     var lyricsEnabledProviders by mutableStateOf(
-        Settings.shared.lyricsEnabledProviders
-            .split(",")
-            .mapNotNull { LyricsProvider.parseTokenFromSettings(it) }
-            .filter { it != LyricsProvider.AUTO && it in LyricsProvider.userConfigurable }
-            .toSet(),
+        LyricsProvider.parseEnabledFromStoredCsv(Settings.shared.lyricsEnabledProviders),
     )
 
     fun fetchLyrics(
