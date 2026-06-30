@@ -32,6 +32,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -79,14 +81,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -96,11 +107,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import coil3.request.SuccessResult
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
+import kotlin.math.max
+import kotlin.math.roundToInt
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
 import com.metrolist.android.playback.LocalPlayerConnection
@@ -382,8 +398,11 @@ fun PlayerScreen(
                         (
                             (songTitleTopPx - playerRootHeightPx * FullscreenTitleTransitionOffsetFraction) /
                                 playerRootHeightPx
-                            ).coerceIn(0f, 1f)
-                    val end = (artistBottomPx / playerRootHeightPx).coerceIn(start, 1f)
+                            ).coerceIn(0f, 0.85f)
+                    val end =
+                        (artistBottomPx / playerRootHeightPx)
+                            .coerceAtLeast(start + FullscreenMinFadeSpanFraction)
+                            .coerceIn(start, 1f)
                     FullscreenTransitionBounds(
                         bottomTransitionStartFraction = start,
                         bottomTransitionEndFraction = end,
@@ -539,34 +558,36 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Now Playing header
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = stringResource(R.string.now_playing),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = textBackgroundColor.copy(alpha = 0.8f),
-                                        )
-                                        val subtitleText = currentSong?.album
-                                            ?: uiState.queueTitle
-                                            ?: currentSong?.artists?.joinToString(", ") { it.name }
-                                        if (subtitleText != null) {
+                                if (!usesFullscreenThumbnail) {
+                                    // Now Playing header
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(
-                                                text = subtitleText,
+                                                text = stringResource(R.string.now_playing),
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = textBackgroundColor.copy(alpha = 0.6f),
-                                                maxLines = 1,
-                                                modifier = Modifier.basicMarquee(),
+                                                color = textBackgroundColor.copy(alpha = 0.8f),
                                             )
+                                            val subtitleText = currentSong?.album
+                                                ?: uiState.queueTitle
+                                                ?: currentSong?.artists?.joinToString(", ") { it.name }
+                                            if (subtitleText != null) {
+                                                Text(
+                                                    text = subtitleText,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = textBackgroundColor.copy(alpha = 0.6f),
+                                                    maxLines = 1,
+                                                    modifier = Modifier.basicMarquee(),
+                                                )
+                                            }
                                         }
                                     }
-                                }
 
-                                Spacer(modifier = Modifier.height(16.dp))
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                }
 
                                 Box(
                                     modifier = Modifier.weight(1f),
@@ -1394,43 +1415,40 @@ private fun FullscreenThumbnailBackground(
     alpha: Float,
     transitionBounds: FullscreenTransitionBounds?,
 ) {
-    val bottomTransitionStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
-    val bottomTransitionEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
+    val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
+    val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
+    val fadeStart = rawStart.coerceIn(0f, 0.75f)
+    val mirrorSeam =
+        rawEnd
+            .coerceAtLeast(fadeStart + 0.06f)
+            .coerceIn(0f, 0.85f)
     val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
     val artworkFadeMask = Brush.verticalGradient(
         colorStops = arrayOf(
             0.0f to Color.Black,
-            bottomTransitionStart to Color.Black,
-            bottomTransitionEnd to Color.Transparent,
+            (fadeStart - 0.03f).coerceAtLeast(0f) to Color.Black,
+            fadeStart to Color.Black,
+            mirrorSeam to Color.Transparent,
             1.0f to Color.Transparent,
         ),
     )
-    val bottomBlurMask = Brush.verticalGradient(
+    val mirrorRevealMask = Brush.verticalGradient(
         colorStops = arrayOf(
             0.0f to Color.Transparent,
-            bottomTransitionStart to Color.Transparent,
-            bottomTransitionEnd to Color.Black,
+            fadeStart to Color.Transparent,
+            mirrorSeam to Color.Black,
             1.0f to Color.Black,
         ),
     )
+    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl)
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
             .alpha(alpha),
     ) {
-        val artworkZoneHeight = maxHeight * bottomTransitionEnd
-
         when (playerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK -> {
-                FullscreenBlurredArtworkLayer(
-                    thumbnailUrl = thumbnailUrl,
-                    blurRadius = FullscreenBackdropBlurRadius,
-                    alphaMask = fullscreenTopExclusionMask(statusBarFadeHeight, maxHeight),
-                )
-            }
-
             PlayerBackgroundStyle.GRADIENT -> {
                 if (gradientColorStops.isNotEmpty()) {
                     Box(
@@ -1442,68 +1460,57 @@ private fun FullscreenThumbnailBackground(
             }
 
             PlayerBackgroundStyle.ANIMATED_GRADIENT, PlayerBackgroundStyle.SOLID -> Unit
+            PlayerBackgroundStyle.BLURRED_ARTWORK -> Unit
         }
 
-        if (
-            playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
-            playerBackground == PlayerBackgroundStyle.GRADIENT
-        ) {
-            FullscreenBlurredArtworkLayer(
-                thumbnailUrl = thumbnailUrl,
-                blurRadius = FullscreenBottomBlurRadius,
-                alphaMask = bottomBlurMask,
-            )
-        }
-
-        if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithContent {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color.Transparent,
-                                    bottomTransitionEnd to Color.Transparent,
-                                    0.92f to Color.Black.copy(alpha = 0.40f),
-                                    1.0f to Color.Black.copy(alpha = 0.66f),
-                                ),
-                            ),
-                        )
-                    },
-            )
-        }
-
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = artworkFadeMask,
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(artworkZoneHeight)
-                        .clipToBounds(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                AsyncImage(
-                    url = thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxHeight(),
-                    contentScale = ContentScale.FillHeight,
+        if (artworkBitmap != null) {
+            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                FullscreenBlurredBackdropCanvas(
+                    artwork = artworkBitmap,
+                    scrimAlpha = BlurredArtworkScrimAlpha,
                 )
             }
+
+            if (
+                playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK ||
+                playerBackground == PlayerBackgroundStyle.GRADIENT
+            ) {
+                FullscreenMirroredBlurCanvas(
+                    artwork = artworkBitmap,
+                    mirrorSeamFraction = mirrorSeam,
+                    mirrorRevealMask = mirrorRevealMask,
+                    scrimAlpha = if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                        BlurredArtworkScrimAlpha
+                    } else {
+                        0f
+                    },
+                )
+            }
+
+            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithContent {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Transparent,
+                                        mirrorSeam to Color.Transparent,
+                                        0.92f to Color.Black.copy(alpha = 0.18f),
+                                        1.0f to Color.Black.copy(alpha = 0.38f),
+                                    ),
+                                ),
+                            )
+                        },
+                )
+            }
+
+            FullscreenSharpArtworkCanvas(
+                artwork = artworkBitmap,
+                mirrorSeamFraction = mirrorSeam,
+                alphaMask = artworkFadeMask,
+            )
         }
 
         Box(
@@ -1525,56 +1532,263 @@ private fun FullscreenThumbnailBackground(
 }
 
 @Composable
-private fun FullscreenBlurredArtworkLayer(
-    thumbnailUrl: String,
-    blurRadius: Float,
-    alphaMask: Brush? = null,
-) {
-    AsyncImage(
-        url = thumbnailUrl,
-        contentDescription = null,
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    renderEffect = android.graphics.RenderEffect
-                        .createBlurEffect(blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP)
-                        .asComposeRenderEffect()
-                }
-                compositingStrategy = CompositingStrategy.Offscreen
+private fun rememberFullscreenArtworkBitmap(thumbnailUrl: String): ImageBitmap? {
+    val context = LocalContext.current
+    var artwork by remember(thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(thumbnailUrl) {
+        artwork = null
+        val loaded =
+            withContext(Dispatchers.IO) {
+                val request =
+                    ImageRequest.Builder(context)
+                        .data(thumbnailUrl)
+                        .size(720, 720)
+                        .build()
+                val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
+                (result as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
             }
-            .drawWithContent {
-                drawContent()
-                drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
-                if (alphaMask != null) {
+        artwork = loaded
+    }
+
+    return artwork
+}
+
+private data class FullscreenCropTransform(
+    val offsetX: Float,
+    val offsetY: Float,
+    val width: Float,
+    val height: Float,
+)
+
+private fun calculateFullscreenFillHeightTransform(
+    imageWidth: Float,
+    imageHeight: Float,
+    dstWidth: Float,
+    zoneHeight: Float,
+): FullscreenCropTransform {
+    val scale = zoneHeight / imageHeight
+    val width = imageWidth * scale
+    return FullscreenCropTransform(
+        offsetX = (dstWidth - width) / 2f,
+        offsetY = 0f,
+        width = width,
+        height = zoneHeight,
+    )
+}
+
+private fun calculateFullscreenCropTransform(
+    imageWidth: Float,
+    imageHeight: Float,
+    dstWidth: Float,
+    dstHeight: Float,
+): FullscreenCropTransform {
+    val scale = max(dstWidth / imageWidth, dstHeight / imageHeight)
+    val width = imageWidth * scale
+    val height = imageHeight * scale
+    return FullscreenCropTransform(
+        offsetX = (dstWidth - width) / 2f,
+        offsetY = (dstHeight - height) / 2f,
+        width = width,
+        height = height,
+    )
+}
+
+private fun DrawScope.drawFullscreenCrop(
+    artwork: ImageBitmap,
+    transform: FullscreenCropTransform,
+) {
+    drawImage(
+        image = artwork,
+        dstOffset = IntOffset(transform.offsetX.roundToInt(), transform.offsetY.roundToInt()),
+        dstSize = IntSize(transform.width.roundToInt(), transform.height.roundToInt()),
+    )
+}
+
+@Composable
+private fun FullscreenBlurredBackdropCanvas(
+    artwork: ImageBitmap,
+    blurRadius: Dp = FullscreenBackdropBlurRadius,
+    scrimAlpha: Float = 0f,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val artworkTransform =
+            remember(artwork, fullWidthPx, fullHeightPx) {
+                calculateFullscreenCropTransform(
+                    imageWidth = artwork.width.toFloat(),
+                    imageHeight = artwork.height.toFloat(),
+                    dstWidth = fullWidthPx,
+                    dstHeight = fullHeightPx,
+                )
+            }
+        val blurRadiusPx = with(density) { blurRadius.toPx() }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        renderEffect =
+                            android.graphics.RenderEffect
+                                .createBlurEffect(
+                                    blurRadiusPx,
+                                    blurRadiusPx,
+                                    android.graphics.Shader.TileMode.CLAMP,
+                                )
+                                .asComposeRenderEffect()
+                    }
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .then(
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                        Modifier.blur(
+                            radius = blurRadius,
+                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawWithContent {
+                    drawContent()
+                    if (scrimAlpha > 0f) {
+                        drawRect(Color.Black.copy(alpha = scrimAlpha))
+                    }
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawFullscreenCrop(artwork, artworkTransform)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenMirroredBlurCanvas(
+    artwork: ImageBitmap,
+    mirrorSeamFraction: Float,
+    mirrorRevealMask: Brush,
+    blurRadius: Dp = FullscreenBottomBlurRadius,
+    scrimAlpha: Float = 0f,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val seamPx = fullHeightPx * mirrorSeamFraction
+        val artworkTransform =
+            remember(artwork, fullWidthPx, seamPx) {
+                calculateFullscreenFillHeightTransform(
+                    imageWidth = artwork.width.toFloat(),
+                    imageHeight = artwork.height.toFloat(),
+                    dstWidth = fullWidthPx,
+                    zoneHeight = seamPx,
+                )
+            }
+        val blurRadiusPx = with(density) { blurRadius.toPx() }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        renderEffect =
+                            android.graphics.RenderEffect
+                                .createBlurEffect(
+                                    blurRadiusPx,
+                                    blurRadiusPx,
+                                    android.graphics.Shader.TileMode.CLAMP,
+                                )
+                                .asComposeRenderEffect()
+                    }
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .then(
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                        Modifier.blur(
+                            radius = blurRadius,
+                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .drawWithContent {
+                    drawContent()
+                    if (scrimAlpha > 0f) {
+                        drawRect(Color.Black.copy(alpha = scrimAlpha))
+                    }
                     drawRect(
-                        brush = alphaMask,
+                        brush = mirrorRevealMask,
                         blendMode = BlendMode.DstIn,
                     )
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                clipRect(
+                    left = 0f,
+                    top = seamPx,
+                    right = size.width,
+                    bottom = size.height,
+                ) {
+                    withTransform({
+                        scale(scaleX = 1f, scaleY = -1f, pivot = Offset(size.width / 2f, seamPx))
+                    }) {
+                        drawFullscreenCrop(artwork, artworkTransform)
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenSharpArtworkCanvas(
+    artwork: ImageBitmap,
+    mirrorSeamFraction: Float,
+    alphaMask: Brush,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    brush = alphaMask,
+                    blendMode = BlendMode.DstIn,
+                )
             },
-        contentScale = ContentScale.Crop,
-    )
+    ) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val seamPx = fullHeightPx * mirrorSeamFraction
+        val artworkTransform =
+            remember(artwork, fullWidthPx, seamPx) {
+                calculateFullscreenFillHeightTransform(
+                    imageWidth = artwork.width.toFloat(),
+                    imageHeight = artwork.height.toFloat(),
+                    dstWidth = fullWidthPx,
+                    zoneHeight = seamPx,
+                )
+            }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawFullscreenCrop(artwork, artworkTransform)
+        }
+    }
 }
 
 private const val FullscreenTitleTransitionOffsetFraction = 0.08f
-private const val FullscreenBackdropBlurRadius = 90f
-private const val FullscreenBottomBlurRadius = 150f
-private const val BlurredArtworkScrimAlpha = 0.20f
+private const val FullscreenMinFadeSpanFraction = 0.18f
+private val FullscreenBackdropBlurRadius = 48.dp
+private val FullscreenBottomBlurRadius = 96.dp
+private const val BlurredArtworkScrimAlpha = 0.12f
 private const val BlurredArtworkFullScrimAlpha = 0.30f
-
-private fun fullscreenTopExclusionMask(scrimHeight: Dp, totalHeight: Dp): Brush {
-    val scrimFraction = (scrimHeight / totalHeight).coerceIn(0f, 0.25f)
-    val fadeEnd = (scrimFraction * 1.6f).coerceIn(scrimFraction, 0.3f)
-    return Brush.verticalGradient(
-        colorStops = arrayOf(
-            0.0f to Color.Transparent,
-            scrimFraction to Color.Transparent,
-            fadeEnd to Color.Black,
-            1.0f to Color.Black,
-        ),
-    )
-}
 
 @Composable
 private fun rememberAnimatedGradientStops(
