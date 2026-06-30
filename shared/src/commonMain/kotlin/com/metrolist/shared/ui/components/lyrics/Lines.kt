@@ -193,7 +193,7 @@ internal fun InlineLyricsLine(
     ) {
         Column(horizontalAlignment = hAlign) {
             // Main vocal
-            if (isLrcSynced && !mainWords.isNullOrEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
+            if (isLrcSynced && !mainWords.isNullOrEmpty() && !isSelectionMode) {
                 WordLevelLyrics(
                     mainText        = mainText,
                     words           = mainWords,
@@ -222,15 +222,10 @@ internal fun InlineLyricsLine(
                 )
                 Box(
                     modifier = Modifier
-                        .layout { measurable, constraints ->
-                            val placeable = measurable.measure(constraints)
-                            val h = (placeable.height * visibilityFactor).toInt()
-                            layout(placeable.width, h) { placeable.placeRelative(0, 0) }
-                        }
                         .graphicsLayer { alpha = visibilityFactor; clip = true }
                         .padding(top = 4.dp),
                 ) {
-                    if (isLrcSynced && bgWords.isNotEmpty() && (isActive || distance <= 3) && !isSelectionMode) {
+                    if (isLrcSynced && bgWords.isNotEmpty() && !isSelectionMode) {
                         WordLevelLyrics(
                             mainText        = bgText,
                             words           = bgWords,

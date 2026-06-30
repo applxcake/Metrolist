@@ -266,6 +266,7 @@ private data class PaxsenixLyricsContent(
     val timestamp: Long = 0,
     val endtime: Long = 0,
     val duration: Long = 0,
+    val structure: String? = null,
     val text: List<PaxsenixLyricText> = emptyList(),
     val background: Boolean = false,
     val backgroundText: List<PaxsenixLyricText> = emptyList(),
@@ -338,12 +339,36 @@ private fun contentToMlx(content: List<PaxsenixLyricsContent>, title: String, ar
         .agent("v1", com.metrolist.shared.model.AgentType.PERSON)
         .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
     var hasLyrics = false
-    content.forEach { line ->
+    var index = 0
+    while (index < content.size) {
+        val line = content[index]
+        val next = content.getOrNull(index + 1)
         val words = line.text.toMlxWords()
-        val bgWords = line.backgroundText.toMlxWords()
+        val lineEnd = line.endtime.takeIf { it > line.timestamp }
+            ?: (line.timestamp + line.duration).takeIf { it > line.timestamp }
+            ?: line.timestamp
+        val nextWords = next?.text?.toMlxWords().orEmpty()
+        val nextEnd = next?.let {
+            it.endtime.takeIf { end -> end > it.timestamp }
+                ?: (it.timestamp + it.duration).takeIf { end -> end > it.timestamp }
+                ?: it.timestamp
+        } ?: 0L
+        val nextIsInlineBackground = next != null &&
+            !line.background &&
+            line.backgroundText.isEmpty() &&
+            !next.background &&
+            next.backgroundText.isEmpty() &&
+            line.structure == next.structure &&
+            line.oppositeTurn == next.oppositeTurn &&
+            next.timestamp < lineEnd &&
+            nextEnd > lineEnd &&
+            words.isNotEmpty() &&
+            nextWords.isNotEmpty()
+
+        val bgWords = if (nextIsInlineBackground) nextWords else line.backgroundText.toMlxWords()
         val text = words.toPlainText()
         val start = line.timestamp
-        val end = line.endtime.takeIf { it > start } ?: (start + line.duration).takeIf { it > start } ?: start
+        val end = maxOf(lineEnd, bgWords.maxOfOrNull { it.endMs } ?: lineEnd)
         val agent = if (line.oppositeTurn) "v2" else "v1"
         when {
             words.isNotEmpty() && end > start -> builder.line(start, end, agent, words, bgWords.takeIf { it.isNotEmpty() })
@@ -351,6 +376,7 @@ private fun contentToMlx(content: List<PaxsenixLyricsContent>, title: String, ar
             text.isNotBlank() -> builder.line(start, text)
         }
         hasLyrics = hasLyrics || text.isNotBlank() || words.isNotEmpty()
+        index += if (nextIsInlineBackground) 2 else 1
     }
     return builder.build().takeIf { hasLyrics }
 }
