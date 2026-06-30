@@ -278,6 +278,7 @@ private data class PaxsenixLyricText(
     val timestamp: Long,
     val endtime: Long,
     val duration: Long = 0,
+    val part: Boolean = false,
 )
 
 @Serializable
@@ -338,17 +339,9 @@ private fun contentToMlx(content: List<PaxsenixLyricsContent>, title: String, ar
         .agent("v2", com.metrolist.shared.model.AgentType.PERSON)
     var hasLyrics = false
     content.forEach { line ->
-        val words = line.text.mapNotNull { word ->
-            word.text.takeIf { it.isNotBlank() }?.let {
-                MlxWord(it.trimEnd(), word.timestamp, word.endtime, word.text.endsWith(' '))
-            }
-        }
-        val bgWords = line.backgroundText.mapNotNull { word ->
-            word.text.takeIf { it.isNotBlank() }?.let {
-                MlxWord(it.trimEnd(), word.timestamp, word.endtime, word.text.endsWith(' '))
-            }
-        }
-        val text = line.text.joinToString(" ") { it.text }.trim()
+        val words = line.text.toMlxWords()
+        val bgWords = line.backgroundText.toMlxWords()
+        val text = words.toPlainText()
         val start = line.timestamp
         val end = line.endtime.takeIf { it > start } ?: (start + line.duration).takeIf { it > start } ?: start
         val agent = if (line.oppositeTurn) "v2" else "v1"
@@ -361,6 +354,20 @@ private fun contentToMlx(content: List<PaxsenixLyricsContent>, title: String, ar
     }
     return builder.build().takeIf { hasLyrics }
 }
+
+private fun List<PaxsenixLyricText>.toMlxWords(): List<MlxWord> =
+    mapIndexedNotNull { index, word ->
+        val text = word.text.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+        MlxWord(
+            text = text.trimEnd(),
+            startMs = word.timestamp,
+            endMs = word.endtime,
+            hasTrailingSpace = text.endsWith(' ') || (!word.part && index < lastIndex),
+        )
+    }
+
+private fun List<MlxWord>.toPlainText(): String =
+    joinToString("") { word -> word.text + if (word.hasTrailingSpace) " " else "" }.trim()
 
 private fun paxsenixElrcToMlx(elrc: String, title: String, artist: String): String? {
     val lines = elrc.lines().filter { it.isNotBlank() }
@@ -434,13 +441,20 @@ private fun ttmlToMlx(ttml: String, title: String, artist: String): String? {
         val content = p.groupValues[2]
         val start = attr(attrs, "begin")?.let { parseTtmlTime(it) } ?: return@forEach
         val end = attr(attrs, "end")?.let { parseTtmlTime(it) }
-        val spans = ttmlSpanRegex.findAll(content).mapNotNull { span ->
+        val spanMatches = ttmlSpanRegex.findAll(content).toList()
+        val spans = spanMatches.mapIndexedNotNull { index, span ->
             val spanAttrs = span.groupValues[1]
             val rawText = span.groupValues[2].replace(tagRegex, "")
             val text = rawText.trimEnd()
-            val wordStart = attr(spanAttrs, "begin")?.let { parseTtmlTime(it) } ?: return@mapNotNull null
-            val wordEnd = attr(spanAttrs, "end")?.let { parseTtmlTime(it) } ?: return@mapNotNull null
-            if (text.isBlank()) null else MlxWord(text, wordStart, wordEnd, rawText.endsWith(' '))
+            val wordStart = attr(spanAttrs, "begin")?.let { parseTtmlTime(it) } ?: return@mapIndexedNotNull null
+            val wordEnd = attr(spanAttrs, "end")?.let { parseTtmlTime(it) } ?: return@mapIndexedNotNull null
+            val nextSpanStart = spanMatches.getOrNull(index + 1)?.range?.first ?: content.length
+            val betweenSpans = content.substring(span.range.last + 1, nextSpanStart)
+            if (text.isBlank()) {
+                null
+            } else {
+                MlxWord(text, wordStart, wordEnd, rawText.endsWith(' ') || betweenSpans.any { it.isWhitespace() })
+            }
         }.toList()
         val plain = content.replace(tagRegex, "").trim()
         when {
