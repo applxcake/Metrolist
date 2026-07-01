@@ -26,18 +26,6 @@ class AccountViewModel(
         refreshStats()
     }
 
-    fun clearLocalData() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isClearing = true) }
-            try {
-                repository.clearHistory()
-                loadStats()
-            } finally {
-                _uiState.update { it.copy(isClearing = false) }
-            }
-        }
-    }
-
     fun refreshStats() {
         viewModelScope.launch {
             loadStats()
@@ -45,6 +33,7 @@ class AccountViewModel(
     }
 
     private suspend fun loadStats() {
+        repository.syncFromYouTubeHistory()
         val overview = repository.getAccountOverview()
         val artists = repository.getArtistStats(limit = 5)
         val songs = repository.getMostPlayed(limit = 5)
@@ -74,6 +63,5 @@ class AccountViewModel(
         val totalHours: Int = 0,
         val topArtists: List<ArtistStat> = emptyList(),
         val topSongs: List<SongStat> = emptyList(),
-        val isClearing: Boolean = false,
     )
 }

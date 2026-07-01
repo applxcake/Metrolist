@@ -33,7 +33,7 @@ import com.metrolist.shared.db.entities.SortedSongAlbumMap
 import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 
-const val DATABASE_VERSION = 41
+const val DATABASE_VERSION = 42
 
 @Database(
     entities = [

@@ -44,6 +44,7 @@ object AuthState {
         isSignedIn = true
         callbacks?.onSignInRequested(false)
         fetchAccountInfo()
+        PlayerState.refreshHistory()
         callbacks?.onHomeDataRefreshNeeded()
         callbacks?.onLibraryDataRefreshNeeded()
     }
@@ -61,6 +62,7 @@ object AuthState {
             isSignedIn = true
             profilePicUrl = Settings.shared.accountThumbnail
             fetchAccountInfo()
+            PlayerState.refreshHistory()
             callbacks?.onLibraryDataRefreshNeeded()
         }
 

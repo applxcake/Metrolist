@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -65,6 +66,7 @@ fun HistoryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val playerConnection = LocalPlayerConnection.current ?: return
     var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -160,7 +162,7 @@ fun HistoryScreen(
                                         )
                                     },
                                     onEdit = { editingEntry = entry },
-                                    onDelete = { viewModel.deleteEntry(entry.id) },
+                                    onDelete = { deletingEntry = entry },
                                 )
                             }
                         }
@@ -176,6 +178,37 @@ fun HistoryScreen(
                         viewModel.updateEntry(entry.id, title, artists, album)
                         editingEntry = null
                     },
+                )
+            }
+
+            deletingEntry?.let { entry ->
+                DeleteHistoryDialog(
+                    entry = entry,
+                    canDeleteRemote = uiState.canDeleteRemote && !entry.remoteFeedbackToken.isNullOrBlank(),
+                    onDismiss = { deletingEntry = null },
+                    onDeleteLocal = {
+                        deletingEntry = null
+                        viewModel.deleteEntry(entry.id, deleteRemote = false)
+                    },
+                    onDeleteRemote = {
+                        deletingEntry = null
+                        viewModel.deleteEntry(entry.id, deleteRemote = true)
+                    },
+                )
+            }
+
+            if (uiState.isDeleting) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text("Deleting history item") },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            Spacer(Modifier.width(16.dp))
+                            Text("Please wait while the history entry is removed.")
+                        }
+                    },
+                    confirmButton = {},
                 )
             }
         }
@@ -233,6 +266,50 @@ private fun HistoryEntryRow(
             Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f))
         }
     }
+}
+
+@Composable
+private fun DeleteHistoryDialog(
+    entry: HistoryEntry,
+    canDeleteRemote: Boolean,
+    onDismiss: () -> Unit,
+    onDeleteLocal: () -> Unit,
+    onDeleteRemote: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete history item?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Remove \"${entry.title}\" from your listening history.")
+                if (!canDeleteRemote) {
+                    Text(
+                        "Remote deletion is unavailable until this item has synced from YouTube while you are signed in.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDeleteLocal) {
+                Text("Delete locally")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+                TextButton(
+                    onClick = onDeleteRemote,
+                    enabled = canDeleteRemote,
+                ) {
+                    Text("Delete from YouTube too", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+    )
 }
 
 @Composable

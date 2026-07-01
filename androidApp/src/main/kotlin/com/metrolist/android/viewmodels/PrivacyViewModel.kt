@@ -14,12 +14,6 @@ class PrivacyViewModel(
     private val dao: DatabaseDao,
     private val scope: CoroutineScope,
 ) : ViewModel() {
-    fun clearListenHistory() {
-        scope.launch {
-            dao.clearListenHistory()
-        }
-    }
-
     fun clearSearchHistory() {
         scope.launch {
             dao.clearSearchHistory()

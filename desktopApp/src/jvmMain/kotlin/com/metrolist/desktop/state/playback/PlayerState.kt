@@ -204,6 +204,7 @@ object PlayerState {
         scope.launch {
             player.currentSong.collectLatest { song ->
                 val previousSongId = currentPlaybackSongId
+                val previousTrack = currentTrack
                 // Calculate play time for previous song before resetting
                 val previousSongPlayTime = if (previousSongId != null) {
                     var totalPlayTime = accumulatedPlayTimeMs
@@ -228,6 +229,7 @@ object PlayerState {
                     maybePrefetchRecommendationsForCurrentQueue(song)
                     // Sync previous song to YouTube if it was played long enough
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
+                        recordPreviousSong(previousTrack, previousSongPlayTime)
                         syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
                     }
                     // Reset cached icon then try to resolve it only when Discord can display it.
@@ -291,15 +293,12 @@ object PlayerState {
                             }
                         }
                     }
-                    // Record play in persistent history
-                    if (!Settings.shared.pauseListenHistory) {
-                        withContext(Dispatchers.IO) { HistoryRepository.recordPlay(song) }
-                    }
                     refreshHistory()
                     resetPlaybackTracking(song.id)
                 } else {
                     // Sync previous song when playback stops
                     if (previousSongId != null && previousSongPlayTime != null) {
+                        recordPreviousSong(previousTrack, previousSongPlayTime)
                         syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
                     }
                     LyricsState.currentLyrics = null
@@ -923,6 +922,7 @@ object PlayerState {
 
     fun refreshHistory() {
         scope.launch(Dispatchers.IO) {
+            HistoryRepository.syncFromYouTubeHistory()
             val recent = HistoryRepository.getRecentHistory(50)
             val top = HistoryRepository.getMostPlayed(50)
             withContext(Dispatchers.Main) {
@@ -1086,15 +1086,15 @@ object PlayerState {
         }
     }
 
-    fun clearListenHistory() {
-        scope.launch(Dispatchers.IO) {
-            HistoryRepository.clearHistory()
-            withContext(Dispatchers.Main) {
-                historyEntries = emptyList()
-                topSongs = emptyList()
-            }
+    private suspend fun recordPreviousSong(song: SongItem?, playTimeMs: Long) {
+        val playedSong = song ?: return
+        val minDurationMs = (Settings.shared.historyDuration * 1000).toLong()
+        if (playTimeMs < minDurationMs || Settings.shared.pauseListenHistory) return
+        withContext(Dispatchers.IO) {
+            HistoryRepository.recordPlay(playedSong)
         }
     }
+
     private fun isSongBlocked(songId: String): Boolean =
         songId.isNotBlank() && Settings.shared.isSongBlocked(songId)
 

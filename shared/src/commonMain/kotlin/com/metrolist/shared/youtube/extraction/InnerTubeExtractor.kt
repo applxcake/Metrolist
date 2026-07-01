@@ -302,7 +302,6 @@ class InnerTubeExtractor(
                 response.playbackTracking
                     ?.videostatsPlaybackUrl
                     ?.baseUrl
-                    ?.replace("s.youtube.com", "music.youtube.com")
 
             val allFormats =
                 (streamingData.formats ?: emptyList()) +

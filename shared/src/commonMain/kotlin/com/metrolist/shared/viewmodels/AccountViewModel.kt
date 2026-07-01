@@ -26,18 +26,6 @@ class AccountViewModel(
         }
     }
 
-    fun clearLocalData() {
-        scope.launch {
-            try {
-                _uiState.update { it.copy(isClearing = true) }
-                delay(1000)
-                _uiState.value = AccountUiState()
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isClearing = false) }
-            }
-        }
-    }
-
     fun exportAccountData() {
         scope.launch {
             try {
@@ -62,7 +50,6 @@ class AccountViewModel(
         val topArtists: List<ArtistStat> = emptyList(),
         val topSongs: List<SongStat> = emptyList(),
         val isExporting: Boolean = false,
-        val isClearing: Boolean = false,
     )
 
     data class ArtistStat(val name: String, val playCount: Int)

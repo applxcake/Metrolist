@@ -39,6 +39,16 @@ val MIGRATION_40_41 =
         }
     }
 
+val MIGRATION_41_42 =
+    object : Migration(41, 42) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE event ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
+            connection.execSQL("ALTER TABLE event ADD COLUMN remoteFeedbackToken TEXT")
+            connection.execSQL("ALTER TABLE event ADD COLUMN remoteSynced INTEGER NOT NULL DEFAULT false")
+            connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_event_remoteFeedbackToken ON event(remoteFeedbackToken)")
+        }
+    }
+
 val MIGRATION_38_39 =
     object : Migration(38, 39) {
         override fun migrate(connection: SQLiteConnection) {
@@ -66,5 +76,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     return Room
         .databaseBuilder<MusicDatabase>(
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
 }

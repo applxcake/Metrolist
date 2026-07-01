@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.utils.HistoryEntry
 import com.metrolist.desktop.utils.HistoryRepository
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -64,9 +66,14 @@ fun HistoryScreen(colorScheme: ColorScheme) {
     val scope = rememberCoroutineScope()
 
     var editingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var deletingEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var isDeleting by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        val fresh = withContext(Dispatchers.IO) { HistoryRepository.getRecentHistory(500) }
+        val fresh = withContext(Dispatchers.IO) {
+            HistoryRepository.syncFromYouTubeHistory()
+            HistoryRepository.getRecentHistory(500)
+        }
         entries = fresh
         isLoading = false
     }
@@ -122,16 +129,7 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                                 entry,
                                 colorScheme,
                                 onEdit = { editingEntry = entry },
-                                onDelete = {
-                                    scope.launch(Dispatchers.IO) {
-                                        HistoryRepository.deleteHistoryEntry(entry.id)
-                                        val fresh = HistoryRepository.getRecentHistory(500)
-                                        withContext(Dispatchers.Main) {
-                                            entries = fresh
-                                            PlayerState.refreshHistory()
-                                        }
-                                    }
-                                },
+                                onDelete = { deletingEntry = entry },
                             )
                         }
                     }
@@ -154,6 +152,62 @@ fun HistoryScreen(colorScheme: ColorScheme) {
                         }
                     }
                 },
+            )
+        }
+
+        deletingEntry?.let { entry ->
+            DeleteHistoryDialog(
+                entry = entry,
+                colorScheme = colorScheme,
+                canDeleteRemote = GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable() && !entry.remoteFeedbackToken.isNullOrBlank(),
+                onDismiss = { deletingEntry = null },
+                onDeleteLocal = {
+                    deletingEntry = null
+                    isDeleting = true
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = false)
+                            val fresh = HistoryRepository.getRecentHistory(500)
+                            withContext(Dispatchers.Main) {
+                                entries = fresh
+                                PlayerState.refreshHistory()
+                            }
+                        } finally {
+                            withContext(Dispatchers.Main) { isDeleting = false }
+                        }
+                    }
+                },
+                onDeleteRemote = {
+                    deletingEntry = null
+                    isDeleting = true
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            HistoryRepository.deleteHistoryEntry(entry.id, deleteRemote = true)
+                            val fresh = HistoryRepository.getRecentHistory(500)
+                            withContext(Dispatchers.Main) {
+                                entries = fresh
+                                PlayerState.refreshHistory()
+                            }
+                        } finally {
+                            withContext(Dispatchers.Main) { isDeleting = false }
+                        }
+                    }
+                },
+            )
+        }
+
+        if (isDeleting) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Deleting history item") },
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Text("Please wait while the history entry is removed.")
+                    }
+                },
+                confirmButton = {},
             )
         }
     }
@@ -211,6 +265,51 @@ private fun HistoryEntryRow(
             Icon(MetrolistIcons.Outlined.Delete, "Delete", modifier = Modifier.size(18.dp), tint = colorScheme.error.copy(alpha = 0.7f))
         }
     }
+}
+
+@Composable
+private fun DeleteHistoryDialog(
+    entry: HistoryEntry,
+    colorScheme: ColorScheme,
+    canDeleteRemote: Boolean,
+    onDismiss: () -> Unit,
+    onDeleteLocal: () -> Unit,
+    onDeleteRemote: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete history item?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Remove \"${entry.title}\" from your listening history.")
+                if (!canDeleteRemote) {
+                    Text(
+                        "Remote deletion is unavailable until this item has synced from YouTube while you are signed in.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDeleteLocal) {
+                Text("Delete locally")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+                TextButton(
+                    onClick = onDeleteRemote,
+                    enabled = canDeleteRemote,
+                ) {
+                    Text("Delete from YouTube too", color = colorScheme.error)
+                }
+            }
+        },
+    )
 }
 
 @Composable

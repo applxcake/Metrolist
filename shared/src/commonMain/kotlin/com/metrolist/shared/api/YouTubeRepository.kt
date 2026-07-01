@@ -37,6 +37,7 @@ import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -79,6 +80,12 @@ data class LyricsWithProvider(
     val provider: String,
 )
 
+data class YouTubeHistoryEntry(
+    val song: SongItem,
+    val playedText: String,
+    val feedbackToken: String?,
+)
+
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
@@ -106,6 +113,73 @@ class YouTubeRepository(
                 ?.takeIf { it.isNotBlank() }
             ?: obj["text"]?.jsonPrimitive?.contentOrNull
     }
+
+    private fun JsonObject?.feedbackToken(): String? =
+        this
+            ?.get("feedbackEndpoint")
+            ?.jsonObject
+            ?.get("feedbackToken")
+            ?.jsonPrimitive
+            ?.contentOrNull
+
+    private fun JsonObject.historyFeedbackToken(): String? {
+        val menuItems =
+            this["menu"]
+                ?.jsonObject
+                ?.get("menuRenderer")
+                ?.jsonObject
+                ?.get("items")
+                ?.jsonArray
+                ?: return null
+
+        for (item in menuItems) {
+            val renderer =
+                item.jsonObject["menuServiceItemRenderer"]?.jsonObject
+                    ?: item.jsonObject["toggleMenuServiceItemRenderer"]?.jsonObject
+                    ?: continue
+            val iconType =
+                renderer["icon"]
+                    ?.jsonObject
+                    ?.get("iconType")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?: renderer["defaultIcon"]
+                        ?.jsonObject
+                        ?.get("iconType")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+            if (iconType != "REMOVE_FROM_HISTORY") continue
+
+            return renderer["serviceEndpoint"]?.jsonObject.feedbackToken()
+                ?: renderer["defaultServiceEndpoint"]?.jsonObject.feedbackToken()
+                ?: renderer["toggledServiceEndpoint"]?.jsonObject.feedbackToken()
+        }
+        return null
+    }
+
+    private fun JsonObject.historyShelfTitle(): String? =
+        this["title"]?.jsonObject.runText()
+            ?: this["header"]
+                ?.jsonObject
+                ?.get("musicShelfBasicHeaderRenderer")
+                ?.jsonObject
+                ?.get("title")
+                ?.jsonObject
+                .runText()
+            ?: this["header"]
+                ?.jsonObject
+                ?.get("musicCarouselShelfBasicHeaderRenderer")
+                ?.jsonObject
+                ?.get("title")
+                ?.jsonObject
+                .runText()
+            ?: this["header"]
+                ?.jsonObject
+                ?.get("musicHeaderRenderer")
+                ?.jsonObject
+                ?.get("title")
+                ?.jsonObject
+                .runText()
 
     private fun JsonObject?.browseEndpoint(): JsonObject? =
         this?.get("browseEndpoint")?.jsonObject
@@ -2047,6 +2121,32 @@ class YouTubeRepository(
         }
     }
 
+    fun isYouTubeHistoryAvailable(): Boolean = innerTube.hasSapCookieAuth()
+
+    fun isHistorySyncEnabled(): Boolean =
+        isYouTubeHistoryAvailable() && Settings.shared.ytmSync && !Settings.shared.pauseListenHistory
+
+    suspend fun getHistory(): List<YouTubeHistoryEntry> =
+        try {
+            if (!isHistorySyncEnabled()) return emptyList()
+            val response =
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = "FEmusic_history",
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            parseHistoryResponse(response)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    suspend fun removeHistoryItems(feedbackTokens: List<String>) {
+        val tokens = feedbackTokens.filter { it.isNotBlank() }
+        if (tokens.isEmpty() || !isYouTubeHistoryAvailable()) return
+        innerTube.feedback(YouTubeClient.WEB_REMIX, tokens)
+    }
+
     suspend fun getPlaybackTrackingUrl(
         videoId: String,
         playlistId: String? = null,
@@ -2068,7 +2168,12 @@ class YouTubeRepository(
         playbackTrackingUrl: String,
         playlistId: String? = null,
     ) {
-        val playbackUrl = playbackTrackingUrl.replace("https://s.youtube.com", "https://music.youtube.com")
+        if (!isHistorySyncEnabled()) return
+        val playbackUrl =
+            playbackTrackingUrl.replace(
+                "https://music.youtube.com/api/stats",
+                "https://s.youtube.com/api/stats",
+            )
         innerTube.registerPlayback(
             YouTubeClient.WEB_REMIX,
             playbackUrl,
@@ -2618,6 +2723,31 @@ class YouTubeRepository(
         }
 
         return ParsedBrowse(sections, continuationToken, browseIds ?: emptyMap())
+    }
+
+    private fun parseHistoryResponse(response: BrowseResponse): List<YouTubeHistoryEntry> {
+        val sectionContents = response.sectionListRenderer()?.get("contents")?.jsonArray ?: return emptyList()
+        return buildList {
+            for (section in sectionContents) {
+                val shelf = section.jsonObject["musicShelfRenderer"]?.jsonObject ?: continue
+                val playedText = shelf.historyShelfTitle().orEmpty()
+                val items = shelf["contents"]?.jsonArray ?: continue
+                for (item in items) {
+                    val renderer =
+                        item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject
+                            ?: item.jsonObject["musicTwoRowItemRenderer"]?.jsonObject
+                            ?: item.jsonObject
+                    val song = parseItem(renderer) as? SongItem ?: continue
+                    add(
+                        YouTubeHistoryEntry(
+                            song = song,
+                            playedText = playedText,
+                            feedbackToken = renderer.historyFeedbackToken(),
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     private fun processShelf(

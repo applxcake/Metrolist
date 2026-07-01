@@ -265,8 +265,18 @@ class InnerTube(
         httpClient.get(url) {
             userAgent(client.userAgent)
             headers {
+                append("X-Goog-Api-Format-Version", "1")
+                append("X-YouTube-Client-Name", client.clientId)
+                append("X-YouTube-Client-Version", client.clientVersion)
+                append("X-Origin", origin)
                 append("Referer", if (client.clientName == "WEB_REMIX") REFERER_MUSIC else REFERER_WWW)
-                append("Origin", origin)
+                append(
+                    "Accept-Language",
+                    "${locale.hl}-${locale.gl},${locale.hl};q=0.9",
+                )
+                append("Cache-Control", "no-cache")
+                append("Content-Type", "application/json")
+                visitorData?.let { append("X-Goog-Visitor-Id", it) }
                 cookie?.let { cookieValue ->
                     append("Cookie", cookieValue)
                     val sapisid = resolveSapisidValue()
@@ -278,6 +288,7 @@ class InnerTube(
                 }
             }
             url {
+                parameters.append("prettyPrint", "false")
                 parameters.append("ver", "2")
                 parameters.append("c", client.clientName)
                 parameters.append("cpn", cpn)

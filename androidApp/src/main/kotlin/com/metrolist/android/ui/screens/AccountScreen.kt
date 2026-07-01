@@ -32,7 +32,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,7 +72,6 @@ fun AccountScreen(
     val coroutineScope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showClearDataDialog by remember { mutableStateOf(false) }
 
     val accountName = authManager.accountName
     val accountEmail = authManager.accountEmail
@@ -134,12 +132,6 @@ fun AccountScreen(
                         TopSongsCard(songs = uiState.topSongs)
                     }
                 }
-
-                item {
-                    AccountDataCard(
-                        onClearDataClick = { showClearDataDialog = true },
-                    )
-                }
             } else {
                 item {
                     SignInPromptCard(
@@ -178,33 +170,6 @@ fun AccountScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel")
-                }
-            },
-        )
-    }
-
-    if (showClearDataDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDataDialog = false },
-            title = { Text("Clear Account Data") },
-            text = {
-                Text(
-                    "This will permanently delete your local listening history. Your YouTube Music account won't be affected.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.clearLocalData()
-                        showClearDataDialog = false
-                    },
-                ) {
-                    Text("Clear Data", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDataDialog = false }) {
                     Text("Cancel")
                 }
             },
@@ -474,40 +439,6 @@ private fun StatBox(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 1.sp,
         )
-    }
-}
-
-@Composable
-private fun AccountDataCard(
-    onClearDataClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = "Data Management",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = onClearDataClick,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.Clear,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Clear Listening History")
-            }
-        }
     }
 }
 

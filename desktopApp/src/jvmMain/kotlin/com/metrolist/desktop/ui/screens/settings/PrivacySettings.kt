@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.SearchState
 import com.metrolist.desktop.state.UiState
 import com.metrolist.desktop.utils.AppLogger
@@ -40,30 +38,10 @@ import com.metrolist.shared.settings.Settings
 
 @Composable
 fun PrivacySettingsScreen(colorScheme: ColorScheme) {
-    var showClearListenConfirm by remember { mutableStateOf(false) }
     var showClearSearchConfirm by remember { mutableStateOf(false) }
 
-    if (showClearListenConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearListenConfirm = false },
-            title = { Text("Clear listen history?") },
-            text = { Text("This will permanently delete all locally stored play history. This cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    PlayerState.clearListenHistory()
-                    showClearListenConfirm = false
-                }) {
-                    Text("Clear", color = colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearListenConfirm = false }) { Text("Cancel") }
-            },
-        )
-    }
-
     if (showClearSearchConfirm) {
-        AlertDialog(
+        androidx.compose.material3.AlertDialog(
             onDismissRequest = { showClearSearchConfirm = false },
             title = { Text("Clear search history?") },
             text = { Text("This will remove all saved search queries. This cannot be undone.") },
@@ -155,13 +133,6 @@ fun PrivacySettingsScreen(colorScheme: ColorScheme) {
                         }
                     }
                 }
-
-                SettingsActionRow(
-                    title = "Clear listen history",
-                    subtitle = "Permanently deletes all locally stored play history",
-                    colorScheme = colorScheme,
-                    onClick = { showClearListenConfirm = true },
-                )
 
                 SettingsToggle(
                     title = "Pause search history",

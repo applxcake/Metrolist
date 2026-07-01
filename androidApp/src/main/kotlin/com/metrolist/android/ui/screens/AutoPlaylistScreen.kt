@@ -62,8 +62,10 @@ import com.metrolist.shared.db.entities.KIND_CACHE
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.valentinilk.shimmer.shimmer
@@ -122,17 +124,21 @@ fun AutoPlaylistScreen(
         isLoading = true
         when (currentType) {
             "liked" -> {
-                val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }
-                // Convert to SongItem with minimal info
-                songs = likedIds.map { id ->
-                    SongItem(
-                        id = id,
-                        title = "",
-                        thumbnail = null,
-                        artists = emptyList(),
-                        album = null,
-                    )
-                }
+                val remoteSongs =
+                    runCatching {
+                        if (!GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable()) return@runCatching emptyList()
+                        val likedPlaylist =
+                            GlobalYouTubeRepository.instance
+                                .getUserPlaylists()
+                                .firstOrNull { it.isLikedMusicPlaylist() }
+                                ?: return@runCatching emptyList()
+                        GlobalYouTubeRepository.instance
+                            .getPlaylist(likedPlaylist.id)
+                            .values
+                            .flatten()
+                            .filterIsInstance<SongItem>()
+                    }.getOrDefault(emptyList())
+                songs = remoteSongs.ifEmpty { SongLikeState.likedSongs }
             }
             "downloaded" -> {
                 database.dao().cachedAudioByKind(KIND_DOWNLOAD).collectLatest { downloadedSongs ->
@@ -368,6 +374,12 @@ private fun EmptyAutoPlaylistState(type: String) {
         modifier = Modifier.padding(24.dp),
     )
 }
+
+private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
+    id.equals("LM", ignoreCase = true) ||
+        id.equals("VLLM", ignoreCase = true) ||
+        id.startsWith("LM:") ||
+        title.equals("Liked Music", ignoreCase = true)
 
 @Composable
 private fun AutoPlaylistSongItem(

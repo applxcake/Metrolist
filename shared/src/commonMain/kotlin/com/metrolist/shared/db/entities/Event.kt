@@ -8,11 +8,15 @@ package com.metrolist.shared.db.entities
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlinx.datetime.LocalDateTime
 
 @Entity(
     tableName = "event",
+    indices = [
+        Index(value = ["remoteFeedbackToken"], unique = true),
+    ],
     foreignKeys = [
         ForeignKey(
             entity = SongEntity::class,
@@ -27,4 +31,7 @@ data class Event(
     @ColumnInfo(index = true) val songId: String,
     val timestamp: LocalDateTime,
     val playTime: Long,
+    @ColumnInfo(defaultValue = "'LOCAL'") val source: String = "LOCAL",
+    val remoteFeedbackToken: String? = null,
+    @ColumnInfo(defaultValue = false.toString()) val remoteSynced: Boolean = false,
 )

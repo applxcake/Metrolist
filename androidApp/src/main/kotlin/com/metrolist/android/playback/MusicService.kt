@@ -77,6 +77,7 @@ class MusicService :
         private const val TAG = "MusicService"
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
         private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
+        private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
         const val ACTION_PLAY = "action_play"
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
@@ -106,6 +107,11 @@ class MusicService :
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
     private var playbackPersistenceJob: Job? = null
+    private var youtubeHistoryRegistrationJob: Job? = null
+    private var youtubeHistorySessionId = 0L
+    private var youtubeHistoryRegisteredSessionId = 0L
+    private var youtubeHistoryMediaId: String? = null
+    private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
 
     private val queuedSongIds = linkedSetOf<String>()
     private var recommendationPool: List<SongItem> = emptyList()
@@ -1168,6 +1174,7 @@ class MusicService :
         serviceScope.launch {
             player.isPlaying.collect { isPlaying ->
                 scrobbleManager.onPlayerStateChanged(isPlaying, player.currentSong.value)
+                scheduleYouTubeHistoryRegistration(player.currentSong.value)
                 if (discordRpcEnabled && DiscordRpcManager.isReady()) {
                     syncDiscordState()
                 }
@@ -1192,6 +1199,11 @@ class MusicService :
                 } else {
                     autoSkipBlockedCurrentSong(song.id)
                 }
+                if (song?.id != youtubeHistoryMediaId) {
+                    youtubeHistoryMediaId = song?.id
+                    youtubeHistorySessionId += 1
+                }
+                scheduleYouTubeHistoryRegistration(song)
                 scrobbleManager.onPlayerStateChanged(player.isPlaying.value, song)
 
                 previousSong = song
@@ -1230,18 +1242,67 @@ class MusicService :
 
         if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
             serviceScope.launch(Dispatchers.IO) {
-                val playbackUrl =
-                    player.currentPlaybackResource?.playbackTrackingUrl
-                        ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(mediaItem.mediaId)
-                playbackUrl?.let {
-                    try {
-                        GlobalYouTubeRepository.instance.registerPlayback(it)
-                    } catch (e: Exception) {
-                        Timber.tag(TAG).e(e, "Failed to register playback to YouTube for songId=%s", mediaItem.mediaId)
-                    }
-                }
+                registerPlaybackToYouTube(mediaItem.mediaId)
             }
         }
+    }
+
+    private fun scheduleYouTubeHistoryRegistration(song: SongItem?) {
+        youtubeHistoryRegistrationJob?.cancel()
+
+        val mediaId = song?.id ?: return
+        if (!player.isPlaying.value) return
+        if (!GlobalYouTubeRepository.instance.isHistorySyncEnabled()) return
+        if (Settings.shared.pauseListenHistory) return
+        if (youtubeHistoryRegisteredSessionId == youtubeHistorySessionId) return
+
+        val sessionId = youtubeHistorySessionId
+        val delayMs = Settings.shared.historyDuration.times(1000f).toLong().coerceAtLeast(0L)
+        youtubeHistoryRegistrationJob =
+            serviceScope.launch {
+                delay(delayMs)
+                if (youtubeHistorySessionId != sessionId) return@launch
+                if (player.currentSong.value?.id != mediaId || !player.isPlaying.value) return@launch
+
+                val registered = withContext(Dispatchers.IO) {
+                    registerPlaybackToYouTube(mediaId)
+                }
+                if (registered && youtubeHistorySessionId == sessionId) {
+                    youtubeHistoryRegisteredSessionId = sessionId
+                }
+            }
+    }
+
+    private suspend fun registerPlaybackToYouTube(mediaId: String): Boolean {
+        if (!GlobalYouTubeRepository.instance.isHistorySyncEnabled()) return false
+        val registeredAt = markYouTubeHistoryRegistration(mediaId) ?: return false
+        try {
+            val playbackUrl =
+                player.currentPlaybackResource
+                    ?.takeIf { it.videoId == mediaId }
+                    ?.playbackTrackingUrl
+                    ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(mediaId)
+
+            if (playbackUrl == null) {
+                youtubeHistoryRegisteredAtByVideoId.remove(mediaId, registeredAt)
+                Timber.tag(TAG).w("No playback tracking URL for songId=%s", mediaId)
+                return false
+            }
+            GlobalYouTubeRepository.instance.registerPlayback(playbackUrl)
+            return true
+        } catch (e: Exception) {
+            youtubeHistoryRegisteredAtByVideoId.remove(mediaId, registeredAt)
+            Timber.tag(TAG).e(e, "Failed to register playback to YouTube for songId=%s", mediaId)
+            return false
+        }
+    }
+
+    private fun markYouTubeHistoryRegistration(mediaId: String): Long? {
+        val now = System.currentTimeMillis()
+        val previous = youtubeHistoryRegisteredAtByVideoId[mediaId]
+        if (previous != null && now - previous < YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS) return null
+        youtubeHistoryRegisteredAtByVideoId[mediaId] = now
+        return now
     }
 
     private fun resolveAudioQuality(): com.metrolist.shared.youtube.playback.AudioQuality =

@@ -56,13 +56,6 @@ class HistoryViewModel(
         }
     }
 
-    fun clearHistory() {
-        scope.launch {
-            mockHistory.clear()
-            _uiState.value = HistoryUiState()
-        }
-    }
-
     data class HistoryItem(
         val id: String,
         val title: String,

@@ -2,8 +2,14 @@ package com.metrolist.android.data
 
 import android.database.Cursor
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.metrolist.shared.api.YouTubeHistoryEntry
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.db.entities.ArtistEntity
+import com.metrolist.shared.db.entities.Event
+import com.metrolist.shared.db.entities.SongArtistMap
+import com.metrolist.shared.db.entities.SongEntity
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
@@ -19,6 +25,8 @@ data class HistoryEntry(
     val duration: Long?,
     val thumbnailUrl: String?,
     val playedAt: Long,
+    val source: String,
+    val remoteFeedbackToken: String?,
 )
 
 data class HistorySongStat(
@@ -60,7 +68,8 @@ class PlayHistoryRepository(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
                COALESCE(s.duration, -1) as duration,
-               e.timestamp as played_at_ms
+               e.timestamp as played_at_ms,
+               e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
                ORDER BY e.timestamp DESC LIMIT ?""",
             arrayOf<Any?>(limit),
@@ -141,7 +150,8 @@ class PlayHistoryRepository(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
                COALESCE(s.duration, -1) as duration,
-               e.timestamp as played_at_ms
+               e.timestamp as played_at_ms,
+               e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
                WHERE e.timestamp >= ? AND e.timestamp <= ?
                ORDER BY e.timestamp DESC LIMIT ?""",
@@ -177,11 +187,16 @@ class PlayHistoryRepository(
         ) { c -> buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) } }
     }
 
-    suspend fun clearHistory() = withContext(Dispatchers.IO) {
-        dao.clearListenHistory()
-    }
-
-    suspend fun deleteHistoryEntry(id: Long) = withContext(Dispatchers.IO) {
+    suspend fun deleteHistoryEntry(
+        id: Long,
+        deleteRemote: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        if (deleteRemote) {
+            val token = remoteFeedbackTokenForEvent(id)
+            if (!token.isNullOrBlank()) {
+                GlobalYouTubeRepository.instance.removeHistoryItems(listOf(token))
+            }
+        }
         db().delete("event", "id = ?", arrayOf(id.toString()))
     }
 
@@ -190,6 +205,18 @@ class PlayHistoryRepository(
             "UPDATE song SET title = ?, albumName = ? WHERE id IN (SELECT songId FROM event WHERE id = ?)",
             arrayOf<Any?>(title, album, id),
         )
+    }
+
+    suspend fun syncFromYouTubeHistory() = withContext(Dispatchers.IO) {
+        val repository = GlobalYouTubeRepository.instance
+        if (!repository.isHistorySyncEnabled()) return@withContext
+        val now = System.currentTimeMillis()
+        if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return@withContext
+        lastYouTubeHistorySyncAtMs = now
+
+        repository.getHistory().forEachIndexed { index, entry ->
+            importYouTubeHistoryEntry(entry, index)
+        }
     }
 
     private fun <T> query(sql: String, args: Array<out Any?>, block: (Cursor) -> T): T {
@@ -219,8 +246,107 @@ class PlayHistoryRepository(
             duration = c.getLong(5).let { if (it >= 0) it else null },
             thumbnailUrl = c.getString(4),
             playedAt = c.getLong(6),
+            source = c.getString(7) ?: "LOCAL",
+            remoteFeedbackToken = c.getString(8),
         )
     }
+
+    private suspend fun importYouTubeHistoryEntry(entry: YouTubeHistoryEntry, index: Int) {
+        val song = entry.song
+        if (song.id.isBlank()) return
+        val playedAtMs = estimatePlayedAtMs(entry.playedText, index)
+        if (entry.playedText.isNotBlank() && updateImportedEntryIfPresent(entry.feedbackToken, playedAtMs, song.duration?.times(1000L) ?: 0L)) return
+        if (hasImportedEntry(song.id, entry.feedbackToken, playedAtMs)) return
+
+        dao.upsert(
+            SongEntity(
+                id = song.id,
+                title = song.title,
+                duration = song.duration?.toInt() ?: -1,
+                thumbnailUrl = song.thumbnail,
+                albumName = song.album?.name,
+                albumId = song.album?.id,
+                explicit = song.isExplicit,
+            ),
+        )
+        song.artists.forEachIndexed { artistIndex, artist ->
+            val artistId = artist.id ?: "unknown"
+            dao.upsert(ArtistEntity(id = artistId, name = artist.name, thumbnailUrl = artist.thumbnail))
+            dao.upsert(SongArtistMap(songId = song.id, artistId = artistId, position = artistIndex))
+        }
+        dao.insert(
+            Event(
+                songId = song.id,
+                timestamp = Instant.fromEpochMilliseconds(playedAtMs).toLocalDateTime(TimeZone.UTC),
+                playTime = song.duration?.times(1000L) ?: 0L,
+                source = "YOUTUBE",
+                remoteFeedbackToken = entry.feedbackToken,
+                remoteSynced = true,
+            ),
+        )
+    }
+
+    private fun hasImportedEntry(
+        songId: String,
+        feedbackToken: String?,
+        playedAtMs: Long,
+    ): Boolean {
+        if (!feedbackToken.isNullOrBlank()) {
+            val byToken = queryInt("SELECT COUNT(*) FROM event WHERE remoteFeedbackToken = ?", arrayOf(feedbackToken))
+            if (byToken > 0) return true
+        }
+        val dayStart = playedAtMs - (playedAtMs % DAY_MS)
+        return queryInt(
+            "SELECT COUNT(*) FROM event WHERE source = 'YOUTUBE' AND songId = ? AND timestamp >= ? AND timestamp < ?",
+            arrayOf<Any?>(songId, dayStart, dayStart + DAY_MS),
+        ) > 0
+    }
+
+    private fun updateImportedEntryIfPresent(
+        feedbackToken: String?,
+        playedAtMs: Long,
+        playTimeMs: Long,
+    ): Boolean {
+        if (feedbackToken.isNullOrBlank()) return false
+        val existingId = queryLong("SELECT id FROM event WHERE remoteFeedbackToken = ?", arrayOf(feedbackToken)) ?: return false
+        db().execSQL(
+            "UPDATE event SET timestamp = ?, playTime = ?, source = 'YOUTUBE', remoteSynced = true WHERE id = ?",
+            arrayOf<Any?>(playedAtMs, playTimeMs, existingId),
+        )
+        return true
+    }
+
+    private fun remoteFeedbackTokenForEvent(id: Long): String? =
+        query("SELECT remoteFeedbackToken FROM event WHERE id = ?", arrayOf<Any?>(id)) { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+
+    private fun estimatePlayedAtMs(playedText: String, index: Int): Long {
+        val now = System.currentTimeMillis()
+        val lower = playedText.lowercase()
+        val count = Regex("""\d+""").find(lower)?.value?.toLongOrNull() ?: 1L
+        val base = when {
+            "minute" in lower -> now - count * 60_000L
+            "hour" in lower -> now - count * 3_600_000L
+            "day" in lower && "today" !in lower -> now - count * DAY_MS
+            "week" in lower && "this week" !in lower && "last week" !in lower -> now - count * 7 * DAY_MS
+            "month" in lower && "this month" !in lower && "last month" !in lower -> now - count * 30 * DAY_MS
+            "year" in lower -> now - count * 365 * DAY_MS
+            "yesterday" in lower -> now - DAY_MS
+            "last week" in lower -> now - 10 * DAY_MS
+            "this week" in lower -> now - 3 * DAY_MS
+            "last month" in lower -> now - 45 * DAY_MS
+            "this month" in lower -> now - 15 * DAY_MS
+            else -> now
+        }
+        return base - index * 1000L
+    }
+
+    private fun queryInt(sql: String, args: Array<out Any?>): Int =
+        query(sql, args) { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    private fun queryLong(sql: String, args: Array<out Any?>): Long? =
+        query(sql, args) { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
     private fun cursorToSongStat(c: Cursor): HistorySongStat = HistorySongStat(
         songId = c.getString(0),
@@ -238,4 +364,10 @@ class PlayHistoryRepository(
         thumbnailUrl = c.getString(2),
         playCount = c.getInt(3),
     )
+
+    private companion object {
+        const val DAY_MS = 86_400_000L
+        const val YOUTUBE_HISTORY_SYNC_INTERVAL_MS = 5 * 60 * 1000L
+        var lastYouTubeHistorySyncAtMs = 0L
+    }
 }

@@ -5,6 +5,8 @@
 
 package com.metrolist.desktop.utils
 
+import com.metrolist.shared.api.YouTubeHistoryEntry
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.model.SongItem
 import java.io.File
 import java.sql.Connection
@@ -19,6 +21,8 @@ data class HistoryEntry(
     val duration: Long?,
     val thumbnailUrl: String?,
     val playedAt: Long,
+    val source: String,
+    val remoteFeedbackToken: String?,
 )
 
 data class HistoryStat(
@@ -76,7 +80,10 @@ object HistoryRepository {
                         album TEXT,
                         duration INTEGER,
                         thumbnail_url TEXT,
-                        played_at INTEGER NOT NULL
+                        played_at INTEGER NOT NULL,
+                        source TEXT NOT NULL DEFAULT 'LOCAL',
+                        remote_feedback_token TEXT,
+                        remote_synced INTEGER NOT NULL DEFAULT 0
                     );
                     CREATE TABLE IF NOT EXISTS scrobble_queue (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -98,17 +105,36 @@ object HistoryRepository {
                     stmt.execute("ALTER TABLE play_history ADD COLUMN duration INTEGER")
                 } catch (_: Exception) {
                 }
+                try {
+                    stmt.execute("ALTER TABLE play_history ADD COLUMN source TEXT NOT NULL DEFAULT 'LOCAL'")
+                } catch (_: Exception) {
+                }
+                try {
+                    stmt.execute("ALTER TABLE play_history ADD COLUMN remote_feedback_token TEXT")
+                } catch (_: Exception) {
+                }
+                try {
+                    stmt.execute("ALTER TABLE play_history ADD COLUMN remote_synced INTEGER NOT NULL DEFAULT 0")
+                } catch (_: Exception) {
+                }
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_played_at ON play_history(played_at)")
                 stmt.execute("CREATE INDEX IF NOT EXISTS idx_song_id   ON play_history(song_id)")
+                stmt.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_remote_feedback_token ON play_history(remote_feedback_token)")
             }
         }
     }
 
-    fun recordPlay(song: SongItem) {
+    fun recordPlay(
+        song: SongItem,
+        playedAt: Long = System.currentTimeMillis(),
+        source: String = "LOCAL",
+        remoteFeedbackToken: String? = null,
+        remoteSynced: Boolean = false,
+    ) {
         try {
             connection
                 .prepareStatement(
-                    "INSERT INTO play_history(song_id, title, artists, album, duration, thumbnail_url, played_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT OR IGNORE INTO play_history(song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token, remote_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 ).use { stmt ->
                     stmt.setString(1, song.id)
                     stmt.setString(2, song.title)
@@ -116,7 +142,10 @@ object HistoryRepository {
                     stmt.setString(4, song.album?.name)
                     stmt.setObject(5, song.duration)
                     stmt.setString(6, song.thumbnail)
-                    stmt.setLong(7, System.currentTimeMillis())
+                    stmt.setLong(7, playedAt)
+                    stmt.setString(8, source)
+                    stmt.setString(9, remoteFeedbackToken)
+                    stmt.setInt(10, if (remoteSynced) 1 else 0)
                     stmt.executeUpdate()
                 }
 
@@ -133,7 +162,7 @@ object HistoryRepository {
         try {
             connection
                 .prepareStatement(
-                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at FROM play_history ORDER BY played_at DESC LIMIT ?",
+                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history ORDER BY played_at DESC LIMIT ?",
                 ).use { stmt ->
                     stmt.setInt(1, limit)
                     val rs = stmt.executeQuery()
@@ -149,6 +178,8 @@ object HistoryRepository {
                                     duration = rs.getObject("duration") as? Long,
                                     thumbnailUrl = rs.getString("thumbnail_url"),
                                     playedAt = rs.getLong("played_at"),
+                                    source = rs.getString("source") ?: "LOCAL",
+                                    remoteFeedbackToken = rs.getString("remote_feedback_token"),
                                 ),
                             )
                         }
@@ -228,15 +259,6 @@ object HistoryRepository {
             emptyList()
         }
 
-    fun clearHistory() {
-        try {
-            connection.createStatement().use { stmt ->
-                stmt.execute("DELETE FROM play_history")
-            }
-        } catch (_: Exception) {
-        }
-    }
-
     fun getRecentHistorySince(
         sinceMs: Long,
         untilMs: Long = Long.MAX_VALUE,
@@ -245,7 +267,7 @@ object HistoryRepository {
         try {
             connection
                 .prepareStatement(
-                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at FROM play_history WHERE played_at >= ? AND played_at <= ? ORDER BY played_at DESC LIMIT ?",
+                    "SELECT id, song_id, title, artists, album, duration, thumbnail_url, played_at, source, remote_feedback_token FROM play_history WHERE played_at >= ? AND played_at <= ? ORDER BY played_at DESC LIMIT ?",
                 ).use { stmt ->
                     stmt.setLong(1, sinceMs)
                     stmt.setLong(2, untilMs)
@@ -263,6 +285,8 @@ object HistoryRepository {
                                     duration = rs.getObject("duration") as? Long,
                                     thumbnailUrl = rs.getString("thumbnail_url"),
                                     playedAt = rs.getLong("played_at"),
+                                    source = rs.getString("source") ?: "LOCAL",
+                                    remoteFeedbackToken = rs.getString("remote_feedback_token"),
                                 ),
                             )
                         }
@@ -271,6 +295,18 @@ object HistoryRepository {
         } catch (_: Exception) {
             emptyList()
         }
+
+    suspend fun syncFromYouTubeHistory() {
+        val repository = GlobalYouTubeRepository.instance
+        if (!repository.isHistorySyncEnabled()) return
+        val now = System.currentTimeMillis()
+        if (now - lastYouTubeHistorySyncAtMs < YOUTUBE_HISTORY_SYNC_INTERVAL_MS) return
+        lastYouTubeHistorySyncAtMs = now
+
+        repository.getHistory().forEachIndexed { index, entry ->
+            importYouTubeHistoryEntry(entry, index)
+        }
+    }
 
     fun getAlbumStats(
         limit: Int = 20,
@@ -342,6 +378,124 @@ object HistoryRepository {
                 }
         } catch (_: Exception) {
         }
+    }
+
+    suspend fun deleteHistoryEntry(
+        id: Long,
+        deleteRemote: Boolean,
+    ) {
+        if (deleteRemote) {
+            val token = remoteFeedbackTokenForEntry(id)
+            if (!token.isNullOrBlank()) {
+                GlobalYouTubeRepository.instance.removeHistoryItems(listOf(token))
+            }
+        }
+        deleteHistoryEntry(id)
+    }
+
+    private fun importYouTubeHistoryEntry(entry: YouTubeHistoryEntry, index: Int) {
+        val song = entry.song
+        if (song.id.isBlank()) return
+        val playedAt = estimatePlayedAtMs(entry.playedText, index)
+        if (entry.playedText.isNotBlank() && updateImportedEntryIfPresent(entry.feedbackToken, playedAt, song.duration)) return
+        if (hasImportedEntry(song.id, entry.feedbackToken, playedAt)) return
+
+        recordPlay(
+            song = song,
+            playedAt = playedAt,
+            source = "YOUTUBE",
+            remoteFeedbackToken = entry.feedbackToken,
+            remoteSynced = true,
+        )
+    }
+
+    private fun hasImportedEntry(
+        songId: String,
+        feedbackToken: String?,
+        playedAt: Long,
+    ): Boolean {
+        return try {
+            if (!feedbackToken.isNullOrBlank()) {
+                connection.prepareStatement("SELECT COUNT(*) FROM play_history WHERE remote_feedback_token = ?").use { stmt ->
+                    stmt.setString(1, feedbackToken)
+                    val rs = stmt.executeQuery()
+                    if (rs.next() && rs.getInt(1) > 0) return true
+                }
+            }
+            val dayStart = playedAt - (playedAt % DAY_MS)
+            connection
+                .prepareStatement(
+                    "SELECT COUNT(*) FROM play_history WHERE source = 'YOUTUBE' AND song_id = ? AND played_at >= ? AND played_at < ?",
+                ).use { stmt ->
+                    stmt.setString(1, songId)
+                    stmt.setLong(2, dayStart)
+                    stmt.setLong(3, dayStart + DAY_MS)
+                    val rs = stmt.executeQuery()
+                    rs.next() && rs.getInt(1) > 0
+                }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun updateImportedEntryIfPresent(
+        feedbackToken: String?,
+        playedAt: Long,
+        duration: Long?,
+    ): Boolean {
+        if (feedbackToken.isNullOrBlank()) return false
+        return try {
+            connection.prepareStatement("SELECT id FROM play_history WHERE remote_feedback_token = ?").use { select ->
+                select.setString(1, feedbackToken)
+                val rs = select.executeQuery()
+                if (!rs.next()) return false
+                val id = rs.getLong(1)
+                connection
+                    .prepareStatement(
+                        "UPDATE play_history SET played_at = ?, duration = ?, source = 'YOUTUBE', remote_synced = 1 WHERE id = ?",
+                    ).use { update ->
+                        update.setLong(1, playedAt)
+                        update.setObject(2, duration)
+                        update.setLong(3, id)
+                        update.executeUpdate()
+                    }
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun remoteFeedbackTokenForEntry(id: Long): String? =
+        try {
+            connection.prepareStatement("SELECT remote_feedback_token FROM play_history WHERE id = ?").use { stmt ->
+                stmt.setLong(1, id)
+                val rs = stmt.executeQuery()
+                if (rs.next()) rs.getString(1) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+    private fun estimatePlayedAtMs(playedText: String, index: Int): Long {
+        val now = System.currentTimeMillis()
+        val lower = playedText.lowercase()
+        val count = Regex("""\d+""").find(lower)?.value?.toLongOrNull() ?: 1L
+        val base = when {
+            "minute" in lower -> now - count * 60_000L
+            "hour" in lower -> now - count * 3_600_000L
+            "day" in lower && "today" !in lower -> now - count * DAY_MS
+            "week" in lower && "this week" !in lower && "last week" !in lower -> now - count * 7 * DAY_MS
+            "month" in lower && "this month" !in lower && "last month" !in lower -> now - count * 30 * DAY_MS
+            "year" in lower -> now - count * 365 * DAY_MS
+            "yesterday" in lower -> now - DAY_MS
+            "last week" in lower -> now - 10 * DAY_MS
+            "this week" in lower -> now - 3 * DAY_MS
+            "last month" in lower -> now - 45 * DAY_MS
+            "this month" in lower -> now - 15 * DAY_MS
+            else -> now
+        }
+        return base - index * 1000L
     }
 
     fun getScrobblesPerDay(sinceMs: Long, untilMs: Long = Long.MAX_VALUE): Map<String, Int> =
@@ -462,4 +616,8 @@ object HistoryRepository {
         } catch (_: Exception) {
         }
     }
+
+    private const val DAY_MS = 86_400_000L
+    private const val YOUTUBE_HISTORY_SYNC_INTERVAL_MS = 5 * 60 * 1000L
+    private var lastYouTubeHistorySyncAtMs = 0L
 }

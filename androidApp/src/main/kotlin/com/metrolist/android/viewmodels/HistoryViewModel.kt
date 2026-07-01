@@ -14,6 +14,8 @@ import kotlinx.coroutines.withContext
 data class HistoryUiState(
     val entries: List<HistoryEntry> = emptyList(),
     val isLoading: Boolean = true,
+    val isDeleting: Boolean = false,
+    val canDeleteRemote: Boolean = false,
 )
 
 class HistoryViewModel(
@@ -29,15 +31,31 @@ class HistoryViewModel(
     fun loadHistory() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            val entries = withContext(Dispatchers.IO) { repository.getRecentHistory(500) }
-            _uiState.value = HistoryUiState(entries = entries, isLoading = false)
+            val entries = withContext(Dispatchers.IO) {
+                repository.syncFromYouTubeHistory()
+                repository.getRecentHistory(500)
+            }
+            _uiState.value = HistoryUiState(
+                entries = entries,
+                isLoading = false,
+                canDeleteRemote = com.metrolist.shared.state.GlobalYouTubeRepository.instance.isYouTubeHistoryAvailable(),
+            )
         }
     }
 
-    fun deleteEntry(id: Long) {
+    fun deleteEntry(
+        id: Long,
+        deleteRemote: Boolean,
+    ) {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repository.deleteHistoryEntry(id) }
-            loadHistory()
+            _uiState.value = _uiState.value.copy(isDeleting = true)
+            try {
+                withContext(Dispatchers.IO) { repository.deleteHistoryEntry(id, deleteRemote) }
+                val entries = withContext(Dispatchers.IO) { repository.getRecentHistory(500) }
+                _uiState.value = _uiState.value.copy(entries = entries)
+            } finally {
+                _uiState.value = _uiState.value.copy(isDeleting = false, isLoading = false)
+            }
         }
     }
 
