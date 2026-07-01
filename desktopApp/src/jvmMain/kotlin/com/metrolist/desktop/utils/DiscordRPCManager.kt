@@ -25,9 +25,14 @@ object DiscordRPCManager {
     private var lastUpdateMillis: Long = 0
     private var lastPositionSeconds: Long = 0
     private var lastDurationSeconds: Long = 0
+    private var lastSettingsSignature: String = ""
+    private var lastArtistIcon: String? = null
+    private var presenceVisible = false
 
     private var lastInitAttempt = 0L
     private const val INIT_RETRY_INTERVAL_MS = 30_000L
+    private const val PAUSED_REFRESH_INTERVAL_MS = 30_000L
+    private const val SEEK_TOLERANCE_SECONDS = 3L
 
     private val handler =
         object : RPCEventHandler() {
@@ -56,6 +61,9 @@ object DiscordRPCManager {
         lastUpdateMillis = 0
         lastPositionSeconds = 0
         lastDurationSeconds = 0
+        lastSettingsSignature = ""
+        lastArtistIcon = null
+        presenceVisible = false
         lastInitAttempt = 0L
         try {
             rpc.shutdown()
@@ -101,10 +109,18 @@ object DiscordRPCManager {
 
         val songChanged = song.id != lastSongId
         val playingChanged = isPlaying != lastIsPlaying
-        val seeked = !songChanged && kotlin.math.abs(currentPositionSeconds - lastPositionSeconds) > 2
+        val elapsedSeconds = ((now - lastUpdateMillis).coerceAtLeast(0L)) / 1000L
+        val expectedPositionDelta = if (isPlaying && lastIsPlaying == true) elapsedSeconds else 0L
+        val actualPositionDelta = currentPositionSeconds - lastPositionSeconds
+        val seeked = !songChanged && lastUpdateMillis > 0L &&
+            kotlin.math.abs(actualPositionDelta - expectedPositionDelta) > SEEK_TOLERANCE_SECONDS
         val durationFetched = !songChanged && lastDurationSeconds == 0L && durationSeconds > 0L
+        val settingsSignature = buildSettingsSignature()
+        val settingsChanged = settingsSignature != lastSettingsSignature
+        val artistIconChanged = artistIconOverride != lastArtistIcon
+        val pausedRefreshDue = !isPlaying && (now - lastUpdateMillis) >= PAUSED_REFRESH_INTERVAL_MS
 
-        if (!songChanged && !playingChanged && !seeked && !durationFetched && (now - lastUpdateMillis < 15000)) {
+        if (!songChanged && !playingChanged && !seeked && !durationFetched && !settingsChanged && !artistIconChanged && !pausedRefreshDue) {
             return
         }
 
@@ -113,6 +129,8 @@ object DiscordRPCManager {
         lastUpdateMillis = now
         lastPositionSeconds = currentPositionSeconds
         lastDurationSeconds = durationSeconds
+        lastSettingsSignature = settingsSignature
+        lastArtistIcon = artistIconOverride
 
         try {
             val albumName = song.album?.name
@@ -203,6 +221,7 @@ object DiscordRPCManager {
             }
 
             rpc.updatePresence(builder.build())
+            presenceVisible = true
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -210,14 +229,32 @@ object DiscordRPCManager {
 
     fun clear() {
         if (!initialized) return
+        if (!presenceVisible) return
         lastSongId = null
         lastIsPlaying = null
         lastPositionSeconds = 0
         lastDurationSeconds = 0
+        lastSettingsSignature = ""
+        lastArtistIcon = null
         try {
             rpc.updatePresence(null)
+            presenceVisible = false
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
+
+    private fun buildSettingsSignature(): String = listOf(
+        DiscordRpcState.discordRpcShowIdle,
+        DiscordRpcState.discordRpcUseDetails,
+        DiscordRpcState.discordRpcShowButtons,
+        DiscordRpcState.discordRpcActivityType,
+        DiscordRpcState.discordRpcButton1Visible,
+        DiscordRpcState.discordRpcButton1Text,
+        DiscordRpcState.discordRpcButton1Url,
+        DiscordRpcState.discordRpcButton2Visible,
+        DiscordRpcState.discordRpcButton2Text,
+        DiscordRpcState.discordRpcButton2Url,
+        DiscordRpcState.discordRpcShowArtistIcon,
+    ).joinToString("|")
 }

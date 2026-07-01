@@ -66,6 +66,7 @@ import timber.log.Timber
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 
 @UnstableApi
@@ -74,6 +75,8 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
+        private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
+        private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
         const val ACTION_PLAY = "action_play"
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
@@ -97,6 +100,8 @@ class MusicService :
     private var lastPlaybackSpeed = 1.0f
     private var discordPreferenceJob: Job? = null
     private var discordPeriodicPollJob: Job? = null
+    private var discordRuntimeInitialized = false
+    private val discordCollectorJobs = mutableListOf<Job>()
     private var queuePopulationJob: Job? = null
     private var recommendationBootstrapJob: Job? = null
     private var recommendationPrefetchJob: Job? = null
@@ -113,6 +118,8 @@ class MusicService :
     private var playbackListenerAttached = false
     private var lastBlockedAutoSkipSongId: String? = null
     private var isRecommendationPrefetchRunning = false
+    private val discordArtistThumbnailCache = ConcurrentHashMap<String, ThumbnailResult>()
+    private val discordArtistThumbnailMisses = ConcurrentHashMap.newKeySet<String>()
     private var isRestoringPlayback = false
 
     private val persistenceJson = Json {
@@ -234,9 +241,14 @@ class MusicService :
             MoreExecutors.directExecutor(),
         )
 
-        val discordStart = SystemClock.elapsedRealtime()
-        initializeDiscord()
-        Timber.tag(TAG).d("onCreate Discord init complete elapsed=%dms", SystemClock.elapsedRealtime() - discordStart)
+        startDiscordPreferenceWatcher()
+        if (discordRpcEnabled) {
+            val discordStart = SystemClock.elapsedRealtime()
+            initializeDiscord()
+            Timber.tag(TAG).d("onCreate Discord init complete elapsed=%dms", SystemClock.elapsedRealtime() - discordStart)
+        } else {
+            Timber.tag(TAG).d("onCreate Discord init skipped; integration disabled")
+        }
 
         restorePersistedPlayback()
         startPlaybackPersistence()
@@ -510,9 +522,29 @@ class MusicService :
             }
         } ?: return null
 
+        discordArtistThumbnailCache[browseId]?.let {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cache hit for artist=%s", artist.name)
+            return it
+        }
+        if (discordArtistThumbnailMisses.contains(browseId)) {
+            Timber.tag("DiscordSvc").d("fetchArtistThumbnail: cached miss for artist=%s", artist.name)
+            return null
+        }
+
         Timber.tag("DiscordSvc").d("fetchArtistThumbnail: fetching for artist=%s, browseId=%s", artist.name, browseId)
 
         return try {
+            val storedThumbnail = withContext(Dispatchers.IO) {
+                database.dao().getArtistById(artistId)?.thumbnailUrl
+                    ?: database.dao().artistByName(artist.name)?.thumbnailUrl
+            }
+            if (!storedThumbnail.isNullOrEmpty()) {
+                val result = ThumbnailResult(storedThumbnail, artist.name)
+                cacheDiscordArtistThumbnail(browseId, result)
+                Timber.tag("DiscordSvc").d("fetchArtistThumbnail: using stored thumbnail for %s", artist.name)
+                return result
+            }
+
             Timber.tag("DiscordSvc").d("fetchArtistThumbnail: calling getArtist for browseId=%s", browseId)
             val artistPage = withContext(Dispatchers.IO) {
                 GlobalYouTubeRepository.instance.getArtist(browseId)
@@ -521,11 +553,14 @@ class MusicService :
             val artistItem = header as? ArtistItem
             val thumbnail = artistItem?.thumbnail?.resize()
             if (thumbnail != null) {
+                val result = ThumbnailResult(thumbnail, artist.name)
+                cacheDiscordArtistThumbnail(browseId, result)
                 Timber.tag("DiscordSvc").i("fetchArtistThumbnail: got thumbnail for %s: %s", artist.name, thumbnail.take(80))
-                ThumbnailResult(thumbnail, artist.name)
+                result
             } else {
                 Timber.tag("DiscordSvc").d("fetchArtistThumbnail: no thumbnail in artist page header for %s (header=%s, item=%s)",
                     artist.name, header?.javaClass?.simpleName, artistItem?.javaClass?.simpleName)
+                cacheDiscordArtistThumbnailMiss(browseId)
                 null
             }
         } catch (e: Exception) {
@@ -534,7 +569,30 @@ class MusicService :
         }
     }
 
+    private fun cacheDiscordArtistThumbnail(browseId: String, result: ThumbnailResult) {
+        discordArtistThumbnailMisses.remove(browseId)
+        discordArtistThumbnailCache[browseId] = result
+        trimDiscordArtistThumbnailCache()
+    }
+
+    private fun cacheDiscordArtistThumbnailMiss(browseId: String) {
+        discordArtistThumbnailMisses.add(browseId)
+        trimDiscordArtistThumbnailCache()
+    }
+
+    private fun trimDiscordArtistThumbnailCache() {
+        while (discordArtistThumbnailCache.size > DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE) {
+            discordArtistThumbnailCache.keys.firstOrNull()?.let(discordArtistThumbnailCache::remove) ?: break
+        }
+        while (discordArtistThumbnailMisses.size > DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE) {
+            discordArtistThumbnailMisses.firstOrNull()?.let(discordArtistThumbnailMisses::remove) ?: break
+        }
+    }
+
     private fun initializeDiscord() {
+        if (discordRuntimeInitialized) return
+        discordRuntimeInitialized = true
+
         if (!DiscordRpcManager.isInitialized()) {
             DiscordRpcManager.init(this@MusicService)
         }
@@ -545,6 +603,11 @@ class MusicService :
         }
         registerReceiver(screenStateReceiver, intentFilter)
 
+        startDiscordCollectors()
+        startDiscordPeriodicPoll()
+    }
+
+    private fun startDiscordPreferenceWatcher() {
         discordPreferenceJob?.cancel()
         discordPreferenceJob =
             discordScope.launch {
@@ -558,26 +621,27 @@ class MusicService :
                             enabled, DiscordRpcManager.isReady(), DiscordRpcManager.getAccessToken() != null)
                         discordRpcEnabled = enabled
                         if (enabled) {
+                            withContext(Dispatchers.Main.immediate) { initializeDiscord() }
                             if (DiscordRpcManager.isReady()) {
                                 syncDiscordState()
                             } else if (DiscordRpcManager.getAccessToken() != null) {
                                 discordScope.launch {
-                                    if (!DiscordRpcManager.isInitialized()) {
-                                        DiscordRpcManager.init(this@MusicService)
-                                    }
                                     DiscordRpcManager.reconnectWithToken(DiscordRpcManager.getAccessToken()!!)
                                 }
                             }
-                        } else if (DiscordRpcManager.isReady()) {
-                            discordScope.launch {
-                                DiscordRpcManager.disconnect()
-                            }
+                        } else {
+                            withContext(Dispatchers.Main.immediate) { stopDiscordRuntime() }
                         }
                     }
                 }
             }
+    }
 
-        discordScope.launch {
+    private fun startDiscordCollectors() {
+        discordCollectorJobs.forEach { it.cancel() }
+        discordCollectorJobs.clear()
+
+        discordCollectorJobs += discordScope.launch {
             DiscordRpcManager.accessTokenFlow.collectLatest { token ->
                 Timber.tag("DiscordSvc").i("Token change: hasToken=%s, initialized=%s, authorized=%s, enabled=%s",
                     token != null, DiscordRpcManager.isInitialized(), DiscordRpcManager.isAuthorized(), discordRpcEnabled)
@@ -597,7 +661,7 @@ class MusicService :
             }
         }
 
-        discordScope.launch {
+        discordCollectorJobs += discordScope.launch {
             DiscordRpcManager.connectionStatus.collect { status ->
                 Timber.tag("DiscordSvc").i("Status change: %s (discordRpcEnabled=%s, playing=%s)",
                     status, discordRpcEnabled, player.isPlaying.value)
@@ -607,27 +671,32 @@ class MusicService :
             }
         }
 
-        discordScope.launch {
+        discordCollectorJobs += discordScope.launch {
             DiscordRpcManager.settingsChanged.collect {
                 if (discordRpcEnabled && DiscordRpcManager.isReady()) {
                     syncDiscordState()
                 }
             }
         }
+    }
 
+    private fun startDiscordPeriodicPoll() {
         discordPeriodicPollJob?.cancel()
         discordPeriodicPollJob =
             discordScope.launch {
                 while (isActive) {
-                    delay(5_000)
+                    delay(DISCORD_SYNC_POLL_INTERVAL_MS)
                     syncDiscordState()
                 }
             }
     }
 
-    private fun cleanupDiscord() {
-        discordPreferenceJob?.cancel()
+    private fun stopDiscordRuntime() {
+        if (!discordRuntimeInitialized) return
         discordPeriodicPollJob?.cancel()
+        discordPeriodicPollJob = null
+        discordCollectorJobs.forEach { it.cancel() }
+        discordCollectorJobs.clear()
         try {
             unregisterReceiver(screenStateReceiver)
         } catch (_: Exception) {
@@ -636,6 +705,12 @@ class MusicService :
             DiscordRpcManager.disconnect()
         }
         DiscordRpcManager.destroy()
+        discordRuntimeInitialized = false
+    }
+
+    private fun cleanupDiscord() {
+        discordPreferenceJob?.cancel()
+        stopDiscordRuntime()
     }
 
     override fun onDestroy() {

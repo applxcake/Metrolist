@@ -36,6 +36,7 @@ object DiscordRpcState {
     fun toggleDiscordRpcShowArtistIcon(enabled: Boolean) {
         discordRpcShowArtistIcon = enabled
         Settings.shared.discordRpcShowArtistIcon = enabled
+        updateDiscordRpc()
     }
 
     fun toggleDiscordRpc(enabled: Boolean) {

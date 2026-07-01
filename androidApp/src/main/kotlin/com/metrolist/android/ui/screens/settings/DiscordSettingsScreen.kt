@@ -223,7 +223,7 @@ fun DiscordSettingsScreen(
     val displayName = displayUser?.name?.ifEmpty { null } ?: discordName
     val displayUsername = displayUser?.username?.ifEmpty { null } ?: discordUsername
     val displayAvatar = displayUser?.avatar ?: discordAvatar
-    val isLoggedIn = !accessToken.isNullOrEmpty()
+    val isLoggedIn = !accessToken.isNullOrEmpty() || discordUsername.isNotBlank()
     var isBusy by remember { mutableStateOf(false) }
 
     val connectionStatus by DiscordRpcManager.connectionStatus.collectAsState()
@@ -254,8 +254,8 @@ fun DiscordSettingsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!DiscordRpcManager.isInitialized()) {
+    LaunchedEffect(discordRPC) {
+        if (discordRPC && !DiscordRpcManager.isInitialized()) {
             DiscordRpcManager.init(context)
         }
     }
@@ -383,6 +383,9 @@ fun DiscordSettingsScreen(
                 onCheckedChange = {
                     discordRPC = it
                     Settings.shared.enableDiscordIntegration = it
+                    if (it && !DiscordRpcManager.isInitialized()) {
+                        DiscordRpcManager.init(context)
+                    }
                     onPrefChanged()
                 },
                 enabled = isLoggedIn,
@@ -466,6 +469,9 @@ fun DiscordSettingsScreen(
                                         isBusy = false
                                         Timber.w("DiscordSettingsScreen: cannot start authorize without Activity context")
                                     } else {
+                                        if (!DiscordRpcManager.isInitialized()) {
+                                            DiscordRpcManager.init(context)
+                                        }
                                         DiscordRpcManager.authorize(activity) { success ->
                                             isBusy = false
                                             if (success) {

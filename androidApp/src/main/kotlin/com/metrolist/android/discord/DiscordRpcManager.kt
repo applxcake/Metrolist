@@ -436,13 +436,22 @@ object DiscordRpcManager {
             var largeResolved: String? = null
             var smallResolved: String? = null
 
+            val imageUrls = listOfNotNull(largeImageUrl, smallImageUrl)
             for (attempt in 1..maxRetries) {
-                largeResolved = if (!largeImageUrl.isNullOrEmpty() && largeResolved == null) {
-                    DiscordExternalAssets.resolve(largeImageUrl, appId, tokenHeader)
-                } else largeResolved
-                smallResolved = if (!smallImageUrl.isNullOrEmpty() && smallResolved == null) {
-                    DiscordExternalAssets.resolve(smallImageUrl, appId, tokenHeader)
-                } else smallResolved
+                val resolved = DiscordExternalAssets.resolveAll(
+                    imageUrls.filter { url ->
+                        (url == largeImageUrl && largeResolved == null) ||
+                            (url == smallImageUrl && smallResolved == null)
+                    },
+                    appId,
+                    tokenHeader,
+                )
+                if (!largeImageUrl.isNullOrEmpty() && largeResolved == null) {
+                    largeResolved = resolved[largeImageUrl]
+                }
+                if (!smallImageUrl.isNullOrEmpty() && smallResolved == null) {
+                    smallResolved = resolved[smallImageUrl]
+                }
 
                 if (largeResolved != null || smallResolved != null) break
                 if (attempt < maxRetries) {

@@ -32,6 +32,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -228,44 +230,44 @@ object PlayerState {
                     if (previousSongId != null && previousSongId != song.id && previousSongPlayTime != null) {
                         syncPreviousSongToYouTube(previousSongId, previousSongPlayTime)
                     }
-                    // Reset cached icon then try to resolve it
+                    // Reset cached icon then try to resolve it only when Discord can display it.
                     DiscordRpcState.cachedArtistIcon = null
                     val firstArtist = song.artists.firstOrNull()
-                    if (firstArtist != null) {
+                    if (DiscordRpcState.discordRpcEnabled && DiscordRpcState.discordRpcShowArtistIcon && firstArtist != null) {
                         val existingThumb = firstArtist.thumbnail
 
                         // Icon Resolution Priority: Source Preference -> Explicit Selection -> Default Thumbnail
                         scope.launch {
                             val artistId = firstArtist.id
                             val cacheKey = artistId ?: firstArtist.name
+                            val cachedIcon = DiscordRpcState.artistIconCache[cacheKey]
 
-                            val icon =
-                                when (ArtistState.artistIconSource) {
-                                    ArtistSource.YOUTUBE -> {
-                                        existingThumb
-                                            ?: (
-                                                if (!artistId.isNullOrEmpty()) {
-                                                    GlobalYouTubeRepository.instance.fetchArtistThumbnail(
-                                                        artistId,
-                                                    )
-                                                } else {
-                                                    null
-                                                }
-                                            )
-                                    }
-
-                                    ArtistSource.LASTFM -> {
-                                        ArtistState.fetchLastFmIcon(firstArtist.name)
-                                    }
-
-                                    // Fallback to Last.fm only, not YouTube
-                                    ArtistSource.CUSTOM -> {
-                                        ArtistState.getCustomArtistBanner(artistId ?: firstArtist.name)
-                                            ?: ArtistState.fetchLastFmIcon(firstArtist.name)
-                                    } // Fallback to Last.fm if no custom banner set
-
-                                    else -> null
+                            val icon = cachedIcon ?: when (ArtistState.artistIconSource) {
+                                ArtistSource.YOUTUBE -> {
+                                    existingThumb
+                                        ?: (
+                                            if (!artistId.isNullOrEmpty()) {
+                                                GlobalYouTubeRepository.instance.fetchArtistThumbnail(
+                                                    artistId,
+                                                )
+                                            } else {
+                                                null
+                                            }
+                                        )
                                 }
+
+                                ArtistSource.LASTFM -> {
+                                    ArtistState.fetchLastFmIcon(firstArtist.name)
+                                }
+
+                                // Fallback to Last.fm only, not YouTube
+                                ArtistSource.CUSTOM -> {
+                                    ArtistState.getCustomArtistBanner(artistId ?: firstArtist.name)
+                                        ?: ArtistState.fetchLastFmIcon(firstArtist.name)
+                                } // Fallback to Last.fm if no custom banner set
+
+                                else -> null
+                            }
 
                             val artistIconUrl = (icon ?: existingThumb)?.let { url ->
                                 // Remove YouTube's image parameters (=w...) for Discord compatibility
@@ -273,11 +275,7 @@ object PlayerState {
                                 if (idx != -1) url.substring(0, idx) else url
                             }
                             DiscordRpcState.cachedArtistIcon = artistIconUrl
-                            if (DiscordRpcState.cachedArtistIcon != null) {
-                                println("Discord RPC artist icon set: ${DiscordRpcState.cachedArtistIcon}")
-                            } else {
-                                println("Discord RPC artist icon is null for artist: ${firstArtist.name}")
-                            }
+                            artistIconUrl?.let { DiscordRpcState.artistIconCache[cacheKey] = it }
                             DiscordRpcState.updateDiscordRpc()
                         }
                     }
@@ -312,9 +310,12 @@ object PlayerState {
             }
         }
         scope.launch {
-            player.currentPosition.collectLatest {
-                DiscordRpcState.updateDiscordRpc()
-            }
+            player.currentPosition
+                .map { it / 1000L }
+                .distinctUntilChanged()
+                .collectLatest {
+                    DiscordRpcState.updateDiscordRpc()
+                }
         }
         scope.launch {
             combine(player.isPlaying, player.currentSong) { playing, song ->
