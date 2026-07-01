@@ -43,11 +43,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Build debug APK
-        run: ./gradlew :androidApp:assembleDebug
+      - name: Require Android signing
+        if: steps.signing.outputs.signing_available != 'true'
+        run: |
+          echo "Android nightly builds require release signing secrets."
+          exit 1
 
       - name: Build release APK
-        if: steps.signing.outputs.signing_available == 'true'
         env:
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -55,28 +57,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :androidApp:assembleRelease
 
-      - name: Resolve debug APK path
-        id: debug-apk
-        run: echo "path=$(find androidApp/build/outputs/apk/debug -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
-
-      - name: Upload Android debug APK to Pixeldrain
-        id: upload-debug
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: ${{ steps.debug-apk.outputs.path }}
-          upload-filename: nightly-Metrolist-Android-debug.apk
-          cleanup-prefix: nightly-
-
       - name: Resolve release APK path
         id: release-apk
-        if: steps.signing.outputs.signing_available == 'true'
         run: echo "path=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload Android release APK to Pixeldrain
         id: upload-release
-        if: steps.signing.outputs.signing_available == 'true'
         uses: ./.github/actions/upload-pixeldrain
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
@@ -110,12 +96,12 @@ jobs:
           ./gradlew \
             -PLASTFM_API_KEY="$LASTFM_API_KEY" \
             -PLASTFM_SECRET="$LASTFM_SECRET" \
-            :desktopApp:packageDistributionForCurrentOS
+            :desktopApp:packageReleaseDistributionForCurrentOS
 
       - name: Resolve Windows EXE path
         id: windows-exe
         shell: bash
-        run: echo "path=$(find desktopApp/build/compose/binaries/main/exe -name '*.exe' | head -1)" >> "$GITHUB_OUTPUT"
+        run: echo "path=$(find desktopApp/build/compose/binaries/main-release/exe -name '*.exe' | head -1)" >> "$GITHUB_OUTPUT"
 
       - name: Upload Windows EXE to Pixeldrain
         id: upload-windows
@@ -124,7 +110,7 @@ jobs:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         with:
           file-path: ${{ steps.windows-exe.outputs.path }}
-          upload-filename: nightly-Metrolist-Windows.exe
+          upload-filename: nightly-Metrolist-Windows-release.exe
           cleanup-prefix: nightly-
 
   build-desktop-linux:
@@ -157,13 +143,13 @@ jobs:
           ./gradlew \
             -PLASTFM_API_KEY="$LASTFM_API_KEY" \
             -PLASTFM_SECRET="$LASTFM_SECRET" \
-            :desktopApp:packageDistributionForCurrentOS
+            :desktopApp:createReleaseDistributable
 
       - name: Create Linux portable zip
-        working-directory: desktopApp/build/compose/binaries/main
+        working-directory: desktopApp/build/compose/binaries/main-release
         run: |
           mkdir -p "$GITHUB_WORKSPACE/portable_out"
-          zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-portable.zip" app
+          zip -qr "$GITHUB_WORKSPACE/portable_out/Metrolist-Linux-release-portable.zip" app
 
       - name: Upload Linux portable to Pixeldrain
         id: upload-linux
@@ -171,6 +157,6 @@ jobs:
         env:
           PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
         with:
-          file-path: portable_out/Metrolist-Linux-portable.zip
-          upload-filename: nightly-Metrolist-Linux-portable.zip
+          file-path: portable_out/Metrolist-Linux-release-portable.zip
+          upload-filename: nightly-Metrolist-Linux-release-portable.zip
           cleanup-prefix: nightly-
