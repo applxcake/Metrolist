@@ -63,7 +63,6 @@ kotlin {
                 implementation(libs.materialKolor)
 
                 implementation(libs.coil)
-                implementation(libs.coil.network.ktor3)
             }
         }
         getByName("commonTest") {
@@ -77,6 +76,7 @@ kotlin {
                 api(libs.room.runtime)
                 implementation(libs.appcompat)
                 implementation(libs.activity)
+                implementation(libs.coil.network.okhttp)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.encoding)
                 implementation(libs.koin.android)
@@ -86,6 +86,7 @@ kotlin {
         getByName("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation(libs.coil.network.ktor3)
                 implementation(libs.room.runtime)
                 implementation(libs.ktor.client.okhttp)
                 implementation(libs.ktor.client.encoding)

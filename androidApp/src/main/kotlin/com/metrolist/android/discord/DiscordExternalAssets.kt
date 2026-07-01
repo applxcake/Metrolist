@@ -1,12 +1,13 @@
 package com.metrolist.android.discord
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -23,7 +24,7 @@ object DiscordExternalAssets {
     private const val CACHE_MAX_SIZE = 128
 
     private val client: HttpClient by lazy {
-        HttpClient(Android) {
+        HttpClient(OkHttp) {
             install(HttpTimeout) {
                 requestTimeoutMillis = 10_000L
                 connectTimeoutMillis = 5_000L
@@ -81,6 +82,8 @@ object DiscordExternalAssets {
                 Timber.tag(TAG).w("external-assets: HTTP %d for %s: %s", statusCode, imageUrl.take(60), responseBody.take(200))
             }
             null
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "external-assets: failed for %s", imageUrl.take(60))
             null

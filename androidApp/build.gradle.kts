@@ -150,7 +150,7 @@ dependencies {
     // Image Loading
     implementation(libs.coil)
     implementation(libs.coil.svg)
-    implementation(libs.coil.network.ktor3)
+    implementation(libs.coil.network.okhttp)
 
     // Database & Storage
     implementation(libs.room.runtime)
@@ -169,7 +169,6 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.kotlinx.serialization.json)
 
-    implementation(libs.ktor.client.android)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)

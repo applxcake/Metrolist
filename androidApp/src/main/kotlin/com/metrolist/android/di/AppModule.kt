@@ -11,9 +11,7 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import coil3.ImageLoader
-import coil3.disk.DiskCache
-import coil3.memory.MemoryCache
-import coil3.request.CachePolicy
+import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
@@ -24,7 +22,6 @@ import com.metrolist.shared.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import okio.Path.Companion.toPath
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
 
@@ -76,35 +73,7 @@ val appModule =
         }
 
         single<ImageLoader> {
-            val maxImageCacheSize = Settings.shared.maxImageCacheSize
-
-            ImageLoader
-                .Builder(androidContext())
-                .memoryCache {
-                    MemoryCache
-                        .Builder()
-                        .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
-                        .build()
-                }.apply {
-                    if (maxImageCacheSize == 0) {
-                        diskCachePolicy(CachePolicy.DISABLED)
-                    } else {
-                        diskCache {
-                            DiskCache
-                                .Builder()
-                                .directory(
-                                    androidContext()
-                                        .cacheDir
-                                        .resolve("coil")
-                                        .absolutePath
-                                        .toPath(),
-                                ).maxSizeBytes(maxImageCacheSize * 1024 * 1024L)
-                                .build()
-                        }
-                        diskCachePolicy(CachePolicy.ENABLED)
-                    }
-                }.memoryCachePolicy(CachePolicy.ENABLED)
-                .build()
+            androidContext().imageLoader
         }
 
         single<PlayerConnection> {

@@ -9,7 +9,7 @@ import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_AUTHORIZE
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_OAUTH_TOKEN
 import com.metrolist.android.discord.DiscordDefaults.DISCORD_SCOPES
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.statement.HttpResponse
@@ -209,7 +209,7 @@ class DiscordAuth(
         private const val TAG = "DiscordSvc"
         private const val DISCORD_APP_ID = 1447278780795064401L
 
-        private fun defaultClient(): HttpClient = HttpClient(Android) {
+        private fun defaultClient(): HttpClient = HttpClient(OkHttp) {
             install(HttpTimeout) {
                 requestTimeoutMillis = 15_000L
                 connectTimeoutMillis = 10_000L

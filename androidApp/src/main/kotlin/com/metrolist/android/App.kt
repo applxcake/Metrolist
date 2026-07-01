@@ -8,10 +8,14 @@ package com.metrolist.android
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.os.SystemClock
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.metrolist.android.di.appModule
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.utils.CrashHandler
+import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.shared.state.coreModule
 import com.metrolist.shared.youtube.di.sharedModule
 import com.metrolist.shared.youtube.playback.AndroidContextProvider
@@ -23,7 +27,7 @@ import org.koin.android.ext.android.get
 import org.koin.core.context.startKoin
 import timber.log.Timber
 
-class App : Application() {
+class App : Application(), SingletonImageLoader.Factory {
     companion object {
         private const val TAG = "App"
         lateinit var instance: App
@@ -71,4 +75,6 @@ class App : Application() {
 
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
     }
+
+    override fun newImageLoader(context: Context): ImageLoader = createAppImageLoader(context)
 }
