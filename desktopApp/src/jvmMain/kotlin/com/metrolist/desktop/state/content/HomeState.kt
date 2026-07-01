@@ -17,7 +17,9 @@ import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.state.GlobalInnerTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object HomeState {
     var isHomeLoading by mutableStateOf(false)
@@ -38,45 +40,54 @@ object HomeState {
         if (isHomeLoading) return
         YtLogger.d("HomeState", "fetchHomeData called params=$params")
         isHomeLoading = true
+        val existingChips = homePageData.chips
         AppState.scope.launch {
             try {
-                if (GlobalInnerTube.instance.visitorData == null) {
-                    YtLogger.d("HomeState", "visitorData null, fetching fresh...")
-                    val data = GlobalInnerTube.instance.fetchFreshVisitorData()
-                    if (data != null) {
-                        Settings.shared.visitorData = data
-                        YtLogger.d("HomeState", "visitorData fetched: $data")
-                    } else {
-                        YtLogger.w("HomeState", "fetchFreshVisitorData returned null")
-                    }
-                }
+                val updatedHomePageData =
+                    withContext(Dispatchers.IO) {
+                        if (GlobalInnerTube.instance.visitorData == null) {
+                            YtLogger.d("HomeState", "visitorData null, fetching fresh...")
+                            val data = GlobalInnerTube.instance.fetchFreshVisitorData()
+                            if (data != null) {
+                                Settings.shared.visitorData = data
+                                YtLogger.d("HomeState", "visitorData fetched: $data")
+                            } else {
+                                YtLogger.w("HomeState", "fetchFreshVisitorData returned null")
+                            }
+                        }
 
-                val result = GlobalYouTubeRepository.instance.getHomePageData(params)
-                YtLogger.d("HomeState", "getHomePageData returned sections=${result.sections.size} chips=${result.chips.size} continuation=${result.continuation != null}")
-                result.sections.forEachIndexed { i, s ->
-                    YtLogger.d("HomeState", "  section[$i]: title='${s.title}' browseId=${s.browseId} items=${s.items.size} isList=${s.isListStyle}")
-                    s.items.take(3).forEach { item ->
-                        YtLogger.d("HomeState", "    item: ${item::class.simpleName} id=${(item as? com.metrolist.shared.model.SongItem)?.id ?: (item as? YTItem)?.title ?: "?"}")
-                    }
-                }
+                        val result = GlobalYouTubeRepository.instance.getHomePageData(params)
+                        YtLogger.d("HomeState", "getHomePageData returned sections=${result.sections.size} chips=${result.chips.size} continuation=${result.continuation != null}")
+                        result.sections.forEachIndexed { i, s ->
+                            YtLogger.d("HomeState", "  section[$i]: title='${s.title}' browseId=${s.browseId} items=${s.items.size} isList=${s.isListStyle}")
+                            s.items.take(3).forEach { item ->
+                                YtLogger.d("HomeState", "    item: ${item::class.simpleName} id=${(item as? com.metrolist.shared.model.SongItem)?.id ?: item.title}")
+                            }
+                        }
 
+                        if (params == null) {
+                            // Follow all continuation pages (like Android reference) to surface all sections
+                            val allSections = result.sections.toMutableList()
+                            var continuation = result.continuation
+                            while (continuation != null) {
+                                val (moreSections, nextToken) =
+                                    GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
+                                        continuation,
+                                    )
+                                YtLogger.d("HomeState", "continuation returned ${moreSections.size} sections")
+                                allSections.addAll(moreSections)
+                                continuation = nextToken
+                            }
+                            result.copy(sections = allSections)
+                        } else {
+                            result.copy(chips = existingChips)
+                        }
+                    }
+
+                homePageData = updatedHomePageData
                 if (params == null) {
-                    // Follow all continuation pages (like Android reference) to surface all sections
-                    val allSections = result.sections.toMutableList()
-                    var continuation = result.continuation
-                    while (continuation != null) {
-                        val (moreSections, nextToken) =
-                            GlobalYouTubeRepository.instance.getHomeSectionsContinuation(
-                                continuation,
-                            )
-                        YtLogger.d("HomeState", "continuation returned ${moreSections.size} sections")
-                        allSections.addAll(moreSections)
-                        continuation = nextToken
-                    }
-                    homePageData = result.copy(sections = allSections)
-                    YtLogger.d("HomeState", "homePageData updated with ${allSections.size} total sections")
+                    YtLogger.d("HomeState", "homePageData updated with ${updatedHomePageData.sections.size} total sections")
                 } else {
-                    homePageData = result.copy(chips = homePageData.chips)
                     YtLogger.d("HomeState", "homePageData updated with chip filter")
                 }
             } catch (e: Exception) {
@@ -106,7 +117,7 @@ object HomeState {
     fun fetchLibraryData() {
         AppState.scope.launch {
             try {
-                val page = GlobalYouTubeRepository.instance.getLibrary()
+                val page = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibrary() }
                 librarySections = mapOf("Library" to page.items)
             } catch (_: Exception) {
             }

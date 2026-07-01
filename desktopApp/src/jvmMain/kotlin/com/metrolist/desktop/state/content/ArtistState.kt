@@ -103,7 +103,9 @@ object ArtistState {
         isArtistSectionLoading = true
         AppState.scope.launch {
             try {
-                artistSectionItems = GlobalYouTubeRepository.instance.getBrowseItems(browseId, params)
+                artistSectionItems = withContext(Dispatchers.IO) {
+                    GlobalYouTubeRepository.instance.getBrowseItems(browseId, params)
+                }
             } finally {
                 isArtistSectionLoading = false
             }
@@ -130,7 +132,7 @@ object ArtistState {
         checkmarkHideJob?.cancel()
         AppState.scope.launch {
             try {
-                val result = GlobalYouTubeRepository.instance.getArtist(id)
+                val result = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getArtist(id) }
                 artistData = result.sections
                 artistSectionBrowseIds = result.sectionBrowseIds
                 val header = (result.sections["header"]?.firstOrNull() as? ArtistItem)

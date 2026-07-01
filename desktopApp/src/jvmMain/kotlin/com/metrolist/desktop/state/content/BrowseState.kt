@@ -12,7 +12,9 @@ import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.NavigationState
 import com.metrolist.shared.youtube.logging.YtLogger
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object BrowseState {
     var selectedBrowseId by mutableStateOf<String?>(null)
@@ -45,15 +47,18 @@ object BrowseState {
 
         AppState.scope.launch {
             try {
-                val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
-                val allSections = result.sections.toMutableList()
-                var continuation = result.continuation
-                while (continuation != null) {
-                    val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
-                    allSections.addAll(moreSections)
-                    continuation = nextToken
+                val pageData = withContext(Dispatchers.IO) {
+                    val result = GlobalYouTubeRepository.instance.getBrowsePageData(browseId, params, title)
+                    val allSections = result.sections.toMutableList()
+                    var continuation = result.continuation
+                    while (continuation != null) {
+                        val (moreSections, nextToken) = GlobalYouTubeRepository.instance.getHomeSectionsContinuation(continuation)
+                        allSections.addAll(moreSections)
+                        continuation = nextToken
+                    }
+                    result.copy(sections = allSections, continuation = null)
                 }
-                browsePageData = result.copy(sections = allSections, continuation = null)
+                browsePageData = pageData
                 selectedBrowseTitle = browsePageData.title ?: title
             } catch (e: Exception) {
                 YtLogger.e("BrowseState", "fetchBrowseData failed for $browseId: ${e.message}", e)

@@ -6,9 +6,9 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 data class HistoryEntry(
     val id: Long,
@@ -41,6 +41,12 @@ data class HistoryAlbumStat(
     val artists: String,
     val thumbnailUrl: String?,
     val playCount: Int,
+)
+
+data class AccountOverview(
+    val totalSongs: Int,
+    val totalPlaylists: Int,
+    val totalPlayTimeMs: Long,
 )
 
 class PlayHistoryRepository(
@@ -109,6 +115,14 @@ class PlayHistoryRepository(
                GROUP BY s.albumName ORDER BY play_count DESC LIMIT ?""",
             arrayOf<Any?>(sinceMs, untilMs, limit),
         ) { c -> buildList { while (c.moveToNext()) add(cursorToAlbumStat(c)) } }
+    }
+
+    suspend fun getAccountOverview(): AccountOverview = withContext(Dispatchers.IO) {
+        AccountOverview(
+            totalSongs = queryInt("SELECT COUNT(*) FROM song WHERE inLibrary IS NOT NULL"),
+            totalPlaylists = queryInt("SELECT COUNT(*) FROM playlist WHERE bookmarkedAt IS NOT NULL OR isLocal = 1"),
+            totalPlayTimeMs = queryLong("SELECT COALESCE(SUM(playTime), 0) FROM event"),
+        )
     }
 
     suspend fun getArtistNamesForSong(songId: String): String = withContext(Dispatchers.IO) {
@@ -182,6 +196,10 @@ class PlayHistoryRepository(
         val cursor = db().query(sql, args)
         return cursor.use { block(it) }
     }
+
+    private fun queryInt(sql: String): Int = query(sql, emptyArray<Any?>()) { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    private fun queryLong(sql: String): Long = query(sql, emptyArray<Any?>()) { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
     private fun cursorToEntry(c: Cursor): HistoryEntry {
         val songId = c.getString(1)

@@ -13,7 +13,9 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object SearchState {
     // Search Results
@@ -77,7 +79,7 @@ object SearchState {
 
         AppState.scope.launch {
             try {
-                searchSummaryPage = GlobalYouTubeRepository.instance.getSearchSummary(query)
+                searchSummaryPage = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSearchSummary(query) }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
@@ -93,9 +95,12 @@ object SearchState {
             search(currentSearchQuery)
         } else {
             isSearchLoading = true
+            val query = currentSearchQuery
             AppState.scope.launch {
                 try {
-                    searchResultPage = GlobalYouTubeRepository.instance.searchFiltered(currentSearchQuery, filter)
+                    searchResultPage = withContext(Dispatchers.IO) {
+                        GlobalYouTubeRepository.instance.searchFiltered(query, filter)
+                    }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 } finally {

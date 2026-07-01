@@ -15,5 +15,5 @@ import androidx.room.DatabaseView
 data class PlaylistSongMapPreview(
     @ColumnInfo(index = true) val playlistId: String,
     @ColumnInfo(index = true) val songId: String,
-    val idInPlaylist: Int = 0,
+    @ColumnInfo(name = "position") val idInPlaylist: Int = 0,
 )

@@ -138,7 +138,6 @@ fun AccountScreen(
                 item {
                     AccountDataCard(
                         onClearDataClick = { showClearDataDialog = true },
-                        onExportDataClick = { viewModel.exportAccountData() },
                     )
                 }
             } else {
@@ -191,7 +190,7 @@ fun AccountScreen(
             title = { Text("Clear Account Data") },
             text = {
                 Text(
-                    "This will permanently delete your local listening history, cached songs, and app preferences. Your YouTube Music account won't be affected.",
+                    "This will permanently delete your local listening history. Your YouTube Music account won't be affected.",
                 )
             },
             confirmButton = {
@@ -481,7 +480,6 @@ private fun StatBox(
 @Composable
 private fun AccountDataCard(
     onClearDataClick: () -> Unit,
-    onExportDataClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ElevatedCard(
@@ -496,37 +494,18 @@ private fun AccountDataCard(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
+            OutlinedButton(
+                onClick = onClearDataClick,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
-                OutlinedButton(
-                    onClick = onExportDataClick,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.Download,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export")
-                }
-
-                OutlinedButton(
-                    onClick = onClearDataClick,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.Clear,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Clear")
-                }
+                Icon(
+                    MetrolistIcons.Default.Clear,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Clear Listening History")
             }
         }
     }

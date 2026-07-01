@@ -8,6 +8,8 @@ package com.metrolist.desktop.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -17,9 +19,12 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.theme.MetrolistTypography
 import com.metrolist.shared.ui.theme.MetrolistTheme as SharedMetrolistTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.concurrent.TimeUnit
 
 private var resolvedSystemFontPath: String? = null
 
@@ -33,11 +38,12 @@ private fun runFcMatch(vararg args: String): String? {
         val command = mutableListOf("fc-match", "--format=%{file}")
         command.addAll(args)
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
-        val reader = BufferedReader(InputStreamReader(process.inputStream))
-        val output = reader.readText().trim()
-        reader.close()
-        val exitCode = process.waitFor()
-        if (exitCode == 0 && output.isNotBlank() && File(output).exists()) output else null
+        if (!process.waitFor(2, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return null
+        }
+        val output = BufferedReader(InputStreamReader(process.inputStream)).use { it.readText().trim() }
+        if (process.exitValue() == 0 && output.isNotBlank() && File(output).exists()) output else null
     } catch (_: Exception) {
         null
     }
@@ -63,6 +69,18 @@ private fun resolveSystemSansSerifPath(): String? {
 }
 
 @Composable
+private fun rememberSystemSansSerifPath(): String? {
+    val fontPath by produceState(initialValue = resolvedSystemFontPath) {
+        if (value == null) {
+            val resolved = withContext(Dispatchers.IO) { resolveSystemSansSerifPath() }
+            resolvedSystemFontPath = resolved
+            value = resolved
+        }
+    }
+    return fontPath
+}
+
+@Composable
 fun AppFontFamily(): FontFamily {
     return when (Settings.shared.appFont) {
         FontOption.INTER -> FontFamily(
@@ -77,7 +95,7 @@ fun AppFontFamily(): FontFamily {
             androidx.compose.ui.text.platform.Font("font/MapleMono.ttf", FontWeight.Bold),
         )
         FontOption.SYSTEM -> {
-            val fontPath = resolveSystemSansSerifPath()
+            val fontPath = rememberSystemSansSerifPath()
             if (fontPath != null) {
                 try {
                     val file = File(fontPath)
@@ -139,4 +157,3 @@ fun MetrolistTheme(
         )
     }
 }
-

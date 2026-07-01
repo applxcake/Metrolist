@@ -16,8 +16,10 @@ import com.metrolist.desktop.utils.DownloadManager
 import com.metrolist.desktop.utils.DownloadedFile
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.state.NavigationState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object LibraryState {
     // Download manager state
@@ -39,7 +41,7 @@ object LibraryState {
             }
         }
         AppState.scope.launch {
-            downloadedFiles = DownloadManager.getDownloadedFiles()
+            downloadedFiles = withContext(Dispatchers.IO) { DownloadManager.getDownloadedFiles() }
             isDownloadManagerLoaded = true
         }
     }

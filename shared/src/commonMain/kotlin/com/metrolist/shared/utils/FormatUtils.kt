@@ -1,5 +1,8 @@
 package com.metrolist.shared.utils
 
+import kotlin.math.absoluteValue
+import kotlin.math.roundToLong
+
 fun formatFileSize(bytes: Long): String =
     when {
         bytes < 1024 -> "$bytes B"
@@ -9,9 +12,12 @@ fun formatFileSize(bytes: Long): String =
     }
 
 private fun Double.format(digits: Int): String {
-    val s = this.toString()
-    val dotIndex = s.indexOf('.')
-    if (dotIndex == -1) return s
-    val end = (dotIndex + digits + 1).coerceAtMost(s.length)
-    return s.substring(0, end).removeSuffix(".")
+    if (!isFinite()) return toString()
+    if (digits <= 0) return roundToLong().toString()
+
+    val factor = (1..digits).fold(1L) { acc, _ -> acc * 10L }
+    val scaled = (this * factor).roundToLong()
+    val whole = scaled / factor
+    val fraction = (scaled % factor).absoluteValue.toString().padStart(digits, '0').trimEnd('0')
+    return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
 }

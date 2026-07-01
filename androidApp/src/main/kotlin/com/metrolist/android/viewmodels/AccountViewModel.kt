@@ -7,54 +7,73 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.shared.viewmodels.AccountViewModel as SharedAccountViewModel
+import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.shared.viewmodels.AccountViewModel.ArtistStat
+import com.metrolist.shared.viewmodels.AccountViewModel.SongStat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class AccountViewModel : ViewModel() {
-    private val sharedViewModel = SharedAccountViewModel(viewModelScope)
-
+class AccountViewModel(
+    private val repository: PlayHistoryRepository,
+) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountUiState())
     val uiState: StateFlow<AccountUiState> = _uiState.asStateFlow()
 
     init {
+        refreshStats()
+    }
+
+    fun clearLocalData() {
         viewModelScope.launch {
-            sharedViewModel.uiState.collectLatest { state ->
-                _uiState.value = AccountUiState(
-                    totalSongs = state.totalSongs,
-                    totalPlaylists = state.totalPlaylists,
-                    totalHours = state.totalHours,
-                    topArtists = state.topArtists,
-                    topSongs = state.topSongs,
-                    isExporting = state.isExporting,
-                    isClearing = state.isClearing
-                )
+            _uiState.update { it.copy(isClearing = true) }
+            try {
+                repository.clearHistory()
+                loadStats()
+            } finally {
+                _uiState.update { it.copy(isClearing = false) }
             }
         }
     }
 
-    fun clearLocalData() {
-        sharedViewModel.clearLocalData()
-    }
-
-    fun exportAccountData() {
-        sharedViewModel.exportAccountData()
-    }
-
     fun refreshStats() {
-        sharedViewModel.refreshStats()
+        viewModelScope.launch {
+            loadStats()
+        }
+    }
+
+    private suspend fun loadStats() {
+        val overview = repository.getAccountOverview()
+        val artists = repository.getArtistStats(limit = 5)
+        val songs = repository.getMostPlayed(limit = 5)
+
+        val topSongs = songs.map { song ->
+            SongStat(
+                title = song.title.ifBlank { song.songId },
+                artist = repository.getArtistNamesForSong(song.songId).ifBlank { song.artists },
+                playCount = song.playCount,
+            )
+        }
+
+        _uiState.update { current ->
+            current.copy(
+                totalSongs = overview.totalSongs,
+                totalPlaylists = overview.totalPlaylists,
+                totalHours = (overview.totalPlayTimeMs / 3_600_000L).toInt(),
+                topArtists = artists.map { ArtistStat(it.name, it.playCount) },
+                topSongs = topSongs,
+            )
+        }
     }
 
     data class AccountUiState(
         val totalSongs: Int = 0,
         val totalPlaylists: Int = 0,
         val totalHours: Int = 0,
-        val topArtists: List<SharedAccountViewModel.ArtistStat> = emptyList(),
-        val topSongs: List<SharedAccountViewModel.SongStat> = emptyList(),
-        val isExporting: Boolean = false,
+        val topArtists: List<ArtistStat> = emptyList(),
+        val topSongs: List<SongStat> = emptyList(),
         val isClearing: Boolean = false,
     )
 }
