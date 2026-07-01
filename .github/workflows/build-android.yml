@@ -1,6 +1,19 @@
 name: Build Android APK
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-android.yml'
+      - '.github/actions/**'
+      - 'build.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'settings.gradle.kts'
+      - 'shared/**'
+      - 'androidApp/**'
   pull_request:
     branches: [ main ]
     paths:
@@ -25,7 +38,6 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404
     permissions:
       contents: read
-      pull-requests: write
 
     steps:
       - name: Checkout code
@@ -53,65 +65,10 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :androidApp:assembleDebug
 
-      - name: Resolve debug APK path
-        id: debug-apk
-        run: echo "path=$(find androidApp/build/outputs/apk/debug -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
-
-      - name: Upload debug APK to Pixeldrain
-        id: upload-debug
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: ${{ steps.debug-apk.outputs.path }}
-
       - name: Build release APK
-        if: steps.signing.outputs.signing_available == 'true'
         env:
           KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :androidApp:assembleRelease
-
-      - name: Resolve release APK path
-        id: release-apk
-        if: steps.signing.outputs.signing_available == 'true'
-        run: echo "path=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -1)" >> "$GITHUB_OUTPUT"
-
-      - name: Upload release APK to Pixeldrain
-        id: upload-release
-        if: steps.signing.outputs.signing_available == 'true'
-        uses: ./.github/actions/upload-pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        with:
-          file-path: ${{ steps.release-apk.outputs.path }}
-
-      - name: Comment PR with download links
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const debugUrl = process.env.DEBUG_URL || '';
-            const releaseUrl = process.env.RELEASE_URL || '';
-            let body = '📱 **Android builds completed successfully!**\n\n';
-            if (debugUrl) {
-              body += `**Debug:** ${debugUrl}\n`;
-            }
-            if (releaseUrl) {
-              body += `**Release:** ${releaseUrl}\n`;
-            }
-            body += '\n*Note: These links will expire in 5 days.*';
-
-            if (debugUrl || releaseUrl) {
-              github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: body
-              });
-            }
-        env:
-          DEBUG_URL: ${{ steps.upload-debug.outputs.pixeldrain_url }}
-          RELEASE_URL: ${{ steps.upload-release.outputs.pixeldrain_url }}

@@ -1,54 +1,27 @@
 name: Nightly Build
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - '.github/workflows/nightly.yml'
-      - '.github/actions/**'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'settings.gradle.kts'
-      - 'shared/**'
-      - 'androidApp/**'
-      - 'desktopApp/**'
-      - 'metroproto'
-      - 'metroproto/**'
-      - 'scripts/gen_icons.py'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build target to upload
+        required: true
+        default: android
+        type: choice
+        options:
+          - android
+          - desktop
+          - all
 
 concurrency:
-  group: nightly-${{ github.ref }}
+  group: nightly-${{ inputs.target }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  cleanup-pixeldrain:
-    name: Cleanup old Pixeldrain files
-    runs-on: ubuntu-latest
-    steps:
-      - name: Delete old files from Pixeldrain
-        env:
-          PIXELDRAIN_API_KEY: ${{ secrets.PIXELDRAIN_API_KEY }}
-        run: |
-          AUTH="Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)"
-          FILES=$(curl -s -H "$AUTH" "https://pixeldrain.com/api/user/files")
-          COUNT=0
-          for id in $(echo "$FILES" | grep -o '"id":"[^"]*"' | cut -d'"' -f4); do
-            NAME=$(echo "$FILES" | grep -o "\"id\":\"$id\"[^}]*\"name\":\"[^\"]*\"" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
-            if echo "$NAME" | grep -q "^nightly-"; then
-              curl -s -X DELETE -H "$AUTH" "https://pixeldrain.com/api/file/$id" > /dev/null
-              COUNT=$((COUNT + 1))
-              echo "Deleted: $NAME ($id)"
-            fi
-          done
-          echo "Deleted $COUNT nightly files from Pixeldrain"
-
   build-android:
     name: Build Android APK
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    needs: [cleanup-pixeldrain]
+    if: inputs.target == 'android' || inputs.target == 'all'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -94,6 +67,7 @@ jobs:
         with:
           file-path: ${{ steps.debug-apk.outputs.path }}
           upload-filename: nightly-Metrolist-Android-debug.apk
+          cleanup-prefix: nightly-
 
       - name: Resolve release APK path
         id: release-apk
@@ -109,11 +83,12 @@ jobs:
         with:
           file-path: ${{ steps.release-apk.outputs.path }}
           upload-filename: nightly-Metrolist-Android-release.apk
+          cleanup-prefix: nightly-
 
   build-desktop-windows:
     name: Build Desktop (Windows)
     runs-on: blacksmith-2vcpu-windows-2025
-    needs: [cleanup-pixeldrain]
+    if: inputs.target == 'desktop' || inputs.target == 'all'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -150,11 +125,12 @@ jobs:
         with:
           file-path: ${{ steps.windows-exe.outputs.path }}
           upload-filename: nightly-Metrolist-Windows.exe
+          cleanup-prefix: nightly-
 
   build-desktop-linux:
     name: Build Desktop (Linux)
     runs-on: blacksmith-2vcpu-ubuntu-2404
-    needs: [cleanup-pixeldrain]
+    if: inputs.target == 'desktop' || inputs.target == 'all'
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -197,3 +173,4 @@ jobs:
         with:
           file-path: portable_out/Metrolist-Linux-portable.zip
           upload-filename: nightly-Metrolist-Linux-portable.zip
+          cleanup-prefix: nightly-

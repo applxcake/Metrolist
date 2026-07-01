@@ -9,6 +9,10 @@ inputs:
     description: Optional filename override for the upload
     required: false
     default: ''
+  cleanup-prefix:
+    description: Optional filename prefix to delete if Pixeldrain is out of space
+    required: false
+    default: ''
 
 outputs:
   pixeldrain_url:
@@ -25,11 +29,32 @@ runs:
         PIXELDRAIN_API_KEY: ${{ env.PIXELDRAIN_API_KEY }}
         FILE_PATH: ${{ inputs.file-path }}
         UPLOAD_FILENAME: ${{ inputs.upload-filename }}
+        CLEANUP_PREFIX: ${{ inputs.cleanup-prefix }}
       run: |
         if [ ! -f "$FILE_PATH" ]; then
           echo "File not found: $FILE_PATH"
           exit 1
         fi
+
+        cleanup_pixeldrain_files() {
+          prefix="$1"
+          AUTH="Authorization: Basic $(echo -n ":$PIXELDRAIN_API_KEY" | base64)"
+          FILES=$(curl -s -H "$AUTH" "https://pixeldrain.com/api/user/files")
+          COUNT=0
+
+          for id in $(echo "$FILES" | grep -o '"id":"[^"]*"' | cut -d'"' -f4 || true); do
+            NAME=$(echo "$FILES" | grep -o "\"id\":\"$id\"[^}]*\"name\":\"[^\"]*\"" | grep -o '"name":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
+            case "$NAME" in
+              "$prefix"*)
+                curl -s -X DELETE -H "$AUTH" "https://pixeldrain.com/api/file/$id" > /dev/null
+                COUNT=$((COUNT + 1))
+                echo "Deleted: $NAME ($id)"
+                ;;
+            esac
+          done
+
+          echo "Deleted $COUNT Pixeldrain files matching $prefix"
+        }
 
         if [ -n "$UPLOAD_FILENAME" ]; then
           FILE_FIELD="file=@$FILE_PATH;filename=$UPLOAD_FILENAME"
@@ -46,14 +71,23 @@ runs:
         MAX_RETRIES=5
         RETRY_COUNT=0
         SUCCESS=0
+        CLEANUP_DONE=0
         FILE_ID=""
 
         while [ $SUCCESS -eq 0 ] && [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
           RESPONSE=$(curl "${CURL_ARGS[@]}")
-          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+          FILE_ID=$(echo "$RESPONSE" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
           if [ -n "$FILE_ID" ]; then
             SUCCESS=1
           else
+            LOWER_RESPONSE=$(echo "$RESPONSE" | tr '[:upper:]' '[:lower:]')
+            if [ -n "$CLEANUP_PREFIX" ] && [ $CLEANUP_DONE -eq 0 ] && echo "$LOWER_RESPONSE" | grep -Eq 'space|storage|quota'; then
+              echo "Upload failed because Pixeldrain appears to be out of space. Cleaning old files and retrying."
+              cleanup_pixeldrain_files "$CLEANUP_PREFIX"
+              CLEANUP_DONE=1
+              continue
+            fi
+
             RETRY_COUNT=$((RETRY_COUNT + 1))
             echo "Upload failed, attempt $RETRY_COUNT of $MAX_RETRIES. Response: $RESPONSE"
             if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
