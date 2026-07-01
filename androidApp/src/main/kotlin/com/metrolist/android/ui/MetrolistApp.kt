@@ -82,6 +82,7 @@ import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.ArtistScreen
 import com.metrolist.android.ui.screens.HistoryScreen
+import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
@@ -610,7 +611,27 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
-                }
+                },
+                onNavigateToHomeSection = { key, title ->
+                    navigator.navigate(Screen.HomeSection(key, title))
+                },
+            )
+        }
+
+        entry<Screen.HomeSection>(metadata = navTabMetadata) { section ->
+            HomeSectionScreen(
+                sectionKey = section.key,
+                title = section.title,
+                onBackClick = { navigator.goBack() },
+                onNavigateToAlbum = { albumId ->
+                    navigator.navigate(Screen.Album(albumId))
+                },
+                onNavigateToArtist = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
+                onNavigateToPlaylist = { playlistId ->
+                    navigator.navigate(Screen.Playlist(playlistId))
+                },
             )
         }
 

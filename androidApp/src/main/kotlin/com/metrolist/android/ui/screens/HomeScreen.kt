@@ -79,6 +79,7 @@ fun HomeScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
 ) {
@@ -189,6 +190,7 @@ fun HomeScreen(
                         onNavigateToArtist = onNavigateToArtist,
                         onNavigateToPlaylist = onNavigateToPlaylist,
                         onNavigateToPodcast = onNavigateToPodcast,
+                        onNavigateToHomeSection = onNavigateToHomeSection,
                         quickPicksGridState = quickPicksGridState,
                         forgottenFavoritesGridState = forgottenFavoritesGridState,
                         playerConnection = playerConnection,
@@ -242,6 +244,7 @@ private fun LazyListScope.renderHomeContent(
     onNavigateToArtist: (String) -> Unit,
     onNavigateToPlaylist: (String) -> Unit,
     onNavigateToPodcast: (String) -> Unit,
+    onNavigateToHomeSection: (String, String) -> Unit,
     quickPicksGridState: LazyGridState,
     forgottenFavoritesGridState: LazyGridState,
     playerConnection: PlayerConnection?,
@@ -249,16 +252,6 @@ private fun LazyListScope.renderHomeContent(
     isLoggedIn: Boolean,
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
-    fun playAll(
-        items: List<com.metrolist.shared.model.YTItem>,
-        title: String,
-    ) {
-        val songs = items.filterIsInstance<SongItem>()
-        if (songs.isNotEmpty()) {
-            playQueue(songs, 0, playerConnection, queueTitle = title)
-        }
-    }
-
     item(key = "speed_dial") {
         Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
             SectionTitle(title = "Speed dial")
@@ -281,7 +274,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Keep listening",
-                    onClick = { playAll(uiState.keepListening, "Keep listening") },
+                    onClick = { onNavigateToHomeSection("keep_listening", "Keep listening") },
                 )
 
                 KeepListeningGrid(
@@ -334,7 +327,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Your YouTube library",
-                    onClick = { onNavigateToPlaylist(uiState.userPlaylists.first().id) },
+                    onClick = { onNavigateToHomeSection("user_playlists", "Your YouTube library") },
                 )
 
                 SquareImageCarousel(
@@ -372,7 +365,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "New releases",
-                    onClick = { onNavigateToAlbum(uiState.newReleases.first().id) },
+                    onClick = { onNavigateToHomeSection("new_releases", "New releases") },
                 )
 
                 NewReleaseItem(
@@ -420,7 +413,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Podcasts for you",
-                    onClick = { onNavigateToPodcast(uiState.podcasts.first().id) },
+                    onClick = { onNavigateToHomeSection("podcasts", "Podcasts for you") },
                 )
 
                 SquareImageCarousel(
@@ -436,7 +429,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Recap",
-                    onClick = { onNavigateToPlaylist(uiState.recapPlaylists.first().id) },
+                    onClick = { onNavigateToHomeSection("recap", "Recap") },
                 )
 
                 SquareImageCarousel(
@@ -480,6 +473,7 @@ private fun LazyListScope.renderHomeContent(
                 SimilarToSection(
                     artist = artist,
                     onNavigateToArtist = onNavigateToArtist,
+                    onClick = { onNavigateToHomeSection("similar:$index", "Similar to ${artist.title}") },
                 )
             }
         }
@@ -509,7 +503,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Pop tube of the moment",
-                    onClick = { playAll(uiState.trending, "Pop tube of the moment") },
+                    onClick = { onNavigateToHomeSection("trending", "Pop tube of the moment") },
                 )
 
                 TrackItemCarousel(
@@ -536,7 +530,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Community playlists",
-                    onClick = { onNavigateToPlaylist(uiState.communityPlaylist.first().id) },
+                    onClick = { onNavigateToHomeSection("community", "Community playlists") },
                 )
 
                 TrackItemCarousel(
@@ -565,7 +559,7 @@ private fun LazyListScope.renderHomeContent(
                 Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                     SectionTitle(
                         title = section.title,
-                        onClick = { playAll(section.items, section.title) },
+                        onClick = { onNavigateToHomeSection("section:$index", section.title) },
                     )
                     TrackItemCarousel(
                         items = section.items,

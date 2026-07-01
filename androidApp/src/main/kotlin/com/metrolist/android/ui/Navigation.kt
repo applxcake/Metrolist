@@ -84,6 +84,12 @@ sealed class Screen(
         val id: String,
     ) : Screen()
 
+    @Serializable
+    data class HomeSection(
+        val key: String,
+        val title: String,
+    ) : Screen()
+
     // Settings sub-screens
     @Serializable
     data object Appearance : Screen()

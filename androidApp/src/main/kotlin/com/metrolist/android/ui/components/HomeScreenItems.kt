@@ -1432,13 +1432,15 @@ fun TrackItemCard(
 fun SimilarToSection(
     artist: ArtistItem,
     onNavigateToArtist: (String) -> Unit,
+    onClick: (() -> Unit)? = null,
 ) {
+    val clickAction = onClick ?: { onNavigateToArtist(artist.id) }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(72.dp) // Forced fixed height
-                .clickable { onNavigateToArtist(artist.id) }
+                .clickable { clickAction() }
                 .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1491,7 +1493,7 @@ fun SimilarToSection(
 
         // Forward arrow button in primary container
         Surface(
-            onClick = { onNavigateToArtist(artist.id) },
+            onClick = clickAction,
             modifier = Modifier.size(40.dp),
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
