@@ -743,9 +743,7 @@ class YouTubeRepository(
 
     suspend fun getPlaylist(playlistId: String): Map<String, List<YTItem>> {
         val id =
-            if (playlistId.startsWith("VL") || playlistId.startsWith("PL") ||
-                playlistId.startsWith("RD")
-            ) {
+            if (playlistId.isPlaylistBrowseId()) {
                 playlistId
             } else {
                 "VL$playlistId"
@@ -3037,9 +3035,7 @@ class YouTubeRepository(
                     }
 
                     browseId != null -> {
-                        if (browseId.startsWith("FEmusic_library_") || browseId.startsWith("VL") || browseId.startsWith("PL") ||
-                            browseId.startsWith("RD")
-                        ) {
+                        if (browseId.isPlaylistBrowseId()) {
                             // Extract songCount from subtitle if available
                             val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
                             val songCountText =
@@ -3118,9 +3114,7 @@ class YouTubeRepository(
                     }
 
                     browseId != null -> {
-                        if (browseId.startsWith("FEmusic_library_") || browseId.startsWith("VL") || browseId.startsWith("PL") ||
-                            browseId.startsWith("RD")
-                        ) {
+                        if (browseId.isPlaylistBrowseId()) {
                             // Extract songCount from subtitle if available
                             val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
                             val songCountText =
@@ -3146,4 +3140,11 @@ class YouTubeRepository(
             null
         }
     }
+
+    private fun String.isPlaylistBrowseId(): Boolean =
+        startsWith("FEmusic_library_") ||
+            startsWith("VL") ||
+            startsWith("PL") ||
+            startsWith("RD") ||
+            startsWith("LM:")
 }

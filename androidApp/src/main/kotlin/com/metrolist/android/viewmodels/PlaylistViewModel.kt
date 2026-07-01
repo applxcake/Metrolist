@@ -137,15 +137,23 @@ class PlaylistViewModel(
         runCatching {
             localPlaylists + GlobalYouTubeRepository.instance.getLibrary().items
                 .filterIsInstance<PlaylistItem>()
-                .filterNot {
-                    it.id.startsWith("LM:") ||
-                        it.title.equals("Liked Music", ignoreCase = true) ||
-                        it.title.equals("Episodes for Later", ignoreCase = true)
-                }
+                .filterNot { it.isHiddenLibraryPlaylist() }
         }.onSuccess { playlists ->
             _libraryPlaylists.value = playlists.distinctBy { it.id }
         }.onFailure {
             _libraryPlaylists.value = localPlaylists
         }
     }
+
+    private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
+        id.equals("LM", ignoreCase = true) ||
+            id.equals("VLLM", ignoreCase = true) ||
+            id.startsWith("LM:") ||
+            id.equals("RDPN", ignoreCase = true) ||
+            id.equals("VLRDPN", ignoreCase = true) ||
+            id.equals("SE", ignoreCase = true) ||
+            id.equals("VLSE", ignoreCase = true) ||
+            title.equals("Liked Music", ignoreCase = true) ||
+            title.equals("New Episodes", ignoreCase = true) ||
+            title.equals("Episodes for Later", ignoreCase = true)
 }

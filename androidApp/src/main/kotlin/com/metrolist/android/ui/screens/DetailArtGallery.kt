@@ -49,8 +49,11 @@ fun DetailArtGallery(
     }
 
     LaunchedEffect(pagerState.settledPage, items, selectedId) {
+        val currentSelectedId = selectedId ?: return@LaunchedEffect
+        if (items.none { it.id == currentSelectedId }) return@LaunchedEffect
+
         val item = items.getOrNull(pagerState.settledPage)
-        if (item != null && item.id != selectedId) {
+        if (item != null && item.id != currentSelectedId) {
             onItemSelected(item)
         }
     }

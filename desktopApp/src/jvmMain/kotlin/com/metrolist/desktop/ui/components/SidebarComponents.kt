@@ -412,12 +412,7 @@ private fun ColumnScope.SidebarLibrarySection(
         HomeState.librarySections["Library"]
             ?.filterIsInstance<PlaylistItem>()
             ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
-            ?.filter {
-                !it.id.startsWith("LM:") && !it.title.equals(
-                    "Liked Music",
-                    ignoreCase = true
-                ) && !it.title.equals("Episodes for Later", ignoreCase = true)
-            }
+            ?.filterNot { it.isHiddenLibraryPlaylist() }
             ?: emptyList()
 
     val sortedPlaylists =
@@ -545,7 +540,7 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
             HomeState.librarySections["Library"]
                 ?.filterIsInstance<PlaylistItem>()
                 ?.filter { it.id !in LibraryState.hiddenPlaylistIds }
-                ?.filter { !it.title.equals("Episodes for Later", ignoreCase = true) }
+                ?.filterNot { it.isHiddenLibraryPlaylist() }
                 ?: emptyList(),
         )
 
@@ -563,6 +558,18 @@ private fun ColumnScope.CollapsedLibrarySection(colorScheme: ColorScheme) {
         }
     }
 }
+
+private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
+    id.equals("LM", ignoreCase = true) ||
+        id.equals("VLLM", ignoreCase = true) ||
+        id.startsWith("LM:") ||
+        id.equals("RDPN", ignoreCase = true) ||
+        id.equals("VLRDPN", ignoreCase = true) ||
+        id.equals("SE", ignoreCase = true) ||
+        id.equals("VLSE", ignoreCase = true) ||
+        title.equals("Liked Music", ignoreCase = true) ||
+        title.equals("New Episodes", ignoreCase = true) ||
+        title.equals("Episodes for Later", ignoreCase = true)
 
 @Composable
 private fun ColumnScope.EditablePlaylistsSection(colorScheme: ColorScheme) {

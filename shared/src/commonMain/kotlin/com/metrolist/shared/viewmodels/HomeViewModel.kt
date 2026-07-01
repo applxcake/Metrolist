@@ -255,17 +255,25 @@ class HomeViewModel(
 
     private suspend fun fetchUserPlaylists(): List<UserPlaylist> {
         val playlists = mutableListOf<UserPlaylist>()
-
-        // Add Liked Music (auto playlist)
         val likedSongsCount = database.dao().likedSongsCount().first()
+        val ytPlaylists =
+            try {
+                GlobalYouTubeRepository.instance.getUserPlaylists()
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+        // Prefer YouTube's Liked Music item so the count and browse id match the user's remote library.
+        val ytLikedMusic = ytPlaylists.firstOrNull { it.isLikedMusicPlaylist() }
         playlists.add(
-            UserPlaylist(
-                id = "LM",
-                name = "Liked Music",
-                thumbnailUrl = null,
-                songCount = likedSongsCount,
-                isAutoPlaylist = true,
-            ),
+            ytLikedMusic?.toUserPlaylist(isAutoPlaylist = true)
+                ?: UserPlaylist(
+                    id = "LM",
+                    name = "Liked Music",
+                    thumbnailUrl = null,
+                    songCount = likedSongsCount,
+                    isAutoPlaylist = true,
+                ),
         )
 
         // Fetch local playlists from database
@@ -289,33 +297,39 @@ class HomeViewModel(
             // Timber.e(e, "Failed to fetch local playlists!")
         }
 
-        // Fetch YouTube Music playlists
-        try {
-            val ytPlaylists = GlobalYouTubeRepository.instance.getUserPlaylists()
-            // Add YouTube playlists that aren't already in the list and aren't Liked Music duplicates
-            ytPlaylists.forEach { ytPlaylist ->
-                if (playlists.none { it.id == ytPlaylist.id } &&
-                    !ytPlaylist.id.equals("LM", ignoreCase = true) &&
-                    !ytPlaylist.title.equals("Liked Music", ignoreCase = true)
-                ) {
-                    playlists.add(
-                        UserPlaylist(
-                            id = ytPlaylist.id,
-                            name = ytPlaylist.title,
-                            thumbnailUrl = ytPlaylist.thumbnail,
-                            songCount = ytPlaylist.songCount?.toIntOrNull(),
-                            author = ytPlaylist.author,
-                            isAutoPlaylist = false,
-                        ),
-                    )
-                }
+        // Add YouTube playlists that aren't already in the list and aren't Liked Music duplicates
+        ytPlaylists.forEach { ytPlaylist ->
+            if (playlists.none { it.id == ytPlaylist.id } && !ytPlaylist.isLikedMusicPlaylist()) {
+                playlists.add(ytPlaylist.toUserPlaylist(isAutoPlaylist = false))
             }
-        } catch (e: Exception) {
-            // Timber.e(e, "Failed to YouTube music playlists!")
         }
 
         return playlists
     }
+
+    private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
+        id.equals("LM", ignoreCase = true) ||
+            id.equals("VLLM", ignoreCase = true) ||
+            id.startsWith("LM:") ||
+            title.equals("Liked Music", ignoreCase = true)
+
+    private fun PlaylistItem.toUserPlaylist(isAutoPlaylist: Boolean): UserPlaylist =
+        UserPlaylist(
+            id = id,
+            name = title,
+            thumbnailUrl = thumbnail,
+            songCount = songCount.toSongCount(),
+            author = author,
+            isAutoPlaylist = isAutoPlaylist,
+        )
+
+    private fun String?.toSongCount(): Int? =
+        this
+            ?.toIntOrNull()
+            ?: this
+                ?.filter { it.isDigit() }
+                ?.takeIf { it.isNotEmpty() }
+                ?.toIntOrNull()
 
     fun refresh(onComplete: () -> Unit) {
         loadHomeData(params = _uiState.value.selectedChip?.params, isRefresh = true, onComplete = onComplete)

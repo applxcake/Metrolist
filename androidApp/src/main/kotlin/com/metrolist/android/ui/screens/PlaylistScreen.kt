@@ -110,10 +110,12 @@ fun PlaylistScreen(
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(libraryPlaylists, playlistInfo) {
-        if (galleryItems.isEmpty()) {
-            galleryItems = (listOfNotNull(playlistInfo) + libraryPlaylists)
-                .distinctBy { it.id }
-                .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
+        val currentPlaylist = playlistInfo ?: return@LaunchedEffect
+        val nextGalleryItems = (listOf(currentPlaylist) + libraryPlaylists)
+            .distinctBy { it.id }
+            .map { DetailGalleryItem(it.id, it.title, it.thumbnail) }
+        if (galleryItems.isEmpty() || galleryItems.none { it.id == currentPlaylist.id }) {
+            galleryItems = nextGalleryItems
         }
     }
 

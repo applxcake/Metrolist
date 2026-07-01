@@ -214,7 +214,16 @@ private fun List<YTItem>.filteredFor(filterLabel: String?): List<YTItem> =
     }
 
 private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
-    id.startsWith("LM:") || title.equals("Liked Music", ignoreCase = true) || title.equals("Episodes for Later", ignoreCase = true)
+    id.equals("LM", ignoreCase = true) ||
+        id.equals("VLLM", ignoreCase = true) ||
+        id.startsWith("LM:") ||
+        id.equals("RDPN", ignoreCase = true) ||
+        id.equals("VLRDPN", ignoreCase = true) ||
+        id.equals("SE", ignoreCase = true) ||
+        id.equals("VLSE", ignoreCase = true) ||
+        title.equals("Liked Music", ignoreCase = true) ||
+        title.equals("New Episodes", ignoreCase = true) ||
+        title.equals("Episodes for Later", ignoreCase = true)
 
 private fun List<YTItem>.sortedBy(sortType: SortType): List<YTItem> =
     when (sortType) {
@@ -359,10 +368,7 @@ private fun LibraryMixView(
     onAutoPlaylistClick: ((String) -> Unit)? = null,
 ) {
     val filtered = libraryItems.filterNot { item ->
-        item is PlaylistItem && (item.id.startsWith("LM:") || item.title.equals(
-            "Liked Music",
-            ignoreCase = true
-        ) || item.title.equals("Episodes for Later", ignoreCase = true))
+        item is PlaylistItem && item.isHiddenLibraryPlaylist()
     }
 
     LazyVerticalGrid(

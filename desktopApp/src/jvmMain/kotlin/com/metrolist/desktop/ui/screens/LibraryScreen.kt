@@ -296,13 +296,12 @@ private fun LibraryMixContent(
     colorScheme: ColorScheme,
 ) {
     val autoPlaylists = getAutoPlaylists()
-    // Filter out YTM's "Liked Music" playlist to avoid duplicates
+    // Filter out YTM auto playlists to avoid duplicates with local auto-playlist entries.
     val allItems =
         sections.values
             .flatten()
             .filterNot { item ->
-                item is PlaylistItem &&
-                    (item.id.startsWith("LM:") || item.title.equals("Liked Music", ignoreCase = true) || item.title.equals("Episodes for Later", ignoreCase = true))
+                item is PlaylistItem && item.isHiddenLibraryPlaylist()
             }
     val filteredItems =
         if (searchQuery.isEmpty()) {
@@ -399,12 +398,12 @@ private fun LibraryPlaylistsContent(
     colorScheme: ColorScheme,
 ) {
     val autoPlaylists = getAutoPlaylists()
-    // Filter out YTM's "Liked Music" playlist to avoid duplicates
+    // Filter out YTM auto playlists to avoid duplicates with local auto-playlist entries.
     val playlists =
         sections.values
             .flatten()
             .filterIsInstance<PlaylistItem>()
-            .filter { !it.id.startsWith("LM:") && !it.title.equals("Liked Music", ignoreCase = true) && !it.title.equals("Episodes for Later", ignoreCase = true) }
+            .filterNot { it.isHiddenLibraryPlaylist() }
     val sortedPlaylists = sortPlaylists(playlists, sortType)
     val filteredPlaylists =
         if (searchQuery.isEmpty()) {
@@ -454,6 +453,18 @@ private fun LibraryPlaylistsContent(
         }
     }
 }
+
+private fun PlaylistItem.isHiddenLibraryPlaylist(): Boolean =
+    id.equals("LM", ignoreCase = true) ||
+        id.equals("VLLM", ignoreCase = true) ||
+        id.startsWith("LM:") ||
+        id.equals("RDPN", ignoreCase = true) ||
+        id.equals("VLRDPN", ignoreCase = true) ||
+        id.equals("SE", ignoreCase = true) ||
+        id.equals("VLSE", ignoreCase = true) ||
+        title.equals("Liked Music", ignoreCase = true) ||
+        title.equals("New Episodes", ignoreCase = true) ||
+        title.equals("Episodes for Later", ignoreCase = true)
 
 @Composable
 private fun LibrarySongsContent(
