@@ -6,6 +6,7 @@
 package com.metrolist.desktop.ui.layouts
 
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.state.PlayerState
 
@@ -82,6 +83,7 @@ object LayoutUtils {
             ArtistState.selectedArtistId,
             PlaylistAlbumState.selectedPlaylistId,
             PlaylistAlbumState.selectedAlbumId,
+            BrowseState.selectedBrowseId,
             SearchState.searchSummaryPage,
             SearchState.searchResultPage,
             visibleItems,
@@ -99,6 +101,8 @@ object LayoutUtils {
 
                     PlaylistAlbumState.selectedAlbumId != null -> LayoutConstants.PageKeys.ALBUM
 
+                    BrowseState.selectedBrowseId != null -> "browse"
+
                     searchText.isNotEmpty() || SearchState.searchSummaryPage != null ||
                         SearchState.searchResultPage != null -> LayoutConstants.PageKeys.SEARCH
 
@@ -112,31 +116,43 @@ object LayoutUtils {
         visibleItems: List<NavItem>,
         selectedNavIndex: Int,
     ): State<String> =
-        remember(PlaylistAlbumState.selectedLocalPlaylist, UiState.showIntegrations) {
+        remember(
+            PlaylistAlbumState.selectedLocalPlaylist,
+            ArtistState.selectedArtistId,
+            PlaylistAlbumState.selectedPlaylistId,
+            PlaylistAlbumState.selectedAlbumId,
+            BrowseState.selectedBrowseId,
+            BrowseState.selectedBrowseTitle,
+            UiState.showIntegrations,
+        ) {
             derivedStateOf {
-                when (PlaylistAlbumState.selectedLocalPlaylist) {
-                    LayoutConstants.PlaylistTypes.TOP50 -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
-                    }
+                when {
+                    UiState.showIntegrations -> "Integrations"
 
-                    LayoutConstants.PlaylistTypes.DOWNLOADED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
-                    }
+                    BrowseState.selectedBrowseId != null &&
+                        PlaylistAlbumState.selectedLocalPlaylist == null &&
+                        ArtistState.selectedArtistId == null &&
+                        PlaylistAlbumState.selectedPlaylistId == null &&
+                        PlaylistAlbumState.selectedAlbumId == null -> BrowseState.selectedBrowseTitle ?: "Browse"
 
-                    LayoutConstants.PlaylistTypes.CACHED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
-                    }
-
-                    LayoutConstants.PlaylistTypes.UPLOADED -> {
-                        LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
-                    }
-
-                    else -> {
-                        if (UiState.showIntegrations) {
-                            "Integrations"
-                        } else {
-                            visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
+                    else -> when (PlaylistAlbumState.selectedLocalPlaylist) {
+                        LayoutConstants.PlaylistTypes.TOP50 -> {
+                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.TOP50] ?: "Top 50"
                         }
+
+                        LayoutConstants.PlaylistTypes.DOWNLOADED -> {
+                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.DOWNLOADED] ?: "Downloaded"
+                        }
+
+                        LayoutConstants.PlaylistTypes.CACHED -> {
+                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.CACHED] ?: "Cached"
+                        }
+
+                        LayoutConstants.PlaylistTypes.UPLOADED -> {
+                            LayoutConstants.PLAYLIST_DISPLAY_NAMES[LayoutConstants.PlaylistTypes.UPLOADED] ?: "Uploaded"
+                        }
+
+                        else -> visibleItems.getOrNull(selectedNavIndex)?.label ?: "Metrolist"
                     }
                 }
             }
@@ -157,6 +173,7 @@ object LayoutUtils {
         PlaylistAlbumState.selectedPlaylistIdSetter = null
         PlaylistAlbumState.selectedAlbumId = null
         PlaylistAlbumState.selectedAlbumIdSetter = null
+        BrowseState.clear()
         SearchState.searchSummaryPage = null
         SearchState.searchResultPage = null
         clearSearch()

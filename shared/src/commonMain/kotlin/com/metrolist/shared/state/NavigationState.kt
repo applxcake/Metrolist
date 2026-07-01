@@ -14,6 +14,9 @@ object NavigationState {
         val artistId: String? = null,
         val playlistId: String? = null,
         val albumId: String? = null,
+        val browseId: String? = null,
+        val browseParams: String? = null,
+        val browseTitle: String? = null,
         val mainTabIndex: Int? = null,
     )
 
@@ -25,12 +28,15 @@ object NavigationState {
         artistId: String? = null,
         playlistId: String? = null,
         albumId: String? = null,
+        browseId: String? = null,
+        browseParams: String? = null,
+        browseTitle: String? = null,
         mainTabIndex: Int? = null,
     ) {
         while (navigationHistory.size > historyIndex + 1) {
             navigationHistory.removeAt(navigationHistory.size - 1)
         }
-        navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, mainTabIndex))
+        navigationHistory.add(NavEntry(localPlaylist, artistId, playlistId, albumId, browseId, browseParams, browseTitle, mainTabIndex))
         historyIndex = navigationHistory.size - 1
     }
 

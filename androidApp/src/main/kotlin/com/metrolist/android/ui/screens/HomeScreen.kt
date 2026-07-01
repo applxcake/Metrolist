@@ -79,6 +79,7 @@ fun HomeScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToHomeSection: (String, String) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
     libraryViewModel: LibraryViewModel = koinViewModel<LibraryViewModel>(),
@@ -190,6 +191,7 @@ fun HomeScreen(
                         onNavigateToArtist = onNavigateToArtist,
                         onNavigateToPlaylist = onNavigateToPlaylist,
                         onNavigateToPodcast = onNavigateToPodcast,
+                        onNavigateToBrowse = onNavigateToBrowse,
                         onNavigateToHomeSection = onNavigateToHomeSection,
                         quickPicksGridState = quickPicksGridState,
                         forgottenFavoritesGridState = forgottenFavoritesGridState,
@@ -244,6 +246,7 @@ private fun LazyListScope.renderHomeContent(
     onNavigateToArtist: (String) -> Unit,
     onNavigateToPlaylist: (String) -> Unit,
     onNavigateToPodcast: (String) -> Unit,
+    onNavigateToBrowse: (String, String?, String) -> Unit,
     onNavigateToHomeSection: (String, String) -> Unit,
     quickPicksGridState: LazyGridState,
     forgottenFavoritesGridState: LazyGridState,
@@ -252,6 +255,20 @@ private fun LazyListScope.renderHomeContent(
     isLoggedIn: Boolean,
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
+    fun openBrowseSectionOrCached(
+        key: String,
+        title: String,
+        browseIdPrefix: String,
+    ) {
+        val section = uiState.data?.firstOrNull { it.browseId?.startsWith(browseIdPrefix) == true }
+        val browseId = section?.browseId
+        if (browseId != null) {
+            onNavigateToBrowse(browseId, section.params, section.title)
+        } else {
+            onNavigateToHomeSection(key, title)
+        }
+    }
+
     item(key = "speed_dial") {
         Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
             SectionTitle(title = "Speed dial")
@@ -264,6 +281,7 @@ private fun LazyListScope.renderHomeContent(
                 onNavigateToArtist = onNavigateToArtist,
                 onNavigateToPlaylist = onNavigateToPlaylist,
                 onNavigateToPodcast = onNavigateToPodcast,
+                onNavigateToBrowse = onNavigateToBrowse,
                 onShowMenu = onShowMenu,
             )
         }
@@ -274,7 +292,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Keep listening",
-                    onClick = { onNavigateToHomeSection("keep_listening", "Keep listening") },
+                    onClick = { openBrowseSectionOrCached("keep_listening", "Keep listening", "FEmusic_listen_again") },
                 )
 
                 KeepListeningGrid(
@@ -288,6 +306,7 @@ private fun LazyListScope.renderHomeContent(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     },
                     onShowMenu = onShowMenu,
@@ -327,7 +346,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Your YouTube library",
-                    onClick = { onNavigateToHomeSection("user_playlists", "Your YouTube library") },
+                    onClick = { openBrowseSectionOrCached("user_playlists", "Your YouTube library", "FEmusic_library_landing") },
                 )
 
                 SquareImageCarousel(
@@ -365,7 +384,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "New releases",
-                    onClick = { onNavigateToHomeSection("new_releases", "New releases") },
+                    onClick = { openBrowseSectionOrCached("new_releases", "New releases", "FEmusic_new_releases") },
                 )
 
                 NewReleaseItem(
@@ -413,7 +432,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Podcasts for you",
-                    onClick = { onNavigateToHomeSection("podcasts", "Podcasts for you") },
+                    onClick = { openBrowseSectionOrCached("podcasts", "Podcasts for you", "FEmusic_immersive") },
                 )
 
                 SquareImageCarousel(
@@ -447,21 +466,7 @@ private fun LazyListScope.renderHomeContent(
 
                 MoodAndGenresCarousel(
                     genres = uiState.moodsAndGenres,
-                    onGenreClick = { genre ->
-                        handleItemClick(
-                            PlaylistItem(
-                                id = genre.id,
-                                thumbnail = genre.thumbnail,
-                                title = genre.name,
-                            ),
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                        )
-                    },
+                    onGenreClick = { genre -> onNavigateToBrowse(genre.id, genre.params, genre.name) },
                 )
             }
         }
@@ -490,6 +495,7 @@ private fun LazyListScope.renderHomeContent(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     },
                     onShowMenu = onShowMenu,
@@ -503,7 +509,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Pop tube of the moment",
-                    onClick = { onNavigateToHomeSection("trending", "Pop tube of the moment") },
+                    onClick = { openBrowseSectionOrCached("trending", "Pop tube of the moment", "FEmusic_charts") },
                 )
 
                 TrackItemCarousel(
@@ -517,6 +523,7 @@ private fun LazyListScope.renderHomeContent(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     },
                     onShowMenu = onShowMenu,
@@ -530,7 +537,7 @@ private fun LazyListScope.renderHomeContent(
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
                     title = "Community playlists",
-                    onClick = { onNavigateToHomeSection("community", "Community playlists") },
+                    onClick = { openBrowseSectionOrCached("community", "Community playlists", "FEmusic_community") },
                 )
 
                 TrackItemCarousel(
@@ -544,6 +551,7 @@ private fun LazyListScope.renderHomeContent(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     },
                     onShowMenu = onShowMenu,
@@ -553,13 +561,19 @@ private fun LazyListScope.renderHomeContent(
     }
 
     uiState.sections.forEachIndexed { index, section ->
-        val sectionSongs = section.items.filterIsInstance<SongItem>()
-        if (sectionSongs.isNotEmpty()) {
+        if (section.items.isNotEmpty()) {
             item(key = "section_${index}") {
                 Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                     SectionTitle(
                         title = section.title,
-                        onClick = { onNavigateToHomeSection("section:$index", section.title) },
+                        onClick = {
+                            val browseId = section.browseId
+                            if (browseId != null) {
+                                onNavigateToBrowse(browseId, section.params, section.title)
+                            } else {
+                                onNavigateToHomeSection("section:$index", section.title)
+                            }
+                        },
                     )
                     TrackItemCarousel(
                         items = section.items,
@@ -572,6 +586,7 @@ private fun LazyListScope.renderHomeContent(
                                 onNavigateToPodcast,
                                 playerConnection,
                                 scope,
+                                onNavigateToBrowse,
                             )
                         },
                         onShowMenu = onShowMenu,

@@ -5,6 +5,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Song
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
@@ -230,6 +231,7 @@ class HomeViewModel(
                 _uiState.update { state ->
                     val allSections = state.sections + newSections
                     state.copy(
+                        data = (state.data ?: emptyList()) + newSections,
                         isLoadingMore = false,
                         continuation = nextContinuation,
                         sections = allSections.filter { !isSectionCategorizedByBrowseId(it) },
@@ -243,6 +245,7 @@ class HomeViewModel(
                             state.trending +
                                 findSectionsByBrowseId(newSections, "FEmusic_charts")
                                     .flatMap { it.items.filterIsInstance<SongItem>() },
+                        moodsAndGenres = state.moodsAndGenres + findMoodsAndGenresByBrowseId(newSections),
                     )
                 }
             } catch (e: Exception) {
@@ -432,6 +435,7 @@ class HomeViewModel(
 
                 _uiState.update { state ->
                     state.copy(
+                        data = sections,
                         isContentLoading = false,
                         isRefreshing = false,
                         chips = homePageData.chips,
@@ -583,10 +587,14 @@ class HomeViewModel(
         }
 
     private fun findMoodsAndGenresByBrowseId(sections: List<HomeSection>): List<Genre> {
-        val genreSections = findSectionsByBrowseId(sections, "FEmusic_moods_and_genres")
+        val genreSections =
+            sections.filter { section ->
+                section.browseId == "FEmusic_moods_and_genres" ||
+                    section.items.any { it is BrowseItem } && section.browseId?.startsWith("FEmusic_moods_and_genres") == true
+            }
         return genreSections.flatMap { section ->
-            section.items.map { item ->
-                Genre(item.title, item.id, item.thumbnail)
+            section.items.filterIsInstance<BrowseItem>().map { item ->
+                Genre(item.title, item.id, item.thumbnail, item.params)
             }
         }
     }
@@ -622,11 +630,12 @@ class HomeViewModel(
 
     private fun isSectionCategorizedByBrowseId(section: HomeSection): Boolean {
         val browseId = section.browseId
+        val isMoodAndGenresButtons =
+            browseId == "FEmusic_moods_and_genres" && section.items.any { it is BrowseItem }
         val hasKnownBrowseId =
             browseId != null && (
                 browseId.startsWith("FEmusic_charts") ||
                     browseId.startsWith("FEmusic_new_releases") ||
-                    browseId.startsWith("FEmusic_moods_and_genres") ||
                     browseId.startsWith("FEmusic_listening_review") ||
                     browseId.startsWith("FEmusic_immersive") ||
                     browseId.startsWith("FEmusic_community") ||
@@ -641,7 +650,7 @@ class HomeViewModel(
                 section.title.contains("recently played", ignoreCase = true) ||
                 section.title.contains("today's hits", ignoreCase = true)
 
-        return hasKnownBrowseId || isExplicitlyRendered
+        return hasKnownBrowseId || isMoodAndGenresButtons || isExplicitlyRendered
     }
 
     @Serializable
@@ -697,6 +706,7 @@ class HomeViewModel(
         val name: String,
         val id: String,
         val thumbnail: String? = null,
+        val params: String? = null,
     )
 
     @Serializable

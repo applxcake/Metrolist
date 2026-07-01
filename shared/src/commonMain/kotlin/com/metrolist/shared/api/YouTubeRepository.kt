@@ -21,6 +21,8 @@ import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.BrowsePageData
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.HomeSection
@@ -94,6 +96,146 @@ class YouTubeRepository(
     private val paxsenixLyricsProvider = PaxsenixLyricsProvider(innerTube.httpClient)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(innerTube)
     var lastAccountInfo: AccountInfo? = null
+
+    private fun JsonObject?.runText(): String? {
+        val obj = this ?: return null
+        return obj["simpleText"]?.jsonPrimitive?.contentOrNull
+            ?: obj["runs"]
+                ?.jsonArray
+                ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+                ?.takeIf { it.isNotBlank() }
+            ?: obj["text"]?.jsonPrimitive?.contentOrNull
+    }
+
+    private fun JsonObject?.browseEndpoint(): JsonObject? =
+        this?.get("browseEndpoint")?.jsonObject
+
+    private fun JsonObject?.browseId(): String? =
+        browseEndpoint()?.get("browseId")?.jsonPrimitive?.contentOrNull
+
+    private fun JsonObject?.browseParams(): String? =
+        browseEndpoint()?.get("params")?.jsonPrimitive?.contentOrNull
+
+    private fun JsonObject?.browsePageType(): String? =
+        browseEndpoint()
+            ?.get("browseEndpointContextSupportedConfigs")
+            ?.jsonObject
+            ?.get("browseEndpointContextMusicConfig")
+            ?.jsonObject
+            ?.get("pageType")
+            ?.jsonPrimitive
+            ?.contentOrNull
+
+    private fun String?.isPlaylistPageType(): Boolean = this == "MUSIC_PAGE_TYPE_PLAYLIST"
+
+    private fun String?.isAlbumPageType(): Boolean =
+        this == "MUSIC_PAGE_TYPE_ALBUM" || this == "MUSIC_PAGE_TYPE_AUDIOBOOK"
+
+    private fun String?.isArtistPageType(): Boolean =
+        this == "MUSIC_PAGE_TYPE_ARTIST" || this == "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" || this == "MUSIC_PAGE_TYPE_USER_CHANNEL"
+
+    private fun String?.isPodcastPageType(): Boolean = this == "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"
+
+    private fun JsonObject.shelfNavigationEndpoint(): JsonObject? =
+        this["title"]
+            ?.jsonObject
+            ?.get("runs")
+            ?.jsonArray
+            ?.getOrNull(0)
+            ?.jsonObject
+            ?.get("navigationEndpoint")
+            ?.jsonObject
+            ?: this["header"]
+                ?.jsonObject
+                ?.get("musicCarouselShelfBasicHeaderRenderer")
+                ?.jsonObject
+                ?.let { header ->
+                    header["title"]
+                        ?.jsonObject
+                        ?.get("runs")
+                        ?.jsonArray
+                        ?.getOrNull(0)
+                        ?.jsonObject
+                        ?.get("navigationEndpoint")
+                        ?.jsonObject
+                        ?: header["moreContentButton"]
+                            ?.jsonObject
+                            ?.get("buttonRenderer")
+                            ?.jsonObject
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
+                }
+            ?: this["header"]
+                ?.jsonObject
+                ?.get("gridHeaderRenderer")
+                ?.jsonObject
+                ?.let { header ->
+                    header["title"]
+                        ?.jsonObject
+                        ?.get("runs")
+                        ?.jsonArray
+                        ?.getOrNull(0)
+                        ?.jsonObject
+                        ?.get("navigationEndpoint")
+                        ?.jsonObject
+                        ?: header["callToActionButton"]
+                            ?.jsonObject
+                            ?.get("buttonRenderer")
+                            ?.jsonObject
+                            ?.get("navigationEndpoint")
+                            ?.jsonObject
+                }
+
+    private fun BrowseResponse.sectionListRenderer(): JsonObject? {
+        val contents = contents
+        return contents
+            ?.singleColumnBrowseResultsRenderer
+            ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
+            ?.get("tabRenderer")
+            ?.jsonObject
+            ?.get("content")
+            ?.jsonObject
+            ?.get("sectionListRenderer")
+            ?.jsonObject
+            ?: contents
+                ?.twoColumnBrowseResultsRenderer
+                ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
+                ?.get("tabRenderer")
+                ?.jsonObject
+                ?.get("content")
+                ?.jsonObject
+                ?.get("sectionListRenderer")
+                ?.jsonObject
+            ?: contents?.sectionListRenderer
+            ?: continuationContents?.sectionListContinuation
+    }
+
+    private fun BrowseResponse.pageTitle(): String? {
+        val headerObj =
+            header?.musicImmersiveHeaderRenderer
+                ?: header?.musicDetailHeaderRenderer
+                ?: header?.musicEditablePlaylistDetailHeaderRenderer
+                ?: header?.musicVisualHeaderRenderer
+                ?: header?.musicHeaderRenderer
+        return headerObj?.get("title")?.jsonObject.runText()
+            ?: microformat
+                ?.get("microformatDataRenderer")
+                ?.jsonObject
+                ?.get("title")
+                ?.jsonPrimitive
+                ?.contentOrNull
+    }
+
+    private fun JsonObject.continuationToken(): String? =
+        get("continuations")
+            ?.jsonArray
+            ?.getOrNull(0)
+            ?.jsonObject
+            ?.get("nextContinuationData")
+            ?.jsonObject
+            ?.get("continuation")
+            ?.jsonPrimitive
+            ?.contentOrNull
 
     fun setCookie(cookie: String?) {
         innerTube.cookie = cookie
@@ -261,50 +403,48 @@ class YouTubeRepository(
                 }
 
             val sections = mutableListOf<HomeSection>()
-            val contents = response.contents
-
-            val sectionList =
-                contents
-                    ?.singleColumnBrowseResultsRenderer
-                    ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
-                    ?.get("tabRenderer")
-                    ?.jsonObject
-                    ?.get("content")
-                    ?.jsonObject
-                    ?.get("sectionListRenderer")
-                    ?.jsonObject
-                    ?: contents
-                        ?.twoColumnBrowseResultsRenderer
-                        ?.let { it["tabs"]?.jsonArray?.getOrNull(0)?.jsonObject }
-                        ?.get("tabRenderer")
-                        ?.jsonObject
-                        ?.get("content")
-                        ?.jsonObject
-                        ?.get("sectionListRenderer")
-                        ?.jsonObject
-                    ?: contents?.sectionListRenderer
+            val sectionList = response.sectionListRenderer()
 
             sectionList?.get("contents")?.jsonArray?.forEach { sectionElement ->
                 val shelfObj = sectionElement.jsonObject
                 processShelfToSections(shelfObj, sections)
             }
 
-            val continuationToken =
-                sectionList
-                    ?.get("continuations")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("nextContinuationData")
-                    ?.jsonObject
-                    ?.get("continuation")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+            val continuationToken = sectionList?.continuationToken()
 
             HomePageData(chips = chips, sections = sections, continuation = continuationToken)
         } catch (e: Exception) {
             e.printStackTrace()
             HomePageData()
+        }
+
+    suspend fun getBrowsePageData(
+        browseId: String,
+        params: String? = null,
+        title: String? = null,
+    ): BrowsePageData =
+        try {
+            val response =
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = browseId,
+                        params = params,
+                        setLogin = browseId.startsWith("FEmusic_library") || browseId == "VLSE" || browseId == "VLRDPN",
+                    ).body<BrowseResponse>()
+
+            val sections = mutableListOf<HomeSection>()
+            val sectionList = response.sectionListRenderer()
+            sectionList?.get("contents")?.jsonArray?.forEach { processShelfToSections(it.jsonObject, sections) }
+
+            BrowsePageData(
+                title = title ?: response.pageTitle(),
+                sections = sections,
+                continuation = sectionList?.continuationToken(),
+            )
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "getBrowsePageData failed for $browseId: ${e.message}", e)
+            BrowsePageData(title = title)
         }
 
     suspend fun getHomeSectionsContinuation(token: String): Pair<List<HomeSection>, String?> =
@@ -414,44 +554,10 @@ class YouTubeRepository(
                     ?.jsonPrimitive
                     ?.contentOrNull
 
-            val endpoint =
-                shelf["title"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("navigationEndpoint")
-                    ?.jsonObject
-                    ?: shelf["header"]
-                        ?.jsonObject
-                        ?.get(
-                            "musicCarouselShelfBasicHeaderRenderer",
-                        )?.jsonObject
-                        ?.get(
-                            "title",
-                        )?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("navigationEndpoint")
-                        ?.jsonObject
+            val endpoint = shelf.shelfNavigationEndpoint()
 
-            val browseId =
-                endpoint
-                    ?.get("browseEndpoint")
-                    ?.jsonObject
-                    ?.get("browseId")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            val sectionParams =
-                endpoint
-                    ?.get("browseEndpoint")
-                    ?.jsonObject
-                    ?.get("params")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+            val browseId = endpoint.browseId()
+            val sectionParams = endpoint.browseParams()
 
             val itemsArray = shelf["contents"]?.jsonArray ?: shelf["items"]?.jsonArray
             val items =
@@ -460,6 +566,7 @@ class YouTubeRepository(
                     parseItem(
                         itemObj["musicResponsiveListItemRenderer"]?.jsonObject
                             ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                            ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
                             ?: itemObj,
                     )
                 } ?: emptyList()
@@ -1601,6 +1708,7 @@ class YouTubeRepository(
                 is AlbumItem -> "Albums"
                 is ArtistItem -> if (item.subscribers != null && item.subscribers.contains("Verified")) "Verified Artists" else "Artists"
                 is PlaylistItem -> "Playlists"
+                is BrowseItem -> "Browse"
                 is SongItem -> when {
                     item.musicVideoType != null -> "Videos"
                     else -> "Songs"
@@ -2387,6 +2495,7 @@ class YouTubeRepository(
                         val item = parseItem(
                             subObj["musicResponsiveListItemRenderer"]?.jsonObject
                                 ?: subObj["musicTwoRowItemRenderer"]?.jsonObject
+                                ?: subObj["musicNavigationButtonRenderer"]?.jsonObject
                                 ?: subObj
                         )
                         if (item != null) {
@@ -2456,7 +2565,7 @@ class YouTubeRepository(
             if (musicShelf != null) {
                 val itemsArray = musicShelf["contents"]?.jsonArray ?: musicShelf["items"]?.jsonArray
                 val items =
-                    itemsArray?.mapNotNull { parseItem(it.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject ?: it.jsonObject) }
+                    itemsArray?.mapNotNull { parseItem(it.jsonObject) }
                         ?: emptyList()
                 sections["Continuation"] = items
                 continuationToken =
@@ -2571,53 +2680,9 @@ class YouTubeRepository(
                 ?: "Tracks"
 
         if (browseIds != null) {
-            val endpoint =
-                shelf["title"]
-                    ?.jsonObject
-                    ?.get("runs")
-                    ?.jsonArray
-                    ?.getOrNull(0)
-                    ?.jsonObject
-                    ?.get("navigationEndpoint")
-                    ?.jsonObject
-                    ?: shelf["header"]
-                        ?.jsonObject
-                        ?.get("musicCarouselShelfBasicHeaderRenderer")
-                        ?.jsonObject
-                        ?.get("title")
-                        ?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("navigationEndpoint")
-                        ?.jsonObject
-                    ?: shelf["header"]
-                        ?.jsonObject
-                        ?.get("gridHeaderRenderer")
-                        ?.jsonObject
-                        ?.get("title")
-                        ?.jsonObject
-                        ?.get("runs")
-                        ?.jsonArray
-                        ?.getOrNull(0)
-                        ?.jsonObject
-                        ?.get("navigationEndpoint")
-                        ?.jsonObject
-            val browseId =
-                endpoint
-                    ?.get("browseEndpoint")
-                    ?.jsonObject
-                    ?.get("browseId")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-            val params =
-                endpoint
-                    ?.get("browseEndpoint")
-                    ?.jsonObject
-                    ?.get("params")
-                    ?.jsonPrimitive
-                    ?.contentOrNull
+            val endpoint = shelf.shelfNavigationEndpoint()
+            val browseId = endpoint.browseId()
+            val params = endpoint.browseParams()
             if (browseId != null) browseIds[title] = Pair(browseId, params)
         }
 
@@ -2628,6 +2693,7 @@ class YouTubeRepository(
                 parseItem(
                     itemObj["musicResponsiveListItemRenderer"]?.jsonObject
                         ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                        ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
                         ?: itemObj,
                 )
             } ?: emptyList()
@@ -2683,7 +2749,7 @@ class YouTubeRepository(
                 if (cardItem != null) items.add(cardItem)
 
                 cardShelf["contents"]?.jsonArray?.forEach { item ->
-                    val ytItem = parseItem(item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                    val ytItem = parseItem(item.jsonObject)
                     if (ytItem != null) items.add(ytItem)
                 }
                 return@forEach
@@ -2692,7 +2758,7 @@ class YouTubeRepository(
             val shelf = sectionObj["musicShelfRenderer"]?.jsonObject
             if (shelf != null) {
                 shelf["contents"]?.jsonArray?.forEach { item ->
-                    val ytItem = parseItem(item.jsonObject["musicResponsiveListItemRenderer"]?.jsonObject)
+                    val ytItem = parseItem(item.jsonObject)
                     if (ytItem != null) items.add(ytItem)
                 }
             } else {
@@ -2702,6 +2768,7 @@ class YouTubeRepository(
                     val ytItem = parseItem(
                         itemObj["musicResponsiveListItemRenderer"]?.jsonObject
                             ?: itemObj["musicTwoRowItemRenderer"]?.jsonObject
+                            ?: itemObj["musicNavigationButtonRenderer"]?.jsonObject
                             ?: itemObj,
                     )
                     if (ytItem != null) items.add(ytItem)
@@ -2714,6 +2781,10 @@ class YouTubeRepository(
     private fun parseItem(item: JsonObject?): YTItem? {
         if (item == null) return null
         return try {
+            item["musicResponsiveListItemRenderer"]?.jsonObject?.let { return parseItem(it) }
+            item["musicTwoRowItemRenderer"]?.jsonObject?.let { return parseItem(it) }
+            item["musicNavigationButtonRenderer"]?.jsonObject?.let { return parseItem(it) }
+
             fun parseDuration(text: String?): Long? {
                 if (text == null) return null
                 val parts = text.split(":").mapNotNull { it.toLongOrNull() }
@@ -2800,6 +2871,54 @@ class YouTubeRepository(
                 }
 
                 return Triple(artists, album, duration)
+            }
+
+            fun subtitleText(runs: JsonArray?): String? =
+                runs
+                    ?.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+
+            fun itemFromBrowseEndpoint(
+                browseId: String,
+                title: String,
+                thumbnail: String?,
+                pageType: String?,
+                params: String?,
+                artists: List<ArtistTiny> = emptyList(),
+                subtitle: String? = null,
+                songCount: String? = null,
+            ): YTItem =
+                when {
+                    pageType.isPodcastPageType() || browseId.startsWith("MPSP") ->
+                        PodcastItem(browseId, title, thumbnail, author = subtitle)
+
+                    pageType.isArtistPageType() || browseId.startsWith("UC") ->
+                        ArtistItem(browseId, title, thumbnail)
+
+                    pageType.isAlbumPageType() || browseId.startsWith("MPREb") || browseId.contains("release_detail") ->
+                        AlbumItem(browseId, title, thumbnail, artists)
+
+                    pageType.isPlaylistPageType() || browseId.isPlaylistBrowseId() ->
+                        PlaylistItem(browseId, title, thumbnail, songCount = songCount)
+
+                    else ->
+                        BrowseItem(browseId, title, thumbnail, params, subtitle)
+                }
+
+            val navigationButtonTitle =
+                item["buttonText"]?.jsonObject.runText()
+                    ?: item["text"]?.jsonObject.runText()
+            val navigationButtonEndpoint =
+                item["clickCommand"]?.jsonObject
+                    ?: item["navigationEndpoint"]?.jsonObject
+            val navigationButtonBrowseId = navigationButtonEndpoint.browseId()
+            if (navigationButtonTitle != null && navigationButtonBrowseId != null) {
+                return BrowseItem(
+                    id = navigationButtonBrowseId,
+                    title = navigationButtonTitle,
+                    params = navigationButtonEndpoint.browseParams(),
+                )
             }
 
             // Check for musicMultiRowListItemRenderer first (has duration in playbackProgress)
@@ -2920,13 +3039,9 @@ class YouTubeRepository(
                         ?: return null
 
                 val navigationEndpoint = item["navigationEndpoint"]?.jsonObject ?: item["onTap"]?.jsonObject
-                val browseId =
-                    navigationEndpoint
-                        ?.get("browseEndpoint")
-                        ?.jsonObject
-                        ?.get("browseId")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                val browseId = navigationEndpoint.browseId()
+                val browseParams = navigationEndpoint.browseParams()
+                val pageType = navigationEndpoint.browsePageType()
                 val videoId =
                     item["playlistItemData"]
                         ?.jsonObject
@@ -3035,21 +3150,29 @@ class YouTubeRepository(
                     }
 
                     browseId != null -> {
-                        if (browseId.isPlaylistBrowseId()) {
-                            // Extract songCount from subtitle if available
-                            val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
-                            val songCountText =
-                                subtitleRuns?.joinToString(
-                                    "",
-                                ) { it.jsonObject["text"]?.jsonPrimitive?.content ?: "" }
-                            PlaylistItem(browseId, title, thumbnail, songCount = songCountText)
-                        } else if (browseId.startsWith("UC")) {
-                            ArtistItem(browseId, title, thumbnail)
-                        } else {
-                            val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
-                            val (artists, _, _) = extractMetadata(subtitleRuns)
-                            AlbumItem(browseId, title, thumbnail, artists)
-                        }
+                        val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
+                        val flexSubtitleRuns =
+                            flexColumns
+                                .getOrNull(1)
+                                ?.jsonObject
+                                ?.get("musicResponsiveListItemFlexColumnRenderer")
+                                ?.jsonObject
+                                ?.get("text")
+                                ?.jsonObject
+                                ?.get("runs")
+                                ?.jsonArray
+                        val browseSubtitle = subtitleText(subtitleRuns ?: flexSubtitleRuns)
+                        val (artists, _, _) = extractMetadata(subtitleRuns ?: flexSubtitleRuns)
+                        itemFromBrowseEndpoint(
+                            browseId = browseId,
+                            title = title,
+                            thumbnail = thumbnail,
+                            pageType = pageType,
+                            params = browseParams,
+                            artists = artists,
+                            subtitle = browseSubtitle,
+                            songCount = browseSubtitle,
+                        )
                     }
 
                     else -> {
@@ -3074,13 +3197,9 @@ class YouTubeRepository(
 
             if (title != null) {
                 val navigationEndpoint = item["navigationEndpoint"]?.jsonObject
-                val browseId =
-                    navigationEndpoint
-                        ?.get("browseEndpoint")
-                        ?.jsonObject
-                        ?.get("browseId")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
+                val browseId = navigationEndpoint.browseId()
+                val browseParams = navigationEndpoint.browseParams()
+                val pageType = navigationEndpoint.browsePageType()
                 val videoId =
                     navigationEndpoint
                         ?.get("watchEndpoint")
@@ -3114,19 +3233,17 @@ class YouTubeRepository(
                     }
 
                     browseId != null -> {
-                        if (browseId.isPlaylistBrowseId()) {
-                            // Extract songCount from subtitle if available
-                            val subtitleRuns = item["subtitle"]?.jsonObject?.get("runs")?.jsonArray
-                            val songCountText =
-                                subtitleRuns?.joinToString(
-                                    "",
-                                ) { it.jsonObject["text"]?.jsonPrimitive?.content ?: "" }
-                            PlaylistItem(browseId, title, thumbnail, songCount = songCountText)
-                        } else if (browseId.startsWith("UC")) {
-                            ArtistItem(browseId, title, thumbnail)
-                        } else {
-                            AlbumItem(browseId, title, thumbnail, artists)
-                        }
+                        val browseSubtitle = subtitleText(subtitleRuns)
+                        itemFromBrowseEndpoint(
+                            browseId = browseId,
+                            title = title,
+                            thumbnail = thumbnail,
+                            pageType = pageType,
+                            params = browseParams,
+                            artists = artists,
+                            subtitle = browseSubtitle,
+                            songCount = browseSubtitle,
+                        )
                     }
 
                     else -> {

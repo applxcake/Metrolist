@@ -79,6 +79,15 @@ data class EpisodeItem(
 ) : YTItem()
 
 @Serializable
+data class BrowseItem(
+    override val id: String,
+    override val title: String,
+    override val thumbnail: String? = null,
+    val params: String? = null,
+    val subtitle: String? = null,
+) : YTItem()
+
+@Serializable
 data class ArtistTiny(
     val id: String?,
     val name: String,
@@ -126,6 +135,13 @@ data class Chip(
 @Serializable
 data class HomePageData(
     val chips: List<Chip> = emptyList(),
+    val sections: List<HomeSection> = emptyList(),
+    val continuation: String? = null,
+)
+
+@Serializable
+data class BrowsePageData(
+    val title: String? = null,
     val sections: List<HomeSection> = emptyList(),
     val continuation: String? = null,
 )

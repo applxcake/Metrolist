@@ -90,6 +90,13 @@ sealed class Screen(
         val title: String,
     ) : Screen()
 
+    @Serializable
+    data class Browse(
+        val browseId: String,
+        val params: String? = null,
+        val title: String? = null,
+    ) : Screen()
+
     // Settings sub-screens
     @Serializable
     data object Appearance : Screen()

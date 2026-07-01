@@ -18,11 +18,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.ListenTogetherState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import com.metrolist.desktop.ui.screens.AlbumScreen
 import com.metrolist.desktop.ui.screens.ArtistScreen
+import com.metrolist.desktop.ui.screens.BrowseScreen
 import com.metrolist.desktop.ui.screens.HistoryScreen
 import com.metrolist.desktop.ui.screens.HomeScreen
 import com.metrolist.desktop.ui.screens.LibraryScreen
@@ -74,6 +76,14 @@ fun AppContentHost(
                             albumId,
                             colorScheme,
                         )
+                    } else {
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+
+                "browse" -> {
+                    if (BrowseState.selectedBrowseId != null) {
+                        BrowseScreen(colorScheme)
                     } else {
                         Box(Modifier.fillMaxSize())
                     }

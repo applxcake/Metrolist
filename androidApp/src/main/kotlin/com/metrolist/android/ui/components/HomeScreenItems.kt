@@ -73,6 +73,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.Chip
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
@@ -100,6 +101,7 @@ fun handleItemClick(
     onNavigateToPodcast: (String) -> Unit,
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
     when (item) {
         is SongItem -> {
@@ -124,6 +126,10 @@ fun handleItemClick(
 
         is EpisodeItem -> {
             onNavigateToPodcast(item.id)
+        }
+
+        is BrowseItem -> {
+            onNavigateToBrowse(item.id, item.params, item.title)
         }
     }
 }
@@ -322,6 +328,7 @@ fun SpeedDialGrid(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
@@ -368,6 +375,7 @@ fun SpeedDialGrid(
                                         onNavigateToArtist = onNavigateToArtist,
                                         onNavigateToPlaylist = onNavigateToPlaylist,
                                         onNavigateToPodcast = onNavigateToPodcast,
+                                        onNavigateToBrowse = onNavigateToBrowse,
                                     )
                                 } else {
                                     SpeedDialGridItem(
@@ -381,6 +389,7 @@ fun SpeedDialGrid(
                                         onNavigateToArtist = onNavigateToArtist,
                                         onNavigateToPlaylist = onNavigateToPlaylist,
                                         onNavigateToPodcast = onNavigateToPodcast,
+                                        onNavigateToBrowse = onNavigateToBrowse,
                                         onShowMenu = onShowMenu,
                                     )
                                 }
@@ -435,6 +444,7 @@ fun SpeedDialGridItem(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     val shape =
@@ -456,6 +466,7 @@ fun SpeedDialGridItem(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     },
                     onLongClick = {
@@ -520,6 +531,7 @@ fun Dice(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
     var isRolling by remember { mutableStateOf(false) }
     var showRollLoading by remember { mutableStateOf(false) }
@@ -570,6 +582,7 @@ fun Dice(
                             onNavigateToPodcast,
                             playerConnection,
                             scope,
+                            onNavigateToBrowse,
                         )
                     }
                 },
@@ -924,6 +937,7 @@ fun YtGridItem(
                     is PlaylistItem -> item.author ?: "Playlist"
                     is PodcastItem -> "Podcast"
                     is EpisodeItem -> "Episode"
+                    is BrowseItem -> item.subtitle ?: "Browse"
                 }
 
         if (subtitle.isNotEmpty()) {
@@ -1015,6 +1029,7 @@ private fun KeepListeningGridItem(
             is PlaylistItem -> item.author ?: "Playlist"
             is PodcastItem -> "Podcast"
             is EpisodeItem -> "Episode"
+            is BrowseItem -> item.subtitle ?: "Browse"
         }
 
         if (subtitle.isNotEmpty()) {
@@ -1111,6 +1126,7 @@ fun SquareImageCarousel(
                     is PlaylistItem -> item.author ?: "Playlist"
                     is PodcastItem -> "Podcast"
                     is EpisodeItem -> "Episode"
+                    is BrowseItem -> item.subtitle ?: "Browse"
                 }
                 if (subtitle.isNotEmpty()) {
                     Text(
@@ -1204,6 +1220,7 @@ fun TrackItemCarousel(
                     is PlaylistItem -> item.author ?: "Playlist"
                     is PodcastItem -> item.author ?: "Podcast"
                     is EpisodeItem -> item.author?.name ?: "Episode"
+                    is BrowseItem -> item.subtitle ?: "Browse"
                 }
                 if (subtitle.isNotEmpty()) {
                     Text(
@@ -1409,6 +1426,7 @@ fun TrackItemCard(
                 is PlaylistItem -> item.author ?: "Playlist"
                 is PodcastItem -> item.author ?: "Podcast"
                 is EpisodeItem -> item.author?.name ?: "Episode"
+                is BrowseItem -> item.subtitle ?: "Browse"
             }
 
         if (subtitle.isNotEmpty()) {

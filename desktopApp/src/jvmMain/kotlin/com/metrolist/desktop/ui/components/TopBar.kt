@@ -9,6 +9,7 @@ package com.metrolist.desktop.ui.components
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.settings.Settings
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.state.PlaylistAlbumState
 import androidx.compose.animation.core.animateFloatAsState
@@ -941,6 +942,9 @@ fun RowScope.NavigationButtons(
                 UiState.showSignIn = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
+                entry.browseId?.let { browseId ->
+                    BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
+                } ?: BrowseState.clear()
                 PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                 ArtistState.selectedArtistId = entry.artistId
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId
@@ -969,6 +973,9 @@ fun RowScope.NavigationButtons(
                 UiState.showSignIn = false
                 UiState.showSettings = false
                 UiState.showIntegrations = false
+                entry.browseId?.let { browseId ->
+                    BrowseState.fetchBrowseData(browseId, entry.browseParams, entry.browseTitle, addToHistory = false)
+                } ?: BrowseState.clear()
                 PlaylistAlbumState.selectedLocalPlaylist = entry.localPlaylist
                 ArtistState.selectedArtistId = entry.artistId
                 PlaylistAlbumState.selectedPlaylistId = entry.playlistId

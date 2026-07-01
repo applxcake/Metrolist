@@ -31,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.state.ArtistState
+import com.metrolist.desktop.state.BrowseState
 import com.metrolist.desktop.state.HomeState
 import com.metrolist.desktop.state.PlayerState
 import com.metrolist.desktop.ui.components.ChipsRow
@@ -40,6 +41,8 @@ import com.metrolist.desktop.ui.components.YTGridItem
 import com.metrolist.desktop.ui.components.YTListItem
 import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.LoadingScreen
 import kotlinx.coroutines.launch
@@ -86,7 +89,7 @@ fun HomeScreen(colorScheme: ColorScheme) {
 
                     item(key = "section_${section.title}_$index") {
                         if (section.isListStyle || isSongsOnly) {
-                            SongsGridSection(section, sectionSongs, colorScheme, index)
+                            SongsGridSection(section, section.items, sectionSongs, colorScheme, index)
                         } else {
                             CarouselSection(section, sectionSongs, colorScheme, index)
                         }
@@ -118,10 +121,8 @@ private fun CarouselSection(
     NavigationTitleWithCarousel(
         title = section.title,
         onClick =
-            if (section.browseId != null) {
-                {}
-            } else {
-                null
+            section.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
             },
         onPrevious = { 
             scope.launch { 
@@ -152,6 +153,8 @@ private fun CarouselSection(
             ) {
                 if (item is SongItem) {
                     PlayerState.playTrack(item, sectionSongs.ifEmpty { null })
+                } else if (item is BrowseItem) {
+                    BrowseState.fetchBrowseData(item.id, item.params, item.title)
                 }
             }
         }
@@ -163,6 +166,7 @@ private fun CarouselSection(
 @Composable
 private fun SongsGridSection(
     section: HomeSection,
+    items: List<YTItem>,
     songs: List<SongItem>,
     colorScheme: ColorScheme,
     index: Int,
@@ -173,10 +177,8 @@ private fun SongsGridSection(
     NavigationTitle(
         title = section.title,
         onClick =
-            if (section.browseId != null) {
-                {}
-            } else {
-                null
+            section.browseId?.let { browseId ->
+                { BrowseState.fetchBrowseData(browseId, section.params, section.title) }
             },
     )
 
@@ -184,9 +186,9 @@ private fun SongsGridSection(
         rows =
             GridCells.Fixed(
                 when {
-                    songs.size <= 4 -> 1
-                    songs.size <= 8 -> 2
-                    songs.size <= 16 -> 4
+                    items.size <= 4 -> 1
+                    items.size <= 8 -> 2
+                    items.size <= 16 -> 4
                     else -> 5
                 },
             ),
@@ -196,9 +198,9 @@ private fun SongsGridSection(
                 .fillMaxWidth()
                 .height(
                     when {
-                        songs.size <= 4 -> 68.dp
-                        songs.size <= 8 -> 140.dp
-                        songs.size <= 16 -> 276.dp
+                        items.size <= 4 -> 68.dp
+                        items.size <= 8 -> 140.dp
+                        items.size <= 16 -> 276.dp
                         else -> 344.dp
                     },
                 ),
@@ -206,10 +208,14 @@ private fun SongsGridSection(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        items(songs) { song ->
+        items(items) { item ->
             Box(Modifier.width(280.dp)) {
-                YTListItem(song, colorScheme) {
-                    PlayerState.playTrack(song, songs)
+                YTListItem(item, colorScheme) {
+                    if (item is SongItem) {
+                        PlayerState.playTrack(item, songs.ifEmpty { null })
+                    } else if (item is BrowseItem) {
+                        BrowseState.fetchBrowseData(item.id, item.params, item.title)
+                    }
                 }
             }
         }

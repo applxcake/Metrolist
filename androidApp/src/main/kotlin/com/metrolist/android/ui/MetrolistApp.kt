@@ -81,6 +81,7 @@ import com.metrolist.android.ui.components.AccountPanel
 import com.metrolist.android.ui.components.MiniPlayer
 import com.metrolist.android.ui.player.PlayerScreen
 import com.metrolist.android.ui.screens.ArtistScreen
+import com.metrolist.android.ui.screens.BrowseScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.HomeScreen
@@ -612,6 +613,9 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
+                },
                 onNavigateToHomeSection = { key, title ->
                     navigator.navigate(Screen.HomeSection(key, title))
                 },
@@ -631,6 +635,30 @@ fun getEntryProvider(
                 },
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
+                },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
+                },
+            )
+        }
+
+        entry<Screen.Browse>(metadata = navTabMetadata) { browse ->
+            BrowseScreen(
+                browseId = browse.browseId,
+                params = browse.params,
+                title = browse.title,
+                onBackClick = { navigator.goBack() },
+                onNavigateToAlbum = { albumId ->
+                    navigator.navigate(Screen.Album(albumId))
+                },
+                onNavigateToArtist = { artistId ->
+                    navigator.navigate(Screen.Artist(artistId))
+                },
+                onNavigateToPlaylist = { playlistId ->
+                    navigator.navigate(Screen.Playlist(playlistId))
+                },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
                 },
             )
         }

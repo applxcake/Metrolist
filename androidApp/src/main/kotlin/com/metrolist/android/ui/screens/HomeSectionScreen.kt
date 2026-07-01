@@ -70,6 +70,7 @@ fun HomeSectionScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -180,6 +181,7 @@ fun HomeSectionScreen(
                                     onNavigateToPodcast,
                                     playerConnection,
                                     scope,
+                                    onNavigateToBrowse,
                                 )
                             },
                             modifier = Modifier.fillMaxWidth(),

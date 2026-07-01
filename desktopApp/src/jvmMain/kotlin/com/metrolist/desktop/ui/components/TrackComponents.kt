@@ -74,6 +74,7 @@ import com.metrolist.desktop.utils.DownloadState
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistSource
+import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -227,6 +228,8 @@ fun YTGridItem(
                                         is PodcastItem -> {}
 
                                         is EpisodeItem -> {}
+
+                                        is BrowseItem -> onClick()
                                     }
                                 },
                                 shape = CircleShape,
@@ -378,6 +381,10 @@ fun YTGridItem(
 
                         is EpisodeItem -> {
                             append(item.author?.name ?: "Episode")
+                        }
+
+                        is BrowseItem -> {
+                            append(item.subtitle ?: "Browse")
                         }
                     }
                 }
@@ -669,6 +676,10 @@ fun YTListItem(
 
                             is EpisodeItem -> {
                                 append(item.author?.name ?: "Episode")
+                            }
+
+                            is BrowseItem -> {
+                                append(item.subtitle ?: "Browse")
                             }
                         }
                     }
