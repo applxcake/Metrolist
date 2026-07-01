@@ -193,7 +193,7 @@ internal fun InlineLyricsLine(
     ) {
         Column(horizontalAlignment = hAlign) {
             // Main vocal
-            if (isLrcSynced && !mainWords.isNullOrEmpty() && !isSelectionMode) {
+            if (isLrcSynced && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode) {
                 WordLevelLyrics(
                     mainText        = mainText,
                     words           = mainWords,
@@ -225,7 +225,7 @@ internal fun InlineLyricsLine(
                         .graphicsLayer { alpha = visibilityFactor; clip = true }
                         .padding(top = 4.dp),
                 ) {
-                    if (isLrcSynced && bgWords.isNotEmpty() && !isSelectionMode) {
+                    if (isLrcSynced && isActive && bgWords.isNotEmpty() && !isSelectionMode) {
                         WordLevelLyrics(
                             mainText        = bgText,
                             words           = bgWords,

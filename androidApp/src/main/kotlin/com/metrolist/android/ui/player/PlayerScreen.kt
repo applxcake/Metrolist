@@ -81,8 +81,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -91,7 +89,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -128,6 +125,9 @@ import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
 import com.metrolist.android.ui.theme.PlayerColorExtractor
+import com.metrolist.android.ui.utils.nativeBlurCompat
+import com.metrolist.android.ui.utils.offscreenCompat
+import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
@@ -436,6 +436,7 @@ fun PlayerScreen(
                     transitionBounds = fullscreenTransitionBounds,
                 )
             } else if (isImmersive && currentSong?.thumbnail != null) {
+                val nativeBlur = supportsNativeBlur()
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
@@ -444,57 +445,65 @@ fun PlayerScreen(
                         .alpha(backgroundAlphaImmediate),
                     contentScale = ContentScale.Crop,
                 )
-                AsyncImage(
-                    url = currentSong.thumbnail,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(backgroundAlphaImmediate)
-                        .graphicsLayer {
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                renderEffect = android.graphics.RenderEffect
-                                    .createBlurEffect(100f, 100f, android.graphics.Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            }
-                            compositingStrategy = CompositingStrategy.Offscreen
-                        }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
-                            if (!uiState.isLyricsVisible) {
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black),
-                                        startY = size.height * 0.4f,
-                                        endY = size.height * 0.7f,
+                if (nativeBlur) {
+                    AsyncImage(
+                        url = currentSong.thumbnail,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(backgroundAlphaImmediate)
+                            .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, offscreen = true)
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
+                                if (!uiState.isLyricsVisible) {
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(Color.Transparent, Color.Black),
+                                            startY = size.height * 0.4f,
+                                            endY = size.height * 0.7f,
+                                        ),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                }
+                            },
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(backgroundAlphaImmediate)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = BlurredArtworkScrimAlpha),
+                                        Color.Black.copy(alpha = if (uiState.isLyricsVisible) 0.22f else 0.48f),
                                     ),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                        },
-                    contentScale = ContentScale.Crop,
-                )
+                                ),
+                            ),
+                    )
+                }
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
+                val nativeBlur = supportsNativeBlur()
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
-                        .alpha(backgroundAlphaImmediate * 0.6f)
-                        .graphicsLayer {
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                                renderEffect = android.graphics.RenderEffect
-                                    .createBlurEffect(100f, 100f, android.graphics.Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            }
-                        },
+                        .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
+                        .nativeBlurCompat(PlayerBackgroundBlurRadiusPx),
                     contentScale = ContentScale.Crop
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .alpha(backgroundAlphaImmediate)
-                        .background(Color.Black.copy(alpha = BlurredArtworkFullScrimAlpha)),
+                        .background(
+                            Color.Black.copy(
+                                alpha = if (nativeBlur) BlurredArtworkFullScrimAlpha else LegacyBlurFallbackScrimAlpha,
+                            ),
+                        ),
                 )
             }
 
@@ -1375,23 +1384,21 @@ private fun LyricsBlurredArtworkBackground(
     thumbnailUrl: String,
     alpha: Float,
 ) {
+    val nativeBlur = supportsNativeBlur()
     AsyncImage(
         url = thumbnailUrl,
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
-            .alpha(alpha)
-            .graphicsLayer {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    renderEffect = android.graphics.RenderEffect
-                        .createBlurEffect(180f, 180f, android.graphics.Shader.TileMode.CLAMP)
-                        .asComposeRenderEffect()
-                }
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
+            .alpha(alpha * if (nativeBlur) 1f else 0.42f)
+            .nativeBlurCompat(LyricsBackgroundBlurRadiusPx)
             .drawWithContent {
                 drawContent()
-                drawRect(Color.Black.copy(alpha = BlurredArtworkFullScrimAlpha))
+                drawRect(
+                    Color.Black.copy(
+                        alpha = if (nativeBlur) BlurredArtworkFullScrimAlpha else LegacyBlurFallbackScrimAlpha,
+                    ),
+                )
                 drawRect(
                     brush = Brush.verticalGradient(
                         colorStops = arrayOf(
@@ -1441,6 +1448,7 @@ private fun FullscreenThumbnailBackground(
         ),
     )
     val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl)
+    val nativeBlur = supportsNativeBlur()
 
     Box(
         modifier = Modifier
@@ -1464,7 +1472,7 @@ private fun FullscreenThumbnailBackground(
         }
 
         if (artworkBitmap != null) {
-            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && nativeBlur) {
                 FullscreenBlurredBackdropCanvas(
                     artwork = artworkBitmap,
                     scrimAlpha = BlurredArtworkScrimAlpha,
@@ -1625,38 +1633,16 @@ private fun FullscreenBlurredBackdropCanvas(
                 )
             }
         val blurRadiusPx = with(density) { blurRadius.toPx() }
+        val nativeBlur = supportsNativeBlur()
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        renderEffect =
-                            android.graphics.RenderEffect
-                                .createBlurEffect(
-                                    blurRadiusPx,
-                                    blurRadiusPx,
-                                    android.graphics.Shader.TileMode.CLAMP,
-                                )
-                                .asComposeRenderEffect()
-                    }
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-                .then(
-                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-                        Modifier.blur(
-                            radius = blurRadius,
-                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
+                .nativeBlurCompat(blurRadiusPx)
                 .drawWithContent {
                     drawContent()
-                    if (scrimAlpha > 0f) {
-                        drawRect(Color.Black.copy(alpha = scrimAlpha))
-                    }
+                    val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.34f)
+                    if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
                 },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1689,38 +1675,19 @@ private fun FullscreenMirroredBlurCanvas(
                 )
             }
         val blurRadiusPx = with(density) { blurRadius.toPx() }
+        val nativeBlur = supportsNativeBlur()
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        renderEffect =
-                            android.graphics.RenderEffect
-                                .createBlurEffect(
-                                    blurRadiusPx,
-                                    blurRadiusPx,
-                                    android.graphics.Shader.TileMode.CLAMP,
-                                )
-                                .asComposeRenderEffect()
-                    }
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
                 .then(
-                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-                        Modifier.blur(
-                            radius = blurRadius,
-                            edgeTreatment = BlurredEdgeTreatment.Unbounded,
-                        )
-                    } else {
-                        Modifier
-                    },
+                    if (nativeBlur) Modifier.nativeBlurCompat(blurRadiusPx, offscreen = true)
+                    else Modifier.offscreenCompat(),
                 )
                 .drawWithContent {
                     drawContent()
-                    if (scrimAlpha > 0f) {
-                        drawRect(Color.Black.copy(alpha = scrimAlpha))
-                    }
+                    val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.24f)
+                    if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
                     drawRect(
                         brush = mirrorRevealMask,
                         blendMode = BlendMode.DstIn,
@@ -1785,10 +1752,13 @@ private fun FullscreenSharpArtworkCanvas(
 
 private const val FullscreenTitleTransitionOffsetFraction = 0.08f
 private const val FullscreenMinFadeSpanFraction = 0.18f
+private const val PlayerBackgroundBlurRadiusPx = 100f
+private const val LyricsBackgroundBlurRadiusPx = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
 private const val BlurredArtworkScrimAlpha = 0.12f
 private const val BlurredArtworkFullScrimAlpha = 0.30f
+private const val LegacyBlurFallbackScrimAlpha = 0.56f
 
 @Composable
 private fun rememberAnimatedGradientStops(

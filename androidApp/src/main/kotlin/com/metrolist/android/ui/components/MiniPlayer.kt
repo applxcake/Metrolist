@@ -1,8 +1,5 @@
 package com.metrolist.android.ui.components
 
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
@@ -54,7 +51,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -78,6 +74,8 @@ import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticFeedbackManager
 import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
+import com.metrolist.android.ui.utils.nativeBlurCompat
+import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -89,6 +87,8 @@ import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
+
+private const val MiniPlayerBlurRadiusPx = 30f
 
 @UnstableApi
 @Composable
@@ -375,6 +375,7 @@ private fun MiniPlayerCard(
     onLike: (songId: String) -> Unit,
 ) {
     val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong.thumbnail != null
+    val nativeBlur = supportsNativeBlur()
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
 
     Card(
@@ -408,14 +409,15 @@ private fun MiniPlayerCard(
                     contentDescription = null,
                     modifier = Modifier
                         .matchParentSize()
-                        .graphicsLayer {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                renderEffect = RenderEffect
-                                    .createBlurEffect(30f, 30f, Shader.TileMode.CLAMP)
-                                    .asComposeRenderEffect()
-                            }
-                        },
+                        .nativeBlurCompat(MiniPlayerBlurRadiusPx),
                     contentScale = ContentScale.Crop,
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            backgroundColor.copy(alpha = if (nativeBlur) 0.48f else 0.78f),
+                        ),
                 )
             }
 

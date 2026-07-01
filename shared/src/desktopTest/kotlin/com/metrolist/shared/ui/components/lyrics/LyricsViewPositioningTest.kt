@@ -3,6 +3,7 @@ package com.metrolist.shared.ui.components.lyrics
 import com.metrolist.shared.model.LyricsEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class LyricsViewPositioningTest {
     @Test
@@ -137,5 +138,51 @@ class LyricsViewPositioningTest {
         )
 
         assertEquals(160f, center)
+    }
+
+    @Test
+    fun activeRetimedLineLookupStopsBeforeInactiveHistory() {
+        val retimed = listOf(
+            RetimedEntry(LyricsEntry(time = 1_000L, text = "first"), 2_000L, 2_000L),
+            RetimedEntry(LyricsEntry(time = 3_000L, text = "second"), 4_000L, 4_000L),
+            RetimedEntry(LyricsEntry(time = 5_000L, text = "third"), 8_000L, 8_000L),
+        )
+
+        val active = findActiveRetimedLineIndices(
+            retimedLyrics = retimed,
+            adjustedEndMaxByIndex = buildAdjustedEndMaxByIndex(retimed),
+            positionMs = 6_000L,
+        )
+
+        assertEquals(listOf(2), active)
+    }
+
+    @Test
+    fun activeRetimedLineLookupKeepsOverlappingLines() {
+        val retimed = listOf(
+            RetimedEntry(LyricsEntry(time = 1_000L, text = "first"), 6_000L, 6_000L),
+            RetimedEntry(LyricsEntry(time = 2_000L, text = "second"), 6_000L, 6_000L),
+            RetimedEntry(LyricsEntry(time = 7_000L, text = "third"), 8_000L, 8_000L),
+        )
+
+        val active = findActiveRetimedLineIndices(
+            retimedLyrics = retimed,
+            adjustedEndMaxByIndex = buildAdjustedEndMaxByIndex(retimed),
+            positionMs = 3_000L,
+        )
+
+        assertEquals(listOf(0, 1), active)
+    }
+
+    @Test
+    fun renderWindowClampsAroundAnchor() {
+        assertEquals(0..18, calculateRenderedLyricsItemIndices(40, 0, 12, 18))
+        assertEquals(8..38, calculateRenderedLyricsItemIndices(40, 20, 12, 18))
+        assertEquals(27..39, calculateRenderedLyricsItemIndices(40, 39, 12, 18))
+    }
+
+    @Test
+    fun renderWindowIsEmptyWithoutItems() {
+        assertTrue(calculateRenderedLyricsItemIndices(0, 0, 12, 18).isEmpty())
     }
 }
