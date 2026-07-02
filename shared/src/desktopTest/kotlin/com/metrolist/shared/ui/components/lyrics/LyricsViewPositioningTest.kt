@@ -185,4 +185,30 @@ class LyricsViewPositioningTest {
     fun renderWindowIsEmptyWithoutItems() {
         assertTrue(calculateRenderedLyricsItemIndices(0, 0, 12, 18).isEmpty())
     }
+
+    @Test
+    fun viewportAnchorUsesMeasuredItemCenters() {
+        val anchor = calculateLyricsViewportAnchorIndex(
+            itemCount = 3,
+            itemTopOffsets = mapOf(0 to 0f, 1 to 60f, 2 to 220f),
+            itemHeights = mapOf(0 to 40, 1 to 140, 2 to 40),
+            viewportCenterY = 145f,
+            fallbackHeightPx = 80f,
+        )
+
+        assertEquals(1, anchor)
+    }
+
+    @Test
+    fun viewportAnchorFallsBackForUnmeasuredItems() {
+        val anchor = calculateLyricsViewportAnchorIndex(
+            itemCount = 4,
+            itemTopOffsets = mapOf(0 to 0f, 1 to 80f, 2 to 160f, 3 to 240f),
+            itemHeights = emptyMap(),
+            viewportCenterY = 205f,
+            fallbackHeightPx = 80f,
+        )
+
+        assertEquals(2, anchor)
+    }
 }
