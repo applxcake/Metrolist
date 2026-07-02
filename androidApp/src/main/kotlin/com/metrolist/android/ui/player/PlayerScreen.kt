@@ -124,6 +124,7 @@ import com.metrolist.android.ui.component.collapsedAnchor
 import com.metrolist.android.ui.component.rememberBottomSheetState
 import com.metrolist.android.ui.menu.LyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu
+import com.metrolist.android.ui.menu.SongDetailsSheet
 import com.metrolist.android.ui.theme.PlayerColorExtractor
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.ui.utils.offscreenCompat
@@ -173,6 +174,7 @@ fun PlayerScreen(
     val gradientUiColors = uiState.gradientColors
 
     var showPlayerMenu by remember { mutableStateOf(false) }
+    var showSongDetails by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(0f) }
@@ -1066,6 +1068,21 @@ fun PlayerScreen(
                     onVolumeChange = { pc?.setVolume(it) },
                     onDismiss = { showPlayerMenu = false },
                     onNavigateToArtist = onNavigateToArtist,
+                    onShowSongDetails = {
+                        showPlayerMenu = false
+                        showSongDetails = true
+                    },
+                )
+            }
+
+            if (showSongDetails) {
+                val pc = LocalPlayerConnection.current
+                val volume by pc?.volume?.collectAsState() ?: remember { mutableStateOf(1f) }
+                SongDetailsSheet(
+                    playerViewModel = viewModel,
+                    playbackResource = pc?.getCurrentPlaybackResource(),
+                    volume = volume,
+                    onDismiss = { showSongDetails = false },
                 )
             }
 

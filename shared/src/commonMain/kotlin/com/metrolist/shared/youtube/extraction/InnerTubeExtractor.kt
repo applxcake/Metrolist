@@ -353,6 +353,10 @@ class InnerTubeExtractor(
                         expiresAt = expiresAt,
                         contentLengthBytes = directFastPathCandidate.contentLength,
                         itag = directFastPathCandidate.itag,
+                        mimeType = directFastPathCandidate.mimeType.substringBefore(";").trim(),
+                        codecs = directFastPathCandidate.mimeType.extractCodecs(),
+                        bitrate = directFastPathCandidate.bitrate,
+                        sampleRate = directFastPathCandidate.audioSampleRate,
                         clientName = result.clientName,
                         profileId = buildProfileId(result.clientName, result.usedPoToken),
                         requireBoundedRange = requireBoundedRange,
@@ -460,6 +464,10 @@ class InnerTubeExtractor(
                 expiresAt = expiresAt,
                 contentLengthBytes = audioFormat.contentLength,
                 itag = audioFormat.itag,
+                mimeType = audioFormat.mimeType.substringBefore(";").trim(),
+                codecs = audioFormat.mimeType.extractCodecs(),
+                bitrate = audioFormat.bitrate,
+                sampleRate = audioFormat.audioSampleRate,
                 clientName = result.clientName,
                 profileId = buildProfileId(result.clientName, result.usedPoToken),
                 requireBoundedRange = requireBoundedRange,
@@ -519,6 +527,9 @@ class InnerTubeExtractor(
     ): String = "${clientName}_${if (usedPoToken) "po" else "nopo"}"
 
     private fun shouldUseBoundedRange(clientName: String): Boolean = clientName == "IOS"
+
+    private fun String.extractCodecs(): String? =
+        Regex("codecs=\"([^\"]+)\"").find(this)?.groupValues?.getOrNull(1)
 
     private fun selectBestAudioFormat(
         formats: List<com.metrolist.shared.api.innertube.models.response.PlayerResponse.StreamingData.Format>,

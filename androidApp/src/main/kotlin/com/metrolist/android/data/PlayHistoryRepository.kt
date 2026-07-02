@@ -57,6 +57,11 @@ data class AccountOverview(
     val totalPlayTimeMs: Long,
 )
 
+data class SongListeningStats(
+    val totalListening: Int,
+    val totalTimeMs: Long,
+)
+
 class PlayHistoryRepository(
     private val database: MusicDatabase,
     private val dao: DatabaseDao,
@@ -185,6 +190,17 @@ class PlayHistoryRepository(
                GROUP BY hour ORDER BY hour ASC""",
             arrayOf<Any?>(sinceMs, untilMs),
         ) { c -> buildMap { while (c.moveToNext()) put(c.getInt(0), c.getInt(1)) } }
+    }
+
+    suspend fun getSongListeningStats(songId: String): SongListeningStats = withContext(Dispatchers.IO) {
+        SongListeningStats(
+            totalListening = queryInt("SELECT COUNT(*) FROM event WHERE songId = ?", arrayOf<Any?>(songId)),
+            totalTimeMs =
+                queryLong(
+                    "SELECT COALESCE(SUM(playTime), 0) FROM event WHERE songId = ?",
+                    arrayOf<Any?>(songId),
+                ) ?: 0L,
+        )
     }
 
     suspend fun deleteHistoryEntry(

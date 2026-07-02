@@ -1,0 +1,315 @@
+/**
+ * Metrolist Project (C) 2026
+ * Licensed under GPL-3.0 | See git history for contributors
+ */
+
+package com.metrolist.android.ui.menu
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.metrolist.android.data.PlayHistoryRepository
+import com.metrolist.android.data.SongListeningStats
+import com.metrolist.android.ui.utils.formatFileSize
+import com.metrolist.android.ui.utils.numberFormatter
+import com.metrolist.android.utils.makeTimeString
+import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.youtube.playback.PlaybackResource
+import org.koin.compose.koinInject
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SongDetailsSheet(
+    playerViewModel: PlayerViewModel,
+    playbackResource: PlaybackResource?,
+    volume: Float,
+    onDismiss: () -> Unit,
+) {
+    val uiState by playerViewModel.uiState.collectAsState()
+    val song = uiState.currentSong
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        if (song == null) {
+            Text(
+                text = "No song selected",
+                modifier = Modifier.padding(24.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            return@ModalBottomSheet
+        }
+
+        val historyRepository: PlayHistoryRepository = koinInject()
+        val databaseDao: DatabaseDao = koinInject()
+        val localSong by databaseDao.song(song.id).collectAsState(initial = null)
+        var listeningStats by remember(song.id) { mutableStateOf(SongListeningStats(0, 0L)) }
+
+        LaunchedEffect(song.id) {
+            listeningStats = historyRepository.getSongListeningStats(song.id)
+        }
+
+        val storedFormat = localSong?.format
+        val artistText =
+            localSong
+                ?.orderedArtists
+                ?.joinToString(", ") { it.name }
+                ?.takeIf { it.isNotBlank() }
+                ?: song.artists.joinToString(", ") { it.name }.orUnknown()
+        val albumText = localSong?.song?.albumName ?: song.album
+        val durationText = makeTimeString(song.duration).takeIf { it.isNotBlank() }
+        val fileSize = playbackResource?.contentLengthBytes ?: storedFormat?.contentLength?.takeIf { it > 0L }
+        val loudnessDb = playbackResource?.loudnessDb ?: storedFormat?.loudnessDb
+        val details =
+            buildList {
+                add("Title" to song.title)
+                add("Artist" to artistText)
+                albumText?.takeIf { it.isNotBlank() }?.let { add("Album" to it) }
+                durationText?.let { add("Duration" to it) }
+                add("Media ID" to song.id)
+                add("Explicit" to if (song.isExplicit) "Yes" else "No")
+                (playbackResource?.itag ?: storedFormat?.itag)?.let { add("Itag" to it.toString()) }
+                (playbackResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
+                    add("MIME type" to it)
+                }
+                (playbackResource?.codecs ?: storedFormat?.codecs)?.takeIf { it.isNotBlank() }?.let {
+                    add("Codecs" to it)
+                }
+                (playbackResource?.bitrate ?: storedFormat?.bitrate)?.takeIf { it > 0 }?.let {
+                    add("Bitrate" to "${it / 1000} Kbps")
+                }
+                (playbackResource?.sampleRate ?: storedFormat?.sampleRate)?.takeIf { it > 0 }?.let {
+                    add("Sample rate" to "$it Hz")
+                }
+                loudnessDb?.let { add("Loudness" to String.format(Locale.US, "%.6f dB", it)) }
+                add("Volume" to "${(volume * 100).roundToInt().coerceIn(0, 100)}%")
+                fileSize?.let { add("File size" to formatFileSize(it)) }
+            }
+        val information =
+            buildList {
+                add("Source" to streamSource(playbackResource))
+                playbackResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Client" to it) }
+                playbackResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Profile" to it) }
+                add("In library" to if (localSong?.song?.inLibrary != null) "Yes" else "No")
+                add("Liked" to if (localSong?.song?.liked == true || uiState.isLiked || song.isLiked) "Yes" else "No")
+                add("Downloaded" to if (localSong?.song?.isDownloaded == true) "Yes" else "No")
+                add("Cached" to if (localSong?.song?.isCached == true || playbackResource?.profileId == "cached-audio") "Yes" else "No")
+            }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 16.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            ),
+        ) {
+            item {
+                SongDetailsHeader(
+                    title = song.title,
+                    subtitle = artistText,
+                    thumbnail = song.thumbnail,
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            }
+
+            item {
+                SongDetailsSection(
+                    title = "Statistics",
+                    rows = listOf(
+                        "Total listening" to "${numberFormatter(listeningStats.totalListening)} times",
+                        "Total time listening" to formatLongDuration(listeningStats.totalTimeMs),
+                    ),
+                )
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                SongDetailsSection(
+                    title = "Details",
+                    rows = details,
+                )
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                SongDetailsSection(
+                    title = "Information",
+                    rows = information,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongDetailsHeader(
+    title: String,
+    subtitle: String,
+    thumbnail: String?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            if (thumbnail != null) {
+                AsyncImage(
+                    url = thumbnail,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(),
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.basicMarquee(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SongDetailsSection(
+    title: String,
+    rows: List<Pair<String, String>>,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            rows.forEachIndexed { index, (label, value) ->
+                if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                SongDetailsRow(label = label, value = value)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongDetailsRow(
+    label: String,
+    value: String,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun String?.orUnknown(): String =
+    if (isNullOrBlank()) "Unknown" else this
+
+private fun streamSource(resource: PlaybackResource?): String =
+    when {
+        resource == null -> "Not loaded"
+        resource.profileId == "cached-audio" -> "Cached audio"
+        resource.url.startsWith("file:") -> "Local file"
+        else -> "YouTube Music"
+    }
+
+private fun formatLongDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return buildList {
+        if (hours > 0L) add("$hours ${if (hours == 1L) "hour" else "hours"}")
+        if (minutes > 0L) add("$minutes min")
+        if (seconds > 0L || isEmpty()) add("$seconds s")
+    }.joinToString(" ")
+}

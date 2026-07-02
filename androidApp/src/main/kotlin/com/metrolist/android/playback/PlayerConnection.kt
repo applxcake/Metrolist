@@ -267,6 +267,8 @@ class PlayerConnection(
         this.volume.value = volume
     }
 
+    fun getCurrentPlaybackResource(): PlaybackResource? = service?.player?.currentPlaybackResource
+
     fun removeQueueItem(index: Int) {
         service?.player?.removeQueueItem(index)
     }

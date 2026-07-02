@@ -72,6 +72,7 @@ fun PlayerMenu(
     onVolumeChange: (Float) -> Unit,
     onDismiss: () -> Unit,
     onNavigateToArtist: (String) -> Unit = {},
+    onShowSongDetails: () -> Unit = onDismiss,
 ) {
     val uiState by playerViewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
@@ -299,7 +300,7 @@ fun PlayerMenu(
                                     )
                                 },
                                 title = { Text("Song Details") },
-                                onClick = { onDismiss() },
+                                onClick = onShowSongDetails,
                             ),
                         ),
                     )
