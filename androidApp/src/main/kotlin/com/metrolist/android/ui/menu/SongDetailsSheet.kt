@@ -51,10 +51,15 @@ import com.metrolist.android.ui.utils.formatFileSize
 import com.metrolist.android.ui.utils.numberFormatter
 import com.metrolist.android.utils.makeTimeString
 import com.metrolist.android.viewmodels.PlayerViewModel
+import com.metrolist.shared.api.SongPlayerInformation
+import com.metrolist.shared.api.SongVoteInformation
+import com.metrolist.shared.api.SongWatchInformation
 import com.metrolist.shared.db.daos.DatabaseDao
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import org.koin.compose.koinInject
+import java.text.DecimalFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -91,9 +96,33 @@ fun SongDetailsSheet(
         val databaseDao: DatabaseDao = koinInject()
         val localSong by databaseDao.song(song.id).collectAsState(initial = null)
         var listeningStats by remember(song.id) { mutableStateOf(SongListeningStats(0, 0L)) }
+        var playerInformation by remember(song.id) { mutableStateOf<SongPlayerInformation?>(null) }
+        var watchInformation by remember(song.id) { mutableStateOf<SongWatchInformation?>(null) }
+        var voteInformation by remember(song.id) { mutableStateOf<SongVoteInformation?>(null) }
+        var playerInformationLoading by remember(song.id) { mutableStateOf(true) }
+        var watchInformationLoading by remember(song.id) { mutableStateOf(true) }
+        var voteInformationLoading by remember(song.id) { mutableStateOf(true) }
 
         LaunchedEffect(song.id) {
             listeningStats = historyRepository.getSongListeningStats(song.id)
+        }
+
+        LaunchedEffect(song.id) {
+            playerInformationLoading = true
+            playerInformation = GlobalYouTubeRepository.instance.getSongPlayerInformation(song.id)
+            playerInformationLoading = false
+        }
+
+        LaunchedEffect(song.id) {
+            watchInformationLoading = true
+            watchInformation = GlobalYouTubeRepository.instance.getSongWatchInformation(song.id)
+            watchInformationLoading = false
+        }
+
+        LaunchedEffect(song.id) {
+            voteInformationLoading = true
+            voteInformation = GlobalYouTubeRepository.instance.getSongVoteInformation(song.id)
+            voteInformationLoading = false
         }
 
         val storedFormat = localSong?.format
@@ -115,6 +144,9 @@ fun SongDetailsSheet(
                 durationText?.let { add("Duration" to it) }
                 add("Media ID" to song.id)
                 add("Explicit" to if (song.isExplicit) "Yes" else "No")
+                add("Source" to streamSource(playbackResource))
+                playbackResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Client" to it) }
+                playbackResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Profile" to it) }
                 (playbackResource?.itag ?: storedFormat?.itag)?.let { add("Itag" to it.toString()) }
                 (playbackResource?.mimeType ?: storedFormat?.mimeType)?.takeIf { it.isNotBlank() }?.let {
                     add("MIME type" to it)
@@ -133,14 +165,21 @@ fun SongDetailsSheet(
                 fileSize?.let { add("File size" to formatFileSize(it)) }
             }
         val information =
-            buildList {
-                add("Source" to streamSource(playbackResource))
-                playbackResource?.clientName?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Client" to it) }
-                playbackResource?.profileId?.takeIf { it.isNotBlank() && it != "unknown" }?.let { add("Profile" to it) }
-                add("In library" to if (localSong?.song?.inLibrary != null) "Yes" else "No")
-                add("Liked" to if (localSong?.song?.liked == true || uiState.isLiked || song.isLiked) "Yes" else "No")
-                add("Downloaded" to if (localSong?.song?.isDownloaded == true) "Yes" else "No")
-                add("Cached" to if (localSong?.song?.isCached == true || playbackResource?.profileId == "cached-audio") "Yes" else "No")
+            run {
+                val displayArtist =
+                    artistText.takeUnless { it == "Unknown" }
+                        ?: watchInformation?.artist
+                        ?: playerInformation?.artist
+                val views = watchInformation?.viewCount ?: playerInformation?.viewCount ?: voteInformation?.viewCount
+                val likes = watchInformation?.likeCount ?: voteInformation?.likeCount
+                buildList {
+                    add("Subscribers" to detailValue(watchInformation?.subscriberCount, watchInformationLoading))
+                    add("Views" to detailCount(views, playerInformationLoading || watchInformationLoading || voteInformationLoading))
+                    add("Likes" to detailCount(likes, watchInformationLoading || voteInformationLoading))
+                    add("Dislikes" to detailCount(voteInformation?.dislikeCount, voteInformationLoading))
+                    add("Artist" to detailValue(displayArtist, playerInformationLoading || watchInformationLoading))
+                    add("Description" to detailValue(watchInformation?.description, watchInformationLoading))
+                }
             }
 
         LazyColumn(
@@ -293,6 +332,26 @@ private fun SongDetailsRow(
 
 private fun String?.orUnknown(): String =
     if (isNullOrBlank()) "Unknown" else this
+
+private fun detailValue(
+    value: String?,
+    loading: Boolean,
+): String =
+    when {
+        !value.isNullOrBlank() -> value
+        loading -> "Loading..."
+        else -> "Unavailable"
+    }
+
+private fun detailCount(
+    value: Long?,
+    loading: Boolean,
+): String = detailValue(value?.let(::formatDetailCount), loading)
+
+private fun formatDetailCount(value: Long): String =
+    DecimalFormat("#,###")
+        .format(value)
+        .replace(",", " ")
 
 private fun streamSource(resource: PlaybackResource?): String =
     when {

@@ -41,15 +41,20 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.longOrNull
 
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
@@ -86,6 +91,25 @@ data class YouTubeHistoryEntry(
     val feedbackToken: String?,
 )
 
+data class SongPlayerInformation(
+    val artist: String? = null,
+    val viewCount: Long? = null,
+)
+
+data class SongWatchInformation(
+    val artist: String? = null,
+    val subscriberCount: String? = null,
+    val likeCount: Long? = null,
+    val viewCount: Long? = null,
+    val description: String? = null,
+)
+
+data class SongVoteInformation(
+    val likeCount: Long? = null,
+    val dislikeCount: Long? = null,
+    val viewCount: Long? = null,
+)
+
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
@@ -113,6 +137,47 @@ class YouTubeRepository(
                 ?.takeIf { it.isNotBlank() }
             ?: obj["text"]?.jsonPrimitive?.contentOrNull
     }
+
+    private fun JsonElement?.asObject(): JsonObject? = this as? JsonObject
+
+    private fun JsonElement?.primitiveText(): String? = (this as? JsonPrimitive)?.contentOrNull
+
+    private fun JsonElement?.primitiveLong(): Long? = (this as? JsonPrimitive)?.longOrNull
+
+    private fun JsonElement?.textContent(): String? =
+        primitiveText()
+            ?: asObject().runText()
+            ?: asObject()?.get("content").primitiveText()
+
+    private fun JsonObject.findFirstObject(key: String): JsonObject? {
+        this[key].asObject()?.let { return it }
+        values.forEach { value ->
+            when (value) {
+                is JsonObject -> value.findFirstObject(key)?.let { return it }
+                is JsonArray -> {
+                    value.forEach { item ->
+                        item.asObject()?.findFirstObject(key)?.let { return it }
+                    }
+                }
+
+                else -> Unit
+            }
+        }
+        return null
+    }
+
+    private fun JsonObject.longValue(key: String): Long? = this[key].primitiveLong()
+
+    private fun String?.parseIntegerCount(): Long? =
+        this
+            ?.filter { it.isDigit() }
+            ?.takeIf { it.isNotBlank() }
+            ?.toLongOrNull()
+
+    private fun String?.cleanSubscriberCount(): String? =
+        this
+            ?.replace(Regex("\\s+subscribers?$", RegexOption.IGNORE_CASE), "")
+            ?.takeIf { it.isNotBlank() }
 
     private fun JsonObject?.feedbackToken(): String? =
         this
@@ -2028,6 +2093,66 @@ class YouTubeRepository(
         )
         return resolvedUrl
     }
+
+    suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
+        try {
+            val response = innerTube.player(YouTubeClient.WEB, videoId).body<PlayerResponse>()
+            val details = response.videoDetails ?: return null
+            SongPlayerInformation(
+                artist = details.author?.takeIf { it.isNotBlank() },
+                viewCount = details.viewCount?.toLongOrNull(),
+            )
+        } catch (_: Exception) {
+            null
+        }
+
+    suspend fun getSongWatchInformation(videoId: String): SongWatchInformation? =
+        try {
+            val response = innerTube.next(YouTubeClient.WEB, videoId = videoId).body<JsonObject>()
+            val secondaryInfo = response.findFirstObject("videoSecondaryInfoRenderer")
+            val owner = secondaryInfo?.get("owner").asObject()?.get("videoOwnerRenderer").asObject()
+            val likeEntity = response.findFirstObject("likeCountEntity")
+            val viewEntity = response.findFirstObject("viewCountEntity")
+
+            SongWatchInformation(
+                artist = owner?.get("title").asObject().runText()?.takeIf { it.isNotBlank() },
+                subscriberCount = owner?.get("subscriberCountText").asObject().runText().cleanSubscriberCount(),
+                likeCount =
+                    likeEntity?.longValue("likeCountIfIndifferentNumber")
+                        ?: likeEntity?.longValue("likeCountIfLikedNumber")
+                        ?: likeEntity?.get("expandedLikeCountIfIndifferent").textContent().parseIntegerCount()
+                        ?: likeEntity?.get("expandedLikeCountIfLiked").textContent().parseIntegerCount(),
+                viewCount =
+                    viewEntity?.longValue("viewCountNumber")
+                        ?: viewEntity?.get("unlabeledViewCountValue").textContent().parseIntegerCount(),
+                description =
+                    secondaryInfo
+                        ?.get("attributedDescription")
+                        .asObject()
+                        ?.get("content")
+                        .primitiveText()
+                        ?.takeIf { it.isNotBlank() }
+                        ?: secondaryInfo?.get("description").asObject().runText()?.takeIf { it.isNotBlank() },
+            )
+        } catch (_: Exception) {
+            null
+        }
+
+    suspend fun getSongVoteInformation(videoId: String): SongVoteInformation? =
+        try {
+            val response =
+                innerTube.httpClient.get("https://returnyoutubedislikeapi.com/votes") {
+                    parameter("videoId", videoId)
+                }.bodyAsText()
+            val json = Json.parseToJsonElement(response).jsonObject
+            SongVoteInformation(
+                likeCount = json.longValue("likes"),
+                dislikeCount = json.longValue("dislikes"),
+                viewCount = json.longValue("viewCount"),
+            )
+        } catch (_: Exception) {
+            null
+        }
 
     suspend fun getLyrics(
         title: String,
