@@ -17,6 +17,7 @@ import com.metrolist.shared.listentogether.network.ReconnectPayload
 import com.metrolist.shared.listentogether.network.ReconnectedPayload
 import com.metrolist.shared.listentogether.network.RoomCreatedPayload
 import com.metrolist.shared.listentogether.network.RoomState
+import com.metrolist.shared.listentogether.network.SuggestTrackPayload
 import com.metrolist.shared.listentogether.network.SyncStatePayload
 import com.metrolist.shared.listentogether.network.TrackInfo
 import com.metrolist.shared.listentogether.network.UserInfo
@@ -280,6 +281,14 @@ object AndroidListenTogetherManager {
     }
 
     fun requestSync() { scope.launch { sendMessageNoPayload(MessageTypes.REQUEST_SYNC) } }
+
+    fun suggestTrack(song: SongItem) {
+        scope.launch {
+            if (_role.value != RoomRole.GUEST || !_isInRoom.value) return@launch
+            sendMessage(MessageTypes.SUGGEST_TRACK, SuggestTrackPayload(song.toTrackInfo() ?: return@launch))
+        }
+    }
+
     fun copyRoomCode(): String? = _roomState.value?.roomCode
 
     fun cleanup() {

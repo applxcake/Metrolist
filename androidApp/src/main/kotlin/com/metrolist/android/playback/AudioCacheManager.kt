@@ -112,6 +112,15 @@ class AudioCacheManager(
             database.dao().clearCachedAudio(KIND_DOWNLOAD)
         }
 
+    suspend fun removeDownload(songId: String): Boolean =
+        withContext(Dispatchers.IO) {
+            val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == KIND_DOWNLOAD } ?: return@withContext false
+            File(entry.filePath).delete()
+            database.dao().deleteCachedAudio(songId)
+            database.dao().updateDownloadedInfo(songId, false, null)
+            true
+        }
+
     fun cacheDirectory(): File = audioDirectory(KIND_CACHE)
 
     fun downloadDirectory(): File = audioDirectory(KIND_DOWNLOAD)

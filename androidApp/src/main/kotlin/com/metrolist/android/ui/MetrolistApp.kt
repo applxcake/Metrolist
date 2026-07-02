@@ -580,6 +580,10 @@ fun MetrolistApp() {
                             playerBottomSheetState.collapseSoft()
                             navigator.navigate(Screen.Artist(artistId))
                         },
+                        onNavigateToListenTogether = {
+                            playerBottomSheetState.collapseSoft()
+                            navigator.navigate(Screen.ListenTogether)
+                        },
                     )
 
                     // BottomSheetMenu for lyrics overflow and other menus

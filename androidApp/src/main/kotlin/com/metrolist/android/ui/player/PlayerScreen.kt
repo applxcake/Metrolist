@@ -157,6 +157,7 @@ fun PlayerScreen(
     onClose: () -> Unit = {},
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
+    onNavigateToListenTogether: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
@@ -1067,7 +1068,9 @@ fun PlayerScreen(
                     volume = volume,
                     onVolumeChange = { pc?.setVolume(it) },
                     onDismiss = { showPlayerMenu = false },
+                    onNavigateToAlbum = onNavigateToAlbum,
                     onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToListenTogether = onNavigateToListenTogether,
                     onShowSongDetails = {
                         showPlayerMenu = false
                         showSongDetails = true

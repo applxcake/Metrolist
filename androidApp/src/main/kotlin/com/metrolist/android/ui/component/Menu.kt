@@ -30,9 +30,12 @@ import com.metrolist.android.utils.rememberHapticManager
 import timber.log.Timber
 
 @Composable
-fun Material3MenuGroup(items: List<Material3MenuItemData>) {
+fun Material3MenuGroup(
+    items: List<Material3MenuItemData>,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items.forEachIndexed { index, item ->
