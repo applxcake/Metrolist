@@ -6,13 +6,16 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistTheme(
     seedColor: Color = DefaultThemeColor,
@@ -31,10 +34,11 @@ fun MetrolistTheme(
             }
         }
 
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
         typography = MetrolistTypography(),
         shapes = MetrolistShapes,
+        motionScheme = MotionScheme.expressive(),
         content = content,
     )
 }

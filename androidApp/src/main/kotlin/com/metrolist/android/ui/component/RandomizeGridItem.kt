@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.constants.ThumbnailCornerRadius
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RandomizeGridItem(
     isLoading: Boolean,
@@ -111,7 +113,7 @@ fun RandomizeGridItem(
 
         // Loading Indicator overlay
         Box(modifier = Modifier.alpha(loadingAlpha)) {
-            CircularProgressIndicator(
+            LoadingIndicator(
                 modifier = Modifier.size(48.dp),
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )

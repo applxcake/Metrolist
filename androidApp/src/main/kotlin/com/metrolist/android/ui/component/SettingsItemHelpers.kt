@@ -36,7 +36,7 @@ fun SwitchSettingsItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
-    switchType: SettingsSwitchType = SettingsSwitchType.Standard,
+    switchType: SettingsSwitchType = SettingsSwitchType.Expressive,
 ): Material3SettingsItem =
     Material3SettingsItem(
         title = { Text(title) },

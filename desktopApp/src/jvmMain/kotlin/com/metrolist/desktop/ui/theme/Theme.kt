@@ -5,7 +5,10 @@
 
 package com.metrolist.desktop.ui.theme
 
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -136,6 +139,7 @@ fun AppTypography(): Typography {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MetrolistTheme(
     seedColor: Color = DefaultThemeColor,
@@ -149,10 +153,11 @@ fun MetrolistTheme(
         darkTheme = isDark,
         pureBlack = pureBlack,
     ) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = MaterialTheme.colorScheme,
             shapes = MaterialTheme.shapes,
             typography = AppTypography(),
+            motionScheme = MotionScheme.expressive(),
             content = content,
         )
     }

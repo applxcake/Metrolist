@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -24,8 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.metrolist.shared.ui.icons.LyricsIcon
 import com.metrolist.shared.ui.icons.PictureInPictureIcon
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +79,9 @@ actual fun PlayerConnectedButtonGroup(
     val btnSize = if (compact) 36.dp else 42.dp
     val iconSize = if (compact) 20.dp else 24.dp
     val groupHeight = if (compact) 36.dp else 40.dp
+    val startShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp)
+    val middleShape = RoundedCornerShape(4.dp)
+    val endShape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp)
 
     Row(
         modifier = modifier.height(groupHeight),
@@ -87,91 +94,55 @@ actual fun PlayerConnectedButtonGroup(
             btnSize = btnSize,
             iconSize = iconSize,
             groupHeight = groupHeight,
-            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
+            shape = startShape,
         )
 
-        Surface(
-            shape = RoundedCornerShape(4.dp),
-            color = if (isQueueActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            border = if (!isQueueActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-            modifier = Modifier.size(width = btnSize, height = groupHeight),
-        ) {
-            IconButton(
-                onClick = onQueueClick,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    MetrolistIcons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = "Queue",
-                    tint = if (isQueueActive) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                    modifier = Modifier.size(iconSize),
-                )
-            }
-        }
+        PlayerConnectedToggleButton(
+            checked = isQueueActive,
+            onClick = onQueueClick,
+            icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+            contentDescription = "Queue",
+            btnSize = btnSize,
+            groupHeight = groupHeight,
+            iconSize = iconSize,
+            shape = middleShape,
+        )
 
-        Surface(
-            shape = RoundedCornerShape(4.dp),
-            color = if (isLyricsActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            border = if (!isLyricsActive) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-            modifier = Modifier.size(width = btnSize, height = groupHeight),
-        ) {
-            IconButton(
-                onClick = onLyricsClick,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    LyricsIcon,
-                    contentDescription = "Lyrics",
-                    tint = if (isLyricsActive) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                    modifier = Modifier.size(iconSize),
-                )
-            }
-        }
+        PlayerConnectedToggleButton(
+            checked = isLyricsActive,
+            onClick = onLyricsClick,
+            icon = LyricsIcon,
+            contentDescription = "Lyrics",
+            btnSize = btnSize,
+            groupHeight = groupHeight,
+            iconSize = iconSize,
+            shape = middleShape,
+        )
 
         if (onMiniplayerClick != null) {
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = if (showMiniplayer) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (!showMiniplayer) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-                modifier = Modifier.size(width = btnSize, height = groupHeight),
-            ) {
-                IconButton(
-                    onClick = onMiniplayerClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        PictureInPictureIcon,
-                        contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
-                        tint = if (showMiniplayer) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
+            PlayerConnectedToggleButton(
+                checked = showMiniplayer,
+                onClick = onMiniplayerClick,
+                icon = PictureInPictureIcon,
+                contentDescription = if (showMiniplayer) "Close Miniplayer" else "Open Miniplayer",
+                btnSize = btnSize,
+                groupHeight = groupHeight,
+                iconSize = iconSize,
+                shape = middleShape,
+            )
         }
 
         if (onShuffleClick != null) {
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = if (isShuffled) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (!isShuffled) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-                modifier = Modifier.size(width = btnSize, height = groupHeight),
-            ) {
-                IconButton(
-                    onClick = onShuffleClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (isShuffled) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
+            PlayerConnectedToggleButton(
+                checked = isShuffled,
+                onClick = onShuffleClick,
+                icon = MetrolistIcons.Outlined.Shuffle,
+                contentDescription = "Shuffle",
+                btnSize = btnSize,
+                groupHeight = groupHeight,
+                iconSize = iconSize,
+                shape = middleShape,
+            )
         }
 
         if (onRepeatClick != null) {
@@ -179,57 +150,64 @@ actual fun PlayerConnectedButtonGroup(
                 RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
                 else -> MetrolistIcons.Outlined.Repeat
             }
-            Surface(
-                shape = if (onFullscreenClick == null) RoundedCornerShape(
-                    topStart = 4.dp,
-                    bottomStart = 4.dp,
-                    topEnd = 20.dp,
-                    bottomEnd = 20.dp
-                ) else RoundedCornerShape(4.dp),
-                color = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (repeatMode == RepeatMode.OFF) BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant
-                ) else null,
-                modifier = Modifier.size(width = btnSize, height = groupHeight),
-            ) {
-                IconButton(
-                    onClick = onRepeatClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        repeatIcon,
-                        contentDescription = "Repeat",
-                        tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
+            PlayerConnectedToggleButton(
+                checked = repeatMode != RepeatMode.OFF,
+                onClick = onRepeatClick,
+                icon = repeatIcon,
+                contentDescription = "Repeat",
+                btnSize = btnSize,
+                groupHeight = groupHeight,
+                iconSize = iconSize,
+                shape = if (onFullscreenClick == null) endShape else middleShape,
+            )
         }
 
         if (onFullscreenClick != null) {
-            Surface(
-                shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.size(width = btnSize, height = groupHeight),
-            ) {
-                IconButton(
-                    onClick = onFullscreenClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
-                        contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
-            }
+            PlayerConnectedToggleButton(
+                checked = isFullscreen,
+                onClick = onFullscreenClick,
+                icon = if (isFullscreen) MetrolistIcons.Outlined.FullscreenExit else MetrolistIcons.Outlined.Fullscreen,
+                contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
+                btnSize = btnSize,
+                groupHeight = groupHeight,
+                iconSize = iconSize,
+                shape = endShape,
+            )
         }
     }
 }
+
+@Composable
+private fun PlayerConnectedToggleButton(
+    checked: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    btnSize: Dp,
+    groupHeight: Dp,
+    iconSize: Dp,
+    shape: RoundedCornerShape,
+) {
+    FilledTonalIconToggleButton(
+        checked = checked,
+        onCheckedChange = { onClick() },
+        shapes = expressiveConnectedToggleShapes(shape),
+        modifier = Modifier.size(width = btnSize, height = groupHeight),
+    ) {
+        Icon(
+            icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+private fun expressiveConnectedToggleShapes(shape: RoundedCornerShape) =
+    IconToggleButtonShapes(
+        shape = shape,
+        pressedShape = RoundedCornerShape(12.dp),
+        checkedShape = shape,
+    )
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,11 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.metrolist.desktop.utils.AppLogger
+import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,8 +70,11 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
 
                 when {
                     logContent == null -> {
-                        Box(modifier = Modifier.fillMaxWidth().height(120.dp)) {
-                            CircularProgressIndicator(modifier = Modifier.padding(16.dp))
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(120.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ContainedLoadingIndicator()
                         }
                     }
 
@@ -137,7 +141,7 @@ fun ApplicationLogsDialog(onDismiss: () -> Unit) {
                 enabled = !isExportingLogs,
             ) {
                 if (isExportingLogs) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    ContainedLoadingIndicator(modifier = Modifier.size(24.dp))
                 } else {
                     Text("Export Logs")
                 }

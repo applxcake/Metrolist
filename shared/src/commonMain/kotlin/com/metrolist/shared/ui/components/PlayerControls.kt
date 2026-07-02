@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.metrolist.shared.ui.components
 
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -19,8 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.IconToggleButtonShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -186,6 +191,7 @@ fun PlayerUtilityControls(
 ) {
     val iconSize = if (compact) 18.dp else 20.dp
     val btnSize = if (compact) 32.dp else 40.dp
+    val toggleShapes = expressiveRoundIconToggleShapes(compact)
 
     Row(
         modifier = modifier,
@@ -217,38 +223,38 @@ fun PlayerUtilityControls(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(
-                    topStart = 4.dp,
-                    bottomStart = 4.dp,
-                    topEnd = 20.dp,
-                    bottomEnd = 20.dp
+            FilledTonalIconToggleButton(
+                checked = isLiked,
+                onCheckedChange = { onLikeClick() },
+                shapes = expressiveSegmentIconToggleShapes(
+                    RoundedCornerShape(
+                        topStart = 4.dp,
+                        bottomStart = 4.dp,
+                        topEnd = 20.dp,
+                        bottomEnd = 20.dp
+                    ),
                 ),
-                color = if (isLiked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                border = if (!isLiked) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                 modifier = Modifier.size(width = btnSize, height = btnSize),
             ) {
-                IconButton(
-                    onClick = onLikeClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                        contentDescription = "Like",
-                        tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(iconSize),
-                    )
-                }
+                Icon(
+                    if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    contentDescription = "Like",
+                    modifier = Modifier.size(iconSize),
+                )
             }
 
             Spacer(Modifier.width(if (compact) 4.dp else 8.dp))
         }
 
-        IconButton(onClick = onShuffleClick, modifier = Modifier.size(btnSize)) {
+        IconToggleButton(
+            checked = isShuffled,
+            onCheckedChange = { onShuffleClick() },
+            shapes = toggleShapes,
+            modifier = Modifier.size(btnSize),
+        ) {
             Icon(
                 MetrolistIcons.Outlined.Shuffle,
                 contentDescription = "Shuffle",
-                tint = if (isShuffled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -257,11 +263,15 @@ fun PlayerUtilityControls(
             RepeatMode.ONE -> MetrolistIcons.Outlined.RepeatOne
             else -> MetrolistIcons.Outlined.Repeat
         }
-        IconButton(onClick = onRepeatClick, modifier = Modifier.size(btnSize)) {
+        IconToggleButton(
+            checked = repeatMode != RepeatMode.OFF,
+            onCheckedChange = { onRepeatClick() },
+            shapes = toggleShapes,
+            modifier = Modifier.size(btnSize),
+        ) {
             Icon(
                 repeatIcon,
                 contentDescription = "Repeat",
-                tint = if (repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -328,28 +338,38 @@ fun PlayerLikeShareButtons(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 4.dp,
-                bottomStart = 4.dp,
-                topEnd = 20.dp,
-                bottomEnd = 20.dp
+        FilledTonalIconToggleButton(
+            checked = isLiked,
+            onCheckedChange = { onLikeClick() },
+            shapes = expressiveSegmentIconToggleShapes(
+                RoundedCornerShape(
+                    topStart = 4.dp,
+                    bottomStart = 4.dp,
+                    topEnd = 20.dp,
+                    bottomEnd = 20.dp
+                ),
             ),
-            color = if (isLiked) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            border = if (!isLiked) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
             modifier = Modifier.size(width = btnSize, height = groupHeight),
         ) {
-            IconButton(
-                onClick = onLikeClick,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Icon(
-                    if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
-                    contentDescription = "Like",
-                    tint = if (isLiked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(iconSize),
-                )
-            }
+            Icon(
+                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                contentDescription = "Like",
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }
+
+private fun expressiveRoundIconToggleShapes(compact: Boolean) =
+    IconToggleButtonShapes(
+        shape = RoundedCornerShape(if (compact) 14.dp else 20.dp),
+        pressedShape = RoundedCornerShape(if (compact) 10.dp else 14.dp),
+        checkedShape = RoundedCornerShape(if (compact) 18.dp else 24.dp),
+    )
+
+private fun expressiveSegmentIconToggleShapes(shape: RoundedCornerShape) =
+    IconToggleButtonShapes(
+        shape = shape,
+        pressedShape = RoundedCornerShape(12.dp),
+        checkedShape = shape,
+    )
