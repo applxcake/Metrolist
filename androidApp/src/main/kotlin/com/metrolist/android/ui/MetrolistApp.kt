@@ -1,5 +1,6 @@
 package com.metrolist.android.ui
 
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -40,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +50,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.metrolist.android.MainActivity
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import androidx.compose.ui.window.DialogProperties
@@ -58,6 +62,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.api.innertube.utils.YouTubeUrlParser
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -114,16 +119,23 @@ import com.metrolist.android.ui.utils.appBarScrollBehavior
 import com.metrolist.android.ui.utils.resetHeightOffset
 import com.metrolist.android.viewmodels.PlaybackViewModel
 import com.metrolist.shared.api.innertube.models.YouTubeLocale
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.state.GlobalYouTube
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MetrolistApp() {
+fun MetrolistApp(
+    incomingIntent: Intent? = null,
+    onIncomingIntentConsumed: (Intent) -> Unit = {},
+) {
     val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val authManager = remember { AuthManager() }
@@ -178,6 +190,7 @@ fun MetrolistApp() {
             )
 
         val navigator = remember { Navigator(navigationState) }
+        var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
 
         val showChangelog = remember { mutableStateOf(false) }
 
@@ -276,6 +289,51 @@ fun MetrolistApp() {
                 LaunchedEffect(Unit) {
                     navigationState.topLevelRoute = Screen.Home
                     playerBottomSheetState.snapTo(0.dp)
+                }
+
+                LaunchedEffect(incomingIntent) {
+                    val intent = incomingIntent ?: return@LaunchedEffect
+                    val destination = intent.toIncomingDestination()
+                    if (destination != null && destination !is IncomingDestination.Search) {
+                        pendingSearchQuery = null
+                    }
+                    when (destination) {
+                        null -> Unit
+                        IncomingDestination.Home -> navigationState.topLevelRoute = Screen.Home
+                        IncomingDestination.Library -> navigationState.topLevelRoute = Screen.Library
+                        is IncomingDestination.Search -> {
+                            pendingSearchQuery = destination.query
+                            navigationState.topLevelRoute = Screen.Search
+                        }
+                        is IncomingDestination.Album -> navigator.navigate(Screen.Album(destination.id))
+                        is IncomingDestination.Artist -> navigator.navigate(Screen.Artist(destination.id))
+                        is IncomingDestination.Playlist -> navigator.navigate(Screen.Playlist(destination.id))
+                        is IncomingDestination.AutoPlaylist -> navigator.navigate(Screen.AutoPlaylist(destination.type))
+                        is IncomingDestination.Browse -> navigator.navigate(Screen.Browse(destination.id, destination.params, destination.title))
+                        is IncomingDestination.ListenTogether -> {
+                            listenTogetherManager.setPairedRoomCode(destination.roomCode)
+                            listenTogetherManager.joinRoom(destination.roomCode)
+                            navigator.navigate(Screen.ListenTogether)
+                        }
+                        is IncomingDestination.PlayVideo -> {
+                            if (!playerConnection.isConnected.value) {
+                                playerConnection.isConnected.first { it }
+                            }
+                            val info = runCatching {
+                                GlobalYouTubeRepository.instance.getSongPlayerInformation(destination.videoId)
+                            }.getOrNull()
+                            val song = SongItem(
+                                id = destination.videoId,
+                                title = info?.title ?: destination.videoId,
+                                thumbnail = info?.thumbnail,
+                                artists = listOf(ArtistTiny(id = null, name = info?.artist ?: "YouTube Music")),
+                                album = null,
+                                duration = info?.durationSeconds,
+                            )
+                            playerConnection.playSong(song, "")
+                        }
+                    }
+                    onIncomingIntentConsumed(intent)
                 }
 
                 // When the collapsed bound changes (e.g. rotation changes insets),
@@ -433,6 +491,7 @@ fun MetrolistApp() {
                                             authManager,
                                             context,
                                             coroutineScope,
+                                            pendingSearchQuery,
                                         ),
                                     ),
                                 onBack = { navigator.goBack() },
@@ -599,11 +658,131 @@ fun MetrolistApp() {
 
 val navTabMetadata = emptyMap<String, Any>()
 
+private sealed interface IncomingDestination {
+    data object Home : IncomingDestination
+    data object Library : IncomingDestination
+    data class Search(val query: String? = null) : IncomingDestination
+    data class Album(val id: String) : IncomingDestination
+    data class Artist(val id: String) : IncomingDestination
+    data class Playlist(val id: String) : IncomingDestination
+    data class AutoPlaylist(val type: String) : IncomingDestination
+    data class Browse(val id: String, val params: String? = null, val title: String? = null) : IncomingDestination
+    data class ListenTogether(val roomCode: String) : IncomingDestination
+    data class PlayVideo(val videoId: String, val playlistId: String? = null) : IncomingDestination
+}
+
+private fun Intent.toIncomingDestination(): IncomingDestination? {
+    when (action) {
+        MainActivity.ACTION_SEARCH -> return IncomingDestination.Search()
+        MainActivity.ACTION_LIBRARY -> return IncomingDestination.Library
+        MainActivity.ACTION_OPEN_WIDGET_TARGET -> return widgetTargetDestination()
+        "android.media.action.MEDIA_PLAY_FROM_SEARCH" -> {
+            getStringExtra(SearchManager.QUERY)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { return IncomingDestination.Search(it) }
+        }
+    }
+
+    val rawText = getStringExtra(Intent.EXTRA_TEXT)?.firstUrlOrSelf()
+    if (action == Intent.ACTION_SEND && rawText != null && !rawText.looksLikeUrl()) {
+        return IncomingDestination.Search(rawText.trim())
+    }
+
+    val rawUri = data?.toString() ?: rawText ?: return null
+    val uri = rawUri.toUri()
+
+    if (uri.host.equals("metrolist.cc", ignoreCase = true) || uri.host.equals("listen", ignoreCase = true)) {
+        val listenCode =
+            uri.getQueryParameter("code")
+                ?: uri.getQueryParameter("room")
+                ?: uri.pathSegments.getOrNull(1)
+        val isListenLink = uri.pathSegments.firstOrNull() == "listen" || uri.host.equals("listen", ignoreCase = true)
+        if (!listenCode.isNullOrBlank() && isListenLink) {
+            return IncomingDestination.ListenTogether(listenCode.sanitizeRoomCode())
+        }
+    }
+
+    val vndVideoId =
+        uri.takeIf { it.scheme?.startsWith("vnd.youtube", ignoreCase = true) == true }
+            ?.schemeSpecificPart
+            ?.trimStart('/', ':')
+            ?.takeIf { it.length == 11 }
+    if (vndVideoId != null) {
+        return IncomingDestination.PlayVideo(vndVideoId)
+    }
+
+    when (val parsed = YouTubeUrlParser.parse(rawUri)) {
+        is YouTubeUrlParser.ParsedUrl.Video -> return IncomingDestination.PlayVideo(parsed.id, uri.getQueryParameter("list"))
+        is YouTubeUrlParser.ParsedUrl.Playlist -> return IncomingDestination.Playlist(parsed.id)
+        is YouTubeUrlParser.ParsedUrl.Album -> return if (parsed.id.isAlbumLikeId()) {
+            IncomingDestination.Album(parsed.id)
+        } else {
+            IncomingDestination.Playlist(parsed.id)
+        }
+        is YouTubeUrlParser.ParsedUrl.Artist -> {
+            return if (parsed.id.startsWith("MPRE")) {
+                IncomingDestination.Album(parsed.id)
+            } else {
+                IncomingDestination.Artist(parsed.id)
+            }
+        }
+        null -> Unit
+    }
+
+    return when (uri.pathSegments.firstOrNull()) {
+        "watch", "v", "embed" -> uri.getQueryParameter("v")?.let { IncomingDestination.PlayVideo(it, uri.getQueryParameter("list")) }
+        "playlist" -> uri.getQueryParameter("list")?.let { playlistId ->
+            if (playlistId.isAlbumLikeId()) IncomingDestination.Album(playlistId) else IncomingDestination.Playlist(playlistId)
+        }
+        "browse" -> uri.lastPathSegment?.let { browseId ->
+            if (browseId.startsWith("MPRE")) IncomingDestination.Album(browseId) else IncomingDestination.Browse(browseId)
+        }
+        "channel", "c", "user" -> uri.lastPathSegment?.let { IncomingDestination.Artist(it) }
+        "search" -> uri.getQueryParameter("q")?.let { IncomingDestination.Search(it) }
+        else -> if (uri.host.equals("youtu.be", ignoreCase = true)) {
+            uri.pathSegments.firstOrNull()?.let { IncomingDestination.PlayVideo(it, uri.getQueryParameter("list")) }
+        } else {
+            null
+        }
+    }
+}
+
+private fun Intent.widgetTargetDestination(): IncomingDestination? {
+    val targetType = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_TYPE)
+    val targetId = getStringExtra(MainActivity.EXTRA_WIDGET_TARGET_ID)?.takeIf { it.isNotBlank() }
+    return when (targetType) {
+        "local", "online" -> targetId?.let { IncomingDestination.Playlist(it) }
+        "liked" -> IncomingDestination.AutoPlaylist("liked")
+        "downloaded" -> IncomingDestination.AutoPlaylist("downloaded")
+        "top" -> IncomingDestination.AutoPlaylist("top50")
+        else -> null
+    }
+}
+
+private fun String.firstUrlOrSelf(): String =
+    Regex("""(https?://\S+|youtu\.be/\S+|music\.youtube\.com/\S+|youtube\.com/\S+)""")
+        .find(this)
+        ?.value
+        ?.trimEnd(')', ']', '.', ',', ';')
+        ?: this
+
+private fun String.looksLikeUrl(): Boolean =
+    startsWith("http://", ignoreCase = true) ||
+        startsWith("https://", ignoreCase = true) ||
+        startsWith("youtu.be/", ignoreCase = true) ||
+        startsWith("youtube.com/", ignoreCase = true) ||
+        startsWith("music.youtube.com/", ignoreCase = true)
+
+private fun String.sanitizeRoomCode(): String = filter { it.isLetterOrDigit() }.take(8).uppercase()
+
+private fun String.isAlbumLikeId(): Boolean = startsWith("OLAK5uy_") || startsWith("MPRE")
+
 fun getEntryProvider(
     navigator: Navigator,
     authManager: AuthManager,
     context: Context,
     coroutineScope: CoroutineScope,
+    pendingSearchQuery: String? = null,
 ): (NavKey) -> (NavEntry<NavKey>) =
     entryProvider {
         entry<Screen.Home>(metadata = navTabMetadata) {
@@ -685,7 +864,10 @@ fun getEntryProvider(
         }
 
         entry<Screen.Search>(metadata = navTabMetadata) {
-            SearchScreen(navigator)
+            SearchScreen(
+                navigator = navigator,
+                initialQuery = pendingSearchQuery,
+            )
         }
 
         entry<Screen.History>(metadata = navTabMetadata) {

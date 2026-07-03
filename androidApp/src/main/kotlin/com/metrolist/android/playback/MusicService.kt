@@ -21,6 +21,7 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
 import com.metrolist.android.MainActivity
+import com.metrolist.android.R
 import com.metrolist.android.discord.DiscordActivity
 import com.metrolist.android.discord.DiscordActivityBuilder
 import com.metrolist.android.discord.DiscordDefaults
@@ -28,6 +29,9 @@ import com.metrolist.android.discord.DiscordRpcManager
 import com.metrolist.android.discord.PresenceStatus
 import com.metrolist.android.models.PersistPlayerState
 import com.metrolist.android.ui.utils.resize
+import com.metrolist.android.widget.MetrolistWidgetManager
+import com.metrolist.android.widget.MusicWidgetReceiver
+import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.lastfm.LastFM
 import com.metrolist.shared.db.MusicDatabase
@@ -39,7 +43,9 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.ScrobbleManager
+import com.metrolist.shared.viewmodels.toSongItem
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.StreamResolveException
@@ -50,10 +56,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,6 +91,10 @@ class MusicService :
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
         const val ACTION_PREVIOUS = "action_previous"
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
     }
 
     private val binder = MusicBinder()
@@ -90,6 +103,7 @@ class MusicService :
     private val streamResolver: StreamResolver by inject()
     private val database: MusicDatabase by inject()
     private val audioCacheManager: AudioCacheManager by inject()
+    private val widgetManager: MetrolistWidgetManager by inject()
 
     lateinit var player: ExoMusicPlayer
         private set
@@ -153,6 +167,12 @@ class MusicService :
         val originalIndex: Int,
     )
 
+    private data class WidgetPlaybackState(
+        val song: SongItem?,
+        val isPlaying: Boolean,
+        val duration: Long,
+    )
+
     inner class MusicBinder : Binder() {
         fun getService(): MusicService = this@MusicService
     }
@@ -168,6 +188,7 @@ class MusicService :
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         val onCreateStart = SystemClock.elapsedRealtime()
         Timber.tag(TAG).d("onCreate service init start")
 
@@ -258,6 +279,7 @@ class MusicService :
 
         restorePersistedPlayback()
         startPlaybackPersistence()
+        startWidgetUpdates()
 
         Timber.tag(TAG).d("onCreate service init complete totalElapsed=%dms", SystemClock.elapsedRealtime() - onCreateStart)
     }
@@ -273,6 +295,18 @@ class MusicService :
             ACTION_PAUSE -> player.pause()
             ACTION_NEXT -> player.skipToNext()
             ACTION_PREVIOUS -> player.skipToPrevious()
+            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> toggleWidgetPlayback()
+            MusicWidgetReceiver.ACTION_LIKE -> toggleWidgetLike()
+            MusicWidgetReceiver.ACTION_NEXT -> {
+                player.skipToNext()
+                updateWidgetsNow()
+            }
+            MusicWidgetReceiver.ACTION_PREVIOUS -> {
+                player.skipToPrevious()
+                updateWidgetsNow()
+            }
+            MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> updateWidgetsNow()
+            PlaylistWidgetReceiver.ACTION_PLAY_TARGET -> playWidgetTarget(intent)
         }
         return START_NOT_STICKY
     }
@@ -720,6 +754,7 @@ class MusicService :
     }
 
     override fun onDestroy() {
+        isRunning = false
         super.onDestroy()
         savePersistedPlaybackSnapshot()
         playbackPersistenceJob?.cancel()
@@ -747,6 +782,117 @@ class MusicService :
     fun stopPlayback() {
         player.stop()
         Settings.shared.persistentPlaybackState = ""
+        updateWidgetsNow()
+    }
+
+    private fun toggleWidgetPlayback() {
+        if (player.isPlaying.value) {
+            player.pause()
+        } else {
+            player.resume()
+        }
+        updateWidgetsNow()
+    }
+
+    private fun toggleWidgetLike() {
+        val song = player.currentSong.value ?: return
+        val wasLiked = SongLikeState.isLiked(song.id)
+        SongLikeState.toggleLike(song)
+        serviceScope.launch {
+            runCatching {
+                if (wasLiked) {
+                    GlobalYouTubeRepository.instance.unlikeVideo(song.id)
+                } else {
+                    GlobalYouTubeRepository.instance.likeVideo(song.id)
+                }
+            }
+            updateWidgetsSnapshot()
+        }
+    }
+
+    private fun playWidgetTarget(intent: Intent?) {
+        val targetType = intent?.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TYPE)
+        val targetId = intent?.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_ID)
+        val targetTitle = intent?.getStringExtra(PlaylistWidgetReceiver.EXTRA_TARGET_TITLE)
+        serviceScope.launch {
+            val songs = withContext(Dispatchers.IO) { loadWidgetTargetSongs(targetType, targetId) }
+            if (songs.isEmpty()) {
+                showPlaybackErrorToast("No playable songs found.")
+            } else {
+                playQueue(songs, queueTitle = targetTitle, finite = true)
+            }
+        }
+    }
+
+    private suspend fun loadWidgetTargetSongs(targetType: String?, targetId: String?): List<SongItem> {
+        val dao = database.dao()
+        return when (targetType) {
+            PlaylistWidgetReceiver.TARGET_TYPE_LOCAL -> targetId
+                ?.let { dao.playlistSongs(it).first().map { playlistSong -> playlistSong.song.toSongItem() } }
+                .orEmpty()
+
+            PlaylistWidgetReceiver.TARGET_TYPE_ONLINE -> targetId
+                ?.let { GlobalYouTubeRepository.instance.getPlaylist(it).values.flatten().filterIsInstance<SongItem>() }
+                .orEmpty()
+
+            PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> SongLikeState.likedSongs.ifEmpty {
+                dao.likedSongsByCreateDateAsc().first().map { it.toSongItem() }
+            }
+
+            PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> dao.downloadedSongsByCreateDateAsc().first().map { it.toSongItem() }
+
+            PlaylistWidgetReceiver.TARGET_TYPE_TOP -> dao
+                .mostPlayedSongs(
+                    fromTimeStamp = 0L,
+                    limit = targetId?.toIntOrNull() ?: Settings.shared.topListLength.toInt().coerceAtLeast(1),
+                    offset = 0,
+                    toTimeStamp = Clock.System.now().toEpochMilliseconds(),
+                ).first()
+                .map { it.toSongItem() }
+
+            else -> emptyList()
+        }
+    }
+
+    private fun startWidgetUpdates() {
+        serviceScope.launch {
+            combine(player.currentSong, player.isPlaying, player.duration) { song, isPlaying, duration ->
+                WidgetPlaybackState(song, isPlaying, duration)
+            }
+                .distinctUntilChanged()
+                .collectLatest { updateWidgetsSnapshot() }
+        }
+        serviceScope.launch {
+            while (isActive) {
+                delay(15_000)
+                if (player.currentSong.value != null && player.isPlaying.value) {
+                    updateWidgetsSnapshot()
+                }
+            }
+        }
+    }
+
+    private fun updateWidgetsNow() {
+        serviceScope.launch { updateWidgetsSnapshot() }
+    }
+
+    private suspend fun updateWidgetsSnapshot() {
+        val song = player.currentSong.value
+        val duration = player.duration.value.takeIf { it > 0 } ?: song?.duration?.times(1000L) ?: 0L
+        val artist = song
+            ?.artists
+            ?.joinToString { it.name }
+            ?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.tap_to_play)
+        widgetManager.updateWidgets(
+            title = song?.title ?: getString(R.string.not_playing),
+            artist = artist,
+            artworkUri = song?.thumbnail,
+            isPlaying = player.isPlaying.value,
+            isLiked = song?.id?.let { SongLikeState.isLiked(it) } == true,
+            duration = duration,
+            currentPosition = player.currentPosition.value,
+        )
     }
 
     private fun startPlaybackPersistence() {

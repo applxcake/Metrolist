@@ -15,6 +15,8 @@ import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.widget.MetrolistWidgetManager
+import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.getDatabaseBuilder
@@ -78,6 +80,23 @@ val appModule =
 
         single<PlayerConnection> {
             PlayerConnection(androidContext(), scope = get())
+        }
+
+        single<PlaylistWidgetManager> {
+            PlaylistWidgetManager(
+                context = androidContext(),
+                database = get(),
+                applicationScope = get(),
+                imageLoader = get(),
+            )
+        }
+
+        single<MetrolistWidgetManager> {
+            MetrolistWidgetManager(
+                context = androidContext(),
+                playlistWidgetManager = get(),
+                imageLoader = get(),
+            )
         }
 
         includes(viewModelsModule)

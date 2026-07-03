@@ -115,6 +115,7 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SearchScreen(
     navigator: Navigator,
+    initialQuery: String? = null,
     searchViewModel: SearchViewModel = koinViewModel(),
     playerViewModel: PlayerViewModel = koinViewModel(),
 ) {
@@ -135,6 +136,14 @@ fun SearchScreen(
     val isPlaying = playerUiState.isPlaying
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(initialQuery) {
+        val queryFromIntent = initialQuery?.trim().orEmpty()
+        if (queryFromIntent.isNotEmpty() && queryFromIntent != query) {
+            searchViewModel.onQueryChange(queryFromIntent)
+            searchViewModel.searchQuery(queryFromIntent)
+        }
+    }
 
     var showSongMenu by remember { mutableStateOf<SongItem?>(null) }
     var showAlbumMenu by remember { mutableStateOf<AlbumItem?>(null) }

@@ -1,19 +1,32 @@
 package com.metrolist.android
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.metrolist.android.ui.MetrolistApp
 import com.metrolist.shared.settings.Settings
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
+        const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
+        const val ACTION_OPEN_WIDGET_TARGET = "com.metrolist.music.action.OPEN_WIDGET_TARGET"
+        const val EXTRA_WIDGET_TARGET_TYPE = "widget_target_type"
+        const val EXTRA_WIDGET_TARGET_ID = "widget_target_id"
+    }
+
+    private val incomingIntentState = mutableStateOf<Intent?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        incomingIntentState.value = intent
         enableEdgeToEdge()
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
         window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -34,7 +47,20 @@ class MainActivity : ComponentActivity() {
                     this.preferredRefreshRate = preferredRefreshRate
                 }
             }
-            MetrolistApp()
+            MetrolistApp(
+                incomingIntent = incomingIntentState.value,
+                onIncomingIntentConsumed = { consumed ->
+                    if (incomingIntentState.value === consumed) {
+                        incomingIntentState.value = null
+                    }
+                },
+            )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingIntentState.value = intent
     }
 }

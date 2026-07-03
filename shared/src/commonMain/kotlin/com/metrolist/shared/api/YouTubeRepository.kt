@@ -93,7 +93,10 @@ data class YouTubeHistoryEntry(
 )
 
 data class SongPlayerInformation(
+    val title: String? = null,
     val artist: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
     val viewCount: Long? = null,
 )
 
@@ -2299,7 +2302,10 @@ class YouTubeRepository(
             val response = innerTube.player(YouTubeClient.WEB, videoId).body<PlayerResponse>()
             val details = response.videoDetails ?: return null
             SongPlayerInformation(
+                title = details.title?.takeIf { it.isNotBlank() },
                 artist = details.author?.takeIf { it.isNotBlank() },
+                thumbnail = details.thumbnail?.thumbnails?.lastOrNull()?.url,
+                durationSeconds = details.lengthSeconds?.toLongOrNull(),
                 viewCount = details.viewCount?.toLongOrNull(),
             )
         } catch (_: Exception) {

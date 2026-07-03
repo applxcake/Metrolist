@@ -578,6 +578,14 @@
     <string name="backup_restore_title">Backup &amp; Restore</string>
     <string name="backup_restore_coming_soon">Coming soon</string>
     <string name="backup_restore_description">Backup and restore your library and settings</string>
+    <string name="backup_restore_export_desc">Export settings, library database, playlists, likes, and history to a zip file.</string>
+    <string name="backup_restore_import_desc">Restore a Metrolist backup. The app will restart after a successful restore.</string>
+    <string name="backup_restore_busy">Working…</string>
+    <string name="restore_database_incompatible">This backup was created by a newer database version.</string>
+    <string name="restore_success">Backup restored. Restarting…</string>
+    <string name="widget_playlists">Playlists</string>
+    <string name="widget_playlists_description">Playlist shortcuts with mini-player controls</string>
+    <string name="choose_something_below">Choose something below</string>
 
     <!-- Settings: Content Filters -->
     <string name="content_filters_title">Content Filters</string>
