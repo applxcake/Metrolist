@@ -357,6 +357,7 @@ internal fun lyricsProviderLabel(provider: LyricsProvider) =
     when (provider) {
         LyricsProvider.AUTO -> "Auto"
         LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+        LyricsProvider.UNISON -> "Unison"
         LyricsProvider.SIMPMUSIC -> "SimpMusic"
         LyricsProvider.LRCLIB -> "LrcLib"
         LyricsProvider.KUGOU -> "KuGou"

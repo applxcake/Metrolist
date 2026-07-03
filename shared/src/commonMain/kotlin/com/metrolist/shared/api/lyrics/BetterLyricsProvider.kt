@@ -9,6 +9,9 @@ import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+import javax.xml.parsers.DocumentBuilderFactory
 
 @Serializable
 private data class BetterLyricsResponse(val ttml: String)
@@ -31,15 +34,12 @@ class BetterLyricsProvider(private val httpClient: HttpClient) {
         }
         if (response.status == HttpStatusCode.OK) {
             val ttml = json.decodeFromString<BetterLyricsResponse>(response.body<String>()).ttml
-            parseTtmlToMlx(ttml, title, artist).takeIf { it.isNotBlank() }
+            parseTtmlToMlx(ttml, title, artist, "BetterLyrics").takeIf { it.isNotBlank() }
         } else null
     } catch (_: Exception) { null }
 }
 
-private val pBlockRegex   = Regex("""<p\s([^>]*)>(.*?)</p>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val innerSpanRegex = Regex("""<span\s([^>]*)[^>]*>.*?</span>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
-private val anyTagRegex   = Regex("""<[^>]+>""")
-private val audioOffsetRegex = Regex("""<audio[^>]*lyricOffset="([^"]+)"[^>]*/?""", RegexOption.IGNORE_CASE)
+private const val TTML_PARAMETER_NS = "http://www.w3.org/ns/ttml#parameter"
 
 private data class TtmlWord(
     val text: String,
@@ -57,94 +57,65 @@ private data class TtmlLine(
     val isBackground: Boolean,
 )
 
-private fun parseTtmlToMlx(ttml: String, title: String, artist: String): String {
-    val globalOffset = audioOffsetRegex.find(ttml)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
-    val lines        = mutableListOf<TtmlLine>()
+private data class AgentEntry(val mlxId: String, val type: AgentType)
 
-    pBlockRegex.findAll(ttml).forEach { pMatch ->
-        val pAttrs   = pMatch.groupValues[1]
-        val pContent = pMatch.groupValues[2]
+private fun parseTtmlToMlx(ttml: String, title: String, artist: String, source: String): String {
+    val lines = mutableListOf<TtmlLine>()
+    val agentTypes = mutableMapOf<String, String>()
 
-        val pBegin = getAttr(pAttrs, "begin") ?: return@forEach
-        val lineStartSec = parseTime(pBegin) + globalOffset
-        val lineEndSec   = getAttr(pAttrs, "end")?.let { parseTime(it) + globalOffset }
-        val agent        = getAttr(pAttrs, "agent")?.takeIf { it.isNotEmpty() }
-        val isPBackground = getAttr(pAttrs, "role") == "x-bg"
+    try {
+        val factory = DocumentBuilderFactory.newInstance()
+        factory.isNamespaceAware = true
+        try { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
+        try { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
+        try { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) } catch (_: Exception) {}
+        try { factory.setXIncludeAware(false) } catch (_: Exception) {}
+        try { factory.isExpandEntityReferences = false } catch (_: Exception) {}
 
-        val mainSpans       = mutableListOf<TtmlWord>()
-        val backgroundLines = mutableListOf<TtmlLine>()
+        val root = factory.newDocumentBuilder().parse(ttml.byteInputStream()).documentElement
 
-        innerSpanRegex.findAll(pContent).forEach { spanMatch ->
-            val spanAttrs    = spanMatch.groupValues[1]
-            val rawText      = spanMatch.groupValues[0]
-            val innerContent = rawText.substringAfter(">").substringBeforeLast("</span>")
-            val spanRawContent = stripTags(innerContent)
-            val spanText     = spanRawContent.trim()
-            if (spanText.isEmpty()) return@forEach
-
-            val role = getAttr(spanAttrs, "role")
-            if (role == "x-translation" || role == "x-roman") return@forEach
-
-            val wBegin = getAttr(spanAttrs, "begin") ?: return@forEach
-            val wEnd   = getAttr(spanAttrs, "end")   ?: return@forEach
-            val wordStart = parseTime(wBegin) + globalOffset
-            val wordEnd   = parseTime(wEnd)   + globalOffset
-
-            if (role == "x-bg" && !isPBackground) {
-                val bgWords = parseNestedSpans(innerContent, globalOffset)
-                if (bgWords.isNotEmpty()) {
-                    val bgText = bgWords.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }.trim()
-                    backgroundLines.add(TtmlLine(bgText, wordStart, wordEnd, bgWords, null, true))
+        var globalOffset = 0.0
+        findChild(root, "head")?.let { head ->
+            findChild(head, "metadata")?.let { meta ->
+                findChild(meta, "audio")?.let { globalOffset = it.getAttribute("lyricOffset").toDoubleOrNull() ?: 0.0 }
+                var child = meta.firstChild
+                while (child != null) {
+                    if (child is Element && localName(child) == "agent") {
+                        val id = child.getAttribute("xml:id")
+                        if (id.isNotEmpty()) agentTypes[id] = getAttr(child, "type").lowercase()
+                    }
+                    child = child.nextSibling
                 }
-            } else {
-                mainSpans.add(TtmlWord(spanText, wordStart, wordEnd, spanRawContent.endsWith(' ') && !spanText.endsWith('-')))
             }
         }
 
-        val mergedWords = mergeSpansIntoWords(mainSpans)
-        val lineText = if (mergedWords.isNotEmpty()) {
-            mergedWords.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }.trim()
-        } else {
-            stripTags(pContent).trim()
-        }
-
-        if (lineText.isNotEmpty() || backgroundLines.isNotEmpty()) {
-            lines.add(TtmlLine(lineText, lineStartSec, lineEndSec, mergedWords, agent, isPBackground))
-            lines.addAll(backgroundLines)
-        }
+        findChild(root, "body")?.let { walk(it, lines, globalOffset, null) }
+    } catch (_: Exception) {
+        return ""
     }
 
-    // Build agent map
-    data class AgentEntry(val mlxId: String, val type: AgentType)
-    val agentMap    = mutableMapOf<String, AgentEntry>()
-    val personCount = intArrayOf(0)
-    val groupCount  = intArrayOf(0)
-    val otherCount  = intArrayOf(0)
-    val headEnd     = ttml.indexOf("<body>")
-    if (headEnd != -1) {
-        Regex("""<ttm:agent\s+([^>]+)/>""", RegexOption.IGNORE_CASE)
-            .findAll(ttml.substring(0, headEnd))
-            .forEach { match ->
-                val attrs = match.groupValues[1]
-                val id    = getAttr(attrs, "xml:id") ?: return@forEach
-                val type  = when (getAttr(attrs, "type")?.lowercase()) {
-                    "group" -> AgentType.GROUP
-                    "other" -> AgentType.OTHER
-                    else    -> AgentType.PERSON
-                }
-                val mlxId = when (type) {
-                    AgentType.GROUP  -> "v${1000 + ++groupCount[0]}"
-                    AgentType.OTHER  -> "v${2000 + ++otherCount[0]}"
-                    AgentType.PERSON -> "v${++personCount[0]}"
-                }
-                agentMap[id] = AgentEntry(mlxId, type)
-            }
+    val agentMap = mutableMapOf<String, AgentEntry>()
+    var personCount = 0
+    var groupCount = 0
+    var otherCount = 0
+    agentTypes.forEach { (id, type) ->
+        val agentType = when (type) {
+            "group" -> AgentType.GROUP
+            "other" -> AgentType.OTHER
+            else    -> AgentType.PERSON
+        }
+        val mlxId = when (agentType) {
+            AgentType.GROUP  -> "v${1000 + ++groupCount}"
+            AgentType.OTHER  -> "v${2000 + ++otherCount}"
+            AgentType.PERSON -> "v${++personCount}"
+        }
+        agentMap[id] = AgentEntry(mlxId, agentType)
     }
 
     val isMultiAgent = agentMap.size > 1
     val sortedLines  = lines.sortedBy { it.startTime }
 
-    val builder = MlxBuilder().meta("BetterLyrics").song(title = title, artist = artist)
+    val builder = MlxBuilder().meta(source).song(title = title, artist = artist)
     if (isMultiAgent) agentMap.forEach { (_, e) -> builder.agent(e.mlxId, e.type) }
 
     val consumed = mutableSetOf<Int>()
@@ -176,69 +147,257 @@ private fun parseTtmlToMlx(ttml: String, title: String, artist: String): String 
     return builder.build()
 }
 
-private fun parseNestedSpans(content: String, globalOffset: Double): List<TtmlWord> {
-    val words = mutableListOf<TtmlWord>()
-    innerSpanRegex.findAll(content).forEach { spanMatch ->
-        val spanAttrs    = spanMatch.groupValues[1]
-        val innerContent = spanMatch.groupValues[0].substringAfter(">").substringBeforeLast("</span>")
-        val rawText          = stripTags(innerContent)
-        val hasTrailingSpace = rawText.endsWith(' ')
-        val text             = rawText.trim()
-        if (text.isEmpty()) return@forEach
-        val role = getAttr(spanAttrs, "role")
-        if (role == "x-translation" || role == "x-roman") return@forEach
-        val begin = getAttr(spanAttrs, "begin") ?: return@forEach
-        val end   = getAttr(spanAttrs, "end")   ?: return@forEach
-        words.add(TtmlWord(text, parseTime(begin) + globalOffset, parseTime(end) + globalOffset, hasTrailingSpace))
+private fun localName(el: Element) = el.localName ?: el.nodeName.substringAfterLast(':')
+
+private fun findChild(parent: Element, name: String): Element? {
+    var child = parent.firstChild
+    while (child != null) {
+        if (child is Element && localName(child) == name) return child
+        child = child.nextSibling
     }
-    return words
-}
-
-private fun mergeSpansIntoWords(spans: List<TtmlWord>): List<TtmlWord> {
-    if (spans.isEmpty()) return emptyList()
-    val merged  = mutableListOf<TtmlWord>()
-    var curText  = StringBuilder(spans[0].text)
-    var curStart = spans[0].startSec
-    var curEnd   = spans[0].endSec
-
-    for (i in 1..spans.lastIndex) {
-        val prev        = spans[i - 1]
-        val span        = spans[i]
-        val shouldMerge = !prev.hasTrailingSpace || prev.text.endsWith('-')
-        if (shouldMerge) {
-            curText.append(span.text); curEnd = span.endSec
-        } else {
-            if (curText.isNotEmpty()) merged.add(TtmlWord(curText.toString(), curStart, curEnd))
-            curText  = StringBuilder(span.text); curStart = span.startSec; curEnd = span.endSec
-        }
-    }
-    if (curText.isNotEmpty()) merged.add(TtmlWord(curText.toString(), curStart, curEnd, spans.last().hasTrailingSpace))
-    return merged
-}
-
-private fun getAttr(attrs: String, name: String): String? {
-    Regex("""(?:^|\s)$name="([^"]+)"""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1)?.let { return it }
-    Regex("""(?:^|\s)ttm:$name="([^"]+)"""", RegexOption.IGNORE_CASE).find(attrs)?.groupValues?.get(1)?.let { return it }
     return null
 }
 
-private fun stripTags(s: String) = s.replace(anyTagRegex, "")
+private fun getAttr(el: Element, localName: String): String {
+    val ttm = el.getAttribute("ttm:$localName")
+    if (ttm.isNotEmpty()) return ttm
+    val direct = el.getAttribute(localName)
+    if (direct.isNotEmpty()) return direct
+    return el.getAttributeNS("http://www.w3.org/ns/ttml#metadata", localName)
+}
 
-private fun parseTime(t: String): Double = try {
-    val trimmed = t.trim().lowercase()
-    when {
-        trimmed.endsWith("ms") -> trimmed.removeSuffix("ms").toDoubleOrNull()?.div(1000.0) ?: 0.0
-        trimmed.endsWith("s")  -> trimmed.removeSuffix("s").toDoubleOrNull() ?: 0.0
-        trimmed.endsWith("m")  -> trimmed.removeSuffix("m").toDoubleOrNull()?.times(60.0) ?: 0.0
-        trimmed.endsWith("h")  -> trimmed.removeSuffix("h").toDoubleOrNull()?.times(3600.0) ?: 0.0
-        trimmed.contains(":") -> {
-            val parts = trimmed.split(":")
-            when (parts.size) {
-                2    -> parts[0].toDouble() * 60 + parts[1].toDouble()
-                3    -> parts[0].toDouble() * 3600 + parts[1].toDouble() * 60 + parts[2].toDouble()
-                else -> trimmed.toDoubleOrNull() ?: 0.0
+private fun timingAttr(el: Element, localName: String): String {
+    val direct = el.getAttribute(localName)
+    if (direct.isNotEmpty()) return direct
+    return el.getAttributeNS(TTML_PARAMETER_NS, localName)
+}
+
+private fun findFirstSpanBegin(p: Element): String? {
+    var child = p.firstChild
+    var best: String? = null
+    var bestSeconds = Double.POSITIVE_INFINITY
+    while (child != null) {
+        if (child is Element && localName(child) == "span") {
+            val b = timingAttr(child, "begin")
+            if (b.isNotEmpty()) {
+                val s = parseTime(b)
+                if (s < bestSeconds) { bestSeconds = s; best = b }
             }
         }
-        else -> trimmed.toDoubleOrNull() ?: 0.0
+        child = child.nextSibling
     }
-} catch (_: Exception) { 0.0 }
+    return best
+}
+
+private fun walk(element: Element, lines: MutableList<TtmlLine>, offset: Double, parentAgent: String?) {
+    var currentAgent = parentAgent
+    when (localName(element)) {
+        "div" -> getAttr(element, "agent").let { if (it.isNotEmpty()) currentAgent = it }
+        "p"   -> { parseP(element, lines, offset, currentAgent); return }
+    }
+    var child = element.firstChild
+    while (child != null) {
+        if (child is Element) walk(child, lines, offset, currentAgent)
+        child = child.nextSibling
+    }
+}
+
+private fun parseP(p: Element, lines: MutableList<TtmlLine>, offset: Double, divAgent: String?) {
+    val begin = timingAttr(p, "begin").ifEmpty { findFirstSpanBegin(p) } ?: return
+    val startTime = parseTime(begin) + offset
+    val end = timingAttr(p, "end")
+    val endTime = if (end.isNotEmpty()) parseTime(end) + offset else null
+
+    val agent = getAttr(p, "agent").ifEmpty { divAgent }
+    val isPBackground = getAttr(p, "role") == "x-bg"
+
+    val spanInfos = mutableListOf<TtmlWord>()
+    val backgroundLines = mutableListOf<TtmlLine>()
+
+    var child = p.firstChild
+    while (child != null) {
+        if (child is Element && localName(child) == "span") {
+            when (getAttr(child, "role")) {
+                "x-bg" -> if (isPBackground) parseWordSpan(child, offset, spanInfos)
+                          else parseBackgroundSpan(child, startTime, offset)?.let { backgroundLines.add(it) }
+                "x-translation", "x-roman" -> {}
+                else -> parseWordSpan(child, offset, spanInfos)
+            }
+        }
+        child = child.nextSibling
+    }
+
+    val words = spanInfos.filter { it.text.isNotEmpty() }
+    val lineText = if (words.isEmpty()) getDirectText(p).trim() else buildLineText(words)
+
+    if (lineText.isNotEmpty()) {
+        lines.add(TtmlLine(lineText, startTime, endTime, words, agent, isPBackground))
+        lines.addAll(backgroundLines)
+    } else if (backgroundLines.isNotEmpty()) {
+        lines.addAll(backgroundLines)
+    }
+}
+
+private fun parseWordSpan(span: Element, offset: Double, out: MutableList<TtmlWord>) {
+    val begin = timingAttr(span, "begin")
+    val end = timingAttr(span, "end")
+    if (begin.isEmpty() || end.isEmpty()) return
+    val text = span.textContent ?: ""
+    val next = span.nextSibling
+    val hasTrailingSpace = (text.isNotEmpty() && text.last().isWhitespace()) ||
+        (next?.nodeType == Node.TEXT_NODE && next.textContent?.firstOrNull()?.isWhitespace() == true)
+    out.add(TtmlWord(text.trim(), parseTime(begin) + offset, parseTime(end) + offset, hasTrailingSpace))
+}
+
+private fun parseBackgroundSpan(span: Element, parentStart: Double, offset: Double): TtmlLine? {
+    val begin = timingAttr(span, "begin")
+    val end = timingAttr(span, "end")
+    val start = if (begin.isNotEmpty()) parseTime(begin) + offset else parentStart
+    val endTime = if (end.isNotEmpty()) parseTime(end) + offset else null
+
+    val spanInfos = mutableListOf<TtmlWord>()
+    var hasSpans = false
+    var child = span.firstChild
+    while (child != null) {
+        if (child is Element && localName(child) == "span") {
+            hasSpans = true
+            val role = getAttr(child, "role")
+            if (role != "x-translation" && role != "x-roman") parseWordSpan(child, offset, spanInfos)
+        }
+        child = child.nextSibling
+    }
+
+    if (!hasSpans) {
+        val text = span.textContent?.trim() ?: ""
+        return if (text.isEmpty()) null else TtmlLine(text, start, endTime, emptyList(), null, true)
+    }
+
+    val words = spanInfos.filter { it.text.isNotEmpty() }
+    val text = if (words.isEmpty()) getDirectText(span).trim() else buildLineText(words)
+    return if (text.isEmpty()) null else TtmlLine(text, start, endTime, words, null, true)
+}
+
+private fun getDirectText(el: Element): String {
+    val sb = StringBuilder()
+    var child = el.firstChild
+    while (child != null) {
+        if (child.nodeType == Node.TEXT_NODE) sb.append(child.textContent)
+        else if (child is Element && localName(child) == "span") {
+            val role = getAttr(child, "role")
+            if (role != "x-bg" && role != "x-translation" && role != "x-roman") sb.append(child.textContent)
+        }
+        child = child.nextSibling
+    }
+    return sb.toString()
+}
+
+private fun buildLineText(words: List<TtmlWord>) = buildString {
+    words.forEachIndexed { i, w ->
+        append(w.text)
+        if (w.hasTrailingSpace && !w.text.endsWith('-') && i < words.lastIndex) append(" ")
+    }
+}.trim()
+
+private fun parseTime(time: String): Double {
+    val t = time.trim()
+    val c1 = t.indexOf(':')
+    if (c1 != -1) {
+        val c2 = t.lastIndexOf(':')
+        return if (c1 == c2) {
+            (t.substring(0, c1).toIntOrNull() ?: 0) * 60.0 + (t.substring(c1 + 1).toDoubleOrNull() ?: 0.0)
+        } else {
+            (t.substring(0, c1).toIntOrNull() ?: 0) * 3600.0 + (t.substring(c1 + 1, c2).toIntOrNull() ?: 0) * 60.0 + (t.substring(c2 + 1).toDoubleOrNull() ?: 0.0)
+        }
+    }
+    if (t.endsWith("ms")) return (t.substring(0, t.length - 2).toDoubleOrNull() ?: 0.0) / 1000.0
+    val s = if (t.endsWith("s") || t.endsWith("m") || t.endsWith("h")) t.substring(0, t.length - 1) else t
+    val v = s.toDoubleOrNull() ?: 0.0
+    return when {
+        t.endsWith("m") -> v * 60.0
+        t.endsWith("h") -> v * 3600.0
+        else -> v
+    }
+}
+
+@Serializable
+private data class UnisonResponse(val success: Boolean, val data: UnisonData? = null)
+
+@Serializable
+private data class UnisonData(
+    val lyrics: String? = null,
+    val format: String? = null,
+)
+
+class UnisonProvider(private val httpClient: HttpClient) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun getLyrics(
+        title: String,
+        artist: String,
+        duration: Long?,
+        album: String? = null,
+        videoId: String? = null,
+    ): String? = try {
+        val response = httpClient.get("https://unison.boidu.dev/lyrics") {
+            if (!videoId.isNullOrBlank()) {
+                parameter("v", videoId)
+            } else {
+                parameter("song", title)
+                parameter("artist", artist)
+                if (!album.isNullOrBlank()) parameter("album", album)
+                if (duration != null && duration > 0) parameter("duration", duration / 1000)
+            }
+            header("Accept", "application/json")
+        }
+        if (response.status != HttpStatusCode.OK) return null
+
+        val body = json.decodeFromString<UnisonResponse>(response.body<String>())
+        if (!body.success) return null
+        val data = body.data ?: return null
+        val lyrics = data.lyrics?.takeIf { it.isNotBlank() } ?: return null
+
+        when (data.format?.lowercase()) {
+            "ttml" -> parseTtmlToMlx(lyrics, title, artist, "Unison")
+            "lrc"  -> parseLrcToMlx(lyrics, title, artist)
+            else   -> parsePlainToMlx(lyrics, title, artist)
+        }.takeIf { it.isNotBlank() }
+    } catch (_: Exception) { null }
+}
+
+private val lrcTimeTag = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+
+private fun parseLrcToMlx(lrc: String, title: String, artist: String): String {
+    data class Entry(val ms: Long, val text: String)
+    val entries = mutableListOf<Entry>()
+
+    lrc.lineSequence().forEach { rawLine ->
+        val line = rawLine.trim()
+        if (line.isEmpty()) return@forEach
+        val matches = lrcTimeTag.findAll(line).toList()
+        if (matches.isEmpty()) return@forEach
+        val text = line.substring(matches.last().range.last + 1).trim()
+        if (text.isEmpty()) return@forEach
+
+        matches.forEach { m ->
+            val min  = m.groupValues[1].toLongOrNull() ?: return@forEach
+            val sec  = m.groupValues[2].toLongOrNull() ?: return@forEach
+            val frac = when (m.groupValues[3].length) {
+                0    -> 0L
+                1    -> m.groupValues[3].toLong() * 100
+                2    -> m.groupValues[3].toLong() * 10
+                else -> m.groupValues[3].take(3).toLong()
+            }
+            entries.add(Entry(min * 60_000 + sec * 1_000 + frac, text))
+        }
+    }
+
+    val builder = MlxBuilder().meta("Unison").song(title = title, artist = artist)
+    entries.sortedBy { it.ms }.forEach { builder.line(it.ms, it.text) }
+    return builder.build()
+}
+
+private fun parsePlainToMlx(text: String, title: String, artist: String): String {
+    val builder = MlxBuilder().meta("Unison").song(title = title, artist = artist)
+    text.lineSequence().forEach { builder.unsyncedLine(it.trimEnd()) }
+    return builder.build()
+}

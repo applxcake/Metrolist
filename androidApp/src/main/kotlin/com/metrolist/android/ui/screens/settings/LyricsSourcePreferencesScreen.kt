@@ -41,6 +41,7 @@ private fun lyricsUpstreamDisplayLabel(canonicalName: String): String {
     return when (p) {
         LyricsProvider.LYRICSPLUS -> "LyricsPlus"
         LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+        LyricsProvider.UNISON -> "Unison"
         LyricsProvider.LRCLIB -> "LrcLib"
         LyricsProvider.KUGOU -> "KuGou"
         LyricsProvider.PAXSENIX -> "Paxsenix"

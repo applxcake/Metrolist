@@ -229,6 +229,7 @@ fun List<YTItem>.filterYoutubeShorts(hideYoutubeShorts: Boolean): List<YTItem> =
 enum class LyricsProvider {
     AUTO,
     BETTERLYRICS,
+    UNISON,
     SIMPMUSIC,
     LRCLIB,
     KUGOU,
@@ -244,7 +245,7 @@ enum class LyricsProvider {
 
         /** Shown in lyrics source settings (reorder / enable). */
         val userConfigurable: List<LyricsProvider> =
-            listOf(BETTERLYRICS, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS)
+            listOf(BETTERLYRICS, UNISON, LRCLIB, KUGOU, PAXSENIX, LYRICSPLUS)
 
         private val legacyDefaultUserOrder = listOf(LYRICSPLUS, BETTERLYRICS, LRCLIB, KUGOU)
 
@@ -263,6 +264,7 @@ enum class LyricsProvider {
             entries.find { it.name == t }?.let { return it }
             return when (t) {
                 "BetterLyrics" -> BETTERLYRICS
+                "Unison" -> UNISON
                 "LyricsPlus" -> LYRICSPLUS
                 "LrcLib" -> LRCLIB
                 "KuGou" -> KUGOU

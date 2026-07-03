@@ -34,6 +34,7 @@ class LiveLyricsProviderParserTest {
         createHttpClient().use { httpClient ->
             val innerTube = InnerTube(httpClient)
             val betterLyricsProvider = BetterLyricsProvider(httpClient)
+            val unisonLyricsProvider = UnisonProvider(httpClient)
             val simpMusicLyricsProvider = SimpMusicLyricsProvider(httpClient)
             val lrcLibLyricsProvider = LrcLibLyricsProvider(httpClient)
             val kuGouLyricsProvider = KuGouLyricsProvider(httpClient)
@@ -48,6 +49,11 @@ class LiveLyricsProviderParserTest {
                     "BetterLyrics",
                     betterLyricsTracks,
                 ) { betterLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album) },
+                ProviderCase(
+                    LyricsProvider.UNISON,
+                    "Unison",
+                    commonTracks,
+                ) { unisonLyricsProvider.getLyrics(it.title, it.artist, it.durationMs, it.album, it.id) },
                 ProviderCase(
                     LyricsProvider.SIMPMUSIC,
                     "SimpMusic",

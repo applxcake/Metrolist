@@ -13,6 +13,7 @@ import com.metrolist.shared.api.lyrics.LrcLibLyricsProvider
 import com.metrolist.shared.api.lyrics.LyricsPlusProvider
 import com.metrolist.shared.api.lyrics.PaxsenixLyricsProvider
 import com.metrolist.shared.api.lyrics.SimpMusicLyricsProvider
+import com.metrolist.shared.api.lyrics.UnisonProvider
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
 import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
 import com.metrolist.shared.model.AlbumItem
@@ -118,6 +119,7 @@ class YouTubeRepository(
     }
 
     private val betterLyricsProvider = BetterLyricsProvider(innerTube.httpClient)
+    private val unisonLyricsProvider = UnisonProvider(innerTube.httpClient)
     private val cipherService = YouTubeCipherService(innerTube.httpClient)
     private val lyricsProvider = LrcLibLyricsProvider(innerTube.httpClient)
     private val lyricsPlusProvider = LyricsPlusProvider(innerTube.httpClient)
@@ -2169,6 +2171,10 @@ class YouTubeRepository(
                 LyricsWithProvider(betterLyricsProvider.getLyrics(title, artist, duration, album), "BetterLyrics")
             }
 
+            LyricsProvider.UNISON -> {
+                LyricsWithProvider(unisonLyricsProvider.getLyrics(title, artist, duration, album, videoId), "Unison")
+            }
+
             LyricsProvider.SIMPMUSIC -> {
                 LyricsWithProvider(videoId?.let { simpMusicProvider.getLyrics(it, duration) }, "SimpMusic")
             }
@@ -2201,10 +2207,13 @@ class YouTubeRepository(
             }
 
             LyricsProvider.AUTO -> {
-                // Priority: BetterLyrics -> LrcLib -> KuGou -> Paxsenix -> LyricsPlus -> YouTube Subtitle -> YouTube
+                // Priority: BetterLyrics -> Unison -> LrcLib -> KuGou -> Paxsenix -> LyricsPlus -> YouTube Subtitle -> YouTube
                 betterLyricsProvider
                     .getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "BetterLyrics") }
+                unisonLyricsProvider
+                    .getLyrics(title, artist, duration, album, videoId)
+                    ?.let { return LyricsWithProvider(it, "Unison") }
                 lyricsProvider
                     .getLyrics(title, artist, duration, album)
                     ?.let { return LyricsWithProvider(it, "LrcLib") }

@@ -201,6 +201,7 @@ fun LyricsProviderList(colorScheme: ColorScheme) {
                         Text(
                             when (provider) {
                                 LyricsProvider.BETTERLYRICS -> "BetterLyrics"
+                                LyricsProvider.UNISON -> "Unison"
                                 LyricsProvider.LRCLIB -> "LRCLib"
                                 LyricsProvider.KUGOU -> "KuGou"
                                 LyricsProvider.PAXSENIX -> "Paxsenix"
