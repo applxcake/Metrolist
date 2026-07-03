@@ -186,39 +186,47 @@ object MlxParser {
         val words   = mutableListOf<WordTimestamp>()
         val textBuf = StringBuilder()
 
+        var pendingText: String? = null
+        var pendingStartMs = 0L
+
+        fun flushPending(endMs: Long) {
+            val raw = pendingText ?: return
+            pendingText = null
+            if (raw.isEmpty()) return
+            val hasTrailingSpace = raw.endsWith(' ')
+            val syllableText = if (hasTrailingSpace) raw.dropLast(1) else raw
+            words.add(
+                WordTimestamp(
+                    text             = syllableText,
+                    startTime        = pendingStartMs / 1000.0,
+                    endTime          = endMs / 1000.0,
+                    hasTrailingSpace = hasTrailingSpace,
+                )
+            )
+        }
+
         for (i in markers.indices) {
-            val marker  = markers[i]
-            val startMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
+            val marker   = markers[i]
+            val markerMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
 
             val segStart = marker.range.last + 1
             val segEnd   = if (i + 1 < markers.size) markers[i + 1].range.first else content.length
             val rawSeg   = content.substring(segStart, segEnd)
             textBuf.append(rawSeg)
 
-            if (rawSeg.isBlank()) continue
-
-            val endMs = if (i + 1 < markers.size) {
-                groupsToMs(
-                    markers[i + 1].groupValues[1],
-                    markers[i + 1].groupValues[2],
-                    markers[i + 1].groupValues[3],
-                )
-            } else {
-                lineEndMs ?: (startMs + 500L)
+            if (rawSeg.isEmpty()) {
+                flushPending(markerMs)
+                continue
             }
 
-            val hasTrailingSpace = rawSeg.endsWith(' ')
-            val syllableText = if (hasTrailingSpace) rawSeg.dropLast(1) else rawSeg
+            flushPending(markerMs)
 
-            words.add(
-                WordTimestamp(
-                    text             = syllableText,
-                    startTime        = startMs / 1000.0,
-                    endTime          = endMs   / 1000.0,
-                    hasTrailingSpace = hasTrailingSpace,
-                )
-            )
+            pendingText = rawSeg
+            pendingStartMs = markerMs
         }
+
+        val fallbackEnd = lineEndMs ?: (pendingStartMs + 500L)
+        flushPending(fallbackEnd)
 
         val plainText = textBuf.toString().trim()
         return plainText to words.takeIf { it.isNotEmpty() }
