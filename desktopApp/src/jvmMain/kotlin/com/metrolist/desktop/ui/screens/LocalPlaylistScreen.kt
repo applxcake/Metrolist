@@ -44,6 +44,12 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.LoadingScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.filechooser.FileNameExtensionFilter
 
 @Composable
 fun LocalPlaylistScreen(
@@ -207,16 +213,64 @@ private fun CachedPlaylistScreen(colorScheme: ColorScheme) {
 
 @Composable
 private fun UploadedPlaylistScreen(colorScheme: ColorScheme) {
+    val scope = rememberCoroutineScope()
+    var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isUploading by remember { mutableStateOf(false) }
+    var uploadError by remember { mutableStateOf<String?>(null) }
+
+    suspend fun refreshUploads() {
+        songs = withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500) }
+    }
+
+    LaunchedEffect(Unit) {
+        isLoading = true
+        refreshUploads()
+        isLoading = false
+    }
+
+    if (isLoading) {
+        LoadingScreen()
+        return
+    }
+
     LocalPlaylistLayout(
         title = "Uploaded Songs",
         subtitle = "Songs you've uploaded to YouTube Music",
         icon = MetrolistIcons.Outlined.CloudUpload,
         iconBackground = colorScheme.surfaceVariant,
         iconTint = colorScheme.onSurfaceVariant,
-        songs = emptyList(),
+        songs = songs,
         colorScheme = colorScheme,
         emptyMessage = "No uploaded songs",
-        emptyHint = "Songs you upload to YouTube Music will appear here.\nRequires YouTube Music Premium."
+        emptyHint = uploadError ?: "Songs you upload to YouTube Music will appear here.",
+        headerActionLabel = if (isUploading) "Uploading" else "Upload",
+        headerActionIcon = MetrolistIcons.Outlined.CloudUpload,
+        isHeaderActionLoading = isUploading,
+        onHeaderAction = {
+            val file = chooseUploadAudioFile()
+            if (file != null) {
+                scope.launch {
+                    isUploading = true
+                    uploadError = null
+                    try {
+                        val result =
+                            withContext(Dispatchers.IO) {
+                                GlobalYouTubeRepository.instance.uploadSong(file.name, file.readBytes())
+                            }
+                        if (result.success) {
+                            refreshUploads()
+                        } else {
+                            uploadError = result.errorMessage ?: "Upload failed."
+                        }
+                    } catch (e: Exception) {
+                        uploadError = e.message ?: "Upload failed."
+                    } finally {
+                        isUploading = false
+                    }
+                }
+            }
+        },
     )
 }
 
@@ -231,15 +285,19 @@ private fun LocalPlaylistLayout(
     colorScheme: ColorScheme,
     emptyMessage: String,
     emptyHint: String,
-    extraInfoProvider: @Composable (Int, SongItem) -> Unit = { _, _ -> }
+    extraInfoProvider: @Composable (Int, SongItem) -> Unit = { _, _ -> },
+    headerActionLabel: String? = null,
+    headerActionIcon: ImageVector? = null,
+    isHeaderActionLoading: Boolean = false,
+    onHeaderAction: (() -> Unit)? = null,
 ) {
     val listState = HomeState.getLazyListState("local_${title.lowercase().replace(" ", "_")}")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth < 700.dp) {
-            LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider)
+            LocalPlaylistCompactLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction)
         } else {
-            LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider)
+            LocalPlaylistDesktopLayout(title, subtitle, icon, iconBackground, iconTint, songs, colorScheme, emptyMessage, emptyHint, listState, extraInfoProvider, headerActionLabel, headerActionIcon, isHeaderActionLoading, onHeaderAction)
         }
     }
 }
@@ -256,7 +314,11 @@ private fun LocalPlaylistDesktopLayout(
     emptyMessage: String,
     emptyHint: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
-    extraInfoProvider: @Composable (Int, SongItem) -> Unit
+    extraInfoProvider: @Composable (Int, SongItem) -> Unit,
+    headerActionLabel: String?,
+    headerActionIcon: ImageVector?,
+    isHeaderActionLoading: Boolean,
+    onHeaderAction: (() -> Unit)?,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -372,6 +434,29 @@ private fun LocalPlaylistDesktopLayout(
                                 }
                             }
 
+                            if (headerActionLabel != null && headerActionIcon != null && onHeaderAction != null) {
+                                Surface(
+                                    onClick = { if (!isHeaderActionLoading) onHeaderAction() },
+                                    color = colorScheme.tertiaryContainer,
+                                    shape = RoundedCornerShape(28.dp),
+                                    modifier = Modifier.height(56.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 24.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(headerActionIcon, headerActionLabel, tint = colorScheme.onTertiaryContainer, modifier = Modifier.size(24.dp))
+                                        Text(
+                                            if (isHeaderActionLoading) "Uploading" else headerActionLabel,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colorScheme.onTertiaryContainer,
+                                        )
+                                    }
+                                }
+                            }
+
                             Surface(
                                 onClick = { showMenu = true },
                                 shape = CircleShape,
@@ -434,7 +519,11 @@ private fun LocalPlaylistCompactLayout(
     emptyMessage: String,
     emptyHint: String,
     listState: androidx.compose.foundation.lazy.LazyListState,
-    extraInfoProvider: @Composable (Int, SongItem) -> Unit
+    extraInfoProvider: @Composable (Int, SongItem) -> Unit,
+    headerActionLabel: String?,
+    headerActionIcon: ImageVector?,
+    isHeaderActionLoading: Boolean,
+    onHeaderAction: (() -> Unit)?,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -476,14 +565,28 @@ private fun LocalPlaylistCompactLayout(
                         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${songs.size} songs", style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(16.dp))
-                        Surface(
-                            onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
-                            color = colorScheme.primary,
-                            shape = CircleShape,
-                            modifier = Modifier.size(48.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Icon(MetrolistIcons.Filled.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                onClick = { if (songs.isNotEmpty()) PlayerState.playTrack(songs[0], songs) },
+                                color = colorScheme.primary,
+                                shape = CircleShape,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    Icon(MetrolistIcons.Filled.PlayArrow, "Play", tint = colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                                }
+                            }
+                            if (headerActionIcon != null && onHeaderAction != null) {
+                                Surface(
+                                    onClick = { if (!isHeaderActionLoading) onHeaderAction() },
+                                    color = colorScheme.tertiaryContainer,
+                                    shape = CircleShape,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                        Icon(headerActionIcon, headerActionLabel, tint = colorScheme.onTertiaryContainer, modifier = Modifier.size(22.dp))
+                                    }
+                                }
                             }
                         }
                     }
@@ -587,6 +690,12 @@ private fun LocalTrackRow(
 
 
 private fun getSafeCachedSongs(): List<CachedSongEntry> = try { SongCacheManager.getCachedSongs() } catch (e: Exception) { emptyList() }
+
+private fun chooseUploadAudioFile(): File? {
+    val chooser = JFileChooser()
+    chooser.fileFilter = FileNameExtensionFilter("Audio files", "mp3", "m4a", "wma", "flac", "ogg")
+    return if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+}
 
 private fun CachedSongEntry.toSafeSongItem(): SongItem {
     val safeThumbnail = try {

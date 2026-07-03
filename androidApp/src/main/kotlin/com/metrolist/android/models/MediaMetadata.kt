@@ -30,6 +30,7 @@ data class MediaMetadata(
     val libraryRemoveToken: String? = null,
     val suggestedBy: String? = null,
     val isEpisode: Boolean = false,
+    val isUploaded: Boolean = false,
     val uploadEntityId: String? = null,
 ) {
     val isVideoSong: Boolean
@@ -61,6 +62,7 @@ data class MediaMetadata(
             libraryRemoveToken = libraryRemoveToken,
             isVideo = isVideoSong,
             isEpisode = isEpisode,
+            isUploaded = isUploaded,
             uploadEntityId = uploadEntityId,
         )
 }
@@ -95,6 +97,8 @@ fun Song.toMediaMetadata() =
         musicVideoType = if (song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
         suggestedBy = null,
         isEpisode = song.isEpisode,
+        isUploaded = song.isUploaded,
+        uploadEntityId = song.uploadEntityId,
     )
 
 fun SongItem.toMediaMetadata() =
@@ -124,7 +128,8 @@ fun SongItem.toMediaMetadata() =
         libraryRemoveToken = libraryRemoveToken,
         suggestedBy = null,
         isEpisode = false,
-        uploadEntityId = null,
+        isUploaded = isUploaded,
+        uploadEntityId = uploadEntityId,
     )
 
 fun EpisodeItem.toMediaMetadata() =

@@ -47,6 +47,8 @@ fun Song.toSongItem(): SongItem =
         isExplicit = song.explicit,
         libraryAddToken = song.libraryAddToken,
         libraryRemoveToken = song.libraryRemoveToken,
+        isUploaded = song.isUploaded,
+        uploadEntityId = song.uploadEntityId,
     )
 
 @Stable

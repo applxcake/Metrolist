@@ -6,11 +6,17 @@ import com.metrolist.shared.youtube.extraction.models.ContentHints
 class ContentAwareFallbackStrategy : ClientFallbackStrategy {
     override fun resolveClients(hints: ContentHints): List<YouTubeClient> =
         when {
+            hints.isUploaded == true -> uploadedClients()
             hints.isLive == true -> liveClients()
             hints.isKidsContent == true -> kidsClients()
             hints.isExplicit == true -> explicitClients()
             else -> defaultClients()
         }
+
+    private fun uploadedClients(): List<YouTubeClient> =
+        listOf(
+            YouTubeClient.WEB_REMIX,
+        )
 
     private fun defaultClients(): List<YouTubeClient> =
         listOf(

@@ -22,6 +22,8 @@ data class SongItem(
     val libraryAddToken: String? = null,
     val libraryRemoveToken: String? = null,
     val musicVideoType: String? = null,
+    val isUploaded: Boolean = false,
+    val uploadEntityId: String? = null,
 ) : YTItem()
 
 @Serializable

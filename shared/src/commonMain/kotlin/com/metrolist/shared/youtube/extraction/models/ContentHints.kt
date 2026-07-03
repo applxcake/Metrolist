@@ -6,6 +6,7 @@ data class ContentHints(
     val isExplicit: Boolean? = null,
     val isKidsContent: Boolean? = null,
     val isLive: Boolean? = null,
+    val isUploaded: Boolean? = null,
 )
 
 private val LIVE_WORD_REGEX = Regex("\\blive\\b", RegexOption.IGNORE_CASE)
@@ -31,5 +32,6 @@ fun SongItem.toContentHints(): ContentHints {
         isExplicit = isExplicit,
         isKidsContent = kidsHint,
         isLive = liveHint,
+        isUploaded = isUploaded,
     )
 }

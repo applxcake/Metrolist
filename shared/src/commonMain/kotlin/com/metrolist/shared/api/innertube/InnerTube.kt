@@ -31,8 +31,10 @@ import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.encodedPath
+import io.ktor.http.formUrlEncode
 import io.ktor.http.userAgent
 import kotlinx.coroutines.delay
 import kotlin.io.encoding.Base64
@@ -75,8 +77,32 @@ class InnerTube(
             ?: cookieMap["__Secure-3PAPISID"]
             ?: cookieMap["__Secure-1PAPISID"]
 
+    private fun sapisidAuthHeader(origin: String): String? {
+        val sapisid = resolveSapisidValue() ?: return null
+        val currentTime = Clock.System.now().toEpochMilliseconds() / 1000
+        val sapisidHash = sha1("$currentTime $sapisid $origin")
+        return "SAPISIDHASH ${currentTime}_$sapisidHash"
+    }
+
     /** SAPISID present so SAPISIDHASH auth can be sent for [YouTubeClient.loginSupported] clients. */
     fun hasSapCookieAuth(): Boolean = !cookie.isNullOrBlank() && !resolveSapisidValue().isNullOrBlank()
+
+    private fun HttpRequestBuilder.uploadAuthHeaders() {
+        userAgent(YouTubeClient.WEB_REMIX.userAgent)
+        headers {
+            append("X-Goog-Api-Format-Version", "1")
+            append("X-YouTube-Client-Name", YouTubeClient.WEB_REMIX.clientId)
+            append("X-YouTube-Client-Version", YouTubeClient.WEB_REMIX.clientVersion)
+            append("Origin", ORIGIN_MUSIC)
+            append("X-Origin", ORIGIN_MUSIC)
+            append("Referer", REFERER_MUSIC)
+            append("X-Goog-AuthUser", "0")
+            append("Accept-Language", "${locale.hl}-${locale.gl},${locale.hl};q=0.9")
+            visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            cookie?.let { append(HttpHeaders.Cookie, it) }
+            sapisidAuthHeader(ORIGIN_MUSIC)?.let { append(HttpHeaders.Authorization, it) }
+        }
+    }
 
     private fun HttpRequestBuilder.ytClient(
         client: YouTubeClient,
@@ -402,6 +428,29 @@ class InnerTube(
                 setBody(AccountMenuBody(client.toContext(locale, visitorData, dataSyncId)))
             }
         }
+
+    suspend fun uploadSong(
+        fileName: String,
+        bytes: ByteArray,
+    ) = withRetry(operation = "uploadSong:$fileName") {
+        val startResponse =
+            httpClient.post("https://upload.youtube.com/upload/usermusic/http?authuser=0") {
+                uploadAuthHeaders()
+                contentType(ContentType.Application.FormUrlEncoded)
+                header("X-Goog-Upload-Command", "start")
+                header("X-Goog-Upload-Header-Content-Length", bytes.size.toString())
+                header("X-Goog-Upload-Protocol", "resumable")
+                setBody(listOf("filename" to fileName).formUrlEncode())
+            }
+        val uploadUrl = startResponse.headers["X-Goog-Upload-URL"] ?: error("Missing upload session URL")
+        httpClient.post(uploadUrl) {
+            uploadAuthHeaders()
+            contentType(ContentType.Application.OctetStream)
+            header("X-Goog-Upload-Command", "upload, finalize")
+            header("X-Goog-Upload-Offset", "0")
+            setBody(bytes)
+        }
+    }
 
     suspend fun likeVideo(
         client: YouTubeClient,

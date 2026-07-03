@@ -10,6 +10,13 @@
 
 package com.metrolist.android.ui.screens
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,12 +52,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,7 +78,10 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.valentinilk.shimmer.shimmer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +93,8 @@ fun AutoPlaylistScreen(
     val playerConnection = LocalPlayerConnection.current
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val database: MusicDatabase = koinInject()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var currentType by remember(type) { mutableStateOf(type) }
 
@@ -118,7 +132,36 @@ fun AutoPlaylistScreen(
     // Load songs based on type
     var songs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var isUploading by remember { mutableStateOf(false) }
     var hasLoadedOnce by remember { mutableStateOf(false) }
+
+    suspend fun loadUploadedSongs(): List<SongItem> = GlobalYouTubeRepository.instance.getLibraryUploadSongs(limit = 500)
+
+    val uploadLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri == null || isUploading) return@rememberLauncherForActivityResult
+            scope.launch {
+                isUploading = true
+                try {
+                    val result =
+                        withContext(Dispatchers.IO) {
+                            val fileName = context.displayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "upload"
+                            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                            GlobalYouTubeRepository.instance.uploadSong(fileName, bytes)
+                        }
+                    if (result.success) {
+                        Toast.makeText(context, "Uploaded song to YouTube Music", Toast.LENGTH_SHORT).show()
+                        if (currentType == "uploaded") songs = withContext(Dispatchers.IO) { loadUploadedSongs() }
+                    } else {
+                        Toast.makeText(context, result.errorMessage ?: "Upload failed", Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(context, e.message ?: "Upload failed", Toast.LENGTH_LONG).show()
+                } finally {
+                    isUploading = false
+                }
+            }
+        }
 
     LaunchedEffect(currentType) {
         isLoading = true
@@ -183,8 +226,7 @@ fun AutoPlaylistScreen(
                 songs = emptyList()
             }
             "uploaded" -> {
-                // TODO: Load uploaded songs
-                songs = emptyList()
+                songs = loadUploadedSongs()
             }
             "podcasts" -> {
                 // TODO: Load podcasts
@@ -249,6 +291,12 @@ fun AutoPlaylistScreen(
                                 onShuffle = {
                                     if (songs.isNotEmpty()) playerConnection?.playQueue(songs.shuffled(), 0, autoPlaylistTitle(currentType))
                                 },
+                                isUploading = isUploading,
+                                onUpload = if (currentType == "uploaded") {
+                                    { uploadLauncher.launch(arrayOf("audio/*", "application/octet-stream")) }
+                                } else {
+                                    null
+                                },
                             )
                         }
 
@@ -260,7 +308,11 @@ fun AutoPlaylistScreen(
 
                         itemsIndexed(songs) { index, song ->
                             Box(modifier = if (isLoading) Modifier.shimmer() else Modifier) {
-                                AutoPlaylistSongItem(song = song, index = index)
+                                AutoPlaylistSongItem(
+                                    song = song,
+                                    index = index,
+                                    onClick = { playerConnection?.playQueue(songs, index, autoPlaylistTitle(currentType)) },
+                                )
                             }
                             if (index < songs.lastIndex) {
                                 HorizontalDivider(
@@ -297,6 +349,8 @@ private fun AutoPlaylistHeader(
     icon: ImageVector,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
+    isUploading: Boolean = false,
+    onUpload: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
@@ -354,6 +408,22 @@ private fun AutoPlaylistHeader(
                 Spacer(Modifier.width(8.dp))
                 Text("Shuffle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
+            if (onUpload != null) {
+                FilledTonalButton(
+                    onClick = onUpload,
+                    enabled = !isUploading,
+                    shape = RoundedCornerShape(100.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(MetrolistIcons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (isUploading) "Uploading" else "Upload",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
         }
     }
 }
@@ -385,10 +455,12 @@ private fun PlaylistItem.isLikedMusicPlaylist(): Boolean =
 private fun AutoPlaylistSongItem(
     song: SongItem,
     index: Int,
+    onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -431,3 +503,8 @@ private fun AutoPlaylistSongItem(
         }
     }
 }
+
+private fun Context.displayName(uri: Uri): String? =
+    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
