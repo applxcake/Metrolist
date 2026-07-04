@@ -36,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -698,7 +697,7 @@ fun LyricsView(
         val gapPx = with(density) { LYRICS_ITEM_GAP_DP.toPx() }
 
         // --- Item heights tracking ---
-        val itemHeights = remember(lyrics, processedItems.size) { mutableStateMapOf<Int, Int>() }
+        val itemHeights = remember(lyrics, processedItems.size) { mutableMapOf<Int, Int>() }
         var itemHeightsVersion by remember(lyrics, processedItems.size) { mutableIntStateOf(0) }
         var isInitialLayout by remember(lyrics, processedItems.size) { mutableStateOf(true) }
 
@@ -712,7 +711,7 @@ fun LyricsView(
 
         // --- Positions: stable cumulative offsets independent of the active item. ---
         val itemTopOffsets = remember(itemHeightsVersion, processedItems, fallbackHeightPx, gapPx) {
-            val map = mutableMapOf<Int, Float>()
+            val map = LinkedHashMap<Int, Float>(processedItems.size)
             var currentY = 0f
             processedItems.forEachIndexed { index, item ->
                 map[index] = currentY
@@ -728,7 +727,7 @@ fun LyricsView(
             map
         }
 
-        val contentHeightPx = remember(itemHeightsVersion, processedItems, itemTopOffsets, fallbackHeightPx) {
+        val contentHeightPx = remember(itemHeightsVersion, processedItems, fallbackHeightPx, gapPx) {
             if (processedItems.isEmpty()) {
                 0f
             } else {
@@ -746,8 +745,8 @@ fun LyricsView(
         }
 
         val targetViewportOffset = remember(
-            itemTopOffsets,
             itemHeightsVersion,
+            gapPx,
             activeListIndex,
             activeLineIndices,
             processedItems,
@@ -887,12 +886,12 @@ fun LyricsView(
         LaunchedEffect(lyrics, processedItems.size) {
             if (processedItems.isNotEmpty()) {
                 isInitialLayout = true
-                snapshotFlow {
-                    val h = itemHeights.toMap()
-                    val windowStart = (activeListIndex - 8).coerceAtLeast(0)
-                    val windowEnd = (activeListIndex + 12).coerceAtMost(processedItems.size - 1)
-                    (windowStart..windowEnd).all { h.containsKey(it) }
-                }.first { it }
+                snapshotFlow { itemHeightsVersion }
+                    .first {
+                        val windowStart = (activeListIndex - 8).coerceAtLeast(0)
+                        val windowEnd = (activeListIndex + 12).coerceAtMost(processedItems.size - 1)
+                        (windowStart..windowEnd).all { itemHeights.containsKey(it) }
+                    }
                 isInitialLayout = false
             }
         }
@@ -919,6 +918,7 @@ fun LyricsView(
                             .fadingEdge(top = LYRICS_FADE_TOP_DP, bottom = LYRICS_FADE_BOTTOM_DP)
                             .clipToBounds()
                             .pointerInput(processedItems.size) {
+                                val touchSlop = viewConfiguration.touchSlop
                                 awaitPointerEventScope {
                                     while (true) {
                                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -926,23 +926,34 @@ fun LyricsView(
                                         val vt = VelocityTracker()
                                         vt.addPosition(down.uptimeMillis, down.position)
                                         var dragDetected = false
+                                        var accumulatedDelta = 0f
                                         verticalDrag(down.id) { change ->
-                                            // Only disable auto-scroll when the user actually drags,
-                                            // not on a simple tap - this prevents race conditions
-                                            // where tapping a line to seek gets interrupted.
-                                            if (!dragDetected) {
-                                                isAutoScrollEnabled = false
-                                                dragDetected = true
-                                            }
-
-                                            val nextOffset =
-                                                (userManualOffset + (change.position.y - change.previousPosition.y))
-                                                    .coerceIn(scrollLowState.value, scrollHighState.value)
-                                            userManualOffset = nextOffset
-                                            updateManualRenderAnchorState.value(nextOffset)
-
                                             vt.addPosition(change.uptimeMillis, change.position)
-                                            change.consume()
+                                            val delta = change.position.y - change.previousPosition.y
+
+                                            if (!dragDetected) {
+                                                accumulatedDelta += delta
+                                                if (abs(accumulatedDelta) > touchSlop) {
+                                                    // Only disable auto-scroll once real drag past
+                                                    // touch slop is detected - ignores micro-jitter
+                                                    // from a thumb tap so seek isn't interrupted.
+                                                    isAutoScrollEnabled = false
+                                                    dragDetected = true
+                                                    val nextOffset =
+                                                        (userManualOffset + accumulatedDelta)
+                                                            .coerceIn(scrollLowState.value, scrollHighState.value)
+                                                    userManualOffset = nextOffset
+                                                    updateManualRenderAnchorState.value(nextOffset)
+                                                    change.consume()
+                                                }
+                                            } else {
+                                                val nextOffset =
+                                                    (userManualOffset + delta)
+                                                        .coerceIn(scrollLowState.value, scrollHighState.value)
+                                                userManualOffset = nextOffset
+                                                updateManualRenderAnchorState.value(nextOffset)
+                                                change.consume()
+                                            }
                                         }
                                         // Only fling if there was actual drag movement
                                         if (dragDetected) {
@@ -986,7 +997,7 @@ fun LyricsView(
                     ) {
                         for (listIndex in renderedItemIndices) {
                             val listItem = processedItems[listIndex]
-                            key(listItem) {
+                            key(listIndex) {
                                 val itemTop = itemTopOffsets[listIndex] ?: (listIndex * fallbackHeightPx)
 
                                 Box(
