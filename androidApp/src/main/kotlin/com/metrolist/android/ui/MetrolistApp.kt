@@ -125,6 +125,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.utils.BlockScreenshots
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -175,6 +176,10 @@ fun MetrolistApp(
     // dynamicTheme ON → use purple default, shift with album art
     // dynamicTheme OFF → use Android Material You system dynamic colors
     val useSystemDynamicColor = hasDynamicColorSdk && !dynamicThemeEnabled
+
+    if (Settings.shared.blockScreenshots) {
+        BlockScreenshots()
+    }
 
     MetrolistTheme(
         darkTheme = darkTheme,

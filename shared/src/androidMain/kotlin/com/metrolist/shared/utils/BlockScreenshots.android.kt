@@ -7,11 +7,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import java.util.concurrent.atomic.AtomicInteger
 
+private val activeCount = AtomicInteger(0)
+
 @Composable
 actual fun BlockScreenshots() {
     val context = LocalContext.current
     DisposableEffect(context) {
         val window = (context as? Activity)?.window
+
         if (window != null) {
             if (activeCount.incrementAndGet() == 1) {
                 window.setFlags(
@@ -19,15 +22,12 @@ actual fun BlockScreenshots() {
                     WindowManager.LayoutParams.FLAG_SECURE,
                 )
             }
-            onDispose {
-                if (activeCount.decrementAndGet() == 0) {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
+        }
+
+        onDispose {
+            if (window != null && activeCount.decrementAndGet() == 0) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-        } else {
-            onDispose { }
         }
     }
 }
-
-private val activeCount = AtomicInteger(0)

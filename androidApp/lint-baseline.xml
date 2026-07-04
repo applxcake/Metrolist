@@ -10809,16 +10809,6 @@
             column="13"/>
     </issue>
 
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.disable_screenshot_desc` appears to be unused"
-        errorLine1="    &lt;string name=&quot;disable_screenshot_desc&quot;>When this option is on, screenshots and the app\&apos;s view in Recents are disabled.&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="344"
-            column="13"/>
-    </issue>
 
     <issue
         id="UnusedResources"

@@ -138,7 +138,7 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     // --- System & Integrations ---
     var checkForUpdates by preference(true)
     var enableLogging by preference(false)
-    var disableScreenshot by preference(false)
+    var blockScreenshots by preference(false)
     var keepScreenOn by preference(false)
     var enableDiscordIntegration by preference(false)
     var discordRpcShowIdle by preference(true)

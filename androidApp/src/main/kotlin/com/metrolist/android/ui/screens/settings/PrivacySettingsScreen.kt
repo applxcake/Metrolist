@@ -39,9 +39,10 @@ fun PrivacySettingsScreen(onNavigateBack: () -> Unit) {
                         onCheckedChange = { Settings.shared.pauseSearchHistory = it },
                     ),
                     SwitchSettingsItem(
-                        title = stringResource(R.string.disable_screenshot),
-                        checked = Settings.shared.disableScreenshot,
-                        onCheckedChange = { Settings.shared.disableScreenshot = it },
+                        title = stringResource(R.string.block_screenshots),
+                        description = stringResource(R.string.block_screenshots_desc),
+                        checked = Settings.shared.blockScreenshots,
+                        onCheckedChange = { Settings.shared.blockScreenshots = it },
                     ),
                 ),
         )
