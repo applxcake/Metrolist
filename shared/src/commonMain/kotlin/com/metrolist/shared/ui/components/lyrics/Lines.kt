@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -141,12 +142,16 @@ internal fun InlineLyricsLine(
 
     val lineColor        = textColor.copy(alpha = animatedAlpha)
 
+    val isRtlContent = remember(entry.text) { isRtlText(entry.text) }
+    val hasJoiningScript = remember(entry.text) { containsJoiningScript(entry.text) }
+
     val mainStyle = TextStyle(
         fontSize      = lyricsTextSize.sp,
         fontWeight    = FontWeight.Bold,
         lineHeight    = (lyricsTextSize * lyricsLineSpacing).sp,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = if (hasJoiningScript) 0.sp else (-0.5).sp,
         textAlign     = alignment,
+        textDirection = if (isRtlContent) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr,
         fontFamily    = MaterialTheme.typography.bodyLarge.fontFamily,
         lineHeightStyle = LineHeightStyle(
             alignment = LineHeightStyle.Alignment.Center,
@@ -306,6 +311,8 @@ internal class VisualCluster(
     var width: Float = 0f,
     var isHeavy: Boolean = false,
     var disableScale: Boolean = false,
+    var isRtl: Boolean = false,
+    var isJoiningScript: Boolean = false,
     var wordStartMs: Long = 0L,
     var wordEndMs: Long = 0L,
     var intensity: Float = 0f,
@@ -329,6 +336,8 @@ internal class ClusterMeta(
 ) {
     var isHeavy: Boolean = false
     var disableScale: Boolean = false
+    var isRtl: Boolean = false
+    var isJoiningScript: Boolean = false
     var wordStartMs: Long = 0L
     var wordEndMs: Long = 0L
     var intensity: Float = 0f
@@ -385,6 +394,55 @@ internal fun isArabic(text: String): Boolean {
     if (text.isEmpty()) return false
     val codePoint = text.codePointAt(0)
     return codePoint in 0x0600..0x06FF
+}
+
+internal fun isJoiningScript(text: String): Boolean {
+    if (text.isEmpty()) return false
+    val codePoint = text.codePointAt(0)
+    return codePoint in 0x0600..0x06FF || // Arabic
+           codePoint in 0x0750..0x077F || // Arabic Supplement
+           codePoint in 0x08A0..0x08FF || // Arabic Extended-A
+           codePoint in 0x0700..0x074F    // Syriac
+}
+
+internal fun containsJoiningScript(text: String): Boolean {
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        val isJoining = cp in 0x0600..0x06FF ||
+                        cp in 0x0750..0x077F ||
+                        cp in 0x08A0..0x08FF ||
+                        cp in 0x0700..0x074F
+        if (isJoining) return true
+        i += if (cp > 0xFFFF) 2 else 1
+    }
+    return false
+}
+
+internal fun Char.isBidiOrInvisible(): Boolean = when (this) {
+    '\u200B', '\u200C', '\u200D', // ZWSP, ZWNJ, ZWJ
+    '\u200E', '\u200F',           // LRM, RLM
+    '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', // LRE, RLE, PDF, LRO, RLO
+    '\u2066', '\u2067', '\u2068', '\u2069', // LRI, RLI, FSI, PDI
+    '\uFEFF' -> true // BOM / ZWNBSP
+    else -> false
+}
+
+internal fun String.stripBidiControls(): String =
+    if (this.none { it.isBidiOrInvisible() }) this else this.filterNot { it.isBidiOrInvisible() }
+
+internal fun isRtlText(text: String): Boolean {
+    for (ch in text) {
+        if (ch.isBidiOrInvisible() || ch.isWhitespace()) continue
+        val cp = ch.code
+        val isRtlChar =
+            cp in 0x0590..0x08FF ||   // Hebrew, Arabic, Syriac, Thaana, Arabic Extended-A
+            cp in 0xFB1D..0xFDFF ||   // Hebrew/Arabic presentation forms A
+            cp in 0xFE70..0xFEFF     // Arabic presentation forms B
+        if (isRtlChar) return true
+        if (ch.isLetter()) return false
+    }
+    return false
 }
 
 internal fun accelerateDecelerateInterpolation(input: Float): Float {
@@ -446,13 +504,21 @@ internal fun WordLevelLyricsImpl(
 
         val totalWidth = remember(lineWidths) { lineWidths.sum() }
 
+        val lineIsRtl = remember(textLayoutResult) {
+            BooleanArray(lineCount) { i -> textLayoutResult.getParagraphDirection(i) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl }
+        }
+
         val charXMap = remember(textLayoutResult, lineStarts) {
             FloatArray(mainText.length + 1) { i ->
                 val idx = minOf(i, mainText.length - 1)
                 val li = textLayoutResult.getLineForOffset(idx)
-                val lineLeft = textLayoutResult.getLineLeft(li)
                 val h = textLayoutResult.getHorizontalPosition(minOf(i, mainText.length), true)
-                lineStarts[li] + (h - lineLeft)
+                val local = if (lineIsRtl[li]) {
+                    textLayoutResult.getLineRight(li) - h
+                } else {
+                    h - textLayoutResult.getLineLeft(li)
+                }
+                lineStarts[li] + local
             }
         }
 
@@ -463,13 +529,33 @@ internal fun WordLevelLyricsImpl(
         }
 
         val alignedSyllables = remember(words, mainText) {
+            val strippedToOriginal = ArrayList<Int>(mainText.length + 1)
+            val strippedBuilder = StringBuilder(mainText.length)
+            for (i in mainText.indices) {
+                val c = mainText[i]
+                if (!c.isBidiOrInvisible()) {
+                    strippedBuilder.append(c)
+                    strippedToOriginal.add(i)
+                }
+            }
+            strippedToOriginal.add(mainText.length)
+            val strippedMain = strippedBuilder.toString()
+
             var searchIdx = 0
             words.mapIndexed { _, syl ->
-                val sylText = syl.text
-                val found   = mainText.indexOf(sylText, searchIdx, ignoreCase = true)
-                val si      = if (found != -1) found else searchIdx
-                val ei      = si + sylText.length
-                searchIdx   = ei
+                val sylText = syl.text.stripBidiControls()
+                val found = if (sylText.isEmpty()) -1 else strippedMain.indexOf(sylText, searchIdx, ignoreCase = true)
+                val si: Int
+                val ei: Int
+                if (found != -1) {
+                    si = strippedToOriginal[found]
+                    ei = strippedToOriginal[(found + sylText.length).coerceAtMost(strippedToOriginal.size - 1)]
+                    searchIdx = found + sylText.length
+                } else {
+                    val fallbackStripped = searchIdx.coerceAtMost(strippedToOriginal.size - 1)
+                    si = strippedToOriginal[fallbackStripped]
+                    ei = (si + syl.text.length).coerceAtMost(mainText.length)
+                }
                 AlignedSyllable(syl, si, ei)
             }
         }
@@ -541,15 +627,19 @@ internal fun WordLevelLyricsImpl(
 
                     val li = textLayoutResult.getLineForOffset(start)
                     val eli = textLayoutResult.getLineForOffset(minOf(end, mainText.length - 1))
-                    val x = textLayoutResult.getHorizontalPosition(start, true)
-                    val w = if (li == eli) {
-                        textLayoutResult.getHorizontalPosition(end, true) - x
+                    val hStart = textLayoutResult.getHorizontalPosition(start, true)
+                    val hEnd = if (li == eli) {
+                        textLayoutResult.getHorizontalPosition(end, true)
                     } else {
-                        textLayoutResult.getLineRight(li) - x
+                        textLayoutResult.getLineRight(li)
                     }
+                    val x = minOf(hStart, hEnd)
+                    val w = kotlin.math.abs(hEnd - hStart)
                     val y = textLayoutResult.getLineTop(li)
 
-                    metaList.add(ClusterMeta(start = start, end = end, lineIdx = li, x = x, y = y, width = w))
+                    metaList.add(ClusterMeta(start = start, end = end, lineIdx = li, x = x, y = y, width = w).apply {
+                        isRtl = lineIsRtl[li]
+                    })
                 }
             }
 
@@ -571,19 +661,16 @@ internal fun WordLevelLyricsImpl(
                 if (wordLen <= 0) continue
 
                 val firstSylText = word.syllables.first().syllable.text
-                val isArab = isArabic(firstSylText)
                 val isCjk = isCJK(firstSylText)
+                val isJoining = isJoiningScript(firstSylText)
 
                 var eligible = wordLen <= 7
                 var minMs = 200f
                 val wordMinMs = 1000f
                 var msRange = 300f
-                var shouldDisableScale = false
 
                 if (isCjk) {
                     minMs = 400f; msRange = 400f
-                } else if (isArab) {
-                    shouldDisableScale = true
                 }
 
                 if (eligible) {
@@ -615,10 +702,10 @@ internal fun WordLevelLyricsImpl(
 
                         wordMetas.forEachIndexed { charIdx, m ->
                             m.isHeavy = true
+                            m.isJoiningScript = isJoining
                             m.wordStartMs = word.wordStartTimeMs
                             m.wordEndMs = word.wordEndTimeMs
                             m.intensity = intensity
-                            m.disableScale = shouldDisableScale
                             val cc = globalX(m.start) + (globalX(m.end) - globalX(m.start)) / 2f
                             m.normX = if (ww > 0f) ((cc - wsx) / ww) * 2f - 1f else 0f
                             m.charDelayMs = (baseDelayPerChar * charIdx).toLong()
@@ -649,7 +736,7 @@ internal fun WordLevelLyricsImpl(
             var idx = 0
             while (idx < metaList.size) {
                 val m = metaList[idx]
-                if (m.isHeavy) {
+                if (m.isHeavy && !m.isJoiningScript) {
                     val subLayout = measureRun(mainText.substring(m.start, m.end), skipCache = true)
                     list.add(VisualCluster(
                         start = m.start,
@@ -660,6 +747,7 @@ internal fun WordLevelLyricsImpl(
                         width = m.width,
                         isHeavy = true,
                         disableScale = m.disableScale,
+                        isRtl = m.isRtl,
                         wordStartMs = m.wordStartMs,
                         wordEndMs = m.wordEndMs,
                         intensity = m.intensity,
@@ -673,6 +761,46 @@ internal fun WordLevelLyricsImpl(
                         syllableIndex = sylIndexFor(m),
                     ))
                     idx++
+                } else if (m.isHeavy && m.isJoiningScript) {
+                    var j = idx
+                    while (
+                        j + 1 < metaList.size &&
+                        metaList[j + 1].isHeavy &&
+                        metaList[j + 1].isJoiningScript &&
+                        metaList[j + 1].lineIdx == m.lineIdx &&
+                        metaList[j + 1].wordStartMs == m.wordStartMs &&
+                        metaList[j + 1].wordEndMs == m.wordEndMs
+                    ) {
+                        j++
+                    }
+                    val runMetas = metaList.subList(idx, j + 1)
+                    val runLeft = runMetas.minOf { it.x }
+                    val runRight = runMetas.maxOf { it.x + it.width }
+                    val last = metaList[j]
+                    val subLayout = measureRun(mainText.substring(m.start, last.end), skipCache = true)
+                    list.add(VisualCluster(
+                        start = m.start,
+                        end = last.end,
+                        lineIdx = m.lineIdx,
+                        x = runLeft,
+                        y = m.y,
+                        width = runRight - runLeft,
+                        isHeavy = true,
+                        disableScale = m.disableScale,
+                        isRtl = m.isRtl,
+                        wordStartMs = m.wordStartMs,
+                        wordEndMs = m.wordEndMs,
+                        intensity = m.intensity,
+                        normX = 0f,
+                        sharedElevationCenter = m.sharedElevationCenter,
+                        subLayout = subLayout,
+                        charMaxScale = m.charMaxScale,
+                        charShadowIntensity = m.charShadowIntensity,
+                        charTranslateYPeak = m.charTranslateYPeak,
+                        charDelayMs = 0L,
+                        syllableIndex = sylIndexFor(m),
+                    ))
+                    idx = j + 1
                 } else {
                     val runSylIdx = sylIndexFor(m)
                     var j = idx
@@ -684,16 +812,20 @@ internal fun WordLevelLyricsImpl(
                     ) {
                         j++
                     }
+                    val runMetas = metaList.subList(idx, j + 1)
+                    val runLeft = runMetas.minOf { it.x }
+                    val runRight = runMetas.maxOf { it.x + it.width }
                     val last = metaList[j]
-                    val subLayout = measureRun(mainText.substring(m.start, last.end), skipCache = false)
+                    val subLayout = measureRun(mainText.substring(m.start, last.end), skipCache = true)
                     list.add(VisualCluster(
                         start = m.start,
                         end = last.end,
                         lineIdx = m.lineIdx,
-                        x = m.x,
+                        x = runLeft,
                         y = m.y,
-                        width = (last.x + last.width) - m.x,
+                        width = runRight - runLeft,
                         isHeavy = false,
+                        isRtl = m.isRtl,
                         sharedElevationCenter = m.sharedElevationCenter,
                         subLayout = subLayout,
                         syllableIndex = runSylIdx,
@@ -720,11 +852,7 @@ internal fun WordLevelLyricsImpl(
                     val sgStart = globalX(s.startOffset)
                     val sgEnd = globalX(s.endOffset)
                     if (currentPosition < ssMs) {
-                        val gap = ssMs - lastEndTime
-                        gx = if (gap > 0) {
-                            val r = ((currentPosition - lastEndTime).toFloat() / gap).coerceIn(0f, 1f)
-                            lastEnd + (sgStart - lastEnd) * r
-                        } else lastEnd
+                        gx = lastEnd
                         found = true; break
                     } else if (currentPosition in ssMs..seMs) {
                         val r = ((currentPosition - ssMs).toFloat() / maxOf(1, seMs - ssMs)).coerceIn(0f, 1f)
@@ -892,7 +1020,8 @@ internal fun WordLevelLyricsImpl(
                     translateY = yPeak
 
                     val spreadT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
-                    shift = vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
+                    val directionSign = if (vc.isRtl) -1f else 1f
+                    shift = directionSign * vc.normX * (fontSizePx * 0.125f * vc.intensity) * spreadT
 
                     val glowT = if (growFraction <= peakP) growFraction / peakP else 1f - ((growFraction - peakP) / (1f - peakP))
                     glowAlpha = (vc.charShadowIntensity * glowT).coerceIn(0f, 1f)
@@ -929,10 +1058,13 @@ internal fun WordLevelLyricsImpl(
 
             for (cd in draws) {
                 val vc = cd.vc
+                val isRtlLine = lineIsRtl[vc.lineIdx]
                 val ll = textLayoutResult.getLineLeft(vc.lineIdx)
+                val lr = textLayoutResult.getLineRight(vc.lineIdx)
                 val lgs = lineStarts[vc.lineIdx]
                 val lw = lineWidths[vc.lineIdx]
-                val lge = lgs + lw
+                val cgs = lgs + (if (isRtlLine) lr - (vc.x + vc.width) else vc.x - ll)
+                val cge = cgs + vc.width
 
                 withTransform({
                     if (cd.scale != 1.0f) scale(cd.scale, cd.scale, pivot = Offset(cd.drawX + extraPaddingPx + vc.width / 2f, cd.drawY + extraPaddingPx))
@@ -941,19 +1073,31 @@ internal fun WordLevelLyricsImpl(
                         val c = lerp(lineColor, expressiveAccent, curSimpleState.coerceIn(0f, 1f))
                         drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), color = c)
                     } else {
-                        if (curGX >= lge + gradientWidth) {
+                        if (curGX >= cge + gradientWidth) {
                             drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = SolidColor(pastColor))
-                        } else if (curGX <= lgs - gradientWidth) {
+                        } else if (curGX <= cgs - gradientWidth) {
                             drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = SolidColor(unlitColor))
                         } else {
                             val localX = curGX - lgs
                             val progress = (localX / lw).coerceIn(0f, 1f)
-                            val translate = (ll - gradientWidth) + (lw + gradientWidth) * progress
-                            val brush = Brush.linearGradient(
-                                0.0f to expressiveAccent, 0.1f to expressiveAccent,
-                                0.9f to unlitColor, 1.0f to unlitColor,
-                                start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
-                            )
+                            val translate = if (isRtlLine) {
+                                (lr + gradientWidth) - (lw + gradientWidth) * progress
+                            } else {
+                                (ll - gradientWidth) + (lw + gradientWidth) * progress
+                            }
+                            val brush = if (isRtlLine) {
+                                Brush.linearGradient(
+                                    0.0f to unlitColor, 0.1f to unlitColor,
+                                    0.9f to expressiveAccent, 1.0f to expressiveAccent,
+                                    start = Offset(translate - cd.drawX - gradientWidth, 0f), end = Offset(translate - cd.drawX, 0f)
+                                )
+                            } else {
+                                Brush.linearGradient(
+                                    0.0f to expressiveAccent, 0.1f to expressiveAccent,
+                                    0.9f to unlitColor, 1.0f to unlitColor,
+                                    start = Offset(translate - cd.drawX, 0f), end = Offset(translate - cd.drawX + gradientWidth, 0f)
+                                )
+                            }
                             drawText(textLayoutResult = vc.subLayout, topLeft = Offset(cd.drawX + extraPaddingPx, cd.drawY + extraPaddingPx), brush = brush)
                         }
                     }
