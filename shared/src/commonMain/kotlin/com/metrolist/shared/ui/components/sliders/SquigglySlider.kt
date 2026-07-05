@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -40,7 +39,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 @Composable
 fun SquigglySlider(
@@ -67,8 +65,6 @@ fun SquigglySlider(
     var phaseOffset by remember { mutableFloatStateOf(0f) }
     var heightFraction by remember { mutableFloatStateOf(if (isPlaying) 1f else 0f) }
 
-    val scope = rememberCoroutineScope()
-
     // Wave parameters
     val waveLength = 80f
     val lineAmplitude = 6f
@@ -80,31 +76,29 @@ fun SquigglySlider(
 
     // Animate height fraction based on playing state and dragging state
     LaunchedEffect(isPlaying, isDragging) {
-        scope.launch {
-            val shouldFlatten = !isPlaying || isDragging
-            val targetHeight = if (shouldFlatten) 0f else 1f
-            val animDuration = if (shouldFlatten) 150 else 200 // Faster appear/disappear
-            val startDelay = if (shouldFlatten) 0L else 30L
+        val shouldFlatten = !isPlaying || isDragging
+        val targetHeight = if (shouldFlatten) 0f else 1f
+        val animDuration = if (shouldFlatten) 150 else 200 // Faster appear/disappear
+        val startDelay = if (shouldFlatten) 0L else 30L
 
-            delay(startDelay)
+        delay(startDelay)
 
-            val animator = Animatable(heightFraction)
-            animator.animateTo(
-                targetValue = targetHeight,
-                animationSpec =
-                    tween(
-                        durationMillis = animDuration,
-                        easing = LinearEasing,
-                    ),
-            ) {
-                heightFraction = this.value
-            }
+        val animator = Animatable(heightFraction)
+        animator.animateTo(
+            targetValue = targetHeight,
+            animationSpec =
+                tween(
+                    durationMillis = animDuration,
+                    easing = LinearEasing,
+                ),
+        ) {
+            heightFraction = this.value
         }
     }
 
-    // Animate wave movement only when playing
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
+    // Animate wave movement only while it is visible.
+    LaunchedEffect(isPlaying, isDragging) {
+        if (!isPlaying || isDragging) return@LaunchedEffect
 
         var lastFrameTime = withFrameMillis { it }
         while (isActive) {

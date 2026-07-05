@@ -65,6 +65,7 @@ import com.metrolist.android.ui.AlbumSeed
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
+import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
@@ -95,6 +96,7 @@ fun AlbumScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
@@ -283,6 +285,7 @@ fun AlbumScreen(
                                     isCurrentSong = isCurrentSong,
                                     isLiked = isLiked,
                                     shape = shape,
+                                    reduceVisualEffects = reduceVisualEffects,
                                     onClick = {
                                         if (isCurrentSong) {
                                             playerConnection?.togglePlayPause()
@@ -496,6 +499,7 @@ private fun TrackListItem(
     isCurrentSong: Boolean,
     isLiked: Boolean,
     shape: Shape,
+    reduceVisualEffects: Boolean,
     onClick: () -> Unit,
     onSwipeAddToQueue: () -> Unit,
     onSwipePlayNext: () -> Unit,
@@ -528,7 +532,7 @@ private fun TrackListItem(
                 contentAlignment = Alignment.Center
             ) {
                 if (isCurrentSong) {
-                    NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary)
+                    NowPlayingBars(isPlaying, MaterialTheme.colorScheme.primary, animated = !reduceVisualEffects)
                 } else {
                     Text(
                         text = "${index + 1}",

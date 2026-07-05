@@ -57,6 +57,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -76,6 +77,7 @@ import com.metrolist.android.utils.HapticType
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.ui.utils.supportsNativeBlur
+import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -112,6 +114,8 @@ fun MiniPlayer(
 
     val coroutineScope = rememberCoroutineScope()
     val hapticManager = rememberHapticManager()
+    val context = LocalContext.current
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
@@ -165,6 +169,7 @@ fun MiniPlayer(
             offsetXAnimatable = offsetXAnimatable,
             offsetYAnimatable = offsetYAnimatable,
             dismissDistancePx = dismissDistancePx,
+            reduceVisualEffects = reduceVisualEffects,
             onExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
@@ -369,13 +374,15 @@ private fun MiniPlayerCard(
     offsetXAnimatable: Animatable<Float, *>,
     offsetYAnimatable: Animatable<Float, *>,
     dismissDistancePx: Float,
+    reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
     onLike: (songId: String) -> Unit,
 ) {
-    val useBlurMiniPlayer = Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong.thumbnail != null
-    val nativeBlur = supportsNativeBlur()
+    val useBlurMiniPlayer =
+        !reduceVisualEffects && Settings.shared.miniPlayerBackgroundStyle == "BLURRED_ARTWORK" && currentSong.thumbnail != null
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
 
     Card(

@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 fun createAppImageLoader(context: Context): ImageLoader {
     val appContext = context.applicationContext
     val maxImageCacheSize = Settings.shared.maxImageCacheSize
+    val memoryCacheRatio = if (isLowEndDevice(appContext)) 0.18 else 0.25
     val okHttpClient =
         OkHttpClient
             .Builder()
@@ -38,7 +39,7 @@ fun createAppImageLoader(context: Context): ImageLoader {
         }.memoryCache {
             MemoryCache
                 .Builder()
-                .maxSizeBytes((Runtime.getRuntime().maxMemory() * 0.25).toLong())
+                .maxSizeBytes((Runtime.getRuntime().maxMemory() * memoryCacheRatio).toLong())
                 .build()
         }.apply {
             if (maxImageCacheSize == 0) {

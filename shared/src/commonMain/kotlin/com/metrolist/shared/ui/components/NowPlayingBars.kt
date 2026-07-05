@@ -28,33 +28,39 @@ fun NowPlayingBars(
     isPlaying: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
+    animated: Boolean = true,
 ) {
     if (!isPlaying) {
         Icon(MetrolistIcons.Default.Pause, contentDescription = null, tint = color, modifier = modifier.size(20.dp))
         return
     }
-    val infiniteTransition = rememberInfiniteTransition(label = "bars")
-    val bar1 by infiniteTransition.animateFloat(
-        0.3f,
-        1f,
-        infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "b1",
-    )
-    val bar2 by infiniteTransition.animateFloat(
-        1f,
-        0.3f,
-        infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "b2",
-    )
-    val bar3 by infiniteTransition.animateFloat(
-        0.5f,
-        1f,
-        infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "b3",
-    )
+    val heights = if (animated) {
+        val infiniteTransition = rememberInfiniteTransition(label = "bars")
+        val bar1 by infiniteTransition.animateFloat(
+            0.3f,
+            1f,
+            infiniteRepeatable(tween(400), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b1",
+        )
+        val bar2 by infiniteTransition.animateFloat(
+            1f,
+            0.3f,
+            infiniteRepeatable(tween(500, easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b2",
+        )
+        val bar3 by infiniteTransition.animateFloat(
+            0.5f,
+            1f,
+            infiniteRepeatable(tween(350, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "b3",
+        )
+        listOf(bar1, bar2, bar3)
+    } else {
+        listOf(0.45f, 1f, 0.7f)
+    }
 
     Row(modifier.size(20.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceEvenly) {
-        listOf(bar1, bar2, bar3).forEach { h ->
+        heights.forEach { h ->
             Box(
                 modifier =
                     Modifier

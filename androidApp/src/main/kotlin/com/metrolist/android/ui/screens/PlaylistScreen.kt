@@ -64,6 +64,7 @@ import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.viewmodels.PlaylistViewModel
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.Settings
@@ -98,6 +99,7 @@ fun PlaylistScreen(
     val error by viewModel.errorMessage
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
@@ -266,6 +268,7 @@ fun PlaylistScreen(
                                     isCurrentSong = isCurrentSong,
                                     isLiked = isLiked,
                                     shape = shape,
+                                    reduceVisualEffects = reduceVisualEffects,
                                     onClick = {
                                         playerConnection?.playQueue(songs, index, playlistInfo?.title)
                                     },
@@ -441,6 +444,7 @@ private fun TrackListItem(
     isCurrentSong: Boolean,
     isLiked: Boolean,
     shape: Shape,
+    reduceVisualEffects: Boolean,
     onClick: () -> Unit,
     onMenuClick: () -> Unit,
     onSwipeAddToQueue: () -> Unit,
@@ -496,7 +500,7 @@ private fun TrackListItem(
                             .background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        NowPlayingBars(isPlaying, Color.White)
+                        NowPlayingBars(isPlaying, Color.White, animated = !reduceVisualEffects)
                     }
                 }
             }

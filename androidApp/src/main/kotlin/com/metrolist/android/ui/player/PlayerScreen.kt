@@ -130,6 +130,7 @@ import com.metrolist.android.ui.utils.nativeBlurCompat
 import com.metrolist.android.ui.utils.offscreenCompat
 import com.metrolist.android.ui.utils.supportsNativeBlur
 import com.metrolist.android.utils.HapticType
+import com.metrolist.android.utils.shouldReduceVisualEffects
 import com.metrolist.android.utils.rememberHapticManager
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.shared.settings.PlayerBackgroundStyle
@@ -164,7 +165,6 @@ fun PlayerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val currentSong = uiState.currentSong
     val isPlaying = uiState.isPlaying
-    val progress = uiState.progress
     val duration = uiState.duration
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
@@ -178,8 +178,6 @@ fun PlayerScreen(
     var showSongDetails by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
-    var sliderValue by remember { mutableFloatStateOf(0f) }
-    var isDraggingSlider by remember { mutableStateOf(false) }
     val hapticManager = rememberHapticManager()
 
     BackHandler {
@@ -187,10 +185,12 @@ fun PlayerScreen(
     }
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
+    val context = LocalContext.current
+    val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val isImmersive = Settings.shared.immersivePlayer
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val usesFullscreenThumbnail = playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN
-    val playerBackground =
+    val requestedPlayerBackground =
         if (isImmersive) {
             PlayerBackgroundStyle.BLURRED_ARTWORK
         } else {
@@ -201,13 +201,21 @@ fun PlayerScreen(
                 selected
             }
         }
+    val playerBackground = if (reduceVisualEffects) {
+        when (requestedPlayerBackground) {
+            PlayerBackgroundStyle.BLURRED_ARTWORK -> PlayerBackgroundStyle.SOLID
+            PlayerBackgroundStyle.ANIMATED_GRADIENT -> PlayerBackgroundStyle.GRADIENT
+            else -> requestedPlayerBackground
+        }
+    } else {
+        requestedPlayerBackground
+    }
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
 
     // Gradient state (matching reference implementation)
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
     val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
-    val contextForGradient = LocalContext.current
 
     LaunchedEffect(currentSong?.id, playerBackground) {
         if (playerBackground == PlayerBackgroundStyle.GRADIENT || playerBackground == PlayerBackgroundStyle.ANIMATED_GRADIENT) {
@@ -218,12 +226,12 @@ fun PlayerScreen(
                     return@LaunchedEffect
                 }
                 withContext(Dispatchers.IO) {
-                    val request = ImageRequest.Builder(contextForGradient)
+                    val request = ImageRequest.Builder(context)
                         .data(currentSong.thumbnail)
                         .size(100, 100)
                         .memoryCacheKey("gradient_${currentSong.id}")
                         .build()
-                    val result = runCatching { contextForGradient.imageLoader.execute(request) }.getOrNull()
+                    val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                     if (result != null) {
                         val bitmap = (result as? coil3.request.SuccessResult)?.image?.toBitmap()
                         if (bitmap != null) {
@@ -263,10 +271,6 @@ fun PlayerScreen(
     )
 
     // side button colors are defined below based on `playerBackground`
-
-    LaunchedEffect(progress, isDraggingSlider) {
-        if (!isDraggingSlider) sliderValue = progress
-    }
 
     var lastFetchedSongId by remember { mutableStateOf<String?>(null) }
 
@@ -437,9 +441,10 @@ fun PlayerScreen(
                     gradientColorStops = gradientColorStops,
                     alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
                     transitionBounds = fullscreenTransitionBounds,
+                    reduceVisualEffects = reduceVisualEffects,
                 )
             } else if (isImmersive && currentSong?.thumbnail != null) {
-                val nativeBlur = supportsNativeBlur()
+                val nativeBlur = supportsNativeBlur(reduceVisualEffects)
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
@@ -455,7 +460,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .alpha(backgroundAlphaImmediate)
-                            .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, offscreen = true)
+                            .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, offscreen = true, enabled = nativeBlur)
                             .drawWithContent {
                                 drawContent()
                                 drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
@@ -488,14 +493,14 @@ fun PlayerScreen(
                     )
                 }
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.thumbnail != null) {
-                val nativeBlur = supportsNativeBlur()
+                val nativeBlur = supportsNativeBlur(reduceVisualEffects)
                 AsyncImage(
                     url = currentSong.thumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
-                        .nativeBlurCompat(PlayerBackgroundBlurRadiusPx),
+                        .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, enabled = nativeBlur),
                     contentScale = ContentScale.Crop
                 )
                 Box(
@@ -534,6 +539,7 @@ fun PlayerScreen(
                 backgroundColor = backgroundColor,
                 gradientColorStops = gradientColorStops,
                 alpha = backgroundAlphaImmediate * lyricsBackgroundAlpha,
+                reduceVisualEffects = reduceVisualEffects,
             )
 
             // Main player content
@@ -557,10 +563,10 @@ fun PlayerScreen(
                         modifier = Modifier.weight(1f)
                     ) { showLyrics ->
                         if (showLyrics) {
-                            LyricsView(
+                            LyricsViewWithPosition(
+                                viewModel = viewModel,
                                 lyrics = uiState.lyrics,
                                 provider = uiState.lyricsProvider,
-                                currentPosition = (progress * duration).toLong(),
                                 onSeek = viewModel::seekToPosition,
                                 isLoading = uiState.isLyricsLoading,
                                 textColor = textBackgroundColor,
@@ -860,113 +866,14 @@ fun PlayerScreen(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    val sliderStyle = Settings.shared.sliderStyle
-                    val isBlurredBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK
-                    val sliderColors = SliderDefaults.colors(
-                        thumbColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
-                        activeTrackColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = if (isBlurredBackground) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.secondaryContainer,
+                    PlayerProgressSlider(
+                        viewModel = viewModel,
+                        duration = duration,
+                        isPlaying = isPlaying,
+                        playerBackground = playerBackground,
+                        textBackgroundColor = textBackgroundColor,
+                        reduceVisualEffects = reduceVisualEffects,
                     )
-
-                    when (sliderStyle) {
-                        SliderStyle.LINEAR -> {
-                            Slider(
-                                value = sliderValue,
-                                onValueChange = { newValue ->
-                                    if (!isDraggingSlider) isDraggingSlider = true
-                                    sliderValue = newValue
-                                },
-                                onValueChangeFinished = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
-                                    viewModel.seekTo(sliderValue)
-                                    isDraggingSlider = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = sliderColors,
-                                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                                track = { sliderState ->
-                                    PlayerSliderTrack(
-                                        sliderState = sliderState,
-                                        colors = sliderColors,
-                                        trackHeight = 4.dp,
-                                    )
-                                },
-                            )
-                        }
-
-                        SliderStyle.LINEAR_WAVY -> {
-                            WavySlider(
-                                value = sliderValue,
-                                onValueChange = { newValue ->
-                                    if (!isDraggingSlider) isDraggingSlider = true
-                                    sliderValue = newValue
-                                },
-                                onValueChangeFinished = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
-                                    viewModel.seekTo(sliderValue)
-                                    isDraggingSlider = false
-                                },
-                                colors = sliderColors,
-                                modifier = Modifier.fillMaxWidth(),
-                                isPlaying = isPlaying,
-                            )
-                        }
-
-                        SliderStyle.SQUIGGLY -> {
-                            SquigglySlider(
-                                value = sliderValue,
-                                onValueChange = { newValue ->
-                                    if (!isDraggingSlider) isDraggingSlider = true
-                                    sliderValue = newValue
-                                },
-                                onValueChangeFinished = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
-                                    viewModel.seekTo(sliderValue)
-                                    isDraggingSlider = false
-                                },
-                                isPlaying = isPlaying,
-                                colors = sliderColors,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-
-                        SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
-                            Slider(
-                                value = sliderValue,
-                                onValueChange = { newValue ->
-                                    if (!isDraggingSlider) isDraggingSlider = true
-                                    sliderValue = newValue
-                                },
-                                onValueChangeFinished = {
-                                    Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
-                                    hapticManager.performHapticFeedback(HapticType.SELECTION)
-                                    viewModel.seekTo(sliderValue)
-                                    isDraggingSlider = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = sliderColors,
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = formatTime((sliderValue * duration).toLong()),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = textBackgroundColor,
-                        )
-                        Text(
-                            text = formatTime(duration),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = textBackgroundColor,
-                        )
-                    }
 
                     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
                     AnimatedVisibility(
@@ -1292,6 +1199,144 @@ private fun BottomControlButtons(
 }
 
 @Composable
+private fun LyricsViewWithPosition(
+    viewModel: PlayerViewModel,
+    lyrics: List<com.metrolist.shared.model.LyricsEntry>,
+    provider: String?,
+    onSeek: (Long) -> Unit,
+    isLoading: Boolean,
+    textColor: Color,
+) {
+    val currentPosition by viewModel.currentPosition.collectAsState()
+
+    LyricsView(
+        lyrics = lyrics,
+        provider = provider,
+        currentPosition = currentPosition,
+        onSeek = onSeek,
+        isLoading = isLoading,
+        textColor = textColor,
+    )
+}
+
+@Composable
+private fun PlayerProgressSlider(
+    viewModel: PlayerViewModel,
+    duration: Long,
+    isPlaying: Boolean,
+    playerBackground: PlayerBackgroundStyle,
+    textBackgroundColor: Color,
+    reduceVisualEffects: Boolean,
+) {
+    val progress by viewModel.progress.collectAsState()
+    var sliderValue by remember { mutableFloatStateOf(0f) }
+    var isDraggingSlider by remember { mutableStateOf(false) }
+    val hapticManager = rememberHapticManager()
+
+    LaunchedEffect(progress, isDraggingSlider) {
+        if (!isDraggingSlider) sliderValue = progress
+    }
+
+    val requestedSliderStyle = Settings.shared.sliderStyle
+    val sliderStyle = if (reduceVisualEffects) {
+        when (requestedSliderStyle) {
+            SliderStyle.LINEAR_WAVY, SliderStyle.SQUIGGLY -> SliderStyle.LINEAR
+            else -> requestedSliderStyle
+        }
+    } else {
+        requestedSliderStyle
+    }
+    val isBlurredBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
+        activeTrackColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
+        inactiveTrackColor = if (isBlurredBackground) {
+            Color.White.copy(alpha = 0.3f)
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        },
+    )
+    val onValueChange: (Float) -> Unit = { newValue ->
+        if (!isDraggingSlider) isDraggingSlider = true
+        sliderValue = newValue
+    }
+    val onValueChangeFinished = {
+        Timber.tag("Haptics").d("Trigger PlayerScreen slider release value=%s", sliderValue)
+        hapticManager.performHapticFeedback(HapticType.SELECTION)
+        viewModel.seekTo(sliderValue)
+        isDraggingSlider = false
+    }
+
+    when (sliderStyle) {
+        SliderStyle.LINEAR -> {
+            Slider(
+                value = sliderValue,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
+                colors = sliderColors,
+                thumb = { Spacer(modifier = Modifier.size(0.dp)) },
+                track = { sliderState ->
+                    PlayerSliderTrack(
+                        sliderState = sliderState,
+                        colors = sliderColors,
+                        trackHeight = 4.dp,
+                    )
+                },
+            )
+        }
+
+        SliderStyle.LINEAR_WAVY -> {
+            WavySlider(
+                value = sliderValue,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                colors = sliderColors,
+                modifier = Modifier.fillMaxWidth(),
+                isPlaying = isPlaying,
+            )
+        }
+
+        SliderStyle.SQUIGGLY -> {
+            SquigglySlider(
+                value = sliderValue,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                isPlaying = isPlaying,
+                colors = sliderColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        SliderStyle.DEFAULT, SliderStyle.WAVY, SliderStyle.SLIM -> {
+            Slider(
+                value = sliderValue,
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
+                modifier = Modifier.fillMaxWidth(),
+                colors = sliderColors,
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = formatTime((sliderValue * duration).toLong()),
+            style = MaterialTheme.typography.labelMedium,
+            color = textBackgroundColor,
+        )
+        Text(
+            text = formatTime(duration),
+            style = MaterialTheme.typography.labelMedium,
+            color = textBackgroundColor,
+        )
+    }
+}
+
+@Composable
 private fun ConnectedButton(
     onClick: () -> Unit,
     active: Boolean,
@@ -1365,6 +1410,7 @@ private fun LyricsPlayerBackground(
     backgroundColor: Color,
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
+    reduceVisualEffects: Boolean,
 ) {
     when (playerBackground) {
         PlayerBackgroundStyle.BLURRED_ARTWORK -> {
@@ -1372,6 +1418,7 @@ private fun LyricsPlayerBackground(
                 LyricsBlurredArtworkBackground(
                     thumbnailUrl = thumbnailUrl,
                     alpha = alpha,
+                    reduceVisualEffects = reduceVisualEffects,
                 )
             } else {
                 Box(
@@ -1419,15 +1466,16 @@ private fun LyricsPlayerBackground(
 private fun LyricsBlurredArtworkBackground(
     thumbnailUrl: String,
     alpha: Float,
+    reduceVisualEffects: Boolean,
 ) {
-    val nativeBlur = supportsNativeBlur()
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
     AsyncImage(
         url = thumbnailUrl,
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
             .alpha(alpha * if (nativeBlur) 1f else 0.42f)
-            .nativeBlurCompat(LyricsBackgroundBlurRadiusPx)
+            .nativeBlurCompat(LyricsBackgroundBlurRadiusPx, enabled = nativeBlur)
             .drawWithContent {
                 drawContent()
                 drawRect(
@@ -1457,6 +1505,7 @@ private fun FullscreenThumbnailBackground(
     gradientColorStops: Array<Pair<Float, Color>>,
     alpha: Float,
     transitionBounds: FullscreenTransitionBounds?,
+    reduceVisualEffects: Boolean,
 ) {
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
     val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
@@ -1483,8 +1532,8 @@ private fun FullscreenThumbnailBackground(
             1.0f to Color.Black,
         ),
     )
-    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl)
-    val nativeBlur = supportsNativeBlur()
+    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl, reduceVisualEffects)
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
     Box(
         modifier = Modifier
@@ -1512,6 +1561,7 @@ private fun FullscreenThumbnailBackground(
                 FullscreenBlurredBackdropCanvas(
                     artwork = artworkBitmap,
                     scrimAlpha = BlurredArtworkScrimAlpha,
+                    reduceVisualEffects = reduceVisualEffects,
                 )
             }
 
@@ -1528,6 +1578,7 @@ private fun FullscreenThumbnailBackground(
                     } else {
                         0f
                     },
+                    reduceVisualEffects = reduceVisualEffects,
                 )
             }
 
@@ -1576,18 +1627,22 @@ private fun FullscreenThumbnailBackground(
 }
 
 @Composable
-private fun rememberFullscreenArtworkBitmap(thumbnailUrl: String): ImageBitmap? {
+private fun rememberFullscreenArtworkBitmap(
+    thumbnailUrl: String,
+    reduceVisualEffects: Boolean,
+): ImageBitmap? {
     val context = LocalContext.current
-    var artwork by remember(thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
+    var artwork by remember(thumbnailUrl, reduceVisualEffects) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(thumbnailUrl) {
+    LaunchedEffect(thumbnailUrl, reduceVisualEffects) {
         artwork = null
+        val targetSize = if (reduceVisualEffects) 480 else 720
         val loaded =
             withContext(Dispatchers.IO) {
                 val request =
                     ImageRequest.Builder(context)
                         .data(thumbnailUrl)
-                        .size(720, 720)
+                        .size(targetSize, targetSize)
                         .build()
                 val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                 (result as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
@@ -1654,6 +1709,7 @@ private fun FullscreenBlurredBackdropCanvas(
     artwork: ImageBitmap,
     blurRadius: Dp = FullscreenBackdropBlurRadius,
     scrimAlpha: Float = 0f,
+    reduceVisualEffects: Boolean,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -1669,12 +1725,12 @@ private fun FullscreenBlurredBackdropCanvas(
                 )
             }
         val blurRadiusPx = with(density) { blurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur()
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .nativeBlurCompat(blurRadiusPx)
+                .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur)
                 .drawWithContent {
                     drawContent()
                     val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.34f)
@@ -1695,6 +1751,7 @@ private fun FullscreenMirroredBlurCanvas(
     mirrorRevealMask: Brush,
     blurRadius: Dp = FullscreenBottomBlurRadius,
     scrimAlpha: Float = 0f,
+    reduceVisualEffects: Boolean,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -1711,7 +1768,7 @@ private fun FullscreenMirroredBlurCanvas(
                 )
             }
         val blurRadiusPx = with(density) { blurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur()
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
 
         Box(
             modifier = Modifier

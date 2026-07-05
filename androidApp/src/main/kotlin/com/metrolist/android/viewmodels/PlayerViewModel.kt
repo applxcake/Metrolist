@@ -44,6 +44,8 @@ class PlayerViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+    val currentPosition: StateFlow<Long> = playerConnection.currentPosition
+    val progress: StateFlow<Float> = playerConnection.progress
 
     private val gradientColorsCache = mutableMapOf<String, List<Color>>()
 
@@ -77,12 +79,6 @@ class PlayerViewModel(
         playerConnection.isPlaying
             .onEach { isPlaying ->
                 _uiState.value = _uiState.value.copy(isPlaying = isPlaying)
-            }.launchIn(viewModelScope)
-
-        // Collect progress
-        playerConnection.progress
-            .onEach { progress ->
-                _uiState.value = _uiState.value.copy(progress = progress)
             }.launchIn(viewModelScope)
 
         // Collect duration
@@ -398,7 +394,6 @@ class PlayerViewModel(
     data class PlayerUiState(
         val currentSong: SongUiModel? = null,
         val isPlaying: Boolean = false,
-        val progress: Float = 0f,
         val duration: Long = 0L,
         val error: String? = null,
         val lyrics: List<LyricsEntry> = emptyList(),
