@@ -114,14 +114,14 @@ class HomeViewModel(
                 val quickPicksDeferred = async { database.dao().quickPicks().first() }
                 val forgottenFavoritesDeferred = async { database.dao().forgottenFavorites().first() }
                 val keepListeningDeferred =
-                     async {
-                         database
-                             .dao()
-                             .mostPlayedSongs(
-                                 fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
-                                 limit = 20,
-                             ).first()
-                     }
+                    async {
+                        database
+                            .dao()
+                            .mostPlayedSongs(
+                                fromTimeStamp = getCurrentTimeMillis() - 86400000L * 30L,
+                                limit = 20,
+                            ).first()
+                    }
                 val speedDialDeferred = async { database.speedDialDao().getAll().first() }
 
                 val homePageData = homePageDataDeferred.await()
@@ -135,15 +135,15 @@ class HomeViewModel(
                 // Map sections to specific categories based on browseId (reliable across locales)
                 val sections = homePageData.sections
 
-                // Fallback to API sections when local DB is empty
+                // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you"))
                 val apiKeepListening = findSectionSongs(sections, listOf("Listen again", "listen again", "Recently played"))
                 val apiForgottenFavorites = findSectionSongs(sections, listOf("Forgotten favorites", "favorites"))
 
-                val quickPicks = localQuickPicks.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiQuickPicks
-                val keepListening = localKeepListening.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiKeepListening
+                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks.map { it.toSongItem() }
+                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening.map { it.toSongItem() }
                 val forgottenFavorites =
-                    localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
+                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites.map { it.toSongItem() }
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
@@ -410,15 +410,15 @@ class HomeViewModel(
                         ).first()
                 val localSpeedDial = database.speedDialDao().getAll().first()
 
-                // Fallback to API sections when local DB is empty
+                // Prefer YouTube Music's personalized sections; local heuristics are a fallback only.
                 val apiQuickPicks = findSectionSongs(sections, listOf("Quick picks", "quickpick", "for you", "made for you"))
                 val apiKeepListening = findSectionSongs(sections, listOf("Listen again", "listen again", "Recently played"))
                 val apiForgottenFavorites = findSectionSongs(sections, listOf("Forgotten favorites", "favorites"))
 
-                val quickPicks = localQuickPicks.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiQuickPicks
-                val keepListening = localKeepListening.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiKeepListening
+                val quickPicks = apiQuickPicks.takeIf { it.isNotEmpty() } ?: localQuickPicks.map { it.toSongItem() }
+                val keepListening = apiKeepListening.takeIf { it.isNotEmpty() } ?: localKeepListening.map { it.toSongItem() }
                 val forgottenFavorites =
-                    localForgottenFavorites.takeIf { it.isNotEmpty() }?.map { it.toSongItem() } ?: apiForgottenFavorites
+                    apiForgottenFavorites.takeIf { it.isNotEmpty() } ?: localForgottenFavorites.map { it.toSongItem() }
 
                 // Fallback: collect ALL songs from ALL API sections as a last resort for speed dial
                 val allApiSongs = sections.flatMap { it.items.filterIsInstance<SongItem>() }
