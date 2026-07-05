@@ -26,7 +26,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -37,6 +36,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -56,19 +56,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -952,8 +954,6 @@ fun PlayerScreen(
                             onShowPlayerMenu = { showPlayerMenu = true },
                             isLyricsVisible = uiState.isLyricsVisible,
                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                            sideButtonContainerColor = sideButtonContainerColor,
-                            isBlurBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK,
                         )
                     },
                 ) {
@@ -1047,6 +1047,7 @@ fun PlayerScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun BottomControlButtons(
     showSleepTimer: Boolean,
     onShowSleepTimerChange: (Boolean) -> Unit,
@@ -1059,8 +1060,6 @@ private fun BottomControlButtons(
     onShowPlayerMenu: () -> Unit,
     isLyricsVisible: Boolean,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
-    sideButtonContainerColor: Color,
-    isBlurBackground: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val bottomBarInteractionSource = remember { MutableInteractionSource() }
@@ -1092,85 +1091,161 @@ private fun BottomControlButtons(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            ButtonGroup(
+                overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+                expandedRatio = 1f,
                 modifier = Modifier.height(groupHeight),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
-                ConnectedButton(
-                    onClick = onOpenQueue,
-                    active = false,
-                    shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 4.dp, bottomEnd = 4.dp),
-                    btnSize = btnSize,
-                    groupHeight = groupHeight,
-                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
-                ) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = "Queue",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = false,
+                            onCheckedChange = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen queue button click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                onOpenQueue()
+                            },
+                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                        ) {
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
+                                contentDescription = "Queue",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) },
+                            text = { Text("Queue") },
+                            onClick = onOpenQueue,
+                        )
+                    },
+                )
 
-                ConnectedButton(
-                    onClick = { onShowSleepTimerChange(true) },
-                    active = false,
-                    shape = RoundedCornerShape(4.dp),
-                    btnSize = btnSize,
-                    groupHeight = groupHeight,
-                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.Bedtime,
-                        contentDescription = "Sleep Timer",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = showSleepTimer,
+                            onCheckedChange = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen sleep timer button click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                onShowSleepTimerChange(true)
+                            },
+                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.Bedtime,
+                                contentDescription = "Sleep Timer",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(MetrolistIcons.Default.Bedtime, contentDescription = null) },
+                            text = { Text("Sleep Timer") },
+                            onClick = { onShowSleepTimerChange(true) },
+                        )
+                    },
+                )
 
-                ConnectedButton(
-                    onClick = onToggleShuffle,
-                    active = isShuffleOn,
-                    shape = RoundedCornerShape(4.dp),
-                    btnSize = btnSize,
-                    groupHeight = groupHeight,
-                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
-                ) {
-                    Icon(
-                        MetrolistIcons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = isShuffleOn,
+                            onCheckedChange = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen shuffle button click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                onToggleShuffle()
+                            },
+                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                        ) {
+                            Icon(
+                                MetrolistIcons.Default.Shuffle,
+                                contentDescription = "Shuffle",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(MetrolistIcons.Default.Shuffle, contentDescription = null) },
+                            text = { Text("Shuffle") },
+                            onClick = onToggleShuffle,
+                        )
+                    },
+                )
 
-                ConnectedButton(
-                    onClick = { onIsLyricsVisibleChange(!isLyricsVisible) },
-                    active = isLyricsVisible,
-                    shape = RoundedCornerShape(4.dp),
-                    btnSize = btnSize,
-                    groupHeight = groupHeight,
-                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
-                ) {
-                    Icon(
-                        LyricsIcon,
-                        contentDescription = "Lyrics",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = isLyricsVisible,
+                            onCheckedChange = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen lyrics button click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                onIsLyricsVisibleChange(!isLyricsVisible)
+                            },
+                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                        ) {
+                            Icon(
+                                LyricsIcon,
+                                contentDescription = "Lyrics",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(LyricsIcon, contentDescription = null) },
+                            text = { Text("Lyrics") },
+                            onClick = { onIsLyricsVisibleChange(!isLyricsVisible) },
+                        )
+                    },
+                )
 
-                ConnectedButton(
-                    onClick = onToggleRepeat,
-                    active = repeatMode > 0,
-                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp),
-                    btnSize = btnSize,
-                    groupHeight = groupHeight,
-                    fillColor = if (isBlurBackground) sideButtonContainerColor else Color.Transparent,
-                ) {
-                    Icon(
-                        if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
-                        contentDescription = "Repeat",
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = repeatMode > 0,
+                            onCheckedChange = {
+                                Timber.tag("Haptics").d("Trigger PlayerScreen repeat button click")
+                                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                                onToggleRepeat()
+                            },
+                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                            contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                        ) {
+                            Icon(
+                                if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
+                                contentDescription = "Repeat",
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
+                                    contentDescription = null,
+                                )
+                            },
+                            text = { Text("Repeat") },
+                            onClick = onToggleRepeat,
+                        )
+                    },
+                )
             }
 
             Surface(
@@ -1333,44 +1408,6 @@ private fun PlayerProgressSlider(
             style = MaterialTheme.typography.labelMedium,
             color = textBackgroundColor,
         )
-    }
-}
-
-@Composable
-private fun ConnectedButton(
-    onClick: () -> Unit,
-    active: Boolean,
-    shape: RoundedCornerShape,
-    btnSize: Dp,
-    groupHeight: Dp,
-    fillColor: Color = Color.Transparent,
-    content: @Composable () -> Unit,
-) {
-    val hapticManager = rememberHapticManager()
-
-    Surface(
-        shape = shape,
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else fillColor,
-        border = if (!active && fillColor == Color.Transparent) BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant
-        ) else null,
-        modifier = Modifier.size(width = btnSize, height = groupHeight),
-    ) {
-        IconButton(
-            onClick = {
-                Timber.tag("Haptics").d("Trigger PlayerScreen connected button click active=%s", active)
-                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                onClick()
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
-            CompositionLocalProvider(LocalContentColor provides tint) {
-                content()
-            }
-        }
     }
 }
 

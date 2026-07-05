@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -106,7 +107,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun DiscordSettingsScreen(
     onNavigateBack: () -> Unit,
@@ -502,12 +503,15 @@ fun DiscordSettingsScreen(
                 enter = fadeIn(tween(300)) + expandVertically(tween(300)),
                 exit = shrinkVertically(tween(300)) + fadeOut(tween(300)),
             ) {
-                LinearProgressIndicator(
+                Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 32.dp),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingIndicator(modifier = Modifier.size(32.dp))
+                }
             }
 
             // ── Listen to Metrolist Preview ──

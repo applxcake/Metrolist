@@ -46,19 +46,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.SearchBar as MaterialSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -444,7 +447,7 @@ private fun SearchEnterMotion(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchModeTabs(
     searchMode: SearchMode,
@@ -453,40 +456,46 @@ private fun SearchModeTabs(
 ) {
     val tabIndex = if (searchMode == SearchMode.ONLINE) 0 else 1
 
-    PrimaryTabRow(
-        selectedTabIndex = tabIndex,
-        modifier = modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.primary,
-        divider = {},
-    ) {
-        Tab(
-            selected = tabIndex == 0,
-            onClick = { if (tabIndex != 0) onModeToggle() },
-            text = {
-                Text(
-                    "YouTube Music",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (tabIndex == 0) FontWeight.Medium else FontWeight.Normal,
-                )
-            },
-            selectedContentColor = MaterialTheme.colorScheme.primary,
-            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val modes = listOf("YouTube Music", "Library")
 
-        Tab(
-            selected = tabIndex == 1,
-            onClick = { if (tabIndex != 1) onModeToggle() },
-            text = {
-                Text(
-                    "Library",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (tabIndex == 1) FontWeight.Medium else FontWeight.Normal,
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        ButtonGroup(
+            overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState = menuState) },
+            expandedRatio = 1f,
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            modes.forEachIndexed { index, label ->
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = tabIndex == index,
+                            onCheckedChange = { if (tabIndex != index) onModeToggle() },
+                            shapes = if (index == 0) {
+                                ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            } else {
+                                ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            },
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (tabIndex == index) FontWeight.Medium else FontWeight.Normal,
+                            )
+                        }
+                    },
+                    menuContent = {
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { if (tabIndex != index) onModeToggle() },
+                        )
+                    },
                 )
-            },
-            selectedContentColor = MaterialTheme.colorScheme.primary,
-            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            }
+        }
     }
 }
 

@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -214,6 +217,7 @@ class Navigator(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BottomBar(
     navigator: Navigator,
@@ -231,52 +235,71 @@ fun BottomBar(
     val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navBarTotalHeight = navigationBarBottomPadding + navigationBarContentHeight
 
-    NavigationBar(
-        modifier = modifier
-            .height(navBarTotalHeight)
-            .graphicsLayer {
-                val navBarHeightPx = navigationBarHeight.toPx()
-                val totalHeightPx = navBarTotalHeight.toPx()
+    val barModifier = modifier
+        .height(navBarTotalHeight)
+        .graphicsLayer {
+            val navBarHeightPx = navigationBarHeight.toPx()
+            val totalHeightPx = navBarTotalHeight.toPx()
 
-                translationY =
-                    if (navBarHeightPx == 0f) {
-                        totalHeightPx
-                    } else {
-                        // Read progress only during draw phase
-                        val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
-                        val slideOffset = totalHeightPx * progress
-                        val hideOffset =
-                            totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
-                        slideOffset + hideOffset
-                    }
+            translationY =
+                if (navBarHeightPx == 0f) {
+                    totalHeightPx
+                } else {
+                    // Read progress only during draw phase
+                    val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                    val slideOffset = totalHeightPx * progress
+                    val hideOffset =
+                        totalHeightPx * (1 - navBarHeightPx / navigationBarContentHeight.toPx())
+                    slideOffset + hideOffset
+                }
+        }
+
+    @Composable
+    fun ItemIcon(screen: Screen, isSelected: Boolean) {
+        AnimatedContent(
+            targetState = isSelected,
+            transitionSpec = {
+                (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
+                    (fadeOut() + scaleOut(targetScale = 0.8f))
+            },
+            contentKey = { it },
+        ) { selected ->
+            val icon = if (selected) screen.iconFilled else screen.icon
+            if (icon != null) {
+                Icon(icon, contentDescription = screen.label)
             }
-    ) {
-        items.forEach { screen ->
-            val isSelected = navigationState.topLevelRoute == screen
-            NavigationBarItem(
-                icon = {
-                    AnimatedContent(
-                        targetState = isSelected,
-                        transitionSpec = {
-                            (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
-                                (fadeOut() + scaleOut(targetScale = 0.8f))
-                        },
-                        contentKey = { it },
-                    ) { selected ->
-                        val icon = if (selected) screen.iconFilled else screen.icon
-                        if (icon != null) {
-                            Icon(icon, contentDescription = screen.label)
-                        }
-                    }
-                },
-                label = if (slimNavBar) null else ({ screen.label?.let { Text(it) } }),
-                selected = isSelected,
-                onClick = {
-                    Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
-                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                    navigator.navigate(screen)
-                },
-            )
+        }
+    }
+
+    fun onItemClick(screen: Screen) {
+        Timber.tag("Haptics").d("Trigger BottomBar navigation click screen=%s", screen.label)
+        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+        navigator.navigate(screen)
+    }
+
+    if (slimNavBar) {
+        ShortNavigationBar(modifier = barModifier) {
+            items.forEach { screen ->
+                val isSelected = navigationState.topLevelRoute == screen
+                ShortNavigationBarItem(
+                    icon = { ItemIcon(screen, isSelected) },
+                    label = null,
+                    selected = isSelected,
+                    onClick = { onItemClick(screen) },
+                )
+            }
+        }
+    } else {
+        NavigationBar(modifier = barModifier) {
+            items.forEach { screen ->
+                val isSelected = navigationState.topLevelRoute == screen
+                NavigationBarItem(
+                    icon = { ItemIcon(screen, isSelected) },
+                    label = { screen.label?.let { Text(it) } },
+                    selected = isSelected,
+                    onClick = { onItemClick(screen) },
+                )
+            }
         }
     }
 }
