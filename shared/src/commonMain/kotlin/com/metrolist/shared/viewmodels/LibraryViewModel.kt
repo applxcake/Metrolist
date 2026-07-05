@@ -1,5 +1,12 @@
 package com.metrolist.shared.viewmodels
 
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.BrowseItem
+import com.metrolist.shared.model.EpisodeItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -34,7 +41,9 @@ class LibraryViewModel(
         scope.launch {
             _uiState.update { it.copy(isLoading = it.items.isEmpty(), isRefreshing = it.items.isNotEmpty(), error = null) }
             try {
-                val items = GlobalYouTubeRepository.instance.getLibrary().items
+                val repository = GlobalYouTubeRepository.instance
+                val items = (repository.getLibrary().items + repository.getLibraryPodcasts())
+                    .distinctBy(::libraryItemKey)
                 _uiState.value = LibraryUiState(items = items)
                 saveLastLibrary(items)
             } catch (e: Exception) {
@@ -67,6 +76,17 @@ class LibraryViewModel(
         } catch (_: Exception) {
         }
     }
+
+    private fun libraryItemKey(item: YTItem): String =
+        when (item) {
+            is AlbumItem -> "album:${item.id}"
+            is ArtistItem -> "artist:${item.id}"
+            is BrowseItem -> "browse:${item.id}"
+            is EpisodeItem -> "episode:${item.id}"
+            is PlaylistItem -> "playlist:${item.id}"
+            is PodcastItem -> "podcast:${item.id}"
+            is SongItem -> "song:${item.id}"
+        }
 
     @Serializable
     private data class PersistedLibrary(

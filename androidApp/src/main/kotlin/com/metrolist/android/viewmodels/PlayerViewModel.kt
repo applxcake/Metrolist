@@ -338,6 +338,7 @@ class PlayerViewModel(
         providerOrder: String = Settings.shared.lyricsProviderOrder,
         enabledProviders: String = Settings.shared.lyricsEnabledProviders,
         skipCache: Boolean = false,
+        forceAiTranslation: Boolean = false,
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
@@ -368,12 +369,15 @@ class PlayerViewModel(
                         .parseLyrics(it)
                 } ?: emptyList()
 
+            val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
+
             _uiState.value =
                 _uiState.value.copy(
-                    lyrics = parsedLyrics,
+                    lyrics = enrichedLyrics,
                     isLyricsLoading = false,
                     currentLyricLine = 0,
                     lyricsProvider = result?.provider,
+                    manualAiTranslationEnabled = forceAiTranslation,
                 )
         }
     }
@@ -401,6 +405,7 @@ class PlayerViewModel(
         val isLyricsLoading: Boolean = false,
         val lyricsProvider: String? = null,
         val currentLyricLine: Int = 0,
+        val manualAiTranslationEnabled: Boolean = false,
         val isLyricsVisible: Boolean = false,
         val isLyricsExpanded: Boolean = false,
         val dominantColor: Color = DefaultThemeColor,

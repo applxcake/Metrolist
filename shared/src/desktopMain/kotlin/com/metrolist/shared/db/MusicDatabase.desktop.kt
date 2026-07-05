@@ -49,6 +49,15 @@ val MIGRATION_41_42 =
         }
     }
 
+val MIGRATION_42_43 =
+    object : Migration(42, 43) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationSourceHash TEXT NOT NULL DEFAULT ''")
+            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationConfigKey TEXT NOT NULL DEFAULT ''")
+            connection.execSQL("ALTER TABLE lyrics ADD COLUMN translationNotNeeded INTEGER NOT NULL DEFAULT false")
+        }
+    }
+
 val MIGRATION_38_39 =
     object : Migration(38, 39) {
         override fun migrate(connection: SQLiteConnection) {
@@ -76,5 +85,5 @@ actual fun getDatabaseBuilder(context: Any?): RoomDatabase.Builder<MusicDatabase
     return Room
         .databaseBuilder<MusicDatabase>(
             name = dbFile.absolutePath,
-        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
+        ).addMigrations(MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43)
 }

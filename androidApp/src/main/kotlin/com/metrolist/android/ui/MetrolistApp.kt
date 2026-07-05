@@ -54,6 +54,8 @@ import androidx.core.net.toUri
 import com.metrolist.android.MainActivity
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
+import com.metrolist.android.ui.screens.PodcastScreen
+import com.metrolist.android.ui.screens.RecognitionScreen
 import androidx.compose.ui.window.DialogProperties
 import java.util.Calendar
 import androidx.navigation3.runtime.NavEntry
@@ -801,6 +803,9 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navigator.navigate(Screen.Podcast(podcastId))
+                },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -824,6 +829,9 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navigator.navigate(Screen.Podcast(podcastId))
+                },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -845,6 +853,9 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { playlistId ->
                     navigator.navigate(Screen.Playlist(playlistId))
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navigator.navigate(Screen.Podcast(podcastId))
+                },
                 onNavigateToBrowse = { browseId, params, title ->
                     navigator.navigate(Screen.Browse(browseId, params, title))
                 },
@@ -865,6 +876,9 @@ fun getEntryProvider(
                 onNavigateToAutoPlaylist = { type ->
                     navigator.navigate(Screen.AutoPlaylist(type))
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navigator.navigate(Screen.Podcast(podcastId))
+                },
             )
         }
 
@@ -873,6 +887,10 @@ fun getEntryProvider(
                 navigator = navigator,
                 initialQuery = pendingSearchQuery,
             )
+        }
+
+        entry<Screen.Recognition>(metadata = navTabMetadata) {
+            RecognitionScreen(onNavigateBack = { navigator.goBack() })
         }
 
         entry<Screen.History>(metadata = navTabMetadata) {
@@ -919,6 +937,9 @@ fun getEntryProvider(
                 onNavigateToArtist = { artistId ->
                     navigator.navigate(Screen.Artist(artistId))
                 },
+                onNavigateToPodcast = { podcastId ->
+                    navigator.navigate(Screen.Podcast(podcastId))
+                },
             )
         }
 
@@ -939,6 +960,13 @@ fun getEntryProvider(
             PlaylistScreen(
                 playlistId = playlist.id,
                 onBackClick = { navigator.goBack() },
+            )
+        }
+
+        entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->
+            PodcastScreen(
+                podcastId = podcast.id,
+                onNavigateBack = { navigator.goBack() },
             )
         }
 

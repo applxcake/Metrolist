@@ -165,7 +165,8 @@ internal fun InlineLyricsLine(
         fontStyle  = FontStyle.Italic,
     )
 
-    val mainText = entry.text
+    val romanizeAsMain = Settings.shared.lyricsRomanizeAsMain && !entry.romanizedText.isNullOrBlank()
+    val mainText = if (romanizeAsMain) entry.romanizedText else entry.text
     val bgText   = bgWords?.joinToString("") { it.text.trimEnd() + if (it.hasTrailingSpace) " " else "" }?.trim()?.replace("(", "")?.replace(")", "") ?: ""
 
     val hAlign = when (alignment) {
@@ -199,7 +200,7 @@ internal fun InlineLyricsLine(
     ) {
         Column(horizontalAlignment = hAlign) {
             // Main vocal
-            if (isLrcSynced && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode) {
+            if (isLrcSynced && isActive && !mainWords.isNullOrEmpty() && !isSelectionMode && !romanizeAsMain) {
                 WordLevelLyrics(
                     mainText        = mainText,
                     words           = mainWords,
@@ -254,6 +255,60 @@ internal fun InlineLyricsLine(
                     }
                 }
             }
+
+            val roman = entry.romanizedText?.takeIf { it.isNotBlank() && it != entry.text }
+            val translated = entry.translatedText?.takeIf { it.isNotBlank() && it != entry.text && it != roman }
+            val translatedWords = remember(translated, allWords, entry.time, entry.endTime) {
+                translated?.let { buildFakeTranslatedWords(it, entry) }
+            }
+            val secondaryLines = buildList {
+                if (Settings.shared.lyricsRomanizeAsMain && roman != null) {
+                    add(entry.text)
+                } else {
+                    if (roman != null) add(roman)
+                }
+                if (translated != null && translatedWords == null) add(translated)
+            }
+            secondaryLines.forEach { secondary ->
+                Text(
+                    text = secondary,
+                    style = bgStyle.copy(
+                        color = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                        fontStyle = FontStyle.Normal,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                )
+            }
+            if (translated != null && translatedWords != null && !Settings.shared.lyricsRomanizeAsMain) {
+                if (isActive && isLrcSynced && !isSelectionMode) {
+                    WordLevelLyrics(
+                        mainText          = translated,
+                        words             = translatedWords,
+                        isActiveLine      = true,
+                        currentPosition   = currentPosition,
+                        adjustedEndTimeMs = adjustedEndTimeMs,
+                        lyricStyle        = bgStyle.copy(fontStyle = FontStyle.Normal),
+                        lineColor         = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                        expressiveAccent  = textColor,
+                        isBackground      = false,
+                        focusedAlpha      = 0.72f,
+                        alignment         = alignment,
+                    )
+                } else {
+                    Text(
+                        text = translated,
+                        style = bgStyle.copy(
+                            color = textColor.copy(alpha = (0.62f * visibilityFactor).coerceAtLeast(if (isAutoScrollEnabled) 0.16f else 0.32f)),
+                            fontStyle = FontStyle.Normal,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -285,6 +340,54 @@ fun WordLevelLyrics(
         focusedAlpha = focusedAlpha,
         alignment = alignment,
     )
+}
+
+private fun buildFakeTranslatedWords(
+    translatedText: String,
+    entry: LyricsEntry,
+): List<WordTimestamp>? {
+    val chunks = splitTranslatedLyricChunks(translatedText)
+    if (chunks.isEmpty()) return null
+
+    val sourceWords = entry.words?.filter { !it.isBackground }.orEmpty()
+    val startTime = sourceWords.firstOrNull()?.startTime ?: (entry.time / 1000.0)
+    val endTime = sourceWords.lastOrNull()?.endTime
+        ?: entry.endTime?.let { it / 1000.0 }
+        ?: (startTime + (chunks.size * 0.24).coerceAtLeast(1.2))
+    val duration = (endTime - startTime).coerceAtLeast(0.4)
+    val totalWeight = chunks.sumOf { (_, clean) -> clean.length.coerceAtLeast(1) }.toDouble().coerceAtLeast(1.0)
+
+    var elapsedWeight = 0.0
+    return chunks.map { (raw, clean) ->
+        val weight = clean.length.coerceAtLeast(1).toDouble()
+        val chunkStart = startTime + duration * (elapsedWeight / totalWeight)
+        elapsedWeight += weight
+        val chunkEnd = startTime + duration * (elapsedWeight / totalWeight)
+        WordTimestamp(
+            text = clean,
+            startTime = chunkStart,
+            endTime = chunkEnd.coerceAtLeast(chunkStart + 0.04),
+            hasTrailingSpace = raw.lastOrNull()?.isWhitespace() == true,
+        )
+    }
+}
+
+private fun splitTranslatedLyricChunks(text: String): List<Pair<String, String>> {
+    val matches = Regex("\\S+\\s*").findAll(text).mapNotNull { match ->
+        val raw = match.value
+        val clean = raw.trimEnd()
+        clean.takeIf { it.isNotBlank() }?.let { raw to it }
+    }.toList()
+    if (matches.size > 1) return matches
+
+    return text.mapIndexedNotNull { index, char ->
+        if (char.isWhitespace()) {
+            null
+        } else {
+            val trailingSpace = index + 1 < text.length && text[index + 1].isWhitespace()
+            (char.toString() + if (trailingSpace) " " else "") to char.toString()
+        }
+    }
 }
 
 internal class LyricAnimationState {

@@ -1,0 +1,106 @@
+package com.metrolist.android.recognition
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import androidx.core.content.ContextCompat
+import com.metrolist.shared.model.SearchFilter
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.coroutines.coroutineContext
+
+object MusicRecognitionService {
+    private const val INPUT_SAMPLE_RATE = 44_100
+    private const val FINGERPRINT_SAMPLE_RATE = 16_000
+    private const val RECORDING_DURATION_MS = 12_000L
+    private val _status = MutableStateFlow<RecognitionStatus>(RecognitionStatus.Ready)
+    val status: StateFlow<RecognitionStatus> = _status.asStateFlow()
+
+    fun hasRecordPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    fun reset() {
+        _status.value = RecognitionStatus.Ready
+    }
+
+    @SuppressLint("MissingPermission")
+    suspend fun recognize(context: Context): RecognitionStatus = withContext(Dispatchers.IO) {
+        if (!hasRecordPermission(context)) return@withContext RecognitionStatus.Error("Microphone permission not granted").also { _status.value = it }
+        _status.value = RecognitionStatus.Listening
+        try {
+            val audio = recordAudio()
+            _status.value = RecognitionStatus.Processing
+            val resampled = resample16BitMono(audio, INPUT_SAMPLE_RATE, FINGERPRINT_SAMPLE_RATE)
+            val signature = ShazamSignatureGenerator.fromI16(resampled)
+            val sampleDurationMs = (resampled.size / 2) * 1000L / FINGERPRINT_SAMPLE_RATE
+            val result = ShazamRecognitionClient.recognize(signature, sampleDurationMs).getOrThrow()
+            val playable = result.youtubeVideoId ?: resolveYoutubeVideoId(result)
+            RecognitionStatus.Success(result.copy(youtubeVideoId = playable)).also { _status.value = it }
+        } catch (e: Exception) {
+            val message = e.message.orEmpty()
+            if (message.contains("No match", ignoreCase = true)) {
+                RecognitionStatus.NoMatch("No match found. Try a louder or clearer section.")
+            } else {
+                RecognitionStatus.Error(message.ifBlank { "Recognition failed" })
+            }.also { _status.value = it }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun recordAudio(): ByteArray = withContext(Dispatchers.IO) {
+        val minBuffer = AudioRecord.getMinBufferSize(INPUT_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+        val bufferSize = minBuffer.coerceAtLeast(INPUT_SAMPLE_RATE / 2)
+        val recorder = AudioRecord(MediaRecorder.AudioSource.MIC, INPUT_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize)
+        val output = ByteArrayOutputStream(INPUT_SAMPLE_RATE * 2 * 12)
+        val buffer = ByteArray(bufferSize)
+        val started = System.currentTimeMillis()
+        try {
+            recorder.startRecording()
+            while (System.currentTimeMillis() - started < RECORDING_DURATION_MS && coroutineContext.isActive) {
+                val read = recorder.read(buffer, 0, buffer.size)
+                if (read > 0) output.write(buffer, 0, read)
+            }
+        } finally {
+            runCatching { recorder.stop() }
+            recorder.release()
+        }
+        output.toByteArray()
+    }
+
+    private suspend fun resolveYoutubeVideoId(result: RecognitionResult): String? =
+        runCatching {
+            val query = listOf(result.title, result.artist).filter { it.isNotBlank() }.joinToString(" ")
+            GlobalYouTubeRepository.instance.searchFiltered(query, SearchFilter.SONG).items.filterIsInstance<SongItem>().firstOrNull()?.id
+        }.getOrNull()
+
+    private fun resample16BitMono(input: ByteArray, inputRate: Int, outputRate: Int): ByteArray {
+        if (inputRate == outputRate) return input
+        val inputSamples = ShortArray(input.size / 2)
+        ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(inputSamples)
+        val ratio = outputRate.toDouble() / inputRate.toDouble()
+        val outputSamples = ShortArray((inputSamples.size * ratio).toInt())
+        for (index in outputSamples.indices) {
+            val source = index / ratio
+            val base = source.toInt().coerceIn(0, inputSamples.lastIndex)
+            val next = (base + 1).coerceAtMost(inputSamples.lastIndex)
+            val fraction = source - base
+            outputSamples[index] = (inputSamples[base] * (1.0 - fraction) + inputSamples[next] * fraction).toInt().toShort()
+        }
+        return ByteArray(outputSamples.size * 2).also {
+            ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(outputSamples)
+        }
+    }
+}

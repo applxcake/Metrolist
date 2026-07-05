@@ -62,6 +62,9 @@ sealed class Screen(
     data object Statistics : Screen()
 
     @Serializable
+    data object Recognition : Screen()
+
+    @Serializable
     data object Login : Screen()
 
     @Serializable
@@ -81,6 +84,11 @@ sealed class Screen(
 
     @Serializable
     data class Playlist(
+        val id: String,
+    ) : Screen()
+
+    @Serializable
+    data class Podcast(
         val id: String,
     ) : Screen()
 

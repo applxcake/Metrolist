@@ -55,9 +55,11 @@ fun LyricsMenu(
     lyrics: List<LyricsEntry>,
     songTitle: String,
     artistName: String,
+    manualAiTranslationEnabled: Boolean = false,
     onDismiss: () -> Unit,
     onNavigateToLyricsSettings: () -> Unit = {},
     onRefetchLyrics: () -> Unit = {},
+    onManualAiTranslationChange: (Boolean) -> Unit = {},
     onEditLyrics: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -73,6 +75,7 @@ fun LyricsMenu(
     var respectAgentPositioning by remember { mutableStateOf(Settings.shared.respectAgentPositioning) }
     var showIntervalIndicator by remember { mutableStateOf(true) }
     var isRomanizationChecked by remember { mutableStateOf(true) }
+    var manualAiTranslationChecked by remember(manualAiTranslationEnabled) { mutableStateOf(manualAiTranslationEnabled) }
     var lyricsOffset by rememberSaveable { mutableStateOf(0) }
 
     // --- Edit Lyrics Dialog ---
@@ -297,6 +300,40 @@ fun LyricsMenu(
                                     text = "${if (lyricsOffset >= 0) "+" else ""}${lyricsOffset}ms",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                        ),
+                        Material3MenuItemData(
+                            title = { Text("AI translation for this track") },
+                            description = {
+                                Text(
+                                    if (Settings.shared.lyricsAiActivationMode == "Manual") {
+                                        "Manual mode: translate or hide this track"
+                                    } else {
+                                        "Automatic mode still uses cached translations first"
+                                    },
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Outlined.Translate,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                if (Settings.shared.lyricsAiTranslationEnabled) {
+                                    manualAiTranslationChecked = !manualAiTranslationChecked
+                                    onManualAiTranslationChange(manualAiTranslationChecked)
+                                }
+                            },
+                            trailingContent = {
+                                ExpressiveSwitch(
+                                    checked = manualAiTranslationChecked,
+                                    enabled = Settings.shared.lyricsAiTranslationEnabled,
+                                    onCheckedChange = {
+                                        manualAiTranslationChecked = it
+                                        onManualAiTranslationChange(it)
+                                    },
                                 )
                             },
                         ),

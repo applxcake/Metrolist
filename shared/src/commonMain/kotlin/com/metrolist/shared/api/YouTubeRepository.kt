@@ -31,6 +31,7 @@ import com.metrolist.shared.model.HomePageData
 import com.metrolist.shared.model.LyricsProvider
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
+import com.metrolist.shared.model.PodcastPage
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
@@ -42,20 +43,26 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.booleanOrNull
 
 // Fetch artist icon from iTunes
 suspend fun fetchArtistIconFromITunes(
@@ -122,6 +129,8 @@ data class UploadSongResult(
 class YouTubeRepository(
     private val innerTube: InnerTube,
 ) {
+    private enum class AiProviderType { OPENAI_COMPATIBLE, ANTHROPIC_COMPATIBLE, GEMINI_COMPATIBLE }
+
     companion object {
         private const val TAG = "YouTubeRepository"
         private const val UPLOAD_TRACKS_BROWSE_ID = "FEmusic_library_privately_owned_tracks"
@@ -1486,6 +1495,221 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun getPodcast(podcastId: String): PodcastPage? =
+        try {
+            val response =
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = podcastId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            val parsed = parseBrowseResponse(response)
+            val header = response.header
+            val headerObj =
+                header?.musicDetailHeaderRenderer
+                    ?: header?.musicVisualHeaderRenderer
+                    ?: header?.musicImmersiveHeaderRenderer
+                    ?: header?.musicHeaderRenderer
+
+            val title =
+                headerObj?.get("title")?.jsonObject.runText()
+                    ?: response.pageTitle()
+                    ?: parsed.sections.values.flatten().filterIsInstance<PodcastItem>().firstOrNull()?.title
+                    ?: "Podcast"
+            val thumbnail =
+                headerObj
+                    ?.get("thumbnail")
+                    ?.jsonObject
+                    ?.let { thumb ->
+                        thumb["musicThumbnailRenderer"]?.jsonObject
+                            ?: thumb["croppedSquareThumbnailRenderer"]?.jsonObject
+                    }?.get("thumbnail")
+                    ?.jsonObject
+                    ?.get("thumbnails")
+                    ?.jsonArray
+                    ?.lastOrNull()
+                    ?.jsonObject
+                    ?.get("url")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+            val subtitleRuns =
+                headerObj?.get("subtitle")?.jsonObject?.get("runs")?.jsonArray
+                    ?: headerObj?.get("straplineTextOne")?.jsonObject?.get("runs")?.jsonArray
+            val author = subtitleRuns?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+            val description =
+                headerObj?.get("description")?.jsonObject.runText()
+                    ?: headerObj
+                        ?.get("description")
+                        ?.jsonObject
+                        ?.get("musicDescriptionShelfRenderer")
+                        ?.jsonObject
+                        ?.get("description")
+                        ?.jsonObject
+                        .runText()
+            val saved =
+                headerObj
+                    ?.get("menu")
+                    ?.jsonObject
+                    ?.get("menuRenderer")
+                    ?.jsonObject
+                    ?.toString()
+                    ?.contains("MUSIC_LIBRARY_STATUS_IN_LIBRARY") == true
+
+            val episodes = parsed.sections.values.flatten().mapNotNull { item ->
+                when (item) {
+                    is EpisodeItem -> item.copy(podcastId = podcastId)
+                    is SongItem -> item.toEpisodeItem(author = author, podcastId = podcastId)
+                    else -> null
+                }
+            }.distinctBy { it.id }
+
+            PodcastPage(
+                podcast = PodcastItem(podcastId, title, thumbnail, author = author, episodeCount = episodes.size.takeIf { it > 0 }?.toString()),
+                episodes = episodes,
+                description = description,
+                saved = saved,
+                continuation = parsed.continuation,
+            )
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "getPodcast failed for $podcastId: ${e.message}", e)
+            null
+        }
+
+    suspend fun getEpisode(episodeId: String): EpisodeItem? =
+        try {
+            val browseId = if (episodeId.startsWith("MPED")) episodeId else "MPED$episodeId"
+            val response =
+                innerTube
+                    .browse(
+                        YouTubeClient.WEB_REMIX,
+                        browseId = browseId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
+            val parsedItem = parsedEpisodeFromBrowse(response, episodeId)
+            parsedItem ?: parseBrowseResponse(response).sections.values.flatten().filterIsInstance<EpisodeItem>().firstOrNull()
+        } catch (_: Exception) {
+            null
+        }
+
+    suspend fun getLibraryPodcasts(limit: Int? = 100): List<PodcastItem> =
+        try {
+            if (!innerTube.hasSapCookieAuth() || limit == 0) return emptyList()
+            val page = getBrowseItems("FEmusic_library_non_music_audio_list")
+                .filterIsInstance<PodcastItem>()
+                .distinctBy { it.id }
+            if (limit == null) page else page.take(limit)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    suspend fun getSavedEpisodes(limit: Int? = 100): List<EpisodeItem> =
+        try {
+            val items = getPlaylist("SE").values.flatten().mapNotNull { item ->
+                when (item) {
+                    is EpisodeItem -> item
+                    is SongItem -> item.toEpisodeItem()
+                    else -> null
+                }
+            }.distinctBy { it.id }
+            if (limit == null) items else items.take(limit)
+        } catch (_: Exception) {
+            emptyList()
+        }
+
+    suspend fun setPodcastSaved(
+        podcastId: String,
+        saved: Boolean,
+    ): Boolean =
+        try {
+            if (saved) {
+                innerTube.likePlaylist(YouTubeClient.WEB_REMIX, podcastId.removePrefix("VL"))
+            } else {
+                innerTube.unlikePlaylist(YouTubeClient.WEB_REMIX, podcastId.removePrefix("VL"))
+            }
+            true
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "setPodcastSaved failed: ${e.message}", e)
+            false
+        }
+
+    suspend fun saveEpisode(episodeId: String): Boolean =
+        try {
+            innerTube.addToPlaylist(YouTubeClient.WEB_REMIX, "SE", episodeId.removePrefix("MPED"))
+            true
+        } catch (e: Exception) {
+            YtLogger.e(TAG, "saveEpisode failed: ${e.message}", e)
+            false
+        }
+
+    private fun SongItem.toEpisodeItem(
+        author: String? = null,
+        podcastId: String? = null,
+    ): EpisodeItem =
+        EpisodeItem(
+            id = id,
+            title = title,
+            thumbnail = thumbnail,
+            author = artists.firstOrNull() ?: author?.let { ArtistTiny(null, it) },
+            duration = duration,
+            podcastId = podcastId,
+        )
+
+    private fun parsedEpisodeFromBrowse(
+        response: BrowseResponse,
+        fallbackId: String,
+    ): EpisodeItem? {
+        val header = response.header
+        val headerObj =
+            header?.musicDetailHeaderRenderer
+                ?: header?.musicVisualHeaderRenderer
+                ?: header?.musicImmersiveHeaderRenderer
+                ?: header?.musicHeaderRenderer
+        val title = headerObj?.get("title")?.jsonObject.runText() ?: response.pageTitle() ?: return null
+        val subtitleRuns = headerObj?.get("subtitle")?.jsonObject?.get("runs")?.jsonArray
+        val authorName = subtitleRuns?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.contentOrNull
+        val authorId =
+            subtitleRuns
+                ?.firstOrNull()
+                ?.jsonObject
+                ?.get("navigationEndpoint")
+                ?.jsonObject
+                .browseId()
+        val thumbnail =
+            headerObj
+                ?.get("thumbnail")
+                ?.jsonObject
+                ?.let { thumb -> thumb["musicThumbnailRenderer"]?.jsonObject ?: thumb["croppedSquareThumbnailRenderer"]?.jsonObject }
+                ?.get("thumbnail")
+                ?.jsonObject
+                ?.get("thumbnails")
+                ?.jsonArray
+                ?.lastOrNull()
+                ?.jsonObject
+                ?.get("url")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.replace(Regex("=w\\d+-h\\d+.*$"), "=w1000-h1000")
+        val description =
+            headerObj
+                ?.get("description")
+                ?.jsonObject
+                ?.get("musicDescriptionShelfRenderer")
+                ?.jsonObject
+                ?.get("description")
+                ?.jsonObject
+                .runText()
+                ?: headerObj?.get("description")?.jsonObject.runText()
+        return EpisodeItem(
+            id = fallbackId.removePrefix("MPED"),
+            title = title,
+            thumbnail = thumbnail,
+            author = authorName?.let { ArtistTiny(authorId, it) },
+            description = description,
+        )
+    }
+
     suspend fun getBrowseItems(
         browseId: String,
         params: String? = null,
@@ -2438,6 +2662,538 @@ class YouTubeRepository(
         }
     }
 
+    suspend fun translateLyricsLines(
+        lines: List<String>,
+        provider: String,
+        targetLanguage: String,
+        mode: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String = "",
+        deepLApiKey: String = "",
+        deepLFormality: String = "default",
+    ): Result<List<String>> {
+        val nonNullLines = lines.map { it.trimEnd() }
+        if (nonNullLines.isEmpty() || nonNullLines.all { it.isBlank() }) {
+            return Result.failure(IllegalArgumentException("No lyrics to translate"))
+        }
+        return if (provider.equals("DeepL", ignoreCase = true)) {
+            translateWithDeepL(nonNullLines, targetLanguage, deepLApiKey, deepLFormality)
+        } else {
+            translateWithAiProvider(
+                lines = nonNullLines,
+                provider = provider,
+                targetLanguage = languageName(targetLanguage),
+                mode = mode,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
+                model = model,
+                systemPrompt = systemPrompt,
+            )
+        }
+    }
+
+    suspend fun shouldTranslateLyrics(
+        lines: List<String>,
+        provider: String,
+        targetLanguage: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String = "",
+    ): Result<Boolean> {
+        if (provider.equals("DeepL", ignoreCase = true)) return Result.success(true)
+        val nonBlank = lines.map { it.trim() }.filter { it.isNotBlank() }
+        if (nonBlank.isEmpty()) return Result.success(false)
+        return try {
+            val sample = nonBlank.take(32).joinToString("\n").take(4000)
+            val target = languageName(targetLanguage)
+            val prompt =
+                "Determine whether these lyrics need translation to $target. " +
+                    "Return true only when the dominant lyric language is not $target. " +
+                    "Ignore names, short interjections, and repeated hooks that are already in $target.\n\n$sample"
+            val schema = detectionSchema()
+            val content = requestStructuredAi(
+                provider = provider,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
+                model = model.ifBlank { "google/gemini-2.5-flash-lite" },
+                systemPrompt = systemPrompt.takeIf { it.isNotBlank() }
+                    ?: "You are a fast language detector. Return only the requested JSON object.",
+                userPrompt = prompt,
+                schemaName = "lyrics_language_detection",
+                schema = schema,
+                maxTokens = 256,
+                temperature = 0.0,
+            ).getOrThrow()
+            val json = parseJsonObjectPayload(content) ?: return Result.failure(IllegalStateException("AI detector did not return JSON"))
+            Result.success(
+                json["needs_translation"]?.jsonPrimitive?.booleanOrNull
+                    ?: json["same_language"]?.jsonPrimitive?.booleanOrNull?.not()
+                    ?: true,
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun translateWithAiProvider(
+        lines: List<String>,
+        provider: String,
+        targetLanguage: String,
+        mode: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String,
+    ): Result<List<String>> =
+        try {
+            if (apiKey.isBlank()) return Result.failure<List<String>>(IllegalArgumentException("AI API key is required"))
+            val lineCount = lines.size
+            val effectiveSystemPrompt =
+                systemPrompt.takeIf { it.isNotBlank() }
+                    ?: defaultLyricsSystemPrompt(lineCount)
+            val inputJson = JsonArray(lines.map { JsonPrimitive(it) }).toString()
+            val userPrompt =
+                when (mode) {
+                    "Transcribed" ->
+                        "Transliterate the `lines` JSON array phonetically into $targetLanguage script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                    "Romanized" ->
+                        "Romanize the `lines` JSON array into simple ASCII Latin script. Do not translate meaning. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                    else ->
+                        "Translate the `lines` JSON array to $targetLanguage for synced song lyrics. Keep line order, repeated hooks, names, punctuation, and empty lines. Return exactly $lineCount output lines.\n\n{\"lines\":$inputJson}"
+                }
+            val content = requestStructuredAi(
+                provider = provider,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
+                model = model,
+                systemPrompt = effectiveSystemPrompt.replace("{lineCount}", lineCount.toString()),
+                userPrompt = userPrompt,
+                schemaName = "lyrics_translation",
+                schema = lyricsLinesSchema(),
+                maxTokens = (lineCount * 128 + 2048).coerceAtLeast(768),
+                temperature = 0.1,
+            ).getOrThrow()
+            val parsed = parseJsonLinePayload(content, lineCount)
+            if (parsed != null) Result.success(parsed) else Result.failure(IllegalStateException("AI response did not contain structured lyric lines"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private suspend fun requestStructuredAi(
+        provider: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        schemaName: String,
+        schema: JsonObject,
+        maxTokens: Int,
+        temperature: Double,
+    ): Result<String> =
+        when (aiProviderType(provider, baseUrl)) {
+            AiProviderType.ANTHROPIC_COMPATIBLE -> requestAnthropicCompatible(apiKey, baseUrl, model, systemPrompt, userPrompt, schemaName, schema, maxTokens, temperature)
+            AiProviderType.GEMINI_COMPATIBLE -> requestGeminiCompatible(apiKey, baseUrl, model, systemPrompt, userPrompt, schema, maxTokens, temperature)
+            AiProviderType.OPENAI_COMPATIBLE -> requestOpenAiCompatible(provider, apiKey, baseUrl, model, systemPrompt, userPrompt, schemaName, schema, maxTokens, temperature)
+        }
+
+    private suspend fun requestOpenAiCompatible(
+        provider: String,
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        schemaName: String,
+        schema: JsonObject,
+        maxTokens: Int,
+        temperature: Double,
+    ): Result<String> {
+        fun body(useStructuredOutput: Boolean) = buildJsonObject {
+            if (model.isNotBlank()) put("model", JsonPrimitive(model))
+            put("messages", JsonArray(listOf(
+                buildJsonObject { put("role", JsonPrimitive("system")); put("content", JsonPrimitive(systemPrompt)) },
+                buildJsonObject { put("role", JsonPrimitive("user")); put("content", JsonPrimitive(userPrompt)) },
+            )))
+            put("temperature", JsonPrimitive(temperature))
+            put("max_tokens", JsonPrimitive(maxTokens))
+            if (provider.equals("OpenRouter", ignoreCase = true) || baseUrl.contains("openrouter.ai")) {
+                put("reasoning", buildJsonObject { put("exclude", JsonPrimitive(true)) })
+            }
+            if (useStructuredOutput) put("response_format", openAiResponseFormat(schemaName, schema))
+        }
+
+        return requestWithStructuredFallback(
+            url = baseUrl.ifBlank { "https://openrouter.ai/api/v1/chat/completions" },
+            structuredBody = body(true),
+            fallbackBody = body(false),
+            parse = ::extractOpenAiContent,
+            applyHeaders = {
+                header("Authorization", "Bearer ${apiKey.trim()}")
+                header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
+                header("X-Title", "Metrolist")
+            },
+        )
+    }
+
+    private suspend fun requestAnthropicCompatible(
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        schemaName: String,
+        schema: JsonObject,
+        maxTokens: Int,
+        temperature: Double,
+    ): Result<String> {
+        val toolName = "return_$schemaName"
+        val body = buildJsonObject {
+            put("model", JsonPrimitive(model.ifBlank { "claude-3-5-haiku-latest" }))
+            put("max_tokens", JsonPrimitive(maxTokens))
+            put("temperature", JsonPrimitive(temperature))
+            put("system", JsonPrimitive(systemPrompt))
+            put("messages", JsonArray(listOf(buildJsonObject {
+                put("role", JsonPrimitive("user"))
+                put("content", JsonPrimitive(userPrompt))
+            })))
+            put("tools", JsonArray(listOf(buildJsonObject {
+                put("name", JsonPrimitive(toolName))
+                put("description", JsonPrimitive("Return the structured lyrics result."))
+                put("input_schema", schema)
+            })))
+            put("tool_choice", buildJsonObject {
+                put("type", JsonPrimitive("tool"))
+                put("name", JsonPrimitive(toolName))
+            })
+        }
+        val response = innerTube.httpClient.post(baseUrl.ifBlank { "https://api.anthropic.com/v1/messages" }) {
+            contentType(ContentType.Application.Json)
+            header("x-api-key", apiKey.trim())
+            header("anthropic-version", "2023-06-01")
+            setBody(body)
+        }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) return Result.failure(IllegalStateException("AI request failed (${response.status.value}): ${text.take(200)}"))
+        return extractAnthropicContent(text)?.let { Result.success(it) } ?: Result.failure(IllegalStateException("Anthropic response did not contain structured output"))
+    }
+
+    private suspend fun requestGeminiCompatible(
+        apiKey: String,
+        baseUrl: String,
+        model: String,
+        systemPrompt: String,
+        userPrompt: String,
+        schema: JsonObject,
+        maxTokens: Int,
+        temperature: Double,
+    ): Result<String> {
+        val effectiveModel = model.ifBlank { "gemini-2.5-flash-lite" }
+        val url = baseUrl.ifBlank { "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent" }.replace("{model}", effectiveModel)
+        val body = buildJsonObject {
+            put("contents", JsonArray(listOf(buildJsonObject {
+                put("role", JsonPrimitive("user"))
+                put("parts", JsonArray(listOf(buildJsonObject { put("text", JsonPrimitive("$systemPrompt\n\n$userPrompt")) })))
+            })))
+            put("generationConfig", buildJsonObject {
+                put("temperature", JsonPrimitive(temperature))
+                put("maxOutputTokens", JsonPrimitive(maxTokens))
+                put("responseMimeType", JsonPrimitive("application/json"))
+                put("responseSchema", geminiSchema(schema))
+            })
+        }
+        val response = innerTube.httpClient.post(url) {
+            contentType(ContentType.Application.Json)
+            if (!url.contains("key=")) header("x-goog-api-key", apiKey.trim())
+            setBody(body)
+        }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) return Result.failure(IllegalStateException("AI request failed (${response.status.value}): ${text.take(200)}"))
+        return extractGeminiContent(text)?.let { Result.success(it) } ?: Result.failure(IllegalStateException("Gemini response did not contain structured output"))
+    }
+
+    private suspend fun requestWithStructuredFallback(
+        url: String,
+        structuredBody: JsonObject,
+        fallbackBody: JsonObject,
+        parse: (String) -> String?,
+        applyHeaders: io.ktor.client.request.HttpRequestBuilder.() -> Unit,
+    ): Result<String> {
+        var lastError: Throwable? = null
+        listOf(structuredBody, fallbackBody).forEachIndexed { bodyIndex, body ->
+            repeat(3) { attempt ->
+                val response = innerTube.httpClient.post(url) {
+                    contentType(ContentType.Application.Json)
+                    applyHeaders()
+                    setBody(body)
+                }
+                val responseText = response.bodyAsText()
+                if (!response.status.isSuccess()) {
+                    lastError = IllegalStateException("AI request failed (${response.status.value}): ${responseText.take(200)}")
+                    if (bodyIndex == 0 && response.status.value in 400..499) return@forEachIndexed
+                    if (response.status.value >= 500 && attempt < 2) {
+                        kotlinx.coroutines.delay(1000L * (attempt + 1))
+                        return@repeat
+                    }
+                    return Result.failure(lastError ?: IllegalStateException("AI request failed"))
+                }
+                val content = parse(responseText)
+                if (content != null) return Result.success(content)
+                lastError = IllegalStateException("AI response did not contain content")
+            }
+        }
+        return Result.failure(lastError ?: IllegalStateException("AI request failed"))
+    }
+
+    private suspend fun translateWithDeepL(
+        lines: List<String>,
+        targetLanguage: String,
+        apiKey: String,
+        formality: String,
+    ): Result<List<String>> =
+        try {
+            if (apiKey.isBlank()) return Result.failure(IllegalArgumentException("DeepL API key is required"))
+            val language =
+                when (targetLanguage.lowercase()) {
+                    "zh", "zh-cn", "zh-hans", "zh-tw", "zh-hant" -> "ZH"
+                    "en" -> "EN-US"
+                    "pt" -> "PT-PT"
+                    else -> targetLanguage.uppercase().take(2)
+                }
+            val body =
+                buildJsonObject {
+                    put("text", JsonArray(lines.map { JsonPrimitive(it) }))
+                    put("target_lang", JsonPrimitive(language))
+                    put("preserve_formatting", JsonPrimitive(true))
+                    if (formality != "default") put("formality", JsonPrimitive(formality))
+                }
+            val endpoint = if (apiKey.endsWith(":fx")) "https://api-free.deepl.com/v2/translate" else "https://api.deepl.com/v2/translate"
+            val response =
+                innerTube.httpClient.post(endpoint) {
+                    contentType(ContentType.Application.Json)
+                    header("Authorization", "DeepL-Auth-Key ${apiKey.trim()}")
+                    setBody(body)
+                }
+            val responseText = response.bodyAsText()
+            if (!response.status.isSuccess()) {
+                return Result.failure(IllegalStateException("DeepL translation failed (${response.status.value}): ${responseText.take(200)}"))
+            }
+            val json = Json.parseToJsonElement(responseText).jsonObject
+            val translated =
+                json["translations"]
+                    ?.jsonArray
+                    ?.map { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull.orEmpty() }
+                    .orEmpty()
+            Result.success(normalizeLineCount(translated, lines.size))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private fun extractOpenAiContent(responseText: String): String? =
+        runCatching {
+            val message = Json.parseToJsonElement(responseText).jsonObject["choices"]
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject
+                ?.get("message")
+                ?.jsonObject
+                ?: return null
+            message["content"]?.jsonPrimitive?.contentOrNull?.trim()
+                ?: message["tool_calls"]
+                    ?.jsonArray
+                    ?.firstOrNull()
+                    ?.jsonObject
+                    ?.get("function")
+                    ?.jsonObject
+                    ?.get("arguments")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.trim()
+        }.getOrNull()
+
+    private fun extractAnthropicContent(responseText: String): String? =
+        runCatching {
+            val content = Json.parseToJsonElement(responseText).jsonObject["content"]?.jsonArray ?: return null
+            content.firstNotNullOfOrNull { part ->
+                val obj = part.jsonObject
+                when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+                    "tool_use" -> obj["input"]?.toString()
+                    "text" -> obj["text"]?.jsonPrimitive?.contentOrNull
+                    else -> null
+                }
+            }?.trim()
+        }.getOrNull()
+
+    private fun extractGeminiContent(responseText: String): String? =
+        runCatching {
+            Json.parseToJsonElement(responseText).jsonObject["candidates"]
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject
+                ?.get("content")
+                ?.jsonObject
+                ?.get("parts")
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject
+                ?.get("text")
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.trim()
+        }.getOrNull()
+
+    private fun parseJsonObjectPayload(content: String): JsonObject? {
+        val cleaned = content.replace("```json", "").replace("```", "").trim()
+        val candidates = buildList {
+            add(cleaned)
+            val start = cleaned.indexOf('{')
+            val end = cleaned.lastIndexOf('}')
+            if (start >= 0 && end > start) add(cleaned.substring(start, end + 1))
+        }
+        for (candidate in candidates) {
+            val parsed = runCatching { Json.parseToJsonElement(candidate).jsonObject }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
+    }
+
+    private fun parseJsonLinePayload(
+        content: String,
+        expectedLines: Int,
+    ): List<String>? {
+        val json = parseJsonObjectPayload(content)
+        val lines = json?.get("lines")?.jsonArray?.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+        if (lines != null) return normalizeLineCount(lines, expectedLines)
+        return parseJsonLineArray(content, expectedLines)
+    }
+
+    private fun parseJsonLineArray(
+        content: String,
+        expectedLines: Int,
+    ): List<String>? {
+        val cleaned = content.replace("```json", "").replace("```", "").trim()
+        val candidates = buildList {
+            add(cleaned)
+            val start = cleaned.indexOf('[')
+            val end = cleaned.lastIndexOf(']')
+            if (start >= 0 && end > start) add(cleaned.substring(start, end + 1))
+        }
+        for (candidate in candidates) {
+            val parsed = runCatching {
+                Json.parseToJsonElement(candidate).jsonArray.map { it.jsonPrimitive.contentOrNull.orEmpty() }
+            }.getOrNull()
+            if (parsed != null) return normalizeLineCount(parsed, expectedLines)
+        }
+        return null
+    }
+
+    private fun openAiResponseFormat(name: String, schema: JsonObject): JsonObject =
+        buildJsonObject {
+            put("type", JsonPrimitive("json_schema"))
+            put("json_schema", buildJsonObject {
+                put("name", JsonPrimitive(name))
+                put("strict", JsonPrimitive(true))
+                put("schema", schema)
+            })
+        }
+
+    private fun lyricsLinesSchema(): JsonObject =
+        buildJsonObject {
+            put("type", JsonPrimitive("object"))
+            put("properties", buildJsonObject {
+                put("lines", buildJsonObject {
+                    put("type", JsonPrimitive("array"))
+                    put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                })
+            })
+            put("required", JsonArray(listOf(JsonPrimitive("lines"))))
+            put("additionalProperties", JsonPrimitive(false))
+        }
+
+    private fun detectionSchema(): JsonObject =
+        buildJsonObject {
+            put("type", JsonPrimitive("object"))
+            put("properties", buildJsonObject {
+                put("needs_translation", buildJsonObject { put("type", JsonPrimitive("boolean")) })
+                put("detected_language", buildJsonObject { put("type", JsonPrimitive("string")) })
+            })
+            put("required", JsonArray(listOf(JsonPrimitive("needs_translation"), JsonPrimitive("detected_language"))))
+            put("additionalProperties", JsonPrimitive(false))
+        }
+
+    private fun geminiSchema(schema: JsonObject): JsonObject =
+        buildJsonObject {
+            schema.forEach { (key, value) ->
+                put(key, if (key == "type") JsonPrimitive(value.jsonPrimitive.content.uppercase()) else value.toGeminiSchemaValue())
+            }
+        }
+
+    private fun JsonElement.toGeminiSchemaValue(): JsonElement =
+        when (this) {
+            is JsonObject -> geminiSchema(this)
+            is JsonArray -> JsonArray(map { it.toGeminiSchemaValue() })
+            is JsonPrimitive -> if (isString && contentOrNull in setOf("object", "array", "string", "boolean", "number", "integer")) {
+                JsonPrimitive(content.uppercase())
+            } else {
+                this
+            }
+        }
+
+    private fun aiProviderType(provider: String, baseUrl: String): AiProviderType =
+        when {
+            provider.contains("anthropic", ignoreCase = true) || baseUrl.contains("anthropic.com") -> AiProviderType.ANTHROPIC_COMPATIBLE
+            provider.contains("gemini", ignoreCase = true) && !baseUrl.contains("/openai/") -> AiProviderType.GEMINI_COMPATIBLE
+            baseUrl.contains("generativelanguage.googleapis.com") && !baseUrl.contains("/openai/") -> AiProviderType.GEMINI_COMPATIBLE
+            else -> AiProviderType.OPENAI_COMPATIBLE
+        }
+
+    private fun defaultLyricsSystemPrompt(lineCount: Int): String =
+        "You are a lyrics localization engine. Return only JSON that matches the provided schema. " +
+            "Do not explain, think aloud, use markdown, merge lines, split lines, or add notes. " +
+            "Return exactly $lineCount strings in `lines`, preserving input line order. Empty input lines must stay empty. " +
+            "Make translations natural for music listening while staying faithful to meaning, tense, names, punctuation, and repeated hooks. " +
+            "If a line is already in the target language or is untranslatable, keep it concise instead of inventing text."
+
+    private fun normalizeLineCount(
+        lines: List<String>,
+        expectedLines: Int,
+    ): List<String> =
+        when {
+            lines.size == expectedLines -> lines
+            lines.size > expectedLines -> lines.take(expectedLines)
+            else -> lines + List(expectedLines - lines.size) { "" }
+        }
+
+    private fun languageName(code: String): String =
+        when (code.lowercase()) {
+            "en" -> "English"
+            "es" -> "Spanish"
+            "fr" -> "French"
+            "de" -> "German"
+            "it" -> "Italian"
+            "pt" -> "Portuguese"
+            "ru" -> "Russian"
+            "ja" -> "Japanese"
+            "ko" -> "Korean"
+            "zh" -> "Chinese"
+            "ar" -> "Arabic"
+            "hi" -> "Hindi"
+            "bn" -> "Bengali"
+            "pa" -> "Punjabi"
+            "tr" -> "Turkish"
+            "vi" -> "Vietnamese"
+            "th" -> "Thai"
+            "id" -> "Indonesian"
+            "pl" -> "Polish"
+            "nl" -> "Dutch"
+            "sv" -> "Swedish"
+            "uk" -> "Ukrainian"
+            else -> code
+        }
+
     suspend fun likeVideo(videoId: String) {
         try {
             innerTube.likeVideo(YouTubeClient.WEB_REMIX, videoId)
@@ -3375,6 +4131,10 @@ class YouTubeRepository(
                     ?.trim()
                     ?.takeIf { it.isNotEmpty() }
 
+            fun JsonObject.isPodcastEpisodeRenderer(): Boolean =
+                toString().contains("MUSIC_VIDEO_TYPE_PODCAST_EPISODE") ||
+                    toString().contains("MUSIC_PAGE_TYPE_PODCAST_EPISODE_DETAIL_PAGE")
+
             fun itemFromBrowseEndpoint(
                 browseId: String,
                 title: String,
@@ -3507,6 +4267,9 @@ class YouTubeRepository(
                 }
 
                 if (videoId != null) {
+                    if (item.isPodcastEpisodeRenderer()) {
+                        return EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
+                    }
                     return SongItem(videoId, title, thumbnail, artists, null, duration, isExplicit = item.hasExplicitBadge())
                 }
             }
@@ -3642,7 +4405,11 @@ class YouTubeRepository(
                                     ?.contentOrNull
                             if (durationText != null) duration = parseDuration(durationText)
                         }
-                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                        if (item.isPodcastEpisodeRenderer()) {
+                            EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
+                        } else {
+                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                        }
                     }
 
                     browseId != null -> {
@@ -3725,7 +4492,11 @@ class YouTubeRepository(
 
                 return when {
                     videoId != null -> {
-                        SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                        if (item.isPodcastEpisodeRenderer()) {
+                            EpisodeItem(videoId, title, thumbnail, artists.firstOrNull(), duration = duration)
+                        } else {
+                            SongItem(videoId, title, thumbnail, artists, album, duration, isExplicit = item.hasExplicitBadge())
+                        }
                     }
 
                     browseId != null -> {

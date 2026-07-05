@@ -78,6 +78,9 @@ data class EpisodeItem(
     val author: ArtistTiny? = null,
     val publishDateText: String? = null,
     val duration: Long? = null,
+    val description: String? = null,
+    val podcastId: String? = null,
+    val saved: Boolean = false,
 ) : YTItem()
 
 @Serializable
@@ -119,6 +122,15 @@ data class AlbumPage(
     val otherVersions: List<AlbumItem> = emptyList(),
     val artistAlbums: List<AlbumItem> = emptyList(),
     val description: String? = null,
+)
+
+@Serializable
+data class PodcastPage(
+    val podcast: PodcastItem,
+    val episodes: List<EpisodeItem>,
+    val description: String? = null,
+    val saved: Boolean = false,
+    val continuation: String? = null,
 )
 
 /** Result of loading an artist page, including per-section "view all" browse IDs. */

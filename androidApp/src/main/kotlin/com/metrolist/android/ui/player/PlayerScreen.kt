@@ -1101,8 +1101,23 @@ fun PlayerScreen(
                     lyrics = uiState.lyrics,
                     songTitle = currentSong?.title ?: "Unknown",
                     artistName = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown",
+                    manualAiTranslationEnabled = uiState.manualAiTranslationEnabled || uiState.lyrics.any { !it.translatedText.isNullOrBlank() },
                     onDismiss = { showLyricsMenu = false },
                     onNavigateToLyricsSettings = { /* TODO: Navigate to lyrics settings */ },
+                    onManualAiTranslationChange = { enabled ->
+                        currentSong?.let { song ->
+                            viewModel.loadLyrics(
+                                songId = song.id,
+                                title = song.title,
+                                artist = song.artists.firstOrNull()?.name ?: "Unknown",
+                                duration = song.duration,
+                                album = song.album,
+                                providerOrder = Settings.shared.lyricsProviderOrder,
+                                enabledProviders = Settings.shared.lyricsEnabledProviders,
+                                forceAiTranslation = enabled,
+                            )
+                        }
+                    },
                     onRefetchLyrics = {
                         currentSong?.let { song ->
                             viewModel.loadLyrics(
@@ -1114,6 +1129,7 @@ fun PlayerScreen(
                                 providerOrder = Settings.shared.lyricsProviderOrder,
                                 enabledProviders = Settings.shared.lyricsEnabledProviders,
                                 skipCache = true,
+                                forceAiTranslation = uiState.manualAiTranslationEnabled,
                             )
                         }
                     },

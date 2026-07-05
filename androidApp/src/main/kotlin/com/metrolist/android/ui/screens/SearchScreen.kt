@@ -100,8 +100,11 @@ import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchMode
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.AlbumTiny
 import com.metrolist.shared.model.ArtistItem
+import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
@@ -228,6 +231,7 @@ fun SearchScreen(
                     onClear = {},
                     onBack = {},
                     onModeToggle = searchViewModel::toggleSearchMode,
+                    onRecognitionClick = { navigator.navigate(Screen.Recognition) },
                     searchMode = searchMode,
                     isQuerySubmitted = false,
                     focusRequester = predictivePreviewFocusRequester,
@@ -292,6 +296,7 @@ fun SearchScreen(
             },
             onBack = returnToMainSearch,
             onModeToggle = searchViewModel::toggleSearchMode,
+            onRecognitionClick = { navigator.navigate(Screen.Recognition) },
             searchMode = searchMode,
             isQuerySubmitted = isQuerySubmitted,
             focusRequester = focusRequester,
@@ -404,6 +409,12 @@ fun SearchScreen(
                             navigator.navigate(Screen.Playlist(playlist.id))
                         },
                         onPlaylistMenuClick = { showPlaylistMenu = it },
+                        onPodcastClick = { podcast ->
+                            navigator.navigate(Screen.Podcast(podcast.id))
+                        },
+                        onEpisodeClick = { episode ->
+                            playSong(episode.toSearchSongItem(), playerConnection, scope)
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -488,6 +499,7 @@ private fun SearchBar(
     onClear: () -> Unit,
     onBack: () -> Unit,
     onModeToggle: () -> Unit,
+    onRecognitionClick: () -> Unit,
     searchMode: SearchMode,
     isQuerySubmitted: Boolean,
     focusRequester: FocusRequester,
@@ -584,7 +596,7 @@ private fun SearchBar(
                 modifier = Modifier.size(56.dp),
             ) {
                 IconButton(
-                    onClick = onModeToggle,
+                    onClick = onRecognitionClick,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     Icon(
@@ -1066,6 +1078,8 @@ private fun SearchResultsList(
     onArtistMenuClick: (ArtistItem) -> Unit,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
+    onPodcastClick: (PodcastItem) -> Unit,
+    onEpisodeClick: (EpisodeItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val summaries = searchSummary?.summaries.orEmpty()
@@ -1126,6 +1140,8 @@ private fun SearchResultsList(
                         onArtistMenuClick = onArtistMenuClick,
                         onPlaylistClick = onPlaylistClick,
                         onPlaylistMenuClick = onPlaylistMenuClick,
+                        onPodcastClick = onPodcastClick,
+                        onEpisodeClick = onEpisodeClick,
                     )
                 }
             }
@@ -1147,6 +1163,8 @@ private fun SearchResultsList(
                                 onArtistMenuClick = onArtistMenuClick,
                                 onPlaylistClick = onPlaylistClick,
                                 onPlaylistMenuClick = onPlaylistMenuClick,
+                                onPodcastClick = onPodcastClick,
+                                onEpisodeClick = onEpisodeClick,
                             )
                         }
                     }
@@ -1173,6 +1191,8 @@ private fun SearchResultGroup(
     onArtistMenuClick: (ArtistItem) -> Unit,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
+    onPodcastClick: (PodcastItem) -> Unit,
+    onEpisodeClick: (EpisodeItem) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1194,6 +1214,8 @@ private fun SearchResultGroup(
                 onArtistMenuClick = onArtistMenuClick,
                 onPlaylistClick = onPlaylistClick,
                 onPlaylistMenuClick = onPlaylistMenuClick,
+                onPodcastClick = onPodcastClick,
+                onEpisodeClick = onEpisodeClick,
             )
         }
     }
@@ -1280,6 +1302,8 @@ private fun SearchResultItem(
     onArtistMenuClick: (ArtistItem) -> Unit,
     onPlaylistClick: (PlaylistItem) -> Unit,
     onPlaylistMenuClick: (PlaylistItem) -> Unit,
+    onPodcastClick: (PodcastItem) -> Unit,
+    onEpisodeClick: (EpisodeItem) -> Unit,
 ) {
     val isCurrentSong = item is SongItem && item.id == currentSong?.id
     val isActiveSong = isPlaying && isCurrentSong
@@ -1289,6 +1313,8 @@ private fun SearchResultItem(
             is AlbumItem -> onAlbumClick(item)
             is ArtistItem -> onArtistClick(item)
             is PlaylistItem -> onPlaylistClick(item)
+            is PodcastItem -> onPodcastClick(item)
+            is EpisodeItem -> onEpisodeClick(item)
             else -> Unit
         }
     }
@@ -1401,8 +1427,25 @@ private fun searchItemSubtitle(item: YTItem): String =
         ).joinToString(" · ")
         is ArtistItem -> item.monthlyListeners ?: item.subscribers.orEmpty()
         is PlaylistItem -> listOfNotNull(item.author, item.songCount).joinToString(" · ")
+        is PodcastItem -> listOfNotNull(item.author, item.episodeCount).joinToString(" · ")
+        is EpisodeItem -> listOfNotNull(
+            item.author?.name,
+            item.publishDateText,
+            item.duration?.let(::formatDuration),
+        ).joinToString(" · ")
         else -> ""
     }
+
+private fun EpisodeItem.toSearchSongItem(): SongItem =
+    SongItem(
+        id = id,
+        title = title,
+        thumbnail = thumbnail,
+        artists = listOfNotNull(author),
+        album = podcastId?.let { AlbumTiny(it, author?.name ?: "Podcast") },
+        duration = duration,
+        musicVideoType = "MUSIC_VIDEO_TYPE_PODCAST_EPISODE",
+    )
 
 private fun formatDuration(durationSec: Long): String {
     val minutes = durationSec / 60

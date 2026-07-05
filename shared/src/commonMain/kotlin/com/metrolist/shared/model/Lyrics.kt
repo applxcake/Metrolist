@@ -30,6 +30,8 @@ data class LyricsEntry(
     val endTime: Long? = null,
     /** Whether this line is a background/harmony vocal that should be rendered smaller. */
     val isBackground: Boolean = false,
+    val translatedText: String? = null,
+    val romanizedText: String? = null,
 ) : Comparable<LyricsEntry> {
     override fun compareTo(other: LyricsEntry): Int = (time - other.time).toInt()
 
