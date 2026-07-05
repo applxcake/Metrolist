@@ -18,8 +18,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -45,11 +43,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -58,10 +54,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SearchBar as MaterialSearchBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,23 +68,21 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.ui.Navigator
@@ -112,6 +108,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.SearchSummaryPage
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -287,9 +284,9 @@ fun SearchScreen(
         SearchBar(
             query = query,
             onQueryChange = searchViewModel::onQueryChange,
-            onSearch = {
+            onSearch = { searchText ->
                 focusManager.clearFocus()
-                searchViewModel.searchQuery(query)
+                searchViewModel.searchQuery(searchText)
             },
             onClear = {
                 searchViewModel.onQueryChange("")
@@ -335,15 +332,17 @@ fun SearchScreen(
         ) { state ->
             when (state) {
                 SearchContentState.SUGGESTIONS -> {
-                    SearchSuggestionsList(
-                        suggestions = searchSuggestions!!,
-                        query = query,
-                        onSuggestionClick = { searchViewModel.searchQuery(it) },
-                        onHistoryItemClick = searchViewModel::searchFromHistory,
-                        onClearHistory = searchViewModel::clearSearchHistory,
-                        onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    searchSuggestions?.let { suggestions ->
+                        SearchSuggestionsList(
+                            suggestions = suggestions,
+                            query = query,
+                            onSuggestionClick = { searchViewModel.searchQuery(it) },
+                            onHistoryItemClick = searchViewModel::searchFromHistory,
+                            onClearHistory = searchViewModel::clearSearchHistory,
+                            onRemoveHistoryItem = searchViewModel::removeSearchHistoryItem,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 SearchContentState.IDLE -> {
@@ -491,11 +490,12 @@ private fun SearchModeTabs(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
+    onSearch: (String) -> Unit,
     onClear: () -> Unit,
     onBack: () -> Unit,
     onModeToggle: () -> Unit,
@@ -505,7 +505,119 @@ private fun SearchBar(
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val searchBarColors = SearchBarDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+    val textFieldState = rememberTextFieldState(initialText = query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+
+    LaunchedEffect(query) {
+        if (textFieldState.text.toString() != query) {
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { text ->
+                if (text != latestQuery) {
+                    latestOnQueryChange(text)
+                }
+            }
+    }
+
+    // Results are rendered by SearchScreen, so keep the Material container collapsed while the
+    // input field remains focusable and uses search-field semantics.
+    MaterialSearchBar(
+        inputField = {
+            SearchBarDefaults.InputField(
+                state = textFieldState,
+                onSearch = onSearch,
+                expanded = true,
+                onExpandedChange = {},
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                placeholder = {
+                    Text(
+                        text = if (searchMode == SearchMode.ONLINE) {
+                            "Search songs, artists, podcasts"
+                        } else {
+                            "Search library"
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                    )
+                },
+                leadingIcon = {
+                    if (isQuerySubmitted) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = MetrolistIcons.Default.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                },
+                trailingIcon = {
+                    AnimatedContent(
+                        targetState = query.isNotEmpty(),
+                        label = "Search trailing actions",
+                    ) { hasQuery ->
+                        if (hasQuery) {
+                            IconButton(
+                                onClick = onClear,
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Clear,
+                                    contentDescription = "Clear",
+                                )
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = onRecognitionClick,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Rounded.Mic,
+                                        contentDescription = "Voice search",
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onModeToggle,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.Equalizer,
+                                        contentDescription = if (searchMode == SearchMode.ONLINE) {
+                                            "Switch to library search"
+                                        } else {
+                                            "Switch to YouTube Music search"
+                                        },
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                colors = searchBarColors.inputFieldColors,
+            )
+        },
+        expanded = false,
+        onExpandedChange = {},
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(
@@ -514,149 +626,13 @@ private fun SearchBar(
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.weight(1f).height(56.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (isQuerySubmitted) {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.width(16.dp))
-                }
-
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    modifier = Modifier.weight(1f).clipToBounds().focusRequester(focusRequester),
-                    textStyle = TextStyle(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-                    singleLine = true,
-                    decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.fillMaxWidth().clipToBounds()) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = if (searchMode == SearchMode.ONLINE)
-                                        "Search songs, artists, podcasts"
-                                    else
-                                        "Search library",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Clip,
-                                )
-                            }
-                            innerTextField()
-                        }
-                    },
-                )
-
-                if (query.isNotEmpty()) {
-                    IconButton(
-                        onClick = onClear,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Default.Clear,
-                            contentDescription = "Clear",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        SearchActionButtonVisibility(visible = query.isEmpty()) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.size(56.dp),
-            ) {
-                IconButton(
-                    onClick = onRecognitionClick,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Rounded.Mic,
-                        contentDescription = "Voice search",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-
-        SearchActionButtonVisibility(visible = query.isEmpty()) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(56.dp),
-            ) {
-                IconButton(
-                    onClick = onModeToggle,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    Icon(
-                        MetrolistIcons.Outlined.Equalizer,
-                        contentDescription = "Song recognition",
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchActionButtonVisibility(
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-            scaleIn(
-                initialScale = 0.8f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
-        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-            scaleOut(
-                targetScale = 0.8f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-            ),
-    ) {
-        content()
-    }
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        colors = searchBarColors,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        windowInsets = WindowInsets(0),
+        content = {},
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
