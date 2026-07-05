@@ -3,6 +3,7 @@ package com.metrolist.android.ui
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -48,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -213,6 +215,9 @@ fun MetrolistApp(
 
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
+        val configuration = LocalConfiguration.current
+        val useNavigationRail = shouldShowNavigationBar && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
 
         val topLevelScreens = remember { setOf(Screen.Home, Screen.Library) }
@@ -235,13 +240,13 @@ fun MetrolistApp(
 
         val navigationBarContentHeight = if (Settings.shared.slimNavBar) SlimNavBarHeight else NavigationBarHeight
         val navigationBarHeight by animateDpAsState(
-            targetValue = if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp,
+            targetValue = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp,
             animationSpec = NavigationBarAnimationSpec,
             label = "navBarHeight",
         )
 
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val navPadding = if (shouldShowNavigationBar) navigationBarContentHeight else 0.dp
+        val navPadding = if (shouldShowNavigationBar && !useNavigationRail) navigationBarContentHeight else 0.dp
 
         // Ensure enough space below the mini player for the swipe-down dismiss gesture,
         // even when the navigation bar is hidden (e.g. settings screens).
@@ -382,6 +387,7 @@ fun MetrolistApp(
                             val accountThumbnail = authManager.accountThumbnail
 
                             TopAppBar(
+                                modifier = Modifier.padding(start = navigationRailWidth),
                                 title = {
                                     val showGreeting = Settings.shared.showHomeGreeting && navigationState.topLevelRoute == Screen.Home
                                     if (showGreeting) {
@@ -488,6 +494,7 @@ fun MetrolistApp(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(start = navigationRailWidth)
                                 .padding(bottom = paddingValues.calculateBottomPadding())
                         ) {
                             NavDisplay(
@@ -588,14 +595,22 @@ fun MetrolistApp(
                             ChangelogScreen(onDismiss = { showChangelog.value = false })
                         }
 
-                        BottomBar(
-                            navigator = navigator,
-                            navigationState = navigationState,
-                            playerBottomSheetState = playerBottomSheetState,
-                            navigationBarHeight = navigationBarHeight,
-                            navigationBarContentHeight = navigationBarContentHeight,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                        )
+                        if (useNavigationRail) {
+                            SideNavigationRail(
+                                navigator = navigator,
+                                navigationState = navigationState,
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            )
+                        } else {
+                            BottomBar(
+                                navigator = navigator,
+                                navigationState = navigationState,
+                                playerBottomSheetState = playerBottomSheetState,
+                                navigationBarHeight = navigationBarHeight,
+                                navigationBarContentHeight = navigationBarContentHeight,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        }
                     }
                 }
 
@@ -622,6 +637,7 @@ fun MetrolistApp(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
+                                        .padding(start = navigationRailWidth)
                                         .padding(bottom = miniPlayerBottomOffset),
                             ) {
                                 MiniPlayer(

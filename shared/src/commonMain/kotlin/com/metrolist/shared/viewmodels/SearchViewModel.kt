@@ -66,7 +66,7 @@ class SearchViewModel(
 
     fun searchQuery(newQuery: String) {
         if (newQuery.isNotEmpty() && newQuery.length > 2) {
-            _uiState.update { it.copy(isQuerySubmitted = true) }
+            _uiState.update { it.copy(query = newQuery, isQuerySubmitted = true) }
             search()
         } else if (newQuery.isEmpty()) {
             clearResults()

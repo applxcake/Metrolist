@@ -16,8 +16,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -145,6 +147,7 @@ private fun Material3SettingsItemRow(
     val showIconContainer = LocalShowIconContainer.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val hapticManager = rememberHapticManager()
 
     val backgroundColor by animateColorAsState(
@@ -159,11 +162,16 @@ private fun Material3SettingsItemRow(
 
     Row(
         modifier =
-            Modifier
+            item.modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .clip(shape)
                 .background(color = backgroundColor)
+                .border(
+                    width = if (isFocused) 2.dp else 0.dp,
+                    color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    shape = shape,
+                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -314,5 +322,6 @@ data class Material3SettingsItem(
     val enabled: Boolean = true,
     val iconContainerColor: Color? = null,
     val iconTint: Color? = null,
+    val modifier: Modifier = Modifier,
     val onClick: (() -> Unit)? = null,
 )

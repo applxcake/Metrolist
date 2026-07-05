@@ -1,5 +1,6 @@
 package com.metrolist.android.ui.components
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.carousel.CarouselItemScope
@@ -23,7 +24,7 @@ fun M3MultiBrowseCarousel(
 ) {
     HorizontalMultiBrowseCarousel(
         state = rememberCarouselState { itemCount },
-        modifier = modifier,
+        modifier = modifier.focusGroup(),
         preferredItemWidth = preferredItemWidth,
         itemSpacing = itemSpacing,
         contentPadding = contentPadding,
@@ -43,7 +44,7 @@ fun M3UncontainedCarousel(
 ) {
     HorizontalUncontainedCarousel(
         state = rememberCarouselState { itemCount },
-        modifier = modifier,
+        modifier = modifier.focusGroup(),
         itemWidth = itemWidth,
         itemSpacing = itemSpacing,
         contentPadding = contentPadding,

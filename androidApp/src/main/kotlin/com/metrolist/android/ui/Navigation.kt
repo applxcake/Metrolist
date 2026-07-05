@@ -6,10 +6,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -17,11 +19,15 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import com.metrolist.android.ui.component.BottomSheetState
 import com.metrolist.android.utils.HapticType
@@ -59,7 +65,7 @@ sealed class Screen(
     data object Settings : Screen("Settings", MetrolistIcons.Outlined.Settings, MetrolistIcons.Filled.Settings)
 
     @Serializable
-    data object Account : Screen()
+    data object Account : Screen("Account", MetrolistIcons.Outlined.AccountCircle, MetrolistIcons.Filled.AccountCircle)
 
     @Serializable
     data object Statistics : Screen()
@@ -300,6 +306,55 @@ fun BottomBar(
                     onClick = { onItemClick(screen) },
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SideNavigationRail(
+    navigator: Navigator,
+    navigationState: NavigationState,
+    modifier: Modifier = Modifier,
+) {
+    val items = listOf(Screen.Home, Screen.Search, Screen.Library)
+    val hapticManager = rememberHapticManager()
+
+    @Composable
+    fun ItemIcon(screen: Screen, isSelected: Boolean) {
+        AnimatedContent(
+            targetState = isSelected,
+            transitionSpec = {
+                (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith
+                    (fadeOut() + scaleOut(targetScale = 0.8f))
+            },
+            contentKey = { it },
+        ) { selected ->
+            val icon = if (selected) screen.iconFilled else screen.icon
+            if (icon != null) {
+                Icon(icon, contentDescription = screen.label)
+            }
+        }
+    }
+
+    WideNavigationRail(
+        modifier = modifier,
+        arrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+    ) {
+        items.forEach { screen ->
+            val isSelected = navigationState.topLevelRoute == screen
+            WideNavigationRailItem(
+                selected = isSelected,
+                onClick = {
+                    Timber.tag("Haptics").d("Trigger SideNavigationRail navigation click screen=%s", screen.label)
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    navigator.navigate(screen)
+                },
+                icon = { ItemIcon(screen, isSelected) },
+                label = { screen.label?.let { Text(it) } },
+                railExpanded = false,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
         }
     }
 }

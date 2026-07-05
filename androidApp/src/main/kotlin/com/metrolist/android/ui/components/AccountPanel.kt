@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -77,6 +81,11 @@ fun AccountPanel(
 
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
+    val firstActionFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        firstActionFocusRequester.requestFocus()
+    }
 
     Box(
             modifier = Modifier
@@ -98,6 +107,7 @@ fun AccountPanel(
                 Column(
                     modifier = Modifier
                         .padding(vertical = 12.dp)
+                        .focusGroup()
                         .verticalScroll(rememberScrollState()),
                 ) {
                     // Header
@@ -179,11 +189,13 @@ fun AccountPanel(
                                         }
                                     }
                                 },
-                            onClick = {
-                                if (!isLoggedIn) {
-                                    onNavigateToLogin()
-                                }
-                            }
+                                onClick = {
+                                    if (!isLoggedIn) {
+                                        onDismiss()
+                                        onNavigateToLogin()
+                                    }
+                                },
+                                modifier = Modifier.focusRequester(firstActionFocusRequester),
                             )
                         )
                     )

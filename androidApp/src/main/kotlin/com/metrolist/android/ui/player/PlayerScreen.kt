@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.player
 
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -26,10 +27,14 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -84,12 +89,14 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -102,6 +109,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +123,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.toBitmap
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import com.metrolist.android.R
 import com.metrolist.android.constants.QueuePeekHeight
@@ -188,6 +197,7 @@ fun PlayerScreen(
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val isImmersive = Settings.shared.immersivePlayer
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
@@ -383,7 +393,7 @@ fun PlayerScreen(
         val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
         val navigationBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val queuePeekHeight = QueuePeekHeight + navigationBarBottomPadding
+        val queuePeekHeight = if (isLandscape) 0.dp else QueuePeekHeight + navigationBarBottomPadding
 
         val queueSheetState =
             rememberBottomSheetState(
@@ -444,6 +454,7 @@ fun PlayerScreen(
                     alpha = backgroundAlphaImmediate * (1f - lyricsBackgroundAlpha),
                     transitionBounds = fullscreenTransitionBounds,
                     reduceVisualEffects = reduceVisualEffects,
+                    isLandscape = isLandscape,
                 )
             } else if (isImmersive && currentSong?.thumbnail != null) {
                 val nativeBlur = supportsNativeBlur(reduceVisualEffects)
@@ -547,7 +558,36 @@ fun PlayerScreen(
             // Main player content
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 val sharedTransitionScope = this
-                Column(
+                if (isLandscape) {
+                    LandscapePlayerContent(
+                        viewModel = viewModel,
+                        currentSong = currentSong,
+                        isPlaying = isPlaying,
+                        duration = duration,
+                        isLiked = isLiked,
+                        uiState = uiState,
+                        playerBackground = playerBackground,
+                        textBackgroundColor = textBackgroundColor,
+                        sideButtonContainerColor = sideButtonContainerColor,
+                        sideButtonContentColor = sideButtonContentColor,
+                        reduceVisualEffects = reduceVisualEffects,
+                        showSleepTimer = showSleepTimerDialog,
+                        isShuffleOn = isShuffleOn,
+                        repeatMode = repeatMode,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onShowLyricsMenu = { showLyricsMenu = true },
+                        onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                        onToggleShuffle = viewModel::toggleShuffle,
+                        onToggleRepeat = viewModel::toggleRepeat,
+                        onOpenQueue = { queueSheetState.expandSoft() },
+                        onShowPlayerMenu = { showPlayerMenu = true },
+                        onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                        onShareSong = viewModel::shareSong,
+                        onToggleLike = viewModel::toggleLike,
+                        onToggleLyricsExpanded = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
+                    )
+                } else {
+                    Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
@@ -920,6 +960,7 @@ fun PlayerScreen(
                     AnimatedVisibility(visible = !uiState.isLyricsExpanded) {
                         Spacer(modifier = Modifier.height(QueuePeekHeight))
                     }
+                    }
                 }
             }
 
@@ -942,19 +983,21 @@ fun PlayerScreen(
                     },
                     onDismiss = null,
                     collapsedContent = {
-                        BottomControlButtons(
-                            showSleepTimer = showSleepTimerDialog,
-                            onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
-                            isShuffleOn = isShuffleOn,
-                            onToggleShuffle = viewModel::toggleShuffle,
-                            repeatMode = repeatMode,
-                            onToggleRepeat = viewModel::toggleRepeat,
-                            navigationBarBottomPadding = navigationBarBottomPadding,
-                            onOpenQueue = { queueSheetState.expandSoft() },
-                            onShowPlayerMenu = { showPlayerMenu = true },
-                            isLyricsVisible = uiState.isLyricsVisible,
-                            onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                        )
+                        if (!isLandscape) {
+                            BottomControlButtons(
+                                showSleepTimer = showSleepTimerDialog,
+                                onShowSleepTimerChange = { show -> showSleepTimerDialog = show },
+                                isShuffleOn = isShuffleOn,
+                                onToggleShuffle = viewModel::toggleShuffle,
+                                repeatMode = repeatMode,
+                                onToggleRepeat = viewModel::toggleRepeat,
+                                navigationBarBottomPadding = navigationBarBottomPadding,
+                                onOpenQueue = { queueSheetState.expandSoft() },
+                                onShowPlayerMenu = { showPlayerMenu = true },
+                                isLyricsVisible = uiState.isLyricsVisible,
+                                onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
+                            )
+                        }
                     },
                 ) {
                     QueueScreen(
@@ -1048,6 +1091,284 @@ fun PlayerScreen(
 
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun LandscapePlayerContent(
+    viewModel: PlayerViewModel,
+    currentSong: PlayerViewModel.SongUiModel?,
+    isPlaying: Boolean,
+    duration: Long,
+    isLiked: Boolean,
+    uiState: PlayerViewModel.PlayerUiState,
+    playerBackground: PlayerBackgroundStyle,
+    textBackgroundColor: Color,
+    sideButtonContainerColor: Color,
+    sideButtonContentColor: Color,
+    reduceVisualEffects: Boolean,
+    showSleepTimer: Boolean,
+    isShuffleOn: Boolean,
+    repeatMode: Int,
+    onNavigateToArtist: (String) -> Unit,
+    onShowLyricsMenu: () -> Unit,
+    onShowSleepTimerChange: (Boolean) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onShowPlayerMenu: () -> Unit,
+    onIsLyricsVisibleChange: (Boolean) -> Unit,
+    onShareSong: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleLyricsExpanded: () -> Unit,
+) {
+    val hapticManager = rememberHapticManager()
+    val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars)
+            .padding(horizontal = 28.dp, vertical = 20.dp)
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1.15f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = uiState.isLyricsVisible,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "landscapeLyricsToggle",
+                modifier = Modifier.fillMaxSize(),
+            ) { showLyrics ->
+                if (showLyrics) {
+                    LyricsViewWithPosition(
+                        viewModel = viewModel,
+                        lyrics = uiState.lyrics,
+                        provider = uiState.lyricsProvider,
+                        onSeek = viewModel::seekToPosition,
+                        isLoading = uiState.isLyricsLoading,
+                        textColor = textBackgroundColor,
+                    )
+                } else if (currentSong?.thumbnail != null) {
+                    AsyncImage(
+                        url = currentSong.thumbnail,
+                        contentDescription = "Album Art",
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(28.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .focusGroup(),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = currentSong?.title ?: "Unknown",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = textBackgroundColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                    Text(
+                        text = currentSong?.artists?.joinToString(", ") { it.name } ?: "Unknown Artist",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = textBackgroundColor.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .focusedPlayerBorder(RoundedCornerShape(10.dp))
+                            .clickable(enabled = currentSong?.artists?.firstOrNull()?.id != null) {
+                                currentSong?.artists?.firstOrNull()?.id?.let(onNavigateToArtist)
+                            }
+                            .padding(vertical = 4.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+                PlayerActionButtons(
+                    uiState = uiState,
+                    isLiked = isLiked,
+                    onShareSong = onShareSong,
+                    onToggleLike = onToggleLike,
+                    onToggleLyricsExpanded = onToggleLyricsExpanded,
+                    onShowLyricsMenu = onShowLyricsMenu,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            PlayerProgressSlider(
+                viewModel = viewModel,
+                duration = duration,
+                isPlaying = isPlaying,
+                playerBackground = playerBackground,
+                textBackgroundColor = textBackgroundColor,
+                reduceVisualEffects = reduceVisualEffects,
+            )
+
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Column {
+                    Spacer(modifier = Modifier.height(28.dp))
+                    PlayerPrimaryControls(
+                        isPlaying = isPlaying,
+                        onSkipPrevious = {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen previous click")
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            viewModel.previous()
+                        },
+                        onTogglePlay = {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen play pause click isPlaying=%s", isPlaying)
+                            hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
+                            viewModel.togglePlayPause()
+                        },
+                        onSkipNext = {
+                            Timber.tag("Haptics").d("Trigger PlayerScreen next click")
+                            hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                            viewModel.next()
+                        },
+                        showLabels = true,
+                        sideButtonContainerColor = sideButtonContainerColor,
+                        sideButtonContentColor = sideButtonContentColor,
+                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                        modifier = Modifier.fillMaxWidth(),
+                        buttonHeight = 72.dp,
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    BottomControlButtons(
+                        showSleepTimer = showSleepTimer,
+                        onShowSleepTimerChange = onShowSleepTimerChange,
+                        isShuffleOn = isShuffleOn,
+                        onToggleShuffle = onToggleShuffle,
+                        repeatMode = repeatMode,
+                        onToggleRepeat = onToggleRepeat,
+                        navigationBarBottomPadding = 0.dp,
+                        onOpenQueue = onOpenQueue,
+                        onShowPlayerMenu = onShowPlayerMenu,
+                        isLyricsVisible = uiState.isLyricsVisible,
+                        onIsLyricsVisibleChange = onIsLyricsVisibleChange,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerActionButtons(
+    uiState: PlayerViewModel.PlayerUiState,
+    isLiked: Boolean,
+    onShareSong: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleLyricsExpanded: () -> Unit,
+    onShowLyricsMenu: () -> Unit,
+) {
+    val hapticManager = rememberHapticManager()
+    val leadingShape = RoundedCornerShape(topStart = 50.dp, bottomStart = 50.dp, topEnd = 3.dp, bottomEnd = 3.dp)
+    val trailingShape = RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp, topEnd = 50.dp, bottomEnd = 50.dp)
+
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (uiState.isLyricsVisible) {
+            FocusedPlayerActionIconButton(
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onToggleLyricsExpanded()
+                },
+                shape = leadingShape,
+            ) {
+                Icon(
+                    if (uiState.isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                    contentDescription = "Expand",
+                )
+            }
+            FocusedPlayerActionIconButton(
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onShowLyricsMenu()
+                },
+                shape = trailingShape,
+            ) {
+                Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = "More lyrics options")
+            }
+        } else {
+            FocusedPlayerActionIconButton(
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onShareSong()
+                },
+                shape = leadingShape,
+            ) {
+                Icon(MetrolistIcons.Default.Share, contentDescription = "Share")
+            }
+            FocusedPlayerActionIconButton(
+                onClick = {
+                    hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                    onToggleLike()
+                },
+                shape = trailingShape,
+            ) {
+                Icon(
+                    if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    contentDescription = if (isLiked) "Unlike" else "Like",
+                    tint = if (isLiked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusedPlayerActionIconButton(
+    onClick: () -> Unit,
+    shape: Shape,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        border = if (isFocused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
+        modifier = Modifier.size(48.dp),
+    ) {
+        IconButton(
+            onClick = onClick,
+            interactionSource = interactionSource,
+            modifier = Modifier.fillMaxSize(),
+            content = content,
+        )
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun BottomControlButtons(
     showSleepTimer: Boolean,
     onShowSleepTimerChange: (Boolean) -> Unit,
@@ -1062,7 +1383,6 @@ private fun BottomControlButtons(
     onIsLyricsVisibleChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bottomBarInteractionSource = remember { MutableInteractionSource() }
     val hapticManager = rememberHapticManager()
     val btnSize = 42.dp
     val groupHeight = 40.dp
@@ -1071,16 +1391,7 @@ private fun BottomControlButtons(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(QueuePeekHeight + navigationBarBottomPadding)
-                .clickable(
-                    indication = null,
-                    interactionSource = bottomBarInteractionSource,
-                    onClick = {
-                        Timber.tag("Haptics").d("Trigger PlayerScreen bottom bar queue click")
-                        hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
-                        onOpenQueue()
-                    },
-                ),
+                .height(QueuePeekHeight + navigationBarBottomPadding),
     ) {
         Row(
             modifier =
@@ -1108,7 +1419,9 @@ private fun BottomControlButtons(
                             },
                             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                            modifier = Modifier
+                                .size(width = btnSize, height = groupHeight)
+                                .focusedPlayerBorder(RoundedCornerShape(50.dp)),
                         ) {
                             Icon(
                                 MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
@@ -1137,7 +1450,9 @@ private fun BottomControlButtons(
                             },
                             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                            modifier = Modifier
+                                .size(width = btnSize, height = groupHeight)
+                                .focusedPlayerBorder(RoundedCornerShape(12.dp)),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Bedtime,
@@ -1166,7 +1481,9 @@ private fun BottomControlButtons(
                             },
                             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                            modifier = Modifier
+                                .size(width = btnSize, height = groupHeight)
+                                .focusedPlayerBorder(RoundedCornerShape(12.dp)),
                         ) {
                             Icon(
                                 MetrolistIcons.Default.Shuffle,
@@ -1195,7 +1512,9 @@ private fun BottomControlButtons(
                             },
                             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                            modifier = Modifier
+                                .size(width = btnSize, height = groupHeight)
+                                .focusedPlayerBorder(RoundedCornerShape(12.dp)),
                         ) {
                             Icon(
                                 LyricsIcon,
@@ -1224,7 +1543,9 @@ private fun BottomControlButtons(
                             },
                             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                             contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.size(width = btnSize, height = groupHeight),
+                            modifier = Modifier
+                                .size(width = btnSize, height = groupHeight)
+                                .focusedPlayerBorder(RoundedCornerShape(50.dp)),
                         ) {
                             Icon(
                                 if (repeatMode == 1) MetrolistIcons.Default.RepeatOne else MetrolistIcons.Default.Repeat,
@@ -1251,7 +1572,9 @@ private fun BottomControlButtons(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(btnSize),
+                modifier = Modifier
+                    .size(btnSize)
+                    .focusedPlayerBorder(CircleShape),
             ) {
                 IconButton(
                     onClick = {
@@ -1418,6 +1741,17 @@ private fun formatTime(timeMs: Long): String {
     return "%d:%02d".format(minutes, seconds)
 }
 
+@Composable
+private fun Modifier.focusedPlayerBorder(shape: Shape): Modifier {
+    var isFocused by remember { mutableStateOf(false) }
+    return onFocusChanged { isFocused = it.isFocused }
+        .border(
+            width = if (isFocused) 2.dp else 0.dp,
+            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            shape = shape,
+        )
+}
+
 private fun lerp(
     start: Float,
     stop: Float,
@@ -1543,7 +1877,20 @@ private fun FullscreenThumbnailBackground(
     alpha: Float,
     transitionBounds: FullscreenTransitionBounds?,
     reduceVisualEffects: Boolean,
+    isLandscape: Boolean,
 ) {
+    if (isLandscape) {
+        LandscapeFullscreenThumbnailBackground(
+            thumbnailUrl = thumbnailUrl,
+            playerBackground = playerBackground,
+            backgroundColor = backgroundColor,
+            gradientColorStops = gradientColorStops,
+            alpha = alpha,
+            reduceVisualEffects = reduceVisualEffects,
+        )
+        return
+    }
+
     val rawStart = transitionBounds?.bottomTransitionStartFraction ?: 0.58f
     val rawEnd = transitionBounds?.bottomTransitionEndFraction ?: 0.66f
     val fadeStart = rawStart.coerceIn(0f, 0.75f)
@@ -1664,6 +2011,63 @@ private fun FullscreenThumbnailBackground(
 }
 
 @Composable
+private fun LandscapeFullscreenThumbnailBackground(
+    thumbnailUrl: String,
+    playerBackground: PlayerBackgroundStyle,
+    backgroundColor: Color,
+    gradientColorStops: Array<Pair<Float, Color>>,
+    alpha: Float,
+    reduceVisualEffects: Boolean,
+) {
+    val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl, reduceVisualEffects)
+    val statusBarFadeHeight = WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 56.dp
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .alpha(alpha)
+            .background(backgroundColor),
+    ) {
+        if (playerBackground == PlayerBackgroundStyle.GRADIENT && gradientColorStops.isNotEmpty()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.horizontalGradient(colorStops = gradientColorStops)),
+            )
+        }
+
+        if (artworkBitmap != null) {
+            if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
+                LandscapeFullscreenBlurredArtworkCanvas(
+                    artwork = artworkBitmap,
+                    scrimAlpha = BlurredArtworkScrimAlpha,
+                    reduceVisualEffects = reduceVisualEffects,
+                )
+            }
+
+            LandscapeFullscreenSharpArtworkCanvas(artwork = artworkBitmap)
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(statusBarFadeHeight)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.52f),
+                            0.45f to Color.Black.copy(alpha = 0.20f),
+                            1.0f to Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
 private fun rememberFullscreenArtworkBitmap(
     thumbnailUrl: String,
     reduceVisualEffects: Boolean,
@@ -1730,6 +2134,25 @@ private fun calculateFullscreenCropTransform(
     )
 }
 
+private fun calculateFullscreenFitTransform(
+    imageWidth: Float,
+    imageHeight: Float,
+    dstLeft: Float,
+    dstTop: Float,
+    dstWidth: Float,
+    dstHeight: Float,
+): FullscreenCropTransform {
+    val scale = min(dstWidth / imageWidth, dstHeight / imageHeight)
+    val width = imageWidth * scale
+    val height = imageHeight * scale
+    return FullscreenCropTransform(
+        offsetX = dstLeft + (dstWidth - width) / 2f,
+        offsetY = dstTop + (dstHeight - height) / 2f,
+        width = width,
+        height = height,
+    )
+}
+
 private fun DrawScope.drawFullscreenCrop(
     artwork: ImageBitmap,
     transform: FullscreenCropTransform,
@@ -1739,6 +2162,117 @@ private fun DrawScope.drawFullscreenCrop(
         dstOffset = IntOffset(transform.offsetX.roundToInt(), transform.offsetY.roundToInt()),
         dstSize = IntSize(transform.width.roundToInt(), transform.height.roundToInt()),
     )
+}
+
+@Composable
+private fun LandscapeFullscreenBlurredArtworkCanvas(
+    artwork: ImageBitmap,
+    blurRadius: Dp = FullscreenBottomBlurRadius,
+    scrimAlpha: Float = 0f,
+    reduceVisualEffects: Boolean,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val artworkSizePx = min(fullHeightPx, fullWidthPx * LandscapeFullscreenArtworkMaxWidthFraction)
+        val fadeWidthPx = min(artworkSizePx * 0.22f, fullWidthPx * 0.12f)
+        val fadeStart = ((artworkSizePx - fadeWidthPx) / fullWidthPx).coerceIn(0f, 1f)
+        val fadeEnd = ((artworkSizePx + fadeWidthPx) / fullWidthPx).coerceIn(fadeStart, 1f)
+        val revealMask = Brush.horizontalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Transparent,
+                fadeStart to Color.Transparent,
+                fadeEnd to Color.Black,
+                1.0f to Color.Black,
+            ),
+        )
+        val artworkTransform = remember(artwork, fullWidthPx, fullHeightPx) {
+            calculateFullscreenCropTransform(
+                imageWidth = artwork.width.toFloat(),
+                imageHeight = artwork.height.toFloat(),
+                dstWidth = fullWidthPx,
+                dstHeight = fullHeightPx,
+            )
+        }
+        val blurRadiusPx = with(density) { blurRadius.toPx() }
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (nativeBlur) Modifier.nativeBlurCompat(blurRadiusPx, offscreen = true)
+                    else Modifier.offscreenCompat(),
+                )
+                .drawWithContent {
+                    drawContent()
+                    val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.24f)
+                    if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
+                    drawRect(
+                        brush = revealMask,
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawFullscreenCrop(artwork, artworkTransform)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeFullscreenSharpArtworkCanvas(
+    artwork: ImageBitmap,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+    ) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val artworkSizePx = min(fullHeightPx, fullWidthPx * LandscapeFullscreenArtworkMaxWidthFraction)
+        val artworkTopPx = (fullHeightPx - artworkSizePx) / 2f
+        val fadeWidthPx = min(artworkSizePx * 0.22f, fullWidthPx * 0.12f)
+        val fadeStart = ((artworkSizePx - fadeWidthPx) / fullWidthPx).coerceIn(0f, 1f)
+        val fadeEnd = ((artworkSizePx + fadeWidthPx) / fullWidthPx).coerceIn(fadeStart, 1f)
+        val alphaMask = Brush.horizontalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.Black,
+                fadeStart to Color.Black,
+                fadeEnd to Color.Transparent,
+                1.0f to Color.Transparent,
+            ),
+        )
+        val artworkTransform = remember(artwork, artworkSizePx, artworkTopPx) {
+            calculateFullscreenFitTransform(
+                imageWidth = artwork.width.toFloat(),
+                imageHeight = artwork.height.toFloat(),
+                dstLeft = 0f,
+                dstTop = artworkTopPx,
+                dstWidth = artworkSizePx,
+                dstHeight = artworkSizePx,
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = alphaMask,
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            drawFullscreenCrop(artwork, artworkTransform)
+        }
+    }
 }
 
 @Composable
@@ -1886,6 +2420,7 @@ private const val PlayerBackgroundBlurRadiusPx = 100f
 private const val LyricsBackgroundBlurRadiusPx = 180f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
+private const val LandscapeFullscreenArtworkMaxWidthFraction = 0.52f
 private const val BlurredArtworkScrimAlpha = 0.12f
 private const val BlurredArtworkFullScrimAlpha = 0.30f
 private const val LegacyBlurFallbackScrimAlpha = 0.56f

@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -60,13 +63,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.android.playback.PlayerConnection
@@ -86,6 +96,17 @@ import com.metrolist.shared.viewmodels.HomeViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+@Composable
+private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
+    var isFocused by remember { mutableStateOf(false) }
+    return onFocusChanged { isFocused = it.isFocused }
+        .border(
+            width = if (isFocused) 2.dp else 0.dp,
+            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            shape = shape,
+        )
+}
 
 val ListItemHeight = 48.dp
 val ThumbnailCornerRadius = 4.dp
@@ -330,16 +351,21 @@ fun SpeedDialGrid(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onShowMenu: ((SongItem) -> Unit)? = null,
+    landscapeMaxItemSize: Dp = 136.dp,
+    rightExitFocusRequester: FocusRequester? = null,
 ) {
     val pagerState = rememberPagerState(pageCount = { (items.size + 8) / 9 })
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     HorizontalPager(
         state = pagerState,
         pageSpacing = 16.dp,
+        modifier = Modifier.focusGroup(),
     ) { page ->
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val itemGap = 6.dp
-            val itemSize = (maxWidth - itemGap * 2) / 3
+            val maxItemSize = if (isLandscape) landscapeMaxItemSize else maxWidth
+            val itemSize = ((maxWidth - itemGap * 2) / 3).coerceAtMost(maxItemSize).coerceAtLeast(0.dp)
             val gridHeight = itemSize * 3 + itemGap * 2
 
             val pageStartIndex = page * 9
@@ -358,17 +384,24 @@ fun SpeedDialGrid(
                             Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(itemGap, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(itemGap),
                     ) {
                         for (col in 0..2) {
                             val index = col * 3 + row
                             if (index < pageItems.size) {
+                                val itemModifier = Modifier
+                                    .size(itemSize)
+                                    .then(
+                                        if (col == 2 && rightExitFocusRequester != null) {
+                                            Modifier.focusProperties { right = rightExitFocusRequester }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                 if (page == 0 && index == 8) {
                                     Dice(
                                         items,
-                                        modifier =
-                                            Modifier
-                                                .size(itemSize),
+                                        modifier = itemModifier,
                                         playerConnection = playerConnection,
                                         scope = scope,
                                         onNavigateToAlbum = onNavigateToAlbum,
@@ -380,9 +413,7 @@ fun SpeedDialGrid(
                                 } else {
                                     SpeedDialGridItem(
                                         item = pageItems[index],
-                                        modifier =
-                                            Modifier
-                                                .size(itemSize),
+                                        modifier = itemModifier,
                                         playerConnection = playerConnection,
                                         scope = scope,
                                         onNavigateToAlbum = onNavigateToAlbum,
@@ -456,6 +487,7 @@ fun SpeedDialGridItem(
         modifier =
             modifier
                 .clip(shape)
+                .focusedItemBorder(shape)
                 .combinedClickable(
                     onClick = {
                         handleItemClick(
@@ -559,6 +591,7 @@ fun Dice(
             modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.secondaryContainer)
+                .focusedItemBorder(RoundedCornerShape(12.dp))
                 .clickable {
                     if (isRolling) return@clickable
                     val nextFace = (1..6).filter { it != diceFace }.random()
@@ -712,7 +745,8 @@ fun QuickPicksHorizontalGrid(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0)),
+                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0))
+                .focusGroup(),
     ) {
         LazyHorizontalGrid(
             state = gridState,
@@ -745,6 +779,7 @@ fun QuickPickSongItem(
                 .width(305.dp)
                 .height(ListItemHeight)
                 .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                .focusedItemBorder(RoundedCornerShape(ThumbnailCornerRadius))
                 .clickable { onPlaySong(song) }
                 .padding(0.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -809,7 +844,8 @@ fun ForgottenFavoritesHorizontalGrid(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0)),
+                .height(ListItemHeight * rows + rowSpacing * (rows - 1).coerceAtLeast(0))
+                .focusGroup(),
     ) {
         LazyHorizontalGrid(
             state = gridState,
@@ -878,7 +914,9 @@ fun YtGridItem(
             }
 
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .focusedItemBorder(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
     ) {
         Box {
             if (item.thumbnail != null) {
@@ -962,12 +1000,14 @@ fun KeepListeningGrid(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((SongItem) -> Unit)? = null,
+    height: Dp = 346.dp,
 ) {
     LazyHorizontalGrid(
         rows = GridCells.Fixed(2),
         modifier = Modifier
             .fillMaxWidth()
-            .height(346.dp),
+            .height(height)
+            .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -991,12 +1031,14 @@ private fun KeepListeningGridItem(
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = {
-                if (item is SongItem && onShowMenu != null) onShowMenu(item)
-            },
-        ),
+        modifier = modifier
+            .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    if (item is SongItem && onShowMenu != null) onShowMenu(item)
+                },
+            ),
     ) {
         val shape = RoundedCornerShape(LargeItemCornerRadius)
         Box {
@@ -1082,7 +1124,9 @@ fun SquareImageCarousel(
     ) { index ->
         val item = items[index]
         Column(
-            modifier = Modifier.clickable { onItemClick(item) },
+            modifier = Modifier
+                .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+                .clickable { onItemClick(item) },
         ) {
             AsyncImage(
                 url = item.thumbnail,
@@ -1158,7 +1202,18 @@ fun TrackItemCarousel(
         modifier = Modifier.fillMaxWidth().height(170.dp),
     ) { index ->
         val item = items[index]
-        Column {
+        Column(
+            modifier = Modifier
+                .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+                .combinedClickable(
+                    onClick = { onItemClick(item) },
+                    onLongClick = {
+                        if (item is SongItem && onShowMenu != null) {
+                            onShowMenu(item)
+                        }
+                    },
+                ),
+        ) {
             Box(modifier = Modifier.size(OneRowItemSize)) {
                 if (item.thumbnail != null) {
                     AsyncImage(
@@ -1180,14 +1235,6 @@ fun TrackItemCarousel(
             }
         Column(
             modifier = Modifier
-                .combinedClickable(
-                    onClick = { onItemClick(item) },
-                    onLongClick = {
-                        if (item is SongItem && onShowMenu != null) {
-                            onShowMenu(item)
-                        }
-                    },
-                )
                 .graphicsLayer {
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
                 }
@@ -1238,6 +1285,42 @@ fun TrackItemCarousel(
 }
 
 @Composable
+fun TiledTrackGrid(
+    items: List<YTItem>,
+    onItemClick: (YTItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    firstItemFocusRequester: FocusRequester? = null,
+    rows: Int = 2,
+    columns: Int = 3,
+) {
+    val visibleItems = items.take(rows * columns)
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(230.dp * rows)
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        userScrollEnabled = false,
+    ) {
+        items(visibleItems.size) { index ->
+            val item = visibleItems[index]
+            YtGridItem(
+                item = item,
+                onClick = { onItemClick(item) },
+                modifier = Modifier
+                    .then(if (index == 0 && firstItemFocusRequester != null) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
+                    .fillMaxWidth(),
+                fillWidth = true,
+                onShowMenu = onShowMenu,
+            )
+        }
+    }
+}
+
+@Composable
 fun QuickPickVerticalItem(
     song: SongItem,
     onPlaySong: (SongItem) -> Unit,
@@ -1248,6 +1331,7 @@ fun QuickPickVerticalItem(
                 .fillMaxWidth()
                 .height(ListItemHeight)
                 .clip(RoundedCornerShape(8.dp))
+                .focusedItemBorder(RoundedCornerShape(8.dp))
                 .clickable { onPlaySong(song) }
                 .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1318,6 +1402,7 @@ fun TrackItemCard(
             modifier
                 .width(thumbnailSize)
                 .height(180.dp) // Forced fixed height
+                .focusedItemBorder(RoundedCornerShape(thumbnailRadius))
                 .clickable(onClick = onClick),
     ) {
         val shape =

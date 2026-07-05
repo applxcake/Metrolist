@@ -6,6 +6,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.RepeatMode
 
 @Composable
+private fun focusedControlBorder(isFocused: Boolean): BorderStroke? =
+    if (isFocused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null
+
+@Composable
 fun PlayerPrimaryControls(
     isPlaying: Boolean,
     onSkipPrevious: () -> Unit,
@@ -64,6 +69,9 @@ fun PlayerPrimaryControls(
     val isPrevPressed by prevInteractionSource.collectIsPressedAsState()
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
+    val isPrevFocused by prevInteractionSource.collectIsFocusedAsState()
+    val isNextFocused by nextInteractionSource.collectIsFocusedAsState()
+    val isPlayPauseFocused by playPauseInteractionSource.collectIsFocusedAsState()
 
     val playPauseWeight by animateFloatAsState(
         targetValue =
@@ -111,6 +119,7 @@ fun PlayerPrimaryControls(
                 containerColor = sideButtonContainerColor,
                 contentColor = sideButtonContentColor,
             ),
+            border = focusedControlBorder(isPrevFocused),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier = Modifier
                 .height(buttonHeight)
@@ -129,6 +138,7 @@ fun PlayerPrimaryControls(
                 containerColor = centerButtonContainerColor,
                 contentColor = centerButtonContentColor,
             ),
+            border = focusedControlBorder(isPlayPauseFocused),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier = Modifier
                 .height(buttonHeight)
@@ -165,6 +175,7 @@ fun PlayerPrimaryControls(
                 containerColor = sideButtonContainerColor,
                 contentColor = sideButtonContentColor,
             ),
+            border = focusedControlBorder(isNextFocused),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
             modifier = Modifier
                 .height(buttonHeight)

@@ -5,6 +5,7 @@
 
 package com.metrolist.android.ui
 
+import android.content.res.Configuration
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -13,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,9 +64,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +106,17 @@ private val autoPlaylists = listOf(
     AutoPlaylist("cached", "Cached", "Cached songs", MetrolistIcons.Outlined.Cached),
     AutoPlaylist("uploaded", "Uploaded", "Your uploaded songs", MetrolistIcons.Outlined.CloudUpload),
 )
+
+@Composable
+private fun Modifier.focusedItemBorder(shape: Shape): Modifier {
+    var isFocused by remember { mutableStateOf(false) }
+    return onFocusChanged { isFocused = it.isFocused }
+        .border(
+            width = if (isFocused) 2.dp else 0.dp,
+            color = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            shape = shape,
+        )
+}
 
 private val libraryFilterChips = listOf(
     Chip("Playlists"),
@@ -145,28 +162,12 @@ fun LibraryScreen(
         }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 64.dp
     val topPadding = statusBarPadding + topAppBarHeight
 
-    val pullToRefreshState = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
-        onRefresh = { viewModel.refresh() },
-        state = pullToRefreshState,
-        indicator = {
-            PullToRefreshDefaults.Indicator(
-                state = pullToRefreshState,
-                isRefreshing = uiState.isRefreshing,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topPadding),
-            )
-        },
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = miniPlayerInset),
-    ) {
+    val libraryContent: @Composable () -> Unit = {
         val filteredItems = libraryItems.filteredFor(selectedChip?.title)
 
         LibraryMixView(
@@ -178,6 +179,7 @@ fun LibraryScreen(
             filterChips = libraryFilterChips,
             selectedChip = selectedChip,
             topPadding = topPadding,
+            isLandscape = isLandscape,
             onFilterChange = { selectedChip = it },
             onViewModeChange = { gridView ->
                 isGridView = gridView
@@ -197,6 +199,37 @@ fun LibraryScreen(
             },
             onAutoPlaylistClick = onNavigateToAutoPlaylist,
         )
+    }
+
+    if (isLandscape) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = miniPlayerInset),
+        ) {
+            libraryContent()
+        }
+    } else {
+        val pullToRefreshState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            state = pullToRefreshState,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullToRefreshState,
+                    isRefreshing = uiState.isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                )
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = miniPlayerInset),
+        ) {
+            libraryContent()
+        }
     }
 }
 
@@ -361,6 +394,7 @@ private fun LibraryMixView(
     filterChips: List<Chip>,
     selectedChip: Chip?,
     topPadding: androidx.compose.ui.unit.Dp,
+    isLandscape: Boolean,
     onFilterChange: (Chip?) -> Unit,
     onViewModeChange: (Boolean) -> Unit,
     onSortTypeChange: (SortType) -> Unit,
@@ -372,7 +406,7 @@ private fun LibraryMixView(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = if (isLandscape) GridCells.Adaptive(168.dp) else GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topPadding, start = 16.dp, end = 16.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -506,16 +540,18 @@ private fun LibraryHeader(
 
 @Composable
 private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .focusedItemBorder(shape)
             .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
@@ -550,18 +586,21 @@ private fun AutoPlaylistGridCard(playlist: AutoPlaylist, onClick: () -> Unit = {
 
 @Composable
 private fun AutoPlaylistListItem(playlist: AutoPlaylist, onClick: () -> Unit = {}) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-               .clickable(onClick = onClick)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
+            .clip(shape)
+            .focusedItemBorder(shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -597,9 +636,12 @@ private fun LibraryListItem(
     item: YTItem,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .focusedItemBorder(shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

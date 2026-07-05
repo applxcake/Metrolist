@@ -5,10 +5,13 @@
 
 package com.metrolist.android.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.constants.NavigationBarHeight
@@ -55,6 +60,7 @@ import com.metrolist.android.ui.components.SectionTitle
 import com.metrolist.android.ui.components.SimilarToSection
 import com.metrolist.android.ui.components.SpeedDialGrid
 import com.metrolist.android.ui.components.SquareImageCarousel
+import com.metrolist.android.ui.components.TiledTrackGrid
 import com.metrolist.android.ui.components.TrackItemCarousel
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.SongMenu
@@ -63,8 +69,10 @@ import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.shared.auth.AuthManager
+import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
 import kotlinx.coroutines.CoroutineScope
 import org.koin.androidx.compose.koinViewModel
 
@@ -119,41 +127,20 @@ fun HomeScreen(
     }
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val enablePullToRefresh = !isLandscape
+    val navigationBottomPadding = if (isLandscape) 0.dp else NavigationBarHeight
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topAppBarHeight = 64.dp
     val topPadding = statusBarPadding + topAppBarHeight
 
-    val pullToRefreshState = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = showTopRefreshIndicator,
-        onRefresh = {
-            isRefreshing = true
-            viewModel.refresh { isRefreshing = false }
-        },
-        state = pullToRefreshState,
-        indicator = {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topPadding),
-            ) {
-                if (showTopRefreshIndicator) {
-                    ContainedLoadingIndicator()
-                } else {
-                    PullToRefreshDefaults.Indicator(
-                        state = pullToRefreshState,
-                        isRefreshing = false,
-                    )
-                }
-            }
-        },
-        modifier = Modifier.fillMaxSize(),
-    ) {
+    val tiledSectionFocusRequester = remember { FocusRequester() }
+    val homeContent: @Composable () -> Unit = {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(
                 top = topPadding,
-                bottom = NavigationBarHeight + miniPlayerInset + 16.dp,
+                bottom = navigationBottomPadding + miniPlayerInset + 16.dp,
             ),
             modifier = Modifier.fillMaxSize()
         ) {
@@ -198,11 +185,46 @@ fun HomeScreen(
                         playerConnection = playerConnection,
                         scope = scope,
                         isLoggedIn = isLoggedIn,
+                        isLandscape = isLandscape,
+                        tiledSectionFocusRequester = tiledSectionFocusRequester,
                         onShowMenu = { selectedMenuSong = it },
                     )
                 }
             }
         }
+    }
+
+    if (enablePullToRefresh) {
+        val pullToRefreshState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            isRefreshing = showTopRefreshIndicator,
+            onRefresh = {
+                isRefreshing = true
+                viewModel.refresh { isRefreshing = false }
+            },
+            state = pullToRefreshState,
+            indicator = {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topPadding),
+                ) {
+                    if (showTopRefreshIndicator) {
+                        ContainedLoadingIndicator()
+                    } else {
+                        PullToRefreshDefaults.Indicator(
+                            state = pullToRefreshState,
+                            isRefreshing = false,
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            homeContent()
+        }
+    } else {
+        homeContent()
     }
 
     // Song context menu
@@ -253,6 +275,8 @@ private fun LazyListScope.renderHomeContent(
     playerConnection: PlayerConnection?,
     scope: CoroutineScope,
     isLoggedIn: Boolean,
+    isLandscape: Boolean,
+    tiledSectionFocusRequester: FocusRequester,
     onShowMenu: ((SongItem) -> Unit)? = null,
 ) {
     fun openBrowseSectionOrCached(
@@ -269,25 +293,95 @@ private fun LazyListScope.renderHomeContent(
         }
     }
 
-    item(key = "speed_dial") {
-        Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
-            SectionTitle(title = "Speed dial")
+    val keepListeningItems = uiState.keepListening.take(6)
+    val tiledSectionIndex = if (isLandscape) uiState.sections.indexOfFirst { it.items.isNotEmpty() }.takeIf { it >= 0 } else null
+    val tiledSection = tiledSectionIndex?.let { uiState.sections[it] }
 
-            SpeedDialGrid(
-                items = uiState.speedDialItems,
-                playerConnection = playerConnection,
-                scope = scope,
-                onNavigateToAlbum = onNavigateToAlbum,
-                onNavigateToArtist = onNavigateToArtist,
-                onNavigateToPlaylist = onNavigateToPlaylist,
-                onNavigateToPodcast = onNavigateToPodcast,
-                onNavigateToBrowse = onNavigateToBrowse,
-                onShowMenu = onShowMenu,
-            )
+    fun onHomeItemClick(item: YTItem) {
+        handleItemClick(
+            item,
+            onNavigateToAlbum,
+            onNavigateToArtist,
+            onNavigateToPlaylist,
+            onNavigateToPodcast,
+            playerConnection,
+            scope,
+            onNavigateToBrowse,
+        )
+    }
+
+    item(key = "speed_dial") {
+        if (isLandscape && (keepListeningItems.isNotEmpty() || tiledSection != null)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, top = 10.dp, end = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionTitle(title = "Speed dial")
+
+                    SpeedDialGrid(
+                        items = uiState.speedDialItems,
+                        playerConnection = playerConnection,
+                        scope = scope,
+                        onNavigateToAlbum = onNavigateToAlbum,
+                        onNavigateToArtist = onNavigateToArtist,
+                        onNavigateToPlaylist = onNavigateToPlaylist,
+                        onNavigateToPodcast = onNavigateToPodcast,
+                        onNavigateToBrowse = onNavigateToBrowse,
+                        onShowMenu = onShowMenu,
+                        landscapeMaxItemSize = 144.dp,
+                        rightExitFocusRequester = tiledSectionFocusRequester,
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    if (keepListeningItems.isNotEmpty()) {
+                        SectionTitle(
+                            title = "Keep listening",
+                            onClick = { openBrowseSectionOrCached("keep_listening", "Keep listening", "FEmusic_listen_again") },
+                        )
+
+                        KeepListeningGrid(
+                            items = keepListeningItems,
+                            onItemClick = ::onHomeItemClick,
+                            onShowMenu = onShowMenu,
+                            height = 386.dp,
+                        )
+                    } else if (tiledSection != null) {
+                        HomeTrackSection(
+                            title = tiledSection.title,
+                            items = tiledSection.items,
+                            onTitleClick = { openHomeSection(tiledSection, tiledSectionIndex, onNavigateToBrowse, onNavigateToHomeSection) },
+                            onItemClick = ::onHomeItemClick,
+                            onShowMenu = onShowMenu,
+                            firstItemFocusRequester = tiledSectionFocusRequester,
+                            useGrid = true,
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp)) {
+                SectionTitle(title = "Speed dial")
+
+                SpeedDialGrid(
+                    items = uiState.speedDialItems,
+                    playerConnection = playerConnection,
+                    scope = scope,
+                    onNavigateToAlbum = onNavigateToAlbum,
+                    onNavigateToArtist = onNavigateToArtist,
+                    onNavigateToPlaylist = onNavigateToPlaylist,
+                    onNavigateToPodcast = onNavigateToPodcast,
+                    onNavigateToBrowse = onNavigateToBrowse,
+                    onShowMenu = onShowMenu,
+                )
+            }
         }
     }
 
-    if (uiState.keepListening.isNotEmpty()) {
+    if (keepListeningItems.isNotEmpty() && !isLandscape) {
         item(key = "keep_listening") {
             Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
                 SectionTitle(
@@ -296,19 +390,8 @@ private fun LazyListScope.renderHomeContent(
                 )
 
                 KeepListeningGrid(
-                    items = uiState.keepListening.take(6),
-                    onItemClick = { item: com.metrolist.shared.model.YTItem ->
-                        handleItemClick(
-                            item,
-                            onNavigateToAlbum,
-                            onNavigateToArtist,
-                            onNavigateToPlaylist,
-                            onNavigateToPodcast,
-                            playerConnection,
-                            scope,
-                            onNavigateToBrowse,
-                        )
-                    },
+                    items = keepListeningItems,
+                    onItemClick = ::onHomeItemClick,
                     onShowMenu = onShowMenu,
                 )
             }
@@ -561,34 +644,15 @@ private fun LazyListScope.renderHomeContent(
     }
 
     uiState.sections.forEachIndexed { index, section ->
+        if (index == tiledSectionIndex) return@forEachIndexed
         if (section.items.isNotEmpty()) {
             item(key = "section_${index}") {
                 Column(modifier = Modifier.padding(start = 16.dp, top = 23.dp, end = 16.dp)) {
-                    SectionTitle(
+                    HomeTrackSection(
                         title = section.title,
-                        onClick = {
-                            val browseId = section.browseId
-                            if (browseId != null) {
-                                onNavigateToBrowse(browseId, section.params, section.title)
-                            } else {
-                                onNavigateToHomeSection("section:$index", section.title)
-                            }
-                        },
-                    )
-                    TrackItemCarousel(
                         items = section.items,
-                        onItemClick = { item ->
-                            handleItemClick(
-                                item,
-                                onNavigateToAlbum,
-                                onNavigateToArtist,
-                                onNavigateToPlaylist,
-                                onNavigateToPodcast,
-                                playerConnection,
-                                scope,
-                                onNavigateToBrowse,
-                            )
-                        },
+                        onTitleClick = { openHomeSection(section, index, onNavigateToBrowse, onNavigateToHomeSection) },
+                        onItemClick = ::onHomeItemClick,
                         onShowMenu = onShowMenu,
                     )
                 }
@@ -608,5 +672,49 @@ private fun LazyListScope.renderHomeContent(
                 ContainedLoadingIndicator()
             }
         }
+    }
+}
+
+private fun openHomeSection(
+    section: HomeSection,
+    index: Int,
+    onNavigateToBrowse: (String, String?, String) -> Unit,
+    onNavigateToHomeSection: (String, String) -> Unit,
+) {
+    val browseId = section.browseId
+    if (browseId != null) {
+        onNavigateToBrowse(browseId, section.params, section.title)
+    } else {
+        onNavigateToHomeSection("section:$index", section.title)
+    }
+}
+
+@Composable
+private fun HomeTrackSection(
+    title: String,
+    items: List<YTItem>,
+    onTitleClick: () -> Unit,
+    onItemClick: (YTItem) -> Unit,
+    onShowMenu: ((SongItem) -> Unit)? = null,
+    firstItemFocusRequester: FocusRequester? = null,
+    useGrid: Boolean = false,
+) {
+    SectionTitle(
+        title = title,
+        onClick = onTitleClick,
+    )
+    if (useGrid) {
+        TiledTrackGrid(
+            items = items,
+            onItemClick = onItemClick,
+            onShowMenu = onShowMenu,
+            firstItemFocusRequester = firstItemFocusRequester,
+        )
+    } else {
+        TrackItemCarousel(
+            items = items,
+            onItemClick = onItemClick,
+            onShowMenu = onShowMenu,
+        )
     }
 }
