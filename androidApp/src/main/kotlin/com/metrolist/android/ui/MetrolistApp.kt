@@ -3,6 +3,7 @@ package com.metrolist.android.ui
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -216,6 +217,7 @@ fun MetrolistApp(
         val currentRoute = navigationState.backStacks[navigationState.topLevelRoute]?.last()
         val shouldShowNavigationBar = currentRoute in topLevelRoutes || currentRoute == Screen.Account
         val configuration = LocalConfiguration.current
+        val isAndroidTv = remember(configuration.uiMode) { context.isAndroidTv() }
         val useNavigationRail = shouldShowNavigationBar && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val navigationRailWidth = if (useNavigationRail) 96.dp else 0.dp
         val hideMiniPlayer = currentRoute?.shouldHideMiniPlayerOverlay() == true
@@ -250,7 +252,7 @@ fun MetrolistApp(
 
         // Ensure enough space below the mini player for the swipe-down dismiss gesture,
         // even when the navigation bar is hidden (e.g. settings screens).
-        val miniPlayerGestureClearance = 56.dp
+        val miniPlayerGestureClearance = if (isAndroidTv || useNavigationRail) MiniPlayerBottomSpacing else 56.dp
         val miniPlayerBottomOffset = maxOf(
             navigationBarBottomPadding + navPadding + MiniPlayerBottomSpacing,
             miniPlayerGestureClearance,
@@ -778,6 +780,12 @@ private fun Intent.toIncomingDestination(): IncomingDestination? {
             null
         }
     }
+}
+
+private fun Context.isAndroidTv(): Boolean {
+    val uiModeType = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+    return uiModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 }
 
 private fun Intent.widgetTargetDestination(): IncomingDestination? {

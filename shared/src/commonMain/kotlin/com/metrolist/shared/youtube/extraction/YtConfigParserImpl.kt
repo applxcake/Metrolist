@@ -37,6 +37,7 @@ class YtConfigParserImpl(
             httpClient
                 .get(watchUrl) {
                     header(HttpHeaders.UserAgent, YouTubeClient.USER_AGENT_WEB)
+                    header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
                     if (attachCookie) {
                         header(HttpHeaders.Cookie, c)
                     }

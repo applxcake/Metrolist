@@ -48,6 +48,16 @@ internal class EjsChallengeSolver(
         ensureBootstrapped()
     }
 
+    suspend fun cachePreprocessedPlayer(
+        playerUrl: String,
+        preprocessedPlayer: String,
+    ) {
+        if (preprocessedPlayer.isBlank()) return
+        preprocessedMutex.withLock {
+            preprocessedByPlayerUrl[playerUrl] = preprocessedPlayer
+        }
+    }
+
     private suspend fun ensureBootstrapped() {
         initMutex.withLock {
             if (bootstrapped) return
@@ -71,6 +81,7 @@ internal class EjsChallengeSolver(
         playerUrl: String,
         fullPlayerJs: String,
         requestOrder: List<Pair<String, List<String>>>,
+        preferPreprocessed: Boolean = true,
     ): SolveResult {
         if (requestOrder.isEmpty() || requestOrder.all { it.second.isEmpty() }) {
             return SolveResult(emptyMap(), emptyMap(), null)
@@ -79,7 +90,11 @@ internal class EjsChallengeSolver(
         return try {
             ensureBootstrapped()
             val preprocessed =
-                preprocessedMutex.withLock { preprocessedByPlayerUrl[playerUrl] }
+                if (preferPreprocessed) {
+                    preprocessedMutex.withLock { preprocessedByPlayerUrl[playerUrl] }
+                } else {
+                    null
+                }
 
             val payload =
                 buildJsonObject {

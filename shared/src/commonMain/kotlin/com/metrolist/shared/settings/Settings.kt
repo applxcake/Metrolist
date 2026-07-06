@@ -7,6 +7,8 @@ package com.metrolist.shared.settings
 
 import com.russhwolf.settings.Settings as KmpSettings
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
+import com.metrolist.shared.constants.GitHubNTransformEnabledKey
+import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
@@ -86,6 +88,11 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var pauseOnMute by preference(false)
     var resumeOnBluetoothConnect by preference(false)
     var stopMusicOnTaskClear by preference(false)
+    var githubNTransformEnabled by preference(GitHubNTransformEnabledKey.name, true)
+    var githubNTransformConfigUrl by preference(
+        GitHubNTransformConfigUrlKey.name,
+        "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json",
+    )
 
     // --- Lyrics ---
     var showLyrics by preference(true)

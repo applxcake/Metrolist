@@ -41,17 +41,11 @@ class InnerTubeExtractor(
         try {
             val config = configParser.fetchConfig(PREWARM_VIDEO_ID, useLoginCookies = false)
             cachePlayerConfig(useLoginCookies = false, config)
-            cipherService.preloadPlayerCode(config.playerUrl)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             YtLogger.d(TAG, "player config prewarm failed: ${e.message}")
-            coroutineScope {
-                val ejsWarmup = async { cipherService.prewarmEjs() }
-                val playerJsPreload = async { cipherService.preloadPlayerCode(DEFAULT_PLAYER_URL) }
-                ejsWarmup.await()
-                playerJsPreload.await()
-            }
+            cipherService.prewarmEjs()
         }
         YtLogger.d(TAG, "prewarm done elapsed=${Clock.System.now().toEpochMilliseconds() - startMs}ms")
     }
@@ -185,12 +179,6 @@ class InnerTubeExtractor(
                 "watch page fetch videoId=$videoId useLoginCookies=$useLoginCookies elapsed=${Clock.System.now().toEpochMilliseconds() - configStart}ms",
             )
             cachePlayerConfig(useLoginCookies, freshConfig)
-            val playerJsPreload =
-                if (fetchHints.isExplicit == true) {
-                    async { cipherService.preloadPlayerCode(freshConfig.playerUrl) }
-                } else {
-                    null
-                }
             val stream =
                 extractWithConfig(
                     videoId = videoId,
@@ -201,7 +189,6 @@ class InnerTubeExtractor(
                     audioQuality = audioQuality,
                 )
             ejsWarmup?.await()
-            playerJsPreload?.await()
             stream
         }
     }

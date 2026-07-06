@@ -92,6 +92,22 @@ fun PlayerSettingsScreen(
                         checked = Settings.shared.autoSkipNextOnError,
                         onCheckedChange = { Settings.shared.autoSkipNextOnError = it },
                     ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.github_n_transform),
+                        description = stringResource(R.string.github_n_transform_desc),
+                        checked = Settings.shared.githubNTransformEnabled,
+                        onCheckedChange = { Settings.shared.githubNTransformEnabled = it },
+                    ),
+                    TextInputSettingsItem(
+                        title = stringResource(R.string.github_n_transform_config_url),
+                        dialogTitle = stringResource(R.string.github_n_transform_config_url),
+                        dialogDescription = stringResource(R.string.github_n_transform_config_url_dialog_desc),
+                        label = stringResource(R.string.github_n_transform_config_url),
+                        currentValue = Settings.shared.githubNTransformConfigUrl,
+                        placeholder = "https://github.com/MetrolistGroup/faraday/releases/download/{playerTag}/{playerHash}.json",
+                        enabled = Settings.shared.githubNTransformEnabled,
+                        onValueChange = { Settings.shared.githubNTransformConfigUrl = it.trim() },
+                    ),
                     // TODO: make this only show if the build variant is google-cast enabled
                     SwitchSettingsItem(
                         title = stringResource(R.string.google_cast),

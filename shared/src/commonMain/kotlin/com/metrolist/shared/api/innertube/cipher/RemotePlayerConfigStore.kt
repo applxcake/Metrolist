@@ -4,7 +4,9 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.youtube.logging.YtLogger
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -16,6 +18,7 @@ class RemotePlayerConfigStore(
         private const val TAG = "RemotePlayerConfigStore"
         private const val REFRESH_TTL_MS = 6 * 60 * 60 * 1000L
         private const val REMOTE_URL = "https://raw.githubusercontent.com/MetrolistGroup/Metrolist/main/app/src/main/assets/player_configs.json"
+        private const val OKHTTP_USER_AGENT = "okhttp/5.4.0"
     }
 
     private val mutex = Mutex()
@@ -35,7 +38,10 @@ class RemotePlayerConfigStore(
     suspend fun refresh() {
         mutex.withLock {
             try {
-                val body = httpClient.get(REMOTE_URL).bodyAsText()
+                val body = httpClient.get(REMOTE_URL) {
+                    header(HttpHeaders.UserAgent, OKHTTP_USER_AGENT)
+                    header(HttpHeaders.Accept, "application/json")
+                }.bodyAsText()
                 when (val result = RemotePlayerConfigParser.parse(body)) {
                     is RemotePlayerConfigParser.ParseResult.Success -> {
                         configs = result.configs
