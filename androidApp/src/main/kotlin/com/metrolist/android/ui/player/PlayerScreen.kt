@@ -1644,15 +1644,10 @@ private fun PlayerProgressSlider(
     } else {
         requestedSliderStyle
     }
-    val isBlurredBackground = playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK
     val sliderColors = SliderDefaults.colors(
-        thumbColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
-        activeTrackColor = if (isBlurredBackground) Color.White else MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = if (isBlurredBackground) {
-            Color.White.copy(alpha = 0.3f)
-        } else {
-            MaterialTheme.colorScheme.secondaryContainer
-        },
+        thumbColor = MaterialTheme.colorScheme.primary,
+        activeTrackColor = MaterialTheme.colorScheme.primary,
+        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
     )
     val onValueChange: (Float) -> Unit = { newValue ->
         if (!isDraggingSlider) isDraggingSlider = true
