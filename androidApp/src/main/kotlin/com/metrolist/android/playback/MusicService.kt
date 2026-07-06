@@ -68,6 +68,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -78,6 +81,14 @@ import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 
+@Serializable
+private data class QueuedYouTubeHistoryRequest(
+    val videoId: String,
+    val playbackTrackingUrl: String? = null,
+    val queuedAtMs: Long = System.currentTimeMillis(),
+    val attempts: Int = 0,
+)
+
 @UnstableApi
 class MusicService :
     MediaSessionService(),
@@ -87,6 +98,8 @@ class MusicService :
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
         private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
         private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
+        private const val YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS = 2 * 60 * 1000L
+        private const val YOUTUBE_HISTORY_QUEUE_LIMIT = 100
         const val ACTION_PLAY = "action_play"
         const val ACTION_PAUSE = "action_pause"
         const val ACTION_NEXT = "action_next"
@@ -125,6 +138,7 @@ class MusicService :
     private var youtubeHistorySessionId = 0L
     private var youtubeHistoryRegisteredSessionId = 0L
     private var youtubeHistoryMediaId: String? = null
+    private var queuedYouTubeHistoryRetryJob: Job? = null
     private val youtubeHistoryRegisteredAtByVideoId = ConcurrentHashMap<String, Long>()
 
     private val queuedSongIds = linkedSetOf<String>()
@@ -280,6 +294,7 @@ class MusicService :
         restorePersistedPlayback()
         startPlaybackPersistence()
         startWidgetUpdates()
+        startQueuedYouTubeHistoryRetry()
 
         Timber.tag(TAG).d("onCreate service init complete totalElapsed=%dms", SystemClock.elapsedRealtime() - onCreateStart)
     }
@@ -1445,8 +1460,9 @@ class MusicService :
     private suspend fun registerPlaybackToYouTube(mediaId: String): Boolean {
         if (!GlobalYouTubeRepository.instance.isHistorySyncEnabled()) return false
         val registeredAt = markYouTubeHistoryRegistration(mediaId) ?: return false
+        var playbackUrl: String? = null
         try {
-            val playbackUrl =
+            playbackUrl =
                 player.currentPlaybackResource
                     ?.takeIf { it.videoId == mediaId }
                     ?.playbackTrackingUrl
@@ -1454,16 +1470,86 @@ class MusicService :
 
             if (playbackUrl == null) {
                 youtubeHistoryRegisteredAtByVideoId.remove(mediaId, registeredAt)
+                if (queueYouTubeHistoryRegistration(mediaId, null)) return true
                 Timber.tag(TAG).w("No playback tracking URL for songId=%s", mediaId)
                 return false
             }
             GlobalYouTubeRepository.instance.registerPlayback(playbackUrl)
+            flushQueuedYouTubeHistoryRegistrations()
             return true
         } catch (e: Exception) {
+            if (queueYouTubeHistoryRegistration(mediaId, playbackUrl)) return true
             youtubeHistoryRegisteredAtByVideoId.remove(mediaId, registeredAt)
             Timber.tag(TAG).e(e, "Failed to register playback to YouTube for songId=%s", mediaId)
             return false
         }
+    }
+
+    private fun startQueuedYouTubeHistoryRetry() {
+        queuedYouTubeHistoryRetryJob?.cancel()
+        queuedYouTubeHistoryRetryJob =
+            serviceScope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    flushQueuedYouTubeHistoryRegistrations()
+                    delay(YOUTUBE_HISTORY_QUEUE_RETRY_INTERVAL_MS)
+                }
+            }
+    }
+
+    private fun queueYouTubeHistoryRegistration(
+        mediaId: String,
+        playbackTrackingUrl: String?,
+    ): Boolean {
+        if (!Settings.shared.queueYouTubeHistoryWhenOffline) return false
+        if (Settings.shared.pauseListenHistory) return false
+        val existing = loadQueuedYouTubeHistoryRegistrations().filterNot { it.videoId == mediaId }
+        val queued =
+            (listOf(QueuedYouTubeHistoryRequest(mediaId, playbackTrackingUrl)) + existing)
+                .take(YOUTUBE_HISTORY_QUEUE_LIMIT)
+        saveQueuedYouTubeHistoryRegistrations(queued)
+        Timber.tag(TAG).i("Queued YouTube history registration for songId=%s", mediaId)
+        return true
+    }
+
+    private suspend fun flushQueuedYouTubeHistoryRegistrations() {
+        if (!Settings.shared.queueYouTubeHistoryWhenOffline) return
+        if (!GlobalYouTubeRepository.instance.isHistorySyncEnabled()) return
+
+        val queued = loadQueuedYouTubeHistoryRegistrations()
+        if (queued.isEmpty()) return
+
+        val remaining = mutableListOf<QueuedYouTubeHistoryRequest>()
+        for (request in queued) {
+            try {
+                val playbackUrl = request.playbackTrackingUrl ?: GlobalYouTubeRepository.instance.getPlaybackTrackingUrl(request.videoId)
+                if (playbackUrl == null) {
+                    remaining += request.copy(attempts = request.attempts + 1)
+                    continue
+                }
+                GlobalYouTubeRepository.instance.registerPlayback(playbackUrl)
+                Timber.tag(TAG).i("Flushed queued YouTube history registration for songId=%s", request.videoId)
+            } catch (e: Exception) {
+                remaining += request.copy(attempts = request.attempts + 1)
+                remaining += queued.dropWhile { it != request }.drop(1)
+                Timber.tag(TAG).w(e, "Failed to flush queued YouTube history registration for songId=%s", request.videoId)
+                break
+            }
+        }
+        saveQueuedYouTubeHistoryRegistrations(remaining.take(YOUTUBE_HISTORY_QUEUE_LIMIT))
+    }
+
+    private fun loadQueuedYouTubeHistoryRegistrations(): List<QueuedYouTubeHistoryRequest> =
+        runCatching {
+            Settings.shared.queuedYouTubeHistoryJson
+                .takeIf { it.isNotBlank() }
+                ?.let { persistenceJson.decodeFromString<List<QueuedYouTubeHistoryRequest>>(it) }
+                .orEmpty()
+                .filter { it.videoId.isNotBlank() }
+        }.getOrDefault(emptyList())
+
+    private fun saveQueuedYouTubeHistoryRegistrations(requests: List<QueuedYouTubeHistoryRequest>) {
+        Settings.shared.queuedYouTubeHistoryJson =
+            if (requests.isEmpty()) "" else persistenceJson.encodeToString(requests)
     }
 
     private fun markYouTubeHistoryRegistration(mediaId: String): Long? {

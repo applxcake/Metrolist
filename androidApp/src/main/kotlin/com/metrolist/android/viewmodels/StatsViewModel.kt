@@ -14,34 +14,28 @@ import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
 enum class StatsPeriod(val label: String) {
-    TODAY("Today"),
-    YESTERDAY("Yesterday"),
-    LAST_48H("Last 48h"),
-    WEEK("Past week"),
-    MONTH("Past month"),
-    THREE_MONTHS("Past 3 months"),
-    ALL("All time");
+    WEEK("1 week"),
+    MONTH("1 month"),
+    THREE_MONTHS("3 months"),
+    SIX_MONTHS("6 months"),
+    YEAR("1 year"),
+    ALL("Lifetime");
 
     fun getRange(): Pair<Long, Long> {
         val now = ZonedDateTime.now()
-        val todayStart = now.toLocalDate().atStartOfDay(now.zone)
         return when (this) {
-            TODAY -> todayStart.toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
-            YESTERDAY -> {
-                val yesterdayStart = todayStart.minusDays(1)
-                yesterdayStart.toInstant().toEpochMilli() to todayStart.toInstant().toEpochMilli() - 1
-            }
-            LAST_48H -> now.minusHours(48).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             WEEK -> now.minusWeeks(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             MONTH -> now.minusMonths(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             THREE_MONTHS -> now.minusMonths(3).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
+            SIX_MONTHS -> now.minusMonths(6).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
+            YEAR -> now.minusYears(1).toInstant().toEpochMilli() to now.toInstant().toEpochMilli()
             ALL -> 0L to now.toInstant().toEpochMilli()
         }
     }
 }
 
 data class StatsUiState(
-    val period: StatsPeriod = StatsPeriod.MONTH,
+    val period: StatsPeriod = StatsPeriod.WEEK,
     val topSongs: List<HistorySongStat> = emptyList(),
     val topArtists: List<HistoryArtistStat> = emptyList(),
     val topAlbums: List<HistoryAlbumStat> = emptyList(),
@@ -62,7 +56,7 @@ class StatsViewModel(
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
 
     init {
-        loadStats(StatsPeriod.MONTH)
+        loadStats(StatsPeriod.WEEK)
     }
 
     fun setPeriod(period: StatsPeriod) {
@@ -70,14 +64,18 @@ class StatsViewModel(
         loadStats(period)
     }
 
+    fun refreshStats() {
+        loadStats(_uiState.value.period)
+    }
+
     private fun loadStats(period: StatsPeriod) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             val (sinceMs, untilMs) = period.getRange()
 
-            val songs = repository.getMostPlayed(50, sinceMs, untilMs)
-            val artists = repository.getArtistStats(50, sinceMs, untilMs)
-            val albums = repository.getAlbumStats(50, sinceMs, untilMs)
+            val songs = repository.getMostPlayed(500, sinceMs, untilMs)
+            val artists = repository.getArtistStats(500, sinceMs, untilMs)
+            val albums = repository.getAlbumStats(500, sinceMs, untilMs)
             val allRecent = repository.getRecentHistorySince(sinceMs, untilMs, 10000)
             val daily = repository.getScrobblesPerDay(sinceMs, untilMs)
             val hourly = repository.getScrobblesPerHour(sinceMs, untilMs)
@@ -94,7 +92,7 @@ class StatsViewModel(
                 topArtists = artists,
                 topAlbums = albums,
                 totalScrobbles = allRecent.size,
-                totalTimeMs = allRecent.sumOf { (it.duration ?: 0L) * 1000L },
+                totalTimeMs = allRecent.sumOf { it.playTimeMs },
                 dailyStats = daily,
                 hourlyStats = hourly,
                 recentScrobbles = recent,

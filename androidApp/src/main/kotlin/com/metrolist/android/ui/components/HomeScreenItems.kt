@@ -1003,19 +1003,51 @@ fun KeepListeningGrid(
     height: Dp = 346.dp,
     firstItemFocusRequester: FocusRequester? = null,
 ) {
+    KeepListeningStyleGrid(
+        itemCount = items.size,
+        title = { index -> items[index].title },
+        subtitle = { index -> keepListeningSubtitle(items[index]) },
+        thumbnailUrl = { index -> items[index].thumbnail },
+        height = height,
+        firstItemFocusRequester = firstItemFocusRequester,
+        onItemClick = { index -> onItemClick(items[index]) },
+        onItemLongClick = onShowMenu?.let { showMenu ->
+            { index ->
+                val item = items[index]
+                if (item is SongItem) showMenu(item)
+            }
+        },
+    )
+}
+
+@Composable
+fun KeepListeningStyleGrid(
+    itemCount: Int,
+    title: (Int) -> String,
+    subtitle: (Int) -> String,
+    thumbnailUrl: (Int) -> String?,
+    modifier: Modifier = Modifier,
+    height: Dp = 346.dp,
+    firstItemFocusRequester: FocusRequester? = null,
+    imageShape: @Composable (Int) -> Shape = { RoundedCornerShape(LargeItemCornerRadius) },
+    onItemClick: (Int) -> Unit = {},
+    onItemLongClick: ((Int) -> Unit)? = null,
+) {
     LazyHorizontalGrid(
         rows = GridCells.Fixed(2),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(height)
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(items.size) { index ->
-            val item = items[index]
-            KeepListeningGridItem(
-                item = item,
+        items(itemCount) { index ->
+            KeepListeningStyleGridItem(
+                title = title(index),
+                subtitle = subtitle(index),
+                thumbnailUrl = thumbnailUrl(index),
+                imageShape = imageShape(index),
                 modifier = Modifier
                     .then(
                         if (index == 0 && firstItemFocusRequester != null) {
@@ -1025,39 +1057,39 @@ fun KeepListeningGrid(
                         },
                     )
                     .width(TwoRowItemSize),
-                onClick = { onItemClick(item) },
-                onShowMenu = onShowMenu,
+                onClick = { onItemClick(index) },
+                onLongClick = onItemLongClick?.let { longClick -> { longClick(index) } },
             )
         }
     }
 }
 
 @Composable
-private fun KeepListeningGridItem(
-    item: YTItem,
+private fun KeepListeningStyleGridItem(
+    title: String,
+    subtitle: String,
+    thumbnailUrl: String?,
+    imageShape: Shape,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onShowMenu: ((SongItem) -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
-            .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
+            .focusedItemBorder(imageShape)
             .combinedClickable(
                 onClick = onClick,
-                onLongClick = {
-                    if (item is SongItem && onShowMenu != null) onShowMenu(item)
-                },
+                onLongClick = onLongClick,
             ),
     ) {
-        val shape = RoundedCornerShape(LargeItemCornerRadius)
         Box {
             AsyncImage(
-                url = item.thumbnail,
-                contentDescription = item.title,
+                url = thumbnailUrl,
+                contentDescription = title,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(TwoRowItemSize)
-                    .clip(shape),
+                    .clip(imageShape),
                 contentScale = ContentScale.Crop,
             )
 
@@ -1066,57 +1098,48 @@ private fun KeepListeningGridItem(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = item.title,
+            text = title,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
 
-        val subtitle = when (item) {
-            is SongItem -> item.artists.joinToString { it.name }
-            is AlbumItem -> item.artists.joinToString { it.name }
-            is ArtistItem -> "Artist"
-            is PlaylistItem -> item.author ?: "Playlist"
-            is PodcastItem -> "Podcast"
-            is EpisodeItem -> "Episode"
-            is BrowseItem -> item.subtitle ?: "Browse"
-        }
-
         if (subtitle.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-                if (isExplicit) {
-                    Text(
-                        text = "✱ ",
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item is SongItem) {
-                    val duration = item.duration
-                    if (duration != null) {
-                        val minutes = duration / 60
-                        val secs = duration % 60
-                        Text(
-                            text = " · $minutes:${secs.toString().padStart(2, '0')}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
+
+private fun keepListeningSubtitle(item: YTItem): String =
+    buildString {
+        val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+        if (isExplicit) append("✱ ")
+        append(
+            when (item) {
+                is SongItem -> item.artists.joinToString { it.name }
+                is AlbumItem -> item.artists.joinToString { it.name }
+                is ArtistItem -> "Artist"
+                is PlaylistItem -> item.author ?: "Playlist"
+                is PodcastItem -> "Podcast"
+                is EpisodeItem -> "Episode"
+                is BrowseItem -> item.subtitle ?: "Browse"
+            },
+        )
+        if (item is SongItem) {
+            item.duration?.let { duration ->
+                val minutes = duration / 60
+                val secs = duration % 60
+                append(" · $minutes:${secs.toString().padStart(2, '0')}")
+            }
+        }
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1124,77 +1147,142 @@ fun SquareImageCarousel(
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
 ) {
-    M3MultiBrowseCarousel(
+    SquareImageStyleCarousel(
         itemCount = items.size,
+        title = { index -> items[index].title },
+        subtitle = { index -> squareImageSubtitle(items[index]) },
+        thumbnailUrl = { index -> items[index].thumbnail },
+        isExplicit = { index ->
+            val item = items[index]
+            (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
+        },
+        onItemClick = { index -> onItemClick(items[index]) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SquareImageStyleCarousel(
+    itemCount: Int,
+    title: (Int) -> String,
+    subtitle: (Int) -> String,
+    thumbnailUrl: (Int) -> String?,
+    modifier: Modifier = Modifier,
+    imageShape: @Composable (Int) -> Shape = { RoundedCornerShape(LargeItemCornerRadius) },
+    isExplicit: (Int) -> Boolean = { false },
+    useMultiBrowseCarousel: Boolean = true,
+    onItemClick: (Int) -> Unit = {},
+) {
+    if (!useMultiBrowseCarousel) {
+        LazyRow(
+            modifier = modifier.fillMaxWidth().height(190.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp),
+        ) {
+            items(itemCount) { index ->
+                SquareImageStyleItem(
+                    title = title(index),
+                    subtitle = subtitle(index),
+                    thumbnailUrl = thumbnailUrl(index),
+                    imageShape = imageShape(index),
+                    isExplicit = isExplicit(index),
+                    modifier = Modifier.width(TwoRowItemSize),
+                    onClick = { onItemClick(index) },
+                )
+            }
+        }
+        return
+    }
+
+    M3MultiBrowseCarousel(
+        itemCount = itemCount,
         preferredItemWidth = TwoRowItemSize,
         itemSpacing = 5.dp,
         contentPadding = PaddingValues(horizontal = 0.dp),
-        modifier = Modifier.fillMaxWidth().height(190.dp),
+        modifier = modifier.fillMaxWidth().height(190.dp),
     ) { index ->
-        val item = items[index]
-        Column(
+        SquareImageStyleItem(
+            title = title(index),
+            subtitle = subtitle(index),
+            thumbnailUrl = thumbnailUrl(index),
+            imageShape = imageShape(index),
+            isExplicit = isExplicit(index),
             modifier = Modifier
-                .focusedItemBorder(RoundedCornerShape(LargeItemCornerRadius))
-                .clickable { onItemClick(item) },
-        ) {
-            AsyncImage(
-                url = item.thumbnail,
-                contentDescription = item.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .maskClip(RoundedCornerShape(LargeItemCornerRadius)),
-                contentScale = ContentScale.Crop,
-            )
-            Column(
-                modifier = Modifier.graphicsLayer {
+                .graphicsLayer {
                     alpha = if (carouselItemDrawInfo.size >= carouselItemDrawInfo.maxSize * 0.7f) 1f else 0f
-                }
-            ) {
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val isExplicit = (item is SongItem && item.isExplicit) || (item is AlbumItem && item.isExplicit)
-                    if (isExplicit) {
-                        Text(
-                            text = "✱ ",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val subtitle = when (item) {
-                    is SongItem -> item.artists.joinToString { it.name }
-                    is AlbumItem -> item.artists.joinToString { it.name }
-                    is ArtistItem -> "Artist"
-                    is PlaylistItem -> item.author ?: "Playlist"
-                    is PodcastItem -> "Podcast"
-                    is EpisodeItem -> "Episode"
-                    is BrowseItem -> item.subtitle ?: "Browse"
-                }
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        text = subtitle,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                },
+            onClick = { onItemClick(index) },
+        )
+    }
+}
+
+@Composable
+private fun SquareImageStyleItem(
+    title: String,
+    subtitle: String,
+    thumbnailUrl: String?,
+    imageShape: Shape,
+    isExplicit: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .focusedItemBorder(imageShape)
+            .clickable { onClick() },
+    ) {
+        AsyncImage(
+            url = thumbnailUrl,
+            contentDescription = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(imageShape),
+            contentScale = ContentScale.Crop,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isExplicit) {
+                Text(
+                    text = "✱ ",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
             }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (subtitle.isNotEmpty()) {
+            Text(
+                text = subtitle,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
+
+private fun squareImageSubtitle(item: YTItem): String =
+    when (item) {
+        is SongItem -> item.artists.joinToString { it.name }
+        is AlbumItem -> item.artists.joinToString { it.name }
+        is ArtistItem -> "Artist"
+        is PlaylistItem -> item.author ?: "Playlist"
+        is PodcastItem -> "Podcast"
+        is EpisodeItem -> "Episode"
+        is BrowseItem -> item.subtitle ?: "Browse"
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

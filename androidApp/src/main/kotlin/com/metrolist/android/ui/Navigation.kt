@@ -71,6 +71,12 @@ sealed class Screen(
     data object Statistics : Screen()
 
     @Serializable
+    data class StatisticsDetail(
+        val detail: String,
+        val period: String,
+    ) : Screen()
+
+    @Serializable
     data object Recognition : Screen()
 
     @Serializable

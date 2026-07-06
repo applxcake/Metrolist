@@ -25,6 +25,12 @@ fun PrivacySettingsScreen(onNavigateBack: () -> Unit) {
                         checked = Settings.shared.pauseListenHistory,
                         onCheckedChange = { Settings.shared.pauseListenHistory = it },
                     ),
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.queue_youtube_history_when_offline),
+                        description = stringResource(R.string.queue_youtube_history_when_offline_desc),
+                        checked = Settings.shared.queueYouTubeHistoryWhenOffline,
+                        onCheckedChange = { Settings.shared.queueYouTubeHistoryWhenOffline = it },
+                    ),
                     ListChooserSettingsItem(
                         title = stringResource(R.string.history_duration),
                         description = stringResource(R.string.history_duration_desc),

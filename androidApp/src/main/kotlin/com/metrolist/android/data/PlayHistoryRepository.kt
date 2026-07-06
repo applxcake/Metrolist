@@ -14,6 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Instant
 
 data class HistoryEntry(
@@ -23,6 +27,7 @@ data class HistoryEntry(
     val artists: String,
     val album: String?,
     val duration: Long?,
+    val playTimeMs: Long,
     val thumbnailUrl: String?,
     val playedAt: Long,
     val source: String,
@@ -36,12 +41,15 @@ data class HistorySongStat(
     val album: String?,
     val thumbnailUrl: String?,
     val playCount: Int,
+    val totalPlayTimeMs: Long,
     val lastPlayedAt: Long,
 )
 
 data class HistoryArtistStat(
     val name: String,
     val playCount: Int,
+    val totalPlayTimeMs: Long,
+    val thumbnailUrl: String?,
 )
 
 data class HistoryAlbumStat(
@@ -49,6 +57,7 @@ data class HistoryAlbumStat(
     val artists: String,
     val thumbnailUrl: String?,
     val playCount: Int,
+    val totalPlayTimeMs: Long,
 )
 
 data class AccountOverview(
@@ -73,7 +82,7 @@ class PlayHistoryRepository(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
                COALESCE(s.duration, -1) as duration,
-               e.timestamp as played_at_ms,
+               e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
                ORDER BY e.timestamp DESC LIMIT ?""",
@@ -89,7 +98,8 @@ class PlayHistoryRepository(
         query(
             """SELECT e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
-               COUNT(*) AS play_count, MAX(e.timestamp) AS last_played
+               COUNT(*) AS play_count, COALESCE(SUM(e.playTime), 0) AS total_play_time,
+               MAX(e.timestamp) AS last_played
                FROM event e LEFT JOIN song s ON e.songId = s.id
                WHERE e.timestamp >= ? AND e.timestamp <= ?
                GROUP BY e.songId ORDER BY play_count DESC, last_played DESC LIMIT ?""",
@@ -103,14 +113,16 @@ class PlayHistoryRepository(
         untilMs: Long = Long.MAX_VALUE,
     ): List<HistoryArtistStat> = withContext(Dispatchers.IO) {
         query(
-            """SELECT a.name, COUNT(*) AS play_count
+            """SELECT a.name, COUNT(*) AS play_count, COALESCE(SUM(e.playTime), 0) AS total_play_time,
+               COALESCE(NULLIF(MAX(a.thumbnailUrl), ''), MAX(s.thumbnailUrl), '') AS thumbnail_url
                FROM event e
                JOIN song_artist_map sam ON e.songId = sam.songId
                JOIN artist a ON sam.artistId = a.id
+               LEFT JOIN song s ON e.songId = s.id
                WHERE e.timestamp >= ? AND e.timestamp <= ?
                GROUP BY a.id ORDER BY play_count DESC LIMIT ?""",
             arrayOf<Any?>(sinceMs, untilMs, limit),
-        ) { c -> buildList { while (c.moveToNext()) add(HistoryArtistStat(c.getString(0), c.getInt(1))) } }
+        ) { c -> buildList { while (c.moveToNext()) add(HistoryArtistStat(c.getString(0), c.getInt(1), c.getLong(2), c.getString(3))) } }
     }
 
     suspend fun getAlbumStats(
@@ -120,7 +132,8 @@ class PlayHistoryRepository(
     ): List<HistoryAlbumStat> = withContext(Dispatchers.IO) {
         query(
             """SELECT s.albumName, GROUP_CONCAT(DISTINCT a.name) AS artists,
-               COALESCE(s.thumbnailUrl, '') AS thumbnail_url, COUNT(*) AS play_count
+               COALESCE(s.thumbnailUrl, '') AS thumbnail_url, COUNT(*) AS play_count,
+               COALESCE(SUM(e.playTime), 0) AS total_play_time
                FROM event e
                JOIN song s ON e.songId = s.id
                LEFT JOIN song_artist_map sam ON s.id = sam.songId
@@ -155,7 +168,7 @@ class PlayHistoryRepository(
             """SELECT e.id, e.songId, s.title, s.albumName,
                COALESCE(s.thumbnailUrl, '') as thumbnail_url,
                COALESCE(s.duration, -1) as duration,
-               e.timestamp as played_at_ms,
+               e.playTime, e.timestamp as played_at_ms,
                e.source, e.remoteFeedbackToken
                FROM event e LEFT JOIN song s ON e.songId = s.id
                WHERE e.timestamp >= ? AND e.timestamp <= ?
@@ -261,9 +274,10 @@ class PlayHistoryRepository(
             album = c.getString(3),
             duration = c.getLong(5).let { if (it >= 0) it else null },
             thumbnailUrl = c.getString(4),
-            playedAt = c.getLong(6),
-            source = c.getString(7) ?: "LOCAL",
-            remoteFeedbackToken = c.getString(8),
+            playTimeMs = c.getLong(6),
+            playedAt = c.getLong(7),
+            source = c.getString(8) ?: "LOCAL",
+            remoteFeedbackToken = c.getString(9),
         )
     }
 
@@ -341,7 +355,11 @@ class PlayHistoryRepository(
         val now = System.currentTimeMillis()
         val lower = playedText.lowercase()
         val count = Regex("""\d+""").find(lower)?.value?.toLongOrNull() ?: 1L
+        parseHistoryMonth(lower)?.let { monthStartMs ->
+            return monthStartMs + 12 * 3_600_000L + index * 5 * 60_000L
+        }
         val base = when {
+            "today" in lower -> now - (index + 1L) * 5 * 60_000L
             "minute" in lower -> now - count * 60_000L
             "hour" in lower -> now - count * 3_600_000L
             "day" in lower && "today" !in lower -> now - count * DAY_MS
@@ -358,6 +376,15 @@ class PlayHistoryRepository(
         return base - index * 1000L
     }
 
+    private fun parseHistoryMonth(text: String): Long? =
+        runCatching {
+            YearMonth.parse(text.replaceFirstChar { it.titlecase(Locale.ENGLISH) }, HISTORY_MONTH_FORMAT)
+                .atDay(15)
+                .atStartOfDay(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        }.getOrNull()
+
     private fun queryInt(sql: String, args: Array<out Any?>): Int =
         query(sql, args) { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
@@ -371,7 +398,8 @@ class PlayHistoryRepository(
         album = c.getString(2),
         thumbnailUrl = c.getString(3),
         playCount = c.getInt(4),
-        lastPlayedAt = c.getLong(5),
+        totalPlayTimeMs = c.getLong(5),
+        lastPlayedAt = c.getLong(6),
     )
 
     private fun cursorToAlbumStat(c: Cursor): HistoryAlbumStat = HistoryAlbumStat(
@@ -379,11 +407,13 @@ class PlayHistoryRepository(
         artists = c.getString(1) ?: "",
         thumbnailUrl = c.getString(2),
         playCount = c.getInt(3),
+        totalPlayTimeMs = c.getLong(4),
     )
 
     private companion object {
         const val DAY_MS = 86_400_000L
         const val YOUTUBE_HISTORY_SYNC_INTERVAL_MS = 5 * 60 * 1000L
+        val HISTORY_MONTH_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
         var lastYouTubeHistorySyncAtMs = 0L
     }
 }

@@ -30,6 +30,7 @@ val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
 val GitHubNTransformEnabledKey = booleanPreferencesKey("githubNTransformEnabled")
 val GitHubNTransformConfigUrlKey = stringPreferencesKey("githubNTransformConfigUrl")
+val QueuedYouTubeHistoryJsonKey = stringPreferencesKey("queuedYouTubeHistoryJson")
 
 // Cache settings
 val MaxSongCacheSizeKey = intPreferencesKey("maxSongCacheSize")

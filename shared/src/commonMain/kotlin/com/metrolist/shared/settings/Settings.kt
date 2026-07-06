@@ -9,6 +9,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 import com.metrolist.shared.constants.EnableHighRefreshRateKey
 import com.metrolist.shared.constants.GitHubNTransformEnabledKey
 import com.metrolist.shared.constants.GitHubNTransformConfigUrlKey
+import com.metrolist.shared.constants.QueuedYouTubeHistoryJsonKey
 import com.metrolist.shared.constants.RecentPlayedSearchSongsJsonKey
 import com.metrolist.shared.constants.SlimNavBarKey
 import com.metrolist.shared.constants.SwipeToRemoveSongKey
@@ -134,6 +135,8 @@ class Settings(settings: KmpSettings) : BasePreferenceManager(settings) {
     var recentPlayedSearchSongsJson by preference(RecentPlayedSearchSongsJsonKey.name, "")
     var historyDuration by preference(30f)
     var ytmSync by preference(true)
+    var queueYouTubeHistoryWhenOffline by preference(false)
+    var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey.name, "")
     var defaultOpenTab by preference("HOME")
     var defaultLibraryChip by preference("LIBRARY")
     var topListLength by preference(50f)

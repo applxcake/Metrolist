@@ -116,6 +116,7 @@ import com.metrolist.android.ui.screens.settings.LyricsSettingsScreen
 import com.metrolist.android.ui.screens.settings.LyricsSourcePreferencesScreen
 import com.metrolist.android.ui.screens.settings.PlayerSettingsScreen
 import com.metrolist.android.ui.screens.settings.PrivacySettingsScreen
+import com.metrolist.android.ui.screens.settings.StatsDetailScreen
 import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
@@ -1102,7 +1103,18 @@ fun getEntryProvider(
         }
 
         entry<Screen.Statistics>(metadata = navTabMetadata) {
-            StatsScreen(onNavigateBack = { navigator.goBack() })
+            StatsScreen(
+                onNavigateBack = { navigator.goBack() },
+                onOpenDetail = { detail, period -> navigator.navigate(Screen.StatisticsDetail(detail, period)) },
+            )
+        }
+
+        entry<Screen.StatisticsDetail>(metadata = navTabMetadata) { detail ->
+            StatsDetailScreen(
+                detail = detail.detail,
+                period = detail.period,
+                onNavigateBack = { navigator.goBack() },
+            )
         }
 
         entry<Screen.Appearance>(metadata = navTabMetadata) {

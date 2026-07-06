@@ -336,6 +336,8 @@
     <string name="privacy">Privacy</string>
     <string name="listen_history">Listen history</string>
     <string name="pause_listen_history">Pause listen history</string>
+    <string name="queue_youtube_history_when_offline">Queue YouTube history while offline</string>
+    <string name="queue_youtube_history_when_offline_desc">When enabled, songs that qualify for history sync are retried once you are back online. Pause listen history and the history duration still apply.</string>
     <string name="clear_listen_history">Clear listen history</string>
     <string name="clear_listen_history_confirm">Are you sure you want to clear all listen history?</string>
     <string name="search_history">Search history</string>
