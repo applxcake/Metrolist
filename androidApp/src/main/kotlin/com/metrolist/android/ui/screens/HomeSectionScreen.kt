@@ -202,13 +202,11 @@ fun HomeSectionScreen(
             isLiked = false,
             onDismiss = { selectedMenuSong = null },
             onPlayNext = {
-                playQueue(listOf(song), 0, playerConnection, queueTitle = "")
+                playerConnection?.addToQueue(song, playNext = true)
                 selectedMenuSong = null
             },
             onAddToQueue = {
-                playerConnection?.let { conn ->
-                    playQueue(listOf(song), conn.queueSongs.value.size, conn, queueTitle = "")
-                }
+                playerConnection?.addToQueue(song)
                 selectedMenuSong = null
             },
             onShare = {

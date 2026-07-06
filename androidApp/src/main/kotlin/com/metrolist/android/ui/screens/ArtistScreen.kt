@@ -9,6 +9,7 @@ import com.metrolist.shared.ui.icons.MetrolistIcons
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -74,12 +75,14 @@ import com.metrolist.android.ui.component.ExpandableText
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.resize
 import com.metrolist.android.viewmodels.ArtistViewModel
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.state.SongLikeState
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -96,6 +99,7 @@ fun ArtistScreen(
     onNavigateToPlaylist: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
+    onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onBackClick: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -106,6 +110,7 @@ fun ArtistScreen(
     val info by viewModel.artistInfo
     val sections by viewModel.sections
     val sectionBrowseIds by viewModel.sectionBrowseIds
+    var selectedMenuSong by remember { mutableStateOf<SongItem?>(null) }
 
     BackHandler {
         onBackClick()
@@ -186,7 +191,11 @@ fun ArtistScreen(
                                                     onItemClick = { item ->
                                                         handleItemClick(item, { albumId -> onNavigateToAlbum(albumId, emptyList()) }, onNavigateToArtist, onNavigateToPlaylist, onNavigateToPodcast, playerConnection, scope)
                                                     },
-                                                    onViewAllClick = sectionBrowseIds[title]?.first?.let { { onNavigateToPlaylist(it) } }
+                                                    onSongMenuClick = { selectedMenuSong = it },
+                                                    onViewAllClick = sectionBrowseIds[title]
+                                                        ?.let { (browseId, params) ->
+                                                            browseId?.let { { onNavigateToBrowse(it, params, title) } }
+                                                        }
                                                 )
                                             }
                                             title.contains("Fans might also like", ignoreCase = true) || title.contains("Similar artists", ignoreCase = true) -> {
@@ -247,6 +256,28 @@ fun ArtistScreen(
                 Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
             }
         )
+
+        selectedMenuSong?.let { song ->
+            SongMenu(
+                song = song,
+                isLiked = SongLikeState.isLiked(song.id),
+                onDismiss = { selectedMenuSong = null },
+                onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+                onAddToQueue = { playerConnection?.addToQueue(song) },
+                onLike = { SongLikeState.toggleLike(song) },
+                onShare = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                    }
+                    val chooser = Intent.createChooser(shareIntent, "Share Song")
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(chooser)
+                },
+                onGoToAlbum = { song.album?.id?.let { onNavigateToAlbum(it, emptyList()) } },
+                onGoToArtist = { song.artists.firstOrNull()?.id?.let(onNavigateToArtist) },
+            )
+        }
     }
 }
 
@@ -509,6 +540,7 @@ private fun TopTracksSection(
     title: String,
     items: List<YTItem>,
     onItemClick: (YTItem) -> Unit,
+    onSongMenuClick: (SongItem) -> Unit,
     onViewAllClick: (() -> Unit)? = null,
 ) {
     Column {
@@ -516,7 +548,13 @@ private fun TopTracksSection(
 
         items.take(4).forEach { item ->
             if (item is SongItem) {
-                ArtistSongListItem(song = item, onClick = { onItemClick(item) })
+                ArtistSongListItem(
+                    song = item,
+                    isLiked = SongLikeState.isLiked(item.id),
+                    onClick = { onItemClick(item) },
+                    onLikeClick = { SongLikeState.toggleLike(item) },
+                    onMenuClick = { onSongMenuClick(item) },
+                )
             }
         }
 
@@ -527,7 +565,10 @@ private fun TopTracksSection(
 @Composable
 private fun ArtistSongListItem(
     song: SongItem,
+    isLiked: Boolean,
     onClick: () -> Unit,
+    onLikeClick: () -> Unit,
+    onMenuClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -562,11 +603,16 @@ private fun ArtistSongListItem(
             )
         }
 
-        IconButton(onClick = { /* Like */ }) {
-            Icon(MetrolistIcons.Default.FavoriteBorder, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = onLikeClick) {
+            Icon(
+                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Default.FavoriteBorder,
+                null,
+                modifier = Modifier.size(20.dp),
+                tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
-        IconButton(onClick = { /* Menu */ }) {
+        IconButton(onClick = onMenuClick) {
             Icon(MetrolistIcons.Default.MoreVert, null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

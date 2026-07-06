@@ -228,13 +228,11 @@ fun BrowseScreen(
             isLiked = false,
             onDismiss = { selectedMenuSong = null },
             onPlayNext = {
-                com.metrolist.android.ui.utils.playQueue(listOf(song), 0, playerConnection, queueTitle = "")
+                playerConnection?.addToQueue(song, playNext = true)
                 selectedMenuSong = null
             },
             onAddToQueue = {
-                playerConnection?.let { conn ->
-                    com.metrolist.android.ui.utils.playQueue(listOf(song), conn.queueSongs.value.size, conn, queueTitle = "")
-                }
+                playerConnection?.addToQueue(song)
                 selectedMenuSong = null
             },
             onShare = {

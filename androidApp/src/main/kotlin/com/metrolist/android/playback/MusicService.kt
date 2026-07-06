@@ -95,6 +95,7 @@ class MusicService :
     KoinComponent {
     companion object {
         private const val TAG = "MusicService"
+        private const val QUEUE_APPEND_BATCH_SIZE = 8
         private const val DISCORD_SYNC_POLL_INTERVAL_MS = 30_000L
         private const val DISCORD_ARTIST_THUMBNAIL_CACHE_SIZE = 128
         private const val YOUTUBE_HISTORY_REGISTRATION_THROTTLE_MS = 5 * 60 * 1000L
@@ -1289,6 +1290,19 @@ class MusicService :
         }
 
         var appendedCount = 0
+        val pendingItems = mutableListOf<MediaItem>()
+        val pendingSongs = mutableListOf<SongItem>()
+
+        fun flushPending() {
+            if (pendingItems.isEmpty()) return
+            player.addToQueue(
+                items = pendingItems.toList(),
+                songs = pendingSongs.toList(),
+            )
+            pendingItems.clear()
+            pendingSongs.clear()
+        }
+
         for (offset in 1 until songs.size) {
             if (sessionId != queueSessionId) return
             val index = (seedOriginalIndex + offset) % songs.size
@@ -1302,12 +1316,13 @@ class MusicService :
             if (resource != null) {
                 maybeCachePlaybackResource(song, resource)
                 player.rememberPlaybackResource(resource)
-                player.addToQueue(
-                    item = buildStreamMediaItem(song, resource),
-                    song = song,
-                )
+                pendingItems += buildStreamMediaItem(song, resource)
+                pendingSongs += song
                 registerQueuedSong(song.id)
                 appendedCount += 1
+                if (pendingItems.size >= QUEUE_APPEND_BATCH_SIZE) {
+                    flushPending()
+                }
             } else {
                 Timber.tag(TAG).w(
                     "playQueue append skip songId=%s reason=%s",
@@ -1316,6 +1331,7 @@ class MusicService :
                 )
             }
         }
+        flushPending()
 
         Timber.tag(TAG).d(
             "playQueue append complete appended=%d/%d elapsed=%dms",

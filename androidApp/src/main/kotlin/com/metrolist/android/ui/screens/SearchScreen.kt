@@ -7,6 +7,7 @@
 
 package com.metrolist.android.ui.screens
 
+import android.content.Intent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -89,6 +90,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -102,6 +104,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.constants.NavigationBarHeight
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.components.primitives.ArtworkImage
+import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.PlayerViewModel
 import com.metrolist.android.viewmodels.SearchMode
@@ -117,6 +120,7 @@ import com.metrolist.shared.model.SearchSuggestions
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.SearchSummaryPage
+import com.metrolist.shared.state.SongLikeState
 import com.valentinilk.shimmer.shimmer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -147,6 +151,7 @@ fun SearchScreen(
     val isPlaying = playerUiState.isPlaying
     val playerConnection = LocalPlayerConnection.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     LaunchedEffect(initialQuery) {
         val queryFromIntent = initialQuery?.trim().orEmpty()
@@ -431,6 +436,70 @@ fun SearchScreen(
             }
         }
     }
+    }
+
+    showSongMenu?.let { song ->
+        SongMenu(
+            song = song,
+            isLiked = SongLikeState.isLiked(song.id),
+            onDismiss = { showSongMenu = null },
+            onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
+            onAddToQueue = { playerConnection?.addToQueue(song) },
+            onLike = { SongLikeState.toggleLike(song) },
+            onShare = {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                }
+                val chooser = Intent.createChooser(shareIntent, "Share Song")
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(chooser)
+            },
+            onGoToAlbum = { song.album?.id?.let { navigator.navigate(Screen.Album(it)) } },
+            onGoToArtist = { song.artists.firstOrNull()?.id?.let { navigator.navigate(Screen.Artist(it)) } },
+        )
+    }
+
+    showAlbumMenu?.let { album ->
+        AlbumContextMenu(
+            album = album,
+            onDismiss = { showAlbumMenu = null },
+            onPlayAlbum = {
+                showAlbumMenu = null
+                navigator.navigate(Screen.Album(album.id))
+            },
+            onAddToQueue = { showAlbumMenu = null },
+        )
+    }
+
+    showArtistMenu?.let { artist ->
+        ArtistContextMenu(
+            artist = artist,
+            onDismiss = { showArtistMenu = null },
+            onPlayArtistRadio = {
+                showArtistMenu = null
+                navigator.navigate(Screen.Artist(artist.id))
+            },
+            onShuffleArtist = {
+                showArtistMenu = null
+                navigator.navigate(Screen.Artist(artist.id))
+            },
+        )
+    }
+
+    showPlaylistMenu?.let { playlist ->
+        PlaylistContextMenu(
+            playlist = playlist,
+            onDismiss = { showPlaylistMenu = null },
+            onPlayPlaylist = {
+                showPlaylistMenu = null
+                navigator.navigate(Screen.Playlist(playlist.id))
+            },
+            onShufflePlaylist = {
+                showPlaylistMenu = null
+                navigator.navigate(Screen.Playlist(playlist.id))
+            },
+        )
     }
 }
 

@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -462,7 +461,6 @@ private fun NowPlayingBar(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (nowPlaying.title.length > 25) Modifier.basicMarquee() else Modifier,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -712,7 +710,6 @@ private fun TrackItem(
                     overflow = TextOverflow.Ellipsis,
                     fontWeight = if (track.isActive) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (track.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    modifier = if (track.title.length > 20) Modifier.basicMarquee() else Modifier,
                 )
                 Text(
                     text = "${track.artist} \u2022 ${track.duration}",
@@ -720,7 +717,6 @@ private fun TrackItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = if ((track.artist.length + track.duration.length) > 25) Modifier.basicMarquee() else Modifier,
                 )
             }
 
@@ -853,7 +849,7 @@ fun QueueScreen(
     nestedScrollConnection: NestedScrollConnection? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var isQueueLocked = Settings.shared.isQueueLocked
+    var isQueueLocked by remember { mutableStateOf(Settings.shared.isQueueLocked) }
     var showSleepTimer by remember { mutableStateOf(false) }
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var reorderableTracks by remember { mutableStateOf(listOf<QueueTrack>()) }
@@ -928,10 +924,19 @@ fun QueueScreen(
 
     val state =
         remember(
-            uiState,
+            uiState.currentSong,
+            uiState.isPlaying,
+            uiState.queueTitle,
+            uiState.queueItems.size,
+            uiState.isShuffleOn,
+            uiState.repeatMode,
+            uiState.isQueueLoading,
             isQueueLocked,
             showSleepTimer,
             selectedIndices,
+            tracks,
+            suggestedTracks,
+            totalDuration,
             reorderableTracks,
         ) {
             val nowPlaying =

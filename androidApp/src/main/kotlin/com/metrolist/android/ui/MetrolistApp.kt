@@ -975,6 +975,9 @@ fun getEntryProvider(
                 onNavigateToPodcast = { podcastId ->
                     navigator.navigate(Screen.Podcast(podcastId))
                 },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
+                },
             )
         }
 

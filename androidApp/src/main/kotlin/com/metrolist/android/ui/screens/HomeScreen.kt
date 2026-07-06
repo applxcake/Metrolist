@@ -235,14 +235,11 @@ fun HomeScreen(
             isLiked = false,
             onDismiss = { selectedMenuSong = null },
             onPlayNext = {
-                playQueue(listOf(song), 0, playerConnection, queueTitle = "")
+                playerConnection?.addToQueue(song, playNext = true)
                 selectedMenuSong = null
             },
             onAddToQueue = {
-                playerConnection?.let { conn ->
-                    val queueSize = conn.queueSongs.value.size
-                    playQueue(listOf(song), queueSize, conn, queueTitle = "")
-                }
+                playerConnection?.addToQueue(song)
                 selectedMenuSong = null
             },
             onShare = {

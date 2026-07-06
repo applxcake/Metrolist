@@ -54,6 +54,7 @@ class PlayerViewModel(
     private var lastProcessedSongId: String? = null
     private var originalThumbnailUrl: String? = null
     private var artworkFetchJob: Job? = null
+    private var lyricsFetchJob: Job? = null
 
     init {
         // Collect current song
@@ -63,6 +64,7 @@ class PlayerViewModel(
                 if (isNewSong) {
                     lastProcessedSongId = song?.id
                     originalThumbnailUrl = song?.thumbnail
+                    lyricsFetchJob?.cancel()
                 }
 
                 val likedIds = Settings.shared.likedSongIds.split(",").filter { it.isNotBlank() }.toSet()
@@ -88,6 +90,11 @@ class PlayerViewModel(
                                     appleMusicArtworkUrl = previousAppleMusicUrl,
                                 )
                             },
+                        lyrics = if (isNewSong) emptyList() else _uiState.value.lyrics,
+                        isLyricsLoading = if (isNewSong) false else _uiState.value.isLyricsLoading,
+                        lyricsProvider = if (isNewSong) null else _uiState.value.lyricsProvider,
+                        currentLyricLine = if (isNewSong) 0 else _uiState.value.currentLyricLine,
+                        manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
                     )
                 if (isNewSong) {
                     song?.let { extractColors(it.id, it.thumbnail) }
@@ -404,7 +411,8 @@ class PlayerViewModel(
         skipCache: Boolean = false,
         forceAiTranslation: Boolean = false,
     ) {
-        viewModelScope.launch {
+        lyricsFetchJob?.cancel()
+        lyricsFetchJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLyricsLoading = true)
 
             val userOrder = LyricsProvider.parseUserOrderFromStoredCsv(providerOrder)
@@ -433,16 +441,26 @@ class PlayerViewModel(
                         .parseLyrics(it)
                 } ?: emptyList()
 
-            val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
-
             _uiState.value =
                 _uiState.value.copy(
-                    lyrics = enrichedLyrics,
+                    lyrics = parsedLyrics,
                     isLyricsLoading = false,
                     currentLyricLine = 0,
                     lyricsProvider = result?.provider,
                     manualAiTranslationEnabled = forceAiTranslation,
                 )
+
+            if (parsedLyrics.isEmpty()) return@launch
+
+            val enrichedLyrics = lyricsRepository.enrichLyricsEntries(songId, parsedLyrics, forceAiTranslation)
+            if (_uiState.value.currentSong?.id != songId) return@launch
+            if (enrichedLyrics != parsedLyrics) {
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyrics = enrichedLyrics,
+                        manualAiTranslationEnabled = forceAiTranslation,
+                    )
+            }
         }
     }
 

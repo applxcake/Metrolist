@@ -6,6 +6,8 @@
 package com.metrolist.android.ui.screens
 
 import android.widget.Toast
+import coil3.ImageLoader
+import coil3.request.ImageRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -44,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +77,8 @@ import com.metrolist.shared.ui.components.NowPlayingBars
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.valentinilk.shimmer.shimmer
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -102,6 +108,7 @@ fun PlaylistScreen(
     val reduceVisualEffects = remember(context) { shouldReduceVisualEffects(context) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val downloadManager: SongDownloadManager = koinInject()
+    val imageLoader: ImageLoader = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
@@ -110,6 +117,32 @@ fun PlaylistScreen(
 
     var showMenu by remember { mutableStateOf(false) }
     var selectedSongForMenu by remember { mutableStateOf<SongItem?>(null) }
+    val listState = rememberLazyListState()
+
+    androidx.compose.runtime.LaunchedEffect(songs, imageLoader, context) {
+        snapshotFlow {
+            val lastVisibleSongIndex = listState.layoutInfo.visibleItemsInfo
+                .maxOfOrNull { it.index - PlaylistSongItemsStartIndex }
+                ?: -1
+            songs
+                .asSequence()
+                .drop((lastVisibleSongIndex + 1).coerceAtLeast(0))
+                .take(PlaylistArtworkPrefetchCount)
+                .mapNotNull { it.thumbnail }
+                .distinct()
+                .toList()
+        }.distinctUntilChanged()
+            .collectLatest { urls ->
+                urls.forEach { url ->
+                    imageLoader.enqueue(
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .size(128, 128)
+                            .build(),
+                    )
+                }
+            }
+    }
 
     androidx.compose.runtime.LaunchedEffect(libraryPlaylists, playlistInfo) {
         val currentPlaylist = playlistInfo ?: return@LaunchedEffect
@@ -205,6 +238,7 @@ fun PlaylistScreen(
 
                 else -> {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             top = 0.dp,
@@ -248,7 +282,10 @@ fun PlaylistScreen(
                             }
                         }
 
-                        itemsIndexed(songs) { index, song ->
+                        itemsIndexed(
+                            items = songs,
+                            key = { index, song -> "${song.id}_$index" },
+                        ) { index, song ->
                             val isCurrentSong = song.id == currentSong?.id
                             val isLiked = SongLikeState.isLiked(song.id)
                             
@@ -578,3 +615,6 @@ private fun formatDuration(durationSec: Long?): String {
     val seconds = durationSec % 60
     return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
+
+private const val PlaylistSongItemsStartIndex = 3
+private const val PlaylistArtworkPrefetchCount = 10
