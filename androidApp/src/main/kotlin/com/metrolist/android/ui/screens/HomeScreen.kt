@@ -348,6 +348,7 @@ private fun LazyListScope.renderHomeContent(
                             onItemClick = ::onHomeItemClick,
                             onShowMenu = onShowMenu,
                             height = 386.dp,
+                            firstItemFocusRequester = tiledSectionFocusRequester,
                         )
                     } else if (tiledSection != null) {
                         HomeTrackSection(

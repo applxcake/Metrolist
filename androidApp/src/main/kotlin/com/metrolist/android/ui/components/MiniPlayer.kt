@@ -53,6 +53,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -96,6 +101,7 @@ private const val MiniPlayerBlurRadiusPx = 30f
 @Composable
 fun MiniPlayer(
     onExpand: () -> Unit = {},
+    onDpadExpand: () -> Unit = onExpand,
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     bottomSheetState: BottomSheetState? = null,
@@ -175,6 +181,10 @@ fun MiniPlayer(
             onExpand = {
                 hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
                 onExpand()
+            },
+            onDpadExpand = {
+                hapticManager.performHapticFeedback(HapticType.VIRTUAL_KEY)
+                onDpadExpand()
             },
             onTogglePlayPause = {
                 hapticManager.performHapticFeedback(HapticType.LONG_PRESS)
@@ -379,6 +389,7 @@ private fun MiniPlayerCard(
     dismissDistancePx: Float,
     reduceVisualEffects: Boolean,
     onExpand: () -> Unit,
+    onDpadExpand: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSubscribe: (channelId: String) -> Unit,
     onLike: (songId: String) -> Unit,
@@ -398,6 +409,14 @@ private fun MiniPlayerCard(
                 alpha = (1f - (offsetYAnimatable.value / dismissDistancePx)).coerceIn(0f, 1f)
             }
             .clip(RoundedCornerShape(32.dp))
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyUp && (event.key == Key.Enter || event.key == Key.DirectionCenter)) {
+                    onDpadExpand()
+                    true
+                } else {
+                    false
+                }
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

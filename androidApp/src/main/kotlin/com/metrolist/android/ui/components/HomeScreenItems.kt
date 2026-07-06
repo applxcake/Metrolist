@@ -1001,6 +1001,7 @@ fun KeepListeningGrid(
     onItemClick: (YTItem) -> Unit,
     onShowMenu: ((SongItem) -> Unit)? = null,
     height: Dp = 346.dp,
+    firstItemFocusRequester: FocusRequester? = null,
 ) {
     LazyHorizontalGrid(
         rows = GridCells.Fixed(2),
@@ -1015,7 +1016,15 @@ fun KeepListeningGrid(
             val item = items[index]
             KeepListeningGridItem(
                 item = item,
-                modifier = Modifier.width(TwoRowItemSize),
+                modifier = Modifier
+                    .then(
+                        if (index == 0 && firstItemFocusRequester != null) {
+                            Modifier.focusRequester(firstItemFocusRequester)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .width(TwoRowItemSize),
                 onClick = { onItemClick(item) },
                 onShowMenu = onShowMenu,
             )

@@ -5,6 +5,7 @@ package com.metrolist.shared.ui.components
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,7 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +63,7 @@ fun PlayerPrimaryControls(
     centerButtonContainerColor: Color = MaterialTheme.colorScheme.primary,
     centerButtonContentColor: Color = MaterialTheme.colorScheme.onPrimary,
     useRoundedRect: Boolean = false,
+    playPauseFocusRequester: FocusRequester? = null,
 ) {
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
@@ -143,7 +146,14 @@ fun PlayerPrimaryControls(
             modifier = Modifier
                 .height(buttonHeight)
                 .widthIn(min = if (isCompact) 100.dp else 160.dp)
-                .weight(playPauseWeight),
+                .weight(playPauseWeight)
+                .then(
+                    if (playPauseFocusRequester != null) {
+                        Modifier.focusRequester(playPauseFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Row(
                 horizontalArrangement = Arrangement.Center,

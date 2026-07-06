@@ -297,6 +297,7 @@ fun MetrolistApp(
                         expandedBound = maxHeight,
                         initialAnchor = dismissedAnchor,
                     )
+                var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) {
                     navigationState.topLevelRoute = Screen.Home
@@ -641,7 +642,14 @@ fun MetrolistApp(
                                         .padding(bottom = miniPlayerBottomOffset),
                             ) {
                                 MiniPlayer(
-                                    onExpand = { playerBottomSheetState.expandSoft() },
+                                    onExpand = {
+                                        focusPlayPauseOnPlayerExpand = false
+                                        playerBottomSheetState.expandSoft()
+                                    },
+                                    onDpadExpand = {
+                                        focusPlayPauseOnPlayerExpand = true
+                                        playerBottomSheetState.expandSoft()
+                                    },
                                     onDismiss = { playerConnection.stop() },
                                     modifier = Modifier.align(Alignment.TopCenter),
                                     bottomSheetState = playerBottomSheetState,
@@ -653,6 +661,8 @@ fun MetrolistApp(
                 ) {
                     PlayerScreen(
                         bottomSheetState = playerBottomSheetState,
+                        requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
+                        onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
                         onClose = { playerBottomSheetState.collapseSoft() },
                         onNavigateToAlbum = { albumId ->
                             playerBottomSheetState.collapseSoft()

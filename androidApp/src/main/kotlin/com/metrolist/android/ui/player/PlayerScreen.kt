@@ -89,6 +89,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -171,6 +172,8 @@ fun PlayerScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
     modifier: Modifier = Modifier,
+    requestPlayPauseFocus: Boolean = false,
+    onPlayPauseFocusRequested: () -> Unit = {},
     viewModel: PlayerViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -215,7 +218,6 @@ fun PlayerScreen(
         }
     val playerBackground = if (reduceVisualEffects) {
         when (requestedPlayerBackground) {
-            PlayerBackgroundStyle.BLURRED_ARTWORK -> PlayerBackgroundStyle.SOLID
             PlayerBackgroundStyle.ANIMATED_GRADIENT -> PlayerBackgroundStyle.GRADIENT
             else -> requestedPlayerBackground
         }
@@ -223,6 +225,15 @@ fun PlayerScreen(
         requestedPlayerBackground
     }
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
+    val playPauseFocusRequester = remember { FocusRequester() }
+    val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
+
+    LaunchedEffect(bottomSheetState.isExpanded, requestPlayPauseFocus, currentSong?.id, controlsVisible) {
+        if (bottomSheetState.isExpanded && requestPlayPauseFocus && controlsVisible) {
+            runCatching { playPauseFocusRequester.requestFocus() }
+            onPlayPauseFocusRequested()
+        }
+    }
 
     // Gradient state (matching reference implementation)
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
@@ -388,7 +399,9 @@ fun PlayerScreen(
     }
 
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .focusGroup(),
     ) {
         val screenWidth = this.maxWidth
         val maxHeight = this.maxHeight
@@ -457,7 +470,8 @@ fun PlayerScreen(
                     isLandscape = isLandscape,
                 )
             } else if (isImmersive && currentSong?.displayThumbnail != null) {
-                val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+                val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+                val blurRadiusPx = if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
@@ -473,7 +487,7 @@ fun PlayerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .alpha(backgroundAlphaImmediate)
-                            .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, offscreen = true, enabled = nativeBlur)
+                            .nativeBlurCompat(blurRadiusPx, offscreen = true, enabled = nativeBlur)
                             .drawWithContent {
                                 drawContent()
                                 drawRect(Color.Black.copy(alpha = BlurredArtworkScrimAlpha))
@@ -506,14 +520,15 @@ fun PlayerScreen(
                     )
                 }
             } else if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
-                val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+                val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+                val blurRadiusPx = if (reduceVisualEffects) PlayerBackgroundReducedBlurRadiusPx else PlayerBackgroundBlurRadiusPx
                 AsyncImage(
                     url = currentSong.displayThumbnail,
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .alpha(backgroundAlphaImmediate * if (nativeBlur) 0.6f else 0.22f)
-                        .nativeBlurCompat(PlayerBackgroundBlurRadiusPx, enabled = nativeBlur),
+                        .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur),
                     contentScale = ContentScale.Crop
                 )
                 Box(
@@ -567,6 +582,7 @@ fun PlayerScreen(
                         isLiked = isLiked,
                         uiState = uiState,
                         playerBackground = playerBackground,
+                        usesFullscreenThumbnail = usesFullscreenThumbnail,
                         textBackgroundColor = textBackgroundColor,
                         sideButtonContainerColor = sideButtonContainerColor,
                         sideButtonContentColor = sideButtonContentColor,
@@ -585,6 +601,7 @@ fun PlayerScreen(
                         onShareSong = viewModel::shareSong,
                         onToggleLike = viewModel::toggleLike,
                         onToggleLyricsExpanded = { viewModel.setLyricsExpanded(!uiState.isLyricsExpanded) },
+                        playPauseFocusRequester = playPauseFocusRequester,
                     )
                 } else {
                     Column(
@@ -917,7 +934,6 @@ fun PlayerScreen(
                         reduceVisualEffects = reduceVisualEffects,
                     )
 
-                    val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
                     AnimatedVisibility(
                         visible = controlsVisible,
                         enter = expandVertically() + fadeIn(),
@@ -949,7 +965,8 @@ fun PlayerScreen(
                                 sideButtonContentColor = sideButtonContentColor,
                                 useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                                 modifier = Modifier.fillMaxWidth(),
-                                buttonHeight = 67.dp
+                                buttonHeight = 67.dp,
+                                playPauseFocusRequester = playPauseFocusRequester,
                             )
 
                             Spacer(modifier = Modifier.height(32.dp))
@@ -1099,6 +1116,7 @@ private fun LandscapePlayerContent(
     isLiked: Boolean,
     uiState: PlayerViewModel.PlayerUiState,
     playerBackground: PlayerBackgroundStyle,
+    usesFullscreenThumbnail: Boolean,
     textBackgroundColor: Color,
     sideButtonContainerColor: Color,
     sideButtonContentColor: Color,
@@ -1117,6 +1135,7 @@ private fun LandscapePlayerContent(
     onShareSong: () -> Unit,
     onToggleLike: () -> Unit,
     onToggleLyricsExpanded: () -> Unit,
+    playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hapticManager = rememberHapticManager()
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
@@ -1125,9 +1144,9 @@ private fun LandscapePlayerContent(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(horizontal = 28.dp, vertical = 20.dp)
+            .padding(horizontal = LandscapePlayerHorizontalPadding, vertical = LandscapePlayerVerticalPadding)
             .focusGroup(),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        horizontalArrangement = Arrangement.spacedBy(LandscapePlayerPaneGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1150,6 +1169,17 @@ private fun LandscapePlayerContent(
                         onSeek = viewModel::seekToPosition,
                         isLoading = uiState.isLyricsLoading,
                         textColor = textBackgroundColor,
+                    )
+                } else if (usesFullscreenThumbnail && currentSong?.displayThumbnail != null) {
+                    AsyncImage(
+                        url = currentSong.displayThumbnail,
+                        contentDescription = "Album Art",
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxHeight(LandscapeFullscreenArtworkHeightFraction)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(LandscapeFullscreenArtworkCornerRadius)),
+                        contentScale = ContentScale.Crop,
                     )
                 } else if (currentSong?.thumbnail != null) {
                     AsyncImage(
@@ -1255,6 +1285,7 @@ private fun LandscapePlayerContent(
                         useRoundedRect = Settings.shared.useRoundedRectPlayButton,
                         modifier = Modifier.fillMaxWidth(),
                         buttonHeight = 72.dp,
+                        playPauseFocusRequester = playPauseFocusRequester,
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -1834,14 +1865,15 @@ private fun LyricsBlurredArtworkBackground(
     alpha: Float,
     reduceVisualEffects: Boolean,
 ) {
-    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
+    val blurRadiusPx = if (reduceVisualEffects) LyricsBackgroundReducedBlurRadiusPx else LyricsBackgroundBlurRadiusPx
     AsyncImage(
         url = thumbnailUrl,
         contentDescription = null,
         modifier = Modifier
             .fillMaxSize()
             .alpha(alpha * if (nativeBlur) 1f else 0.42f)
-            .nativeBlurCompat(LyricsBackgroundBlurRadiusPx, enabled = nativeBlur)
+            .nativeBlurCompat(blurRadiusPx, enabled = nativeBlur)
             .drawWithContent {
                 drawContent()
                 drawRect(
@@ -1912,7 +1944,7 @@ private fun FullscreenThumbnailBackground(
         ),
     )
     val artworkBitmap = rememberFullscreenArtworkBitmap(thumbnailUrl, reduceVisualEffects)
-    val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+    val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
     Box(
         modifier = Modifier
@@ -2034,15 +2066,34 @@ private fun LandscapeFullscreenThumbnailBackground(
 
         if (artworkBitmap != null) {
             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK) {
-                LandscapeFullscreenBlurredArtworkCanvas(
+                FullscreenBlurredBackdropCanvas(
                     artwork = artworkBitmap,
-                    scrimAlpha = BlurredArtworkScrimAlpha,
+                    scrimAlpha = BlurredArtworkFullScrimAlpha,
                     reduceVisualEffects = reduceVisualEffects,
                 )
+            } else {
+                FullscreenArtworkBackdropCanvas(
+                    artwork = artworkBitmap,
+                    scrimAlpha = LandscapeFullscreenArtworkBackdropScrimAlpha,
+                )
             }
-
-            LandscapeFullscreenSharpArtworkCanvas(artwork = artworkBitmap)
         }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Black.copy(alpha = 0.28f),
+                            0.42f to Color.Black.copy(alpha = 0.16f),
+                            0.50f to Color.Black.copy(alpha = 0.42f),
+                            0.56f to Color.Black.copy(alpha = 0.18f),
+                            1.0f to Color.Black.copy(alpha = 0.24f),
+                        ),
+                    ),
+                ),
+        )
 
         Box(
             modifier = Modifier
@@ -2059,6 +2110,38 @@ private fun LandscapeFullscreenThumbnailBackground(
                     ),
                 ),
         )
+    }
+}
+
+@Composable
+private fun FullscreenArtworkBackdropCanvas(
+    artwork: ImageBitmap,
+    scrimAlpha: Float,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val fullWidthPx = with(density) { maxWidth.toPx() }
+        val fullHeightPx = with(density) { maxHeight.toPx() }
+        val artworkTransform =
+            remember(artwork, fullWidthPx, fullHeightPx) {
+                calculateFullscreenCropTransform(
+                    imageWidth = artwork.width.toFloat(),
+                    imageHeight = artwork.height.toFloat(),
+                    dstWidth = fullWidthPx,
+                    dstHeight = fullHeightPx,
+                )
+            }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Color.Black.copy(alpha = scrimAlpha))
+                },
+        ) {
+            drawFullscreenCrop(artwork, artworkTransform)
+        }
     }
 }
 
@@ -2129,25 +2212,6 @@ private fun calculateFullscreenCropTransform(
     )
 }
 
-private fun calculateFullscreenFitTransform(
-    imageWidth: Float,
-    imageHeight: Float,
-    dstLeft: Float,
-    dstTop: Float,
-    dstWidth: Float,
-    dstHeight: Float,
-): FullscreenCropTransform {
-    val scale = min(dstWidth / imageWidth, dstHeight / imageHeight)
-    val width = imageWidth * scale
-    val height = imageHeight * scale
-    return FullscreenCropTransform(
-        offsetX = dstLeft + (dstWidth - width) / 2f,
-        offsetY = dstTop + (dstHeight - height) / 2f,
-        width = width,
-        height = height,
-    )
-}
-
 private fun DrawScope.drawFullscreenCrop(
     artwork: ImageBitmap,
     transform: FullscreenCropTransform,
@@ -2157,117 +2221,6 @@ private fun DrawScope.drawFullscreenCrop(
         dstOffset = IntOffset(transform.offsetX.roundToInt(), transform.offsetY.roundToInt()),
         dstSize = IntSize(transform.width.roundToInt(), transform.height.roundToInt()),
     )
-}
-
-@Composable
-private fun LandscapeFullscreenBlurredArtworkCanvas(
-    artwork: ImageBitmap,
-    blurRadius: Dp = FullscreenBottomBlurRadius,
-    scrimAlpha: Float = 0f,
-    reduceVisualEffects: Boolean,
-) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val density = LocalDensity.current
-        val fullWidthPx = with(density) { maxWidth.toPx() }
-        val fullHeightPx = with(density) { maxHeight.toPx() }
-        val artworkSizePx = min(fullHeightPx, fullWidthPx * LandscapeFullscreenArtworkMaxWidthFraction)
-        val fadeWidthPx = min(artworkSizePx * 0.22f, fullWidthPx * 0.12f)
-        val fadeStart = ((artworkSizePx - fadeWidthPx) / fullWidthPx).coerceIn(0f, 1f)
-        val fadeEnd = ((artworkSizePx + fadeWidthPx) / fullWidthPx).coerceIn(fadeStart, 1f)
-        val revealMask = Brush.horizontalGradient(
-            colorStops = arrayOf(
-                0.0f to Color.Transparent,
-                fadeStart to Color.Transparent,
-                fadeEnd to Color.Black,
-                1.0f to Color.Black,
-            ),
-        )
-        val artworkTransform = remember(artwork, fullWidthPx, fullHeightPx) {
-            calculateFullscreenCropTransform(
-                imageWidth = artwork.width.toFloat(),
-                imageHeight = artwork.height.toFloat(),
-                dstWidth = fullWidthPx,
-                dstHeight = fullHeightPx,
-            )
-        }
-        val blurRadiusPx = with(density) { blurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (nativeBlur) Modifier.nativeBlurCompat(blurRadiusPx, offscreen = true)
-                    else Modifier.offscreenCompat(),
-                )
-                .drawWithContent {
-                    drawContent()
-                    val effectiveScrimAlpha = if (nativeBlur) scrimAlpha else max(scrimAlpha, 0.24f)
-                    if (effectiveScrimAlpha > 0f) drawRect(Color.Black.copy(alpha = effectiveScrimAlpha))
-                    drawRect(
-                        brush = revealMask,
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawFullscreenCrop(artwork, artworkTransform)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LandscapeFullscreenSharpArtworkCanvas(
-    artwork: ImageBitmap,
-) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
-    ) {
-        val density = LocalDensity.current
-        val fullWidthPx = with(density) { maxWidth.toPx() }
-        val fullHeightPx = with(density) { maxHeight.toPx() }
-        val artworkSizePx = min(fullHeightPx, fullWidthPx * LandscapeFullscreenArtworkMaxWidthFraction)
-        val artworkTopPx = (fullHeightPx - artworkSizePx) / 2f
-        val fadeWidthPx = min(artworkSizePx * 0.22f, fullWidthPx * 0.12f)
-        val fadeStart = ((artworkSizePx - fadeWidthPx) / fullWidthPx).coerceIn(0f, 1f)
-        val fadeEnd = ((artworkSizePx + fadeWidthPx) / fullWidthPx).coerceIn(fadeStart, 1f)
-        val alphaMask = Brush.horizontalGradient(
-            colorStops = arrayOf(
-                0.0f to Color.Black,
-                fadeStart to Color.Black,
-                fadeEnd to Color.Transparent,
-                1.0f to Color.Transparent,
-            ),
-        )
-        val artworkTransform = remember(artwork, artworkSizePx, artworkTopPx) {
-            calculateFullscreenFitTransform(
-                imageWidth = artwork.width.toFloat(),
-                imageHeight = artwork.height.toFloat(),
-                dstLeft = 0f,
-                dstTop = artworkTopPx,
-                dstWidth = artworkSizePx,
-                dstHeight = artworkSizePx,
-            )
-        }
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = alphaMask,
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        ) {
-            drawFullscreenCrop(artwork, artworkTransform)
-        }
-    }
 }
 
 @Composable
@@ -2290,8 +2243,9 @@ private fun FullscreenBlurredBackdropCanvas(
                     dstHeight = fullHeightPx,
                 )
             }
-        val blurRadiusPx = with(density) { blurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
+        val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
         Box(
             modifier = Modifier
@@ -2333,8 +2287,9 @@ private fun FullscreenMirroredBlurCanvas(
                     zoneHeight = seamPx,
                 )
             }
-        val blurRadiusPx = with(density) { blurRadius.toPx() }
-        val nativeBlur = supportsNativeBlur(reduceVisualEffects)
+        val effectiveBlurRadius = if (reduceVisualEffects) FullscreenReducedBlurRadius else blurRadius
+        val blurRadiusPx = with(density) { effectiveBlurRadius.toPx() }
+        val nativeBlur = supportsNativeBlur(reduceVisualEffects, allowReducedQuality = true)
 
         Box(
             modifier = Modifier
@@ -2411,11 +2366,19 @@ private fun FullscreenSharpArtworkCanvas(
 
 private const val FullscreenTitleTransitionOffsetFraction = 0.08f
 private const val FullscreenMinFadeSpanFraction = 0.18f
+private val LandscapePlayerHorizontalPadding = 28.dp
+private val LandscapePlayerVerticalPadding = 20.dp
+private val LandscapePlayerPaneGap = 56.dp
+private const val LandscapeFullscreenArtworkHeightFraction = 0.82f
+private val LandscapeFullscreenArtworkCornerRadius = 22.38.dp
+private const val LandscapeFullscreenArtworkBackdropScrimAlpha = 0.48f
 private const val PlayerBackgroundBlurRadiusPx = 100f
+private const val PlayerBackgroundReducedBlurRadiusPx = 36f
 private const val LyricsBackgroundBlurRadiusPx = 180f
+private const val LyricsBackgroundReducedBlurRadiusPx = 56f
 private val FullscreenBackdropBlurRadius = 48.dp
 private val FullscreenBottomBlurRadius = 96.dp
-private const val LandscapeFullscreenArtworkMaxWidthFraction = 0.52f
+private val FullscreenReducedBlurRadius = 32.dp
 private const val BlurredArtworkScrimAlpha = 0.12f
 private const val BlurredArtworkFullScrimAlpha = 0.30f
 private const val LegacyBlurFallbackScrimAlpha = 0.56f
